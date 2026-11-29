@@ -314,6 +314,20 @@ document.addEventListener('DOMContentLoaded', () => {
         footer a { color: var(--accent-blue, #3b82f6); text-decoration: none; font-weight: 500; }
         footer a:hover { text-decoration: underline; }
 
+        /* Progress bar */
+        .quiz-progress-bar-bg { width: 100%; height: 6px; background: var(--border-color); border-radius: 999px; overflow: hidden; margin-bottom: 1.5rem; }
+        .quiz-progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent-blue), var(--accent-green)); border-radius: 999px; transition: width 0.3s ease; }
+
+        /* Review filter controls */
+        .review-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+        .review-filter-btn { background: var(--option-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 0.45rem 0.9rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; transition: background 0.2s, border-color 0.2s; }
+        .review-filter-btn:hover { background: var(--option-hover); }
+        .review-filter-btn.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+
+        /* Skeleton loader */
+        .quiz-skeleton { display: none; background: var(--bg-card); padding: 2rem; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 2rem; }
+        .skeleton-line { height: 18px; border-radius: 6px; background: linear-gradient(90deg, var(--option-bg) 25%, var(--option-hover) 50%, var(--option-bg) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 1rem; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
     </style>
 <script src="dtech_cosmetics.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -365,10 +379,24 @@ document.addEventListener('DOMContentLoaded', () => {
         <button onclick="startQuiz()">Start Quiz</button>
     </div>
 
+    <!-- Loading Skeleton -->
+    <div id="quiz-loading" class="quiz-skeleton">
+        <div class="skeleton-line" style="width: 35%; height: 14px;"></div>
+        <div class="skeleton-line" style="width: 90%; height: 22px; margin-bottom: 1.5rem;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 48px;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 48px;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 48px;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 48px;"></div>
+    </div>
+
     <!-- Active Quiz -->
     <div id="quiz-section" class="quiz-section" style="display:none;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 1rem; color: var(--text-muted);">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 0.6rem; color: var(--text-muted);">
             <span id="progress-text">Question 1 of 15</span>
+            <span style="font-size: 0.8rem; opacity: 0.75;">Keys: 1-4 to answer, Enter for next</span>
+        </div>
+        <div class="quiz-progress-bar-bg">
+            <div id="quiz-progress-fill" class="quiz-progress-bar-fill"></div>
         </div>
 
         <div id="question-diagram-container" class="diagram-container" style="display: none;"></div>
@@ -400,7 +428,11 @@ document.addEventListener('DOMContentLoaded', () => {
             <button onclick="downloadCertificate(event)" style="background:var(--accent-blue); color:white; border:none; margin-left:1rem; margin-top: 1rem;">Download Certificate</button>
         </div>
 
-        <h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Review Your Answers</h3>
+        <h3 style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 1rem;">Review Your Answers</h3>
+        <div class="review-controls">
+            <button type="button" id="filter-incorrect-btn" class="review-filter-btn" onclick="toggleIncorrectOnly()">Show Incorrect Only</button>
+            <button type="button" id="expand-all-btn" class="review-filter-btn" onclick="toggleAllExplanations()">Expand All Explanations</button>
+        </div>
         <div id="review-container"></div>
     </div>
 </div>
@@ -503,6 +535,8 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
     async function loadDataset() {
         document.getElementById("setup-section").style.display = "none";
         document.getElementById("loading").style.display = "block";
+        const skel = document.getElementById("quiz-loading");
+        if (skel) skel.style.display = "block";
 
         try {
             // Fetch the dataset from the specific grade folder via OfflineAPI
@@ -541,6 +575,8 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         }
 
         document.getElementById("loading").style.display = "none";
+        const skel = document.getElementById("quiz-loading");
+        if (skel) skel.style.display = "none";
         document.getElementById("quiz-section").style.display = "block";
 
         showQuestion();
@@ -646,6 +682,10 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         const q = quizQuestions[currentQuestionIndex];
 
         document.getElementById("progress-text").textContent = `Question ${currentQuestionIndex + 1} of ${quizQuestions.length}`;
+        const progressFill = document.getElementById("quiz-progress-fill");
+        if (progressFill && quizQuestions.length > 0) {
+            progressFill.style.width = `${Math.round(((currentQuestionIndex + 1) / quizQuestions.length) * 100)}%`;
+        }
 
         // Render diagram if present
         const diagContainer = document.getElementById("question-diagram-container");
@@ -767,6 +807,46 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
             el.style.display = "none";
         }
     }
+
+    function toggleIncorrectOnly() {
+        const btn = document.getElementById("filter-incorrect-btn");
+        const isActive = btn.classList.toggle("active");
+        btn.textContent = isActive ? "Show All Questions" : "Show Incorrect Only";
+        document.querySelectorAll("#review-container .review-item").forEach(item => {
+            const hasWrong = item.querySelector(".r-wrong") !== null;
+            item.style.display = (isActive && !hasWrong) ? "none" : "block";
+        });
+    }
+
+    function toggleAllExplanations() {
+        const btn = document.getElementById("expand-all-btn");
+        const isActive = btn.classList.toggle("active");
+        btn.textContent = isActive ? "Collapse All Explanations" : "Expand All Explanations";
+        document.querySelectorAll("#review-container .explanation").forEach(el => {
+            el.style.display = isActive ? "block" : "none";
+        });
+    }
+
+    document.addEventListener("keydown", (e) => {
+        const quizSection = document.getElementById("quiz-section");
+        if (!quizSection || quizSection.style.display === "none") return;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+        if (["1", "2", "3", "4"].includes(e.key)) {
+            const idx = parseInt(e.key, 10) - 1;
+            const btns = document.querySelectorAll("#options-container .option-btn");
+            if (btns[idx]) {
+                e.preventDefault();
+                btns[idx].click();
+            }
+        } else if (e.key === "Enter" || e.key === " ") {
+            const nextBtn = document.getElementById("next-btn");
+            if (nextBtn && !nextBtn.disabled && nextBtn.style.display !== "none") {
+                e.preventDefault();
+                nextBtn.click();
+            }
+        }
+    });
 
     async function finishQuiz() {
         clearQuizState();
