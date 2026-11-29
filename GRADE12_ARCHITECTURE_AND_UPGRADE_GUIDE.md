@@ -144,3 +144,37 @@ python3 scripts/fetch_dbe_papers.py --term "2026" --out dbe_2026_urls.json
 > **Topic-to-Question-Number Mapping Required Before Ingestion:**
 > Past-paper data is highly valuable, but **we must first map which question number belongs to which subject topic** before using it in any generator. DBE exam papers follow a predictable structure (e.g., Question 2 = Newton's Laws, Question 3 = Vertical Projectile Motion, etc.), so building a per-subject **Question Number -> Topic** mapping is a prerequisite before extracting or classifying questions from past papers.
 
+---
+
+## 5. DBE Site Map by Grade & Resource Type
+
+Crawling `https://www.education.gov.za/Curriculum.aspx` reveals the following official DBE resource hubs, organized by phase and grade:
+
+### A. Curriculum & Policy Statements (CAPS) — All Grades
+| Phase | Grades Covered | URL |
+| :--- | :--- | :--- |
+| **Foundation Phase** | Grades R–3 | `https://www.education.gov.za/Curriculum/CurriculumAssessmentPolicyStatements(CAPS)/CAPSFoundation/tabid/571/Default.aspx` |
+| **Intermediate Phase** | Grades 4–6 (**Grade 6**) | `https://www.education.gov.za/Curriculum/CurriculumAssessmentPolicyStatements(CAPS)/CAPSIntermediate/tabid/572/Default.aspx` |
+| **Senior Phase** | Grades 7–9 (**Grade 8**) | `https://www.education.gov.za/Curriculum/CurriculumAssessmentPolicyStatements(CAPS)/CAPSSenior/tabid/573/Default.aspx` |
+| **FET Phase** | Grades 10–12 (**Grades 10, 11, 12**) | `https://www.education.gov.za/Curriculum/CurriculumAssessmentPolicyStatements(CAPS)/CAPSFET/tabid/570/Default.aspx` |
+
+### B. Study Guides, Workbooks & Textbooks
+| Resource | Target Grades | What It's Good For | URL |
+| :--- | :--- | :--- | :--- |
+| **Mind the Gap Study Guides** | Grade 12 | Worked examples, definitions, exam tips | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/MindtheGapStudyGuides/tabid/670/Default.aspx` |
+| **Grade 12 Examination Guidelines** | Grade 12 | Official exam structure & topic-by-question breakdown | `https://www.education.gov.za/2021Grade12ExamGuidelines.aspx` |
+| **Siyavula Textbooks** | Grades 10–12 | Maths & Physical Sciences exercises & solutions | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/SiyavulaTextbooks/tabid/591/Default.aspx` |
+| **State-Owned Textbooks (Gr 4–9)** | Grades 4–9 (**Grades 6 & 8**) | Official learner textbooks | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/DigitalContent/StateOwnedTextbooksGrade4TO9.aspx` |
+| **Rainbow Workbooks (2025–2026)** | Grades R–9 (**Grades 6 & 8**) | Terms 1–4 structured learner worksheets | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/2026Workbooks1.aspx` (T1–2), `2026WorkbooksTerm3and4.aspx` (T3–4) |
+| **DBE Digital Content** | All Grades | Multimedia & digital learning resources | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/DigitalContent.aspx` |
+| **At the Crossroads Textbooks** | Grades 4–12 | Life Orientation & Life Skills | `https://www.education.gov.za/Curriculum/LearningandTeachingSupportMaterials(LTSM)/AttheCrossroadsTextbooks.aspx` |
+
+### C. Past Exam Papers & National Assessments
+| Resource | Target Grades | URL |
+| :--- | :--- | :--- |
+| **NSC Past Examination Papers** | Grade 12 | `https://www.education.gov.za/Curriculum/NationalSeniorCertificate(NSC)Examinations/NSCPastExaminationpapers.aspx` |
+| **NSC Examinations Hub** | Grade 12 | `https://www.education.gov.za/Curriculum/NationalSeniorCertificate(NSC)Examinations/tabid/338/Default.aspx` |
+| **Annual National Assessments (ANA)** | Grades 1–6 & 9 (**Grade 6**) | `https://www.education.gov.za/Curriculum/AnnualNationalAssessments(ANA)/tabid/569/Default.aspx` |
+| **Practical Assessment Tasks (PATs)** | Grades 10–12 | `https://www.education.gov.za/Curriculum/PracticalAssessmentTasks.aspx` |
+| **Amended Senior Certificate** | Adult / Grade 12 | `https://www.education.gov.za/Curriculum/AmendedSeniorCertificate/tabid/627/Default.aspx` |
+
