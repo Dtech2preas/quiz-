@@ -110,3 +110,37 @@ Instead of copying `add_q(...)` into every single file (as Grade 12 currently do
   - `.github/workflows/master_grade8_generator.yml`
   - `.github/workflows/master_grade6_generator.yml`
 - Point each workflow at its grade's subjects, topic count, and `dataset/grade<N>/` path, keeping the exact same strict audit, `build_manifest.py` step, and `[skip ci]` auto-commit.
+
+---
+
+## 4. Sourcing Real DBE Past-Paper Reference Data
+
+When upgrading or authoring new generators for Grades 6, 8, 10, and 11, real DBE past papers can be used as reference material for question phrasing, mark allocation, and distractor patterns:
+
+- **DBE Index Pages (Directly Accessible via HTTP `200 OK`):**
+  - `https://www.education.gov.za/Curriculum/NationalSeniorCertificate(NSC)Examinations/NSCPastExaminationpapers.aspx`
+  - `https://www.education.gov.za/Curriculum/NationalSeniorCertificate(NSC)Examinations/2026MayJuneExamPapers.aspx`
+- **Direct PDF Viewing / Streaming (`LinkClick.aspx`):**
+  - The pages use DotNetNuke `LinkClick.aspx` URLs (e.g., `https://www.education.gov.za/LinkClick.aspx?fileticket=HHBZaD5cadQ%3d&tabid=5956&portalid=0&mid=15148`).
+  - These endpoints return `Content-Type: application/pdf` with `content-disposition: inline` (no login or CAPTCHA required).
+  - Because they serve the PDF directly, a script can stream the PDF into memory (or a temporary `/tmp` file that is deleted right after text extraction) without permanently storing large PDFs in the repository or terminal workspace.
+
+### Automated View-URL Fetcher (`scripts/fetch_dbe_papers.py`)
+Use [scripts/fetch_dbe_papers.py](file:///data/data/com.termux/files/home/quiz-/scripts/fetch_dbe_papers.py) to crawl a DBE index page (or a specific year/term page) and extract **English-only** question paper and memo `LinkClick.aspx` view URLs (excluding Afrikaans):
+
+```bash
+# 1. List all year/term exam pages from the main DBE index
+python3 scripts/fetch_dbe_papers.py --list-terms
+
+# 2. Fetch all English papers & memos for a specific year/term page
+python3 scripts/fetch_dbe_papers.py \
+  --exam-url "https://www.education.gov.za/Curriculum/NationalSeniorCertificate(NSC)Examinations/2026MayJuneExamPapers.aspx"
+
+# 3. Filter by term from the index URL and save to JSON
+python3 scripts/fetch_dbe_papers.py --term "2026" --out dbe_2026_urls.json
+```
+
+> [!IMPORTANT]
+> **Topic-to-Question-Number Mapping Required Before Ingestion:**
+> Past-paper data is highly valuable, but **we must first map which question number belongs to which subject topic** before using it in any generator. DBE exam papers follow a predictable structure (e.g., Question 2 = Newton's Laws, Question 3 = Vertical Projectile Motion, etc.), so building a per-subject **Question Number -> Topic** mapping is a prerequisite before extracting or classifying questions from past papers.
+
