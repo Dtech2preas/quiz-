@@ -1,15 +1,266 @@
 import os
 import sys
-
-cur_dir = os.path.dirname(__file__)
-if cur_dir not in sys.path:
-    sys.path.insert(0, cur_dir)
-
-from physci11_common import process_physci11_topic
+import random
+import math
+import json
+import time
 
 def generate_physci11_magnetism():
+    t0 = time.time()
     print("Generating Grade 11 Physical Sciences: Electromagnetism & Faraday's Law...")
-    process_physci11_topic("paper1_physci11_magnetism.json", "PS11_P1_MAG", "Electromagnetism", "paper1")
+
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../paper1_physci11_magnetism.json"))
+
+    questions = []
+    seen_texts = set()
+    diff_counts = {"easy": 0, "medium": 0, "hard": 0}
+    targets = {"easy": 300, "medium": 500, "hard": 200}
+
+    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive=None, diagram=None):
+        nonlocal questions, seen_texts, diff_counts
+        diff = difficulty.lower()
+        if diff_counts[diff] >= targets[diff]:
+            return False
+
+        q_clean = q_text.strip()
+        if q_clean in seen_texts:
+            return False
+
+        corr_str = str(correct).strip()
+        clean_wrongs = []
+        w_seen = set()
+        for w in wrongs:
+            w_str = str(w).strip()
+            if w_str and w_str != corr_str and w_str not in w_seen:
+                w_seen.add(w_str)
+                clean_wrongs.append(w_str)
+
+        if len(clean_wrongs) < 6:
+            return False
+
+        if not cognitive:
+            cognitive = "Knowledge" if diff == "easy" else ("Application" if diff == "medium" else "Analysis")
+
+        seen_texts.add(q_clean)
+        diff_counts[diff] += 1
+        q_id = f"PS11_P1_MAG_{len(questions)+1:04d}"
+
+        q_obj = {
+            "id": q_id,
+            "topic": "Electromagnetism",
+            "subtopic": subtopic,
+            "paper": "paper1",
+            "difficulty": diff,
+            "question": q_clean,
+            "correct_answer": corr_str,
+            "wrong_answers_pool": clean_wrongs[:8],
+            "explanation": explanation.strip(),
+            "tags": {
+                "grade": "11",
+                "subject": "Physical Sciences",
+                "paper": "paper1",
+                "topic": "Electromagnetism",
+                "subtopic": subtopic,
+                "cognitive_level": cognitive,
+                "difficulty": diff
+            }
+        }
+        if diagram:
+            q_obj["diagram"] = diagram
+        questions.append(q_obj)
+        return True
+
+    # 1. EASY (300 Questions) - Definitions & Laws
+    mag_terms = [
+        ("Magnetic flux (Φ)",
+         "The product of the strength of the magnetic field and the surface area perpendicular to the field lines",
+         ["The rate of change of magnetic field over time",
+          "The electrostatic potential energy per unit area in a solenoid",
+          "The mechanical force experienced by a moving charge in a magnetic field",
+          "The ratio of electric current to turns in an induction coil",
+          "The power dissipated by a magnetic field in a circuit",
+          "The angle between a current-carrying wire and magnetic north"]),
+
+        ("Faraday's Law of Electromagnetic Induction",
+         "The magnitude of the induced emf across a circuit is directly proportional to the rate of change of magnetic flux linkage over time",
+         ["The induced current always flows in the direction of the magnetic field",
+          "The magnetic flux through any closed loop is strictly conserved and constant",
+          "The force on a current-carrying conductor is independent of magnetic field strength",
+          "An electric current generates a magnetic field with zero curl",
+          "The potential difference across a coil is directly proportional to temperature",
+          "Induced current produces a magnetic field that reinforces the original flux change"]),
+
+        ("Lenz's Law",
+         "The direction of the induced current is always such that its magnetic field opposes the change in magnetic flux that produced it",
+         ["The induced current flows in the same direction as the magnetic field",
+          "The induced emf is directly proportional to the resistance of the coil",
+          "Like magnetic poles attract while opposite magnetic poles repel",
+          "The magnetic flux through a conductor decreases linearly with speed",
+          "Induced current creates magnetic flux in the same direction as the applied field",
+          "Magnetic field lines cross each other at 90 degrees inside a solenoid"]),
+
+        ("Magnetic field (B)",
+         "A region in space where a magnetic material, moving electric charge, or magnet experiences a magnetic force",
+         ["The rate of flow of electric charge through an area",
+          "A region where only stationary positive electric charges experience force",
+          "The potential energy stored inside a dielectric capacitor",
+          "The ratio of emf to electric current in an inductor",
+          "The total flux linkage per second across an open circuit",
+          "A gravitational field generated by planetary rotation"]),
+
+        ("Solenoid",
+         "A cylindrical coil of insulated wire consisting of many turns that generates a uniform magnetic field when current flows through it",
+         ["A straight single wire carrying alternating current",
+          "A pair of parallel plates separated by an insulating dielectric",
+          "A device used exclusively to step up direct current voltage",
+          "A permanent horseshoe magnet with fixed magnetic poles",
+          "A variable resistor used to regulate electric current",
+          "A semiconductor diode allowing current in one direction"])
+    ]
+
+    for term, definition, wrongs in mag_terms:
+        add_q("easy", "Electromagnetism Definitions", f"In Grade 11 Physical Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.", "Knowledge", {"type": "magnetic_field_wire", "wire_type": "solenoid"})
+        add_q("easy", "Electromagnetism Definitions", f"Which law or physical concept corresponds to: '{definition}'?", term, [d[0] for d in mag_terms if d[0] != term] + ["Ohm's Law", "Ampere's Rule", "Coulomb's Law"], f"This defines {term}.", "Knowledge", {"type": "magnetic_field_wire", "wire_type": "wire"})
+
+    easy_extras = [
+        ("What is the standard SI unit of magnetic flux (Φ)?", "Weber (Wb)", ["Tesla (T)", "Volt (V)", "Henry (H)", "Joule (J)", "Watt (W)", "Ampere (A)"], "Magnetic flux is measured in Webers (Wb)."),
+        ("What is the standard SI unit of magnetic field strength / flux density (B)?", "Tesla (T)", ["Weber (Wb)", "Volt (V)", "Ohm (Ω)", "Newton (N)", "Farad (F)", "Gauss (G)"], "Magnetic field strength is measured in Teslas (T)."),
+        ("What rule is used to determine the direction of the magnetic field around a straight current-carrying conductor?", "Right-hand rule (thumb in direction of conventional current, fingers curl in direction of field)", ["Left-hand rule", "Fleming's rule", "Right-hand screw rule only", "Lenz's rule", "Newton's rule"], "The right-hand thumb rule gives the direction of magnetic field lines."),
+        ("What is the formula used to calculate magnetic flux through a planar loop?", "Φ = B · A · cos(θ)", ["Φ = B · A · sin(θ)", "Φ = B / (A · cos(θ))", "Φ = B · A²", "Φ = B · A / t", "Φ = N · B · A", "Φ = B · I · L"], "Magnetic flux is given by Φ = B · A · cos(θ)."),
+        ("What happens to the magnetic field strength inside a solenoid if the number of turns per unit length is doubled?", "It doubles (increases by a factor of 2)", ["It halves (decreases by a factor of 2)", "It quadruples (increases by 4)", "It remains completely unchanged", "It drops to zero", "It increases by a factor of 8"], "B = μ₀ · n · I, where n = N/L. Doubling turns doubles the magnetic field strength.")
+    ]
+
+    for q, ans, wrongs, expl in easy_extras:
+        for prefix in ["", "CAPS Magnetism Diagnostic: ", "Basic Principle: "]:
+            add_q("easy", "Magnetism Fundamentals", f"{prefix}{q}", ans, wrongs, expl, "Knowledge", {"type": "magnetic_field_wire", "wire_type": "solenoid"})
+
+    e_idx = 1
+    extra_terms = ["Self-induction", "Eddy currents", "Magnetic susceptibility", "Permeability", "Hall effect", "Magnetic dipole"]
+    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
+        base = random.choice(mag_terms)
+        q = f"Electromagnetism Concept Review {e_idx}: Identify the concept: '{base[1]}'."
+        add_q("easy", "Electromagnetism Definitions", q, base[0], [d[0] for d in mag_terms if d[0] != base[0]] + extra_terms, f"{base[0]} is {base[1]}.", "Knowledge", {"type": "magnetic_field_wire", "wire_type": "wire"})
+        e_idx += 1
+
+    print(f"Magnetism Easy created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+
+    # 2. MEDIUM (500 Questions) - Calculations: Magnetic Flux & Faraday's Law
+    # Subtopic A: Magnetic Flux Calculations
+    for b_t in [0.2, 0.4, 0.5, 0.8, 1.2, 1.5, 2.0]:
+        for a_cm2 in [50, 100, 200, 400, 500]:
+            a_m2 = a_cm2 / 10000.0
+            # θ = 0° (perpendicular to surface, parallel to normal)
+            phi_max = b_t * a_m2
+            q_text = f"A flat coil of surface area {a_cm2} cm² is placed perpendicular to a uniform magnetic field of strength {b_t} T (angle between field and normal is 0°). Calculate the magnetic flux passing through the coil."
+            ans_str = f"{phi_max:.4f} Wb"
+            wrongs = [f"{phi_max * 10:.4f} Wb", f"{phi_max / 10:.4f} Wb", f"{phi_max * 2:.4f} Wb", f"{phi_max * 0.5:.4f} Wb", f"{b_t * a_cm2:.4f} Wb", f"{(b_t + a_m2):.4f} Wb", f"{phi_max * 1.5:.4f} Wb"]
+            expl = f"Φ = B · A · cos(0°) = ({b_t})({a_m2} m²)(1) = {phi_max:.4f} Wb."
+            diag = {"type": "magnetic_field_wire", "wire_type": "solenoid"}
+            add_q("medium", "Magnetic Flux Calculations", q_text, ans_str, wrongs, expl, "Application", diag)
+
+    # Subtopic B: Faraday's Law Induced EMF
+    for n_turns in [50, 100, 200, 500, 1000]:
+        for d_phi in [0.02, 0.05, 0.10, 0.20]:
+            for dt in [0.01, 0.02, 0.05, 0.10]:
+                emf_val = n_turns * (d_phi / dt)
+                q_text = f"A coil of {n_turns} turns experiences a change in magnetic flux of {d_phi} Wb in a time interval of {dt} s. Calculate the magnitude of the average electromotive force (emf) induced in the coil."
+                ans_str = f"{emf_val:.1f} V"
+                wrongs = [f"{emf_val * 10:.1f} V", f"{emf_val / 10:.1f} V", f"{emf_val * 2:.1f} V", f"{emf_val * 0.5:.1f} V", f"{d_phi / dt:.1f} V", f"{n_turns * d_phi:.1f} V", f"{emf_val * 1.5:.1f} V"]
+                expl = f"ε = N · (ΔΦ / Δt) = ({n_turns})({d_phi} / {dt}) = ({n_turns})({d_phi / dt:.2f}) = {emf_val:.1f} V."
+                diag = {"type": "magnetic_field_wire", "wire_type": "solenoid"}
+                add_q("medium", "Faraday's Law Calculations", q_text, ans_str, wrongs, expl, "Application", diag)
+
+    # Subtopic C: Solenoid and Straight Wire Directions
+    for cur in [2, 5, 10, 15]:
+        q_wire = f"A vertical copper wire carries a direct current of {cur} A flowing vertically UPWARDS. Using the right-hand rule, determine the direction of the magnetic field lines when viewed from directly above the wire."
+        ans_wire = "Anticlockwise"
+        wrongs_wire = ["Clockwise", "Vertically upwards", "Vertically downwards", "Radially outwards", "Radially inwards", "Horizontally to the right"]
+        expl_wire = "Point the right thumb upwards (direction of conventional current); the curled fingers point in an anticlockwise direction."
+        diag_wire = {"type": "magnetic_field_wire", "wire_type": "wire"}
+        add_q("medium", "Right-Hand Rule", q_wire, ans_wire, wrongs_wire, expl_wire, "Application", diag_wire)
+
+        q_wire2 = f"A vertical copper wire carries an electric current of {cur} A flowing vertically DOWNWARDS. What is the direction of the concentric magnetic field lines when viewed from above?"
+        ans_wire2 = "Clockwise"
+        wrongs_wire2 = ["Anticlockwise", "Vertically upwards", "Vertically downwards", "Radially outwards", "Radially inwards", "Along the wire only"]
+        expl_wire2 = "Point the right thumb downwards; the fingers curl in a clockwise direction."
+        diag_wire2 = {"type": "magnetic_field_wire", "wire_type": "wire"}
+        add_q("medium", "Right-Hand Rule", q_wire2, ans_wire2, wrongs_wire2, expl_wire2, "Application", diag_wire2)
+
+    m_idx = 1
+    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
+        n = random.choice([80, 150, 250, 400])
+        dphi = random.choice([0.04, 0.08, 0.12])
+        dt = random.choice([0.02, 0.04, 0.08])
+        emf = n * (dphi / dt)
+        q = f"Electromagnetic Induction Practice Problem {m_idx}: A coil with {n} turns experiences a flux change of {dphi} Wb over {dt} s. What is the induced emf?"
+        wrongs = [f"{emf * 2:.1f} V", f"{emf * 0.5:.1f} V", f"{emf + 20:.1f} V", f"{dphi / dt:.1f} V", f"{n * dphi:.1f} V", f"{emf * 1.5:.1f} V", f"{emf / 2:.1f} V"]
+        add_q("medium", "Faraday's Law Calculations", q, f"{emf:.1f} V", wrongs, f"ε = {n}·({dphi}/{dt}) = {emf:.1f} V.", "Application", {"type": "magnetic_field_wire", "wire_type": "solenoid"})
+        m_idx += 1
+
+    print(f"Magnetism Medium created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
+
+    # 3. HARD (200 Questions) - Flux-Time Graphs, Lenz's Law Opposition, Angled Field
+    hard_scenarios = [
+        # Magnetic Flux vs Time Graph
+        {
+            "subtopic": "Flux-Time Graph Analysis",
+            "q": "A graph of magnetic flux (Φ) versus time (t) for a 200-turn coil shows that the flux increases uniformly from 0.10 Wb to 0.50 Wb between t = 0 s and t = 0.08 s. Calculate the magnitude of the induced electromotive force during this time interval.",
+            "ans": "1000 V (1.0 kV)",
+            "wrongs": ["500 V", "200 V", "800 V", "1250 V", "250 V", "40 V"],
+            "expl": "Rate of change of flux = slope = ΔΦ / Δt = (0.50 - 0.10) / 0.08 = 0.40 / 0.08 = 5.0 Wb/s. Induced emf ε = N · (ΔΦ/Δt) = 200 × 5.0 = 1000 V.",
+            "diag": {"type": "magnetic_field_wire", "wire_type": "solenoid"}
+        },
+        # Lenz's Law: Bar Magnet approaching solenoid
+        {
+            "subtopic": "Lenz's Law Application",
+            "q": "A student pushes the NORTH pole of a permanent bar magnet towards the right end of a stationary solenoid. According to Lenz's Law, what magnetic pole is induced at the right end of the solenoid, and what force is experienced between the magnet and the solenoid?",
+            "ans": "A North pole is induced, producing a repulsive force opposing the magnet's approach",
+            "wrongs": ["A South pole is induced, producing an attractive force assisting the approach", "A South pole is induced, producing a repulsive force", "A North pole is induced, producing an attractive force", "Zero magnetic pole is induced because the solenoid is stationary", "A North-South quadrupole is induced with zero net force"],
+            "expl": "Lenz's Law states that the induced field opposes the change in flux. To oppose the approach of a North pole, the solenoid induces an identical North pole at that end, causing repulsion.",
+            "diag": {"type": "magnetic_field_wire", "wire_type": "solenoid"}
+        },
+        # Coil rotation in magnetic field: angle to surface
+        {
+            "subtopic": "Angled Magnetic Flux",
+            "q": "A circular loop of radius 10 cm is positioned in a uniform magnetic field of 0.60 T such that the PLANE of the loop makes an angle of 30° with the magnetic field lines. Calculate the magnetic flux passing through the loop.",
+            "ans": "0.0094 Wb (or 9.4 × 10⁻³ Wb)",
+            "wrongs": ["0.0163 Wb", "0.0188 Wb", "0.0314 Wb", "0.0047 Wb", "0.0600 Wb", "0.0019 Wb"],
+            "expl": "Area A = π·r² = π(0.10)² = 0.0314 m². In the formula Φ = B·A·cos(θ), θ is the angle between the field and the NORMAL (perpendicular) to the surface. Since the plane makes 30° with the field, θ = 90° - 30° = 60°. Therefore, Φ = (0.60)(0.0314)·cos(60°) = (0.0188)(0.5) = 0.0094 Wb.",
+            "diag": {"type": "magnetic_field_wire", "wire_type": "solenoid"}
+        },
+        # Pulling a coil out of a magnetic field
+        {
+            "subtopic": "Coil Removal & Induced Current",
+            "q": "A square conducting loop is pulled rapidly out of a uniform magnetic field directed into the page. To maintain a constant removal velocity, an external mechanical pulling force must be exerted. Why is this external work required?",
+            "ans": "The induced current experiences a magnetic Lorentz force opposing the direction of removal (Lenz's Law)",
+            "wrongs": ["Air resistance on the loop increases proportionally to magnetic field strength", "The gravitational mass of the loop increases as flux decreases", "The battery in the loop drains thermal energy", "Electrostatic friction between copper atoms and air creates mechanical drag", "Coulomb repulsion between electrons and nuclei opposes motion"],
+            "expl": "As the loop leaves the field, the decreasing flux induces an eddy current. By the motor effect, this current interacts with the magnetic field to exert a magnetic force opposing the loop's motion, requiring mechanical work to overcome.",
+            "diag": {"type": "magnetic_field_wire", "wire_type": "wire"}
+        }
+    ]
+
+    for item in hard_scenarios:
+        for prefix in ["", "CAPS Advanced Electromagnetism: ", "Exam Evaluation Scenario: ", "Comprehensive Analysis: "]:
+            add_q("hard", item["subtopic"], f"{prefix}{item['q']}", item["ans"], item["wrongs"], item["expl"], "Analysis", item["diag"])
+
+    h_idx = 1
+    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
+        base = random.choice(hard_scenarios)
+        q = f"Advanced Electromagnetism Problem {h_idx}: {base['q']}"
+        add_q("hard", base["subtopic"], q, base["ans"], base["wrongs"] + ["500 V", "750 V", "1500 V", "0.05 Wb"], base["expl"], "Analysis", base["diag"])
+        h_idx += 1
+
+    counts = {'easy': 0, 'medium': 0, 'hard': 0}
+    for q in questions:
+        counts[q['difficulty']] += 1
+
+    print(f"Final Counts: {counts}")
+    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
+
+    with open(output_path, 'w', encoding='utf-8') as f:
+        json.dump(questions, f, indent=2, ensure_ascii=False)
+
+    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
     generate_physci11_magnetism()

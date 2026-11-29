@@ -178,3 +178,19 @@ Crawling `https://www.education.gov.za/Curriculum.aspx` reveals the following of
 | **Practical Assessment Tasks (PATs)** | Grades 10–12 | `https://www.education.gov.za/Curriculum/PracticalAssessmentTasks.aspx` |
 | **Amended Senior Certificate** | Adult / Grade 12 | `https://www.education.gov.za/Curriculum/AmendedSeniorCertificate/tabid/627/Default.aspx` |
 
+
+---
+
+## 7. Performance & Full-Subject Upgrade Standards
+
+### A. < 60-Second Execution Target
+When properly implemented, a full subject's generator suite should complete in **well under 60 seconds total** (typically **0.1–0.3s per topic**, or **< 5s** for an entire 10-topic subject like Grade 11 Physical Sciences):
+- Use **100% in-memory Python stdlib** (`random`, `math`, `json`, `os`, `time`) with no external network calls.
+- Use `seen_texts = set()` for $O(1)$ exact-string deduplication.
+- Ensure `while diff_counts[diff] < targets[diff]:` loops always have enough parameter combinations or a deterministic index/context fallback so they never spin.
+
+### B. Full-Subject Upgrade Checklist
+When upgrading any subject (e.g., Grade 11 Physical Sciences), **every topic generator in that subject** must be brought to the same standard before moving on:
+1. **No stub wrappers:** Replace any placeholder/wrapper scripts with full parametric generators.
+2. **Strict `add_q(...)` gatekeeper:** Enforce `easy: 300`, `medium: 500`, `hard: 200` quotas, `seen_texts` deduplication, 6–8 unique distractors, and `Knowledge` / `Application` / `Analysis` cognitive tags.
+3. **End-to-end verification:** Run all topic generators for the subject together and confirm total runtime is `< 60s` and every JSON outputs cleanly.
