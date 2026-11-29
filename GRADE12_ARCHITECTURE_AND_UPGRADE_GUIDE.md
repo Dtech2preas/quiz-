@@ -1,0 +1,112 @@
+# Grade 12 Generator Architecture & Cross-Grade Upgrade Guide
+
+## 1. Does Grade 12 Use Live Data from DBE Websites?
+**No.** None of the Grade 12 generators or GitHub Actions workflows fetch live data from DBE (Department of Basic Education) websites.
+- There are no HTTP clients (`requests`, `urllib`, `curl`, etc.) or web scrapers in `dataset/grade12/` or `.github/workflows/`.
+- All 68 Grade 12 topic generators run **100% offline and deterministically/parametrically** in Python using standard library modules (`os`, `sys`, `random`, `math`, `json`, `time`).
+- References to "DBE" in the dataset (e.g., `"Under SAICA and DBE CAPS guidelines..."`) are static curriculum-aligned text strings embedded in the generator templates.
+
+---
+
+## 2. The Grade 12 Flow: Down to the Atom
+
+The Grade 12 system is a **4-stage automated pipeline** orchestrated by `.github/workflows/master_grade12_generator.yml`:
+
+### Stage 1: Trigger & Subject Routing (`.github/workflows/master_grade12_generator.yml`)
+- **Trigger:** Manual `workflow_dispatch` with a `subject` dropdown (`all`, `physical_sciences`, `mathematics`, `life_sciences`, `accounting`, `mathematical_literacy`, `technical_mathematics`, `technical_sciences`).
+- **Environment:** `ubuntu-latest`, Python `3.10`, 5-minute timeout, `contents: write` permissions.
+- **Routing:** Based on `$SUBJECT`, the workflow executes the corresponding Python generator scripts for each topic (68 topic scripts total across 7 subjects).
+
+### Stage 2: Parametric Question Generation (Per-Topic `.py` Scripts)
+Each topic has a standalone Python script (e.g., `dataset/grade12/physical_sciences/generators/generate_newtons_laws.py`, 979 lines). Internally, every generator follows a strict anatomy:
+
+1. **Constants & Domain Data:**
+   - Physical/mathematical constants (e.g., `g_earth = 9.8`, `G_const = 6.67e-11`, `M_earth = 5.98e24`, `R_earth = 6.38e6`).
+   - Curated lists of realistic contexts (vehicles, sports equipment, chemical compounds, accounting scenarios) to vary surface wording.
+2. **Quota & State Tracking:**
+   - `targets = {"easy": 300, "medium": 500, "hard": 200}` (1,000 questions per topic).
+   - `diff_counts = {"easy": 0, "medium": 0, "hard": 0}`
+   - `seen_texts = set()` for exact-string deduplication.
+3. **The `add_q(...)` Gatekeeper Function:**
+   Every generated question must pass through `add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive=None)`:
+   - **Quota Check:** Rejects the question if `diff_counts[diff] >= targets[diff]`.
+   - **Deduplication:** Strips whitespace and rejects if `q_clean in seen_texts`.
+   - **Distractor Sanitization:**
+     - Strips whitespace from all wrong answers.
+     - Removes any wrong answer that matches `correct_answer`.
+     - Applies domain-specific guards (e.g., preventing generic `"Frictional force"` from appearing as a distractor when static/kinetic friction is the answer).
+     - Deduplicates wrong answers via `w_seen`.
+     - **Minimum Pool Size:** Rejects the question if `len(clean_wrongs) < 6`. Caps the stored pool at `clean_wrongs[:8]`.
+   - **Cognitive-Level Auto-Tagging:** Maps `easy -> Knowledge`, `medium -> Application`, `hard -> Analysis` (unless explicitly overridden).
+   - **Deterministic ID Assignment:** Formats IDs sequentially, e.g., `PS12_P1_NL_0001`.
+   - **Schema Construction:** Outputs a standardized JSON object:
+     ```json
+     {
+       "id": "PS12_P1_NL_0001",
+       "topic": "Newton's Laws and Gravitation",
+       "subtopic": "...",
+       "paper": "paper1",
+       "difficulty": "easy",
+       "question": "...",
+       "correct_answer": "...",
+       "wrong_answers_pool": ["...", "...", "...", "...", "...", "..."],
+       "explanation": "...",
+       "tags": {
+         "grade": "12",
+         "subject": "Physical Sciences",
+         "paper": "paper1",
+         "topic": "Newton's Laws and Gravitation",
+         "subtopic": "...",
+         "cognitive_level": "Knowledge",
+         "difficulty": "easy"
+       }
+     }
+     ```
+4. **Tiered Generation Loops:**
+   - **Easy (300):** Definitions, laws, units, direct single-step recall.
+   - **Medium (500):** Standard CAPS-style multi-step calculations with randomized inputs and computed distractors (e.g., common sign errors, forgetting to square a radius, wrong unit conversions).
+   - **Hard (200):** Multi-concept synthesis, systems of equations, ratios, and edge-case analysis.
+
+### Stage 3: Strict 68-Topic Quality & Deduplication Audit
+After all generators run, the workflow executes an inline Python audit across all `dataset/grade12/<subject>/paper*.json` files:
+- Verifies `count == 1000`.
+- Verifies `diffs == {'easy': 300, 'medium': 500, 'hard': 200}`.
+- Verifies `bad_wrongs == 0` (every question has `>= 6` wrong answers).
+- Verifies `corr_in_wrongs == 0` (correct answer never leaks into wrong answers).
+- Verifies `dups == 0` (no duplicate question text within a topic).
+- **Fail-Fast:** If any of the 68 files fails any check, `sys.exit(1)` aborts the workflow before deployment.
+
+### Stage 4: Manifest Rebuild & Auto-Commit
+- Runs `python build_manifest.py` to update `manifest.json` with the latest dataset metadata.
+- Commits and pushes `dataset/grade12/` and `manifest.json` to `main` with `[skip ci]` if any files changed.
+
+---
+
+## 3. How to Upgrade All Other Grades to Grade 12 Caliber
+
+### Current State of Other Grades
+- **Grade 11:** Already has `master_grade11_generator.yml` with the same CI audit (42 topics, 1,000 Qs each). However, several topic scripts (e.g., `generate_physci11_energy_change.py`) are 15-line wrappers around `physci11_common.py` that only clean/re-index existing JSONs rather than generating questions parametrically.
+- **Grades 6, 8, 10:** Static JSON files only; no `generators/` folders and no master CI workflows.
+
+### Step-by-Step Upgrade Plan
+
+#### 1. Standardize a Shared Generator Core (`core/generator_utils.py`)
+Instead of copying `add_q(...)` into every single file (as Grade 12 currently does), extract a shared helper module:
+- `QuestionBankBuilder(prefix, topic, paper, grade, subject)`
+- Handles `targets = {"easy": 300, "medium": 500, "hard": 200}`, `seen_texts`, distractor sanitization, `>= 6` wrong-answer enforcement, cognitive-level tagging, and JSON serialization.
+
+#### 2. Replace Grade 11 Pass-Through Wrappers with Parametric Generators
+- Identify all Grade 11 scripts that only call `process_physci11_topic(...)` (like `generate_physci11_energy_change.py` and `generate_physci11_matter_materials.py`).
+- Rewrite them as full parametric generators using `QuestionBankBuilder` with CAPS-aligned Grade 11 templates, randomized numerical parameters, and computed distractors.
+
+#### 3. Build `generators/` for Grades 6, 8, and 10
+- Create `dataset/grade<N>/<subject>/generators/` for each subject.
+- Convert existing static JSONs into **seed templates** or **parametric generators** that produce 1,000 unique questions per topic (300 easy / 500 medium / 200 hard) with `>= 6` distractors.
+- Ensure every question includes full `tags` (`grade`, `subject`, `paper`, `topic`, `subtopic`, `cognitive_level`, `difficulty`).
+
+#### 4. Add Master CI Workflows for Grades 6, 8, and 10
+- Clone `.github/workflows/master_grade12_generator.yml` into:
+  - `.github/workflows/master_grade10_generator.yml`
+  - `.github/workflows/master_grade8_generator.yml`
+  - `.github/workflows/master_grade6_generator.yml`
+- Point each workflow at its grade's subjects, topic count, and `dataset/grade<N>/` path, keeping the exact same strict audit, `build_manifest.py` step, and `[skip ci]` auto-commit.
