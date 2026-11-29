@@ -47,6 +47,28 @@
                 });
             }
         }
+
+        function formatScienceText(text, isExplanation = false) {
+            if (text === null || text === undefined) return "";
+            const str = String(text);
+            // Split by MathJax delimiters ($...$ or $$...$$) and HTML tags (<...>) so we only format plain text segments
+            const parts = str.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|<[^>]+>)/g);
+            return parts.map((part, idx) => {
+                if (idx % 2 === 1) return part; // Keep MathJax and HTML tags untouched
+                let out = part
+                    // Format plain-text subscripts like f_k, F_net, v_i, E_k
+                    .replace(/\b([A-Za-z]+)_([A-Za-z0-9]+)\b/g, '$1<sub>$2</sub>')
+                    // Format plain-text exponents like m/s^2, 10^3, x^-2
+                    .replace(/([A-Za-z0-9)])\^(-?[A-Za-z0-9]+)/g, '$1<sup>$2</sup>')
+                    // Format multiplication asterisk between numbers/parens/letters
+                    .replace(/(\d|\))\s*\*\s*(\d|\(|[A-Za-z])/g, '$1 &times; $2');
+                if (isExplanation) {
+                    // Break chained equation sentences onto separate lines for readability
+                    out = out.replace(/([0-9°²³\)\s][A-Za-z²³]*)\.\s+(?=[A-Za-zΔ])/g, '$1.<br>');
+                }
+                return out;
+            }).join('');
+        }
     </script>
 <script>
 // Hamburger Menu Logic
@@ -748,7 +770,9 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         }
 
         const qText = document.getElementById("question-text");
-        qText.innerHTML = formatLatexOption(cleanQuestionText(q.question));
+        qText.style.transition = 'opacity 0.15s ease';
+        qText.style.opacity = '0';
+        qText.innerHTML = formatScienceText(formatLatexOption(cleanQuestionText(q.question)));
 
         // Reset animations
         qText.classList.remove('fade-in');
@@ -756,15 +780,17 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         qText.classList.add('fade-in');
 
         const optionsContainer = document.getElementById("options-container");
+        optionsContainer.style.transition = 'opacity 0.15s ease';
+        optionsContainer.style.opacity = '0';
         optionsContainer.innerHTML = "";
 
         // Combine correct and wrong answers, then shuffle
-        let allOptions = [{ text: formatLatexOption(q.correct_answer), isCorrect: true }];
+        let allOptions = [{ text: formatScienceText(formatLatexOption(q.correct_answer)), isCorrect: true }];
 
         // Select up to 3 random wrong answers
         if (q.wrong_answers_pool && q.wrong_answers_pool.length > 0) {
             const wrongAnswers = [...q.wrong_answers_pool].sort(() => 0.5 - Math.random()).slice(0, 3);
-            wrongAnswers.forEach(w => allOptions.push({ text: formatLatexOption(w), isCorrect: false }));
+            wrongAnswers.forEach(w => allOptions.push({ text: formatScienceText(formatLatexOption(w)), isCorrect: false }));
         }
         allOptions = allOptions.sort(() => 0.5 - Math.random());
 
@@ -794,8 +820,12 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
             nextBtn.textContent = "Next Question";
         }
 
-        // Tell MathJax to typeset the new math content
-        renderMath();
+        // Tell MathJax to typeset the new math content, then reveal cleanly
+        Promise.resolve(renderMath(document.getElementById("quiz-section"))).finally(() => {
+            qText.style.opacity = '1';
+            optionsContainer.style.opacity = '1';
+        });
+        document.getElementById("quiz-section")?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function selectOption(btn) {
@@ -1077,19 +1107,19 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
                     <button class="explain-btn" onclick="toggleExplanation('expl-${idx}')">Explain</button>
                     <div class="explanation" id="expl-${idx}">
                         <strong>Explanation:</strong>
-                        <div>${ans.explanation}</div>
+                        <div>${formatScienceText(ans.explanation, true)}</div>
                     </div>
                 `;
             }
 
             item.innerHTML = `
-                <div class="review-q-text">${idx + 1}. ${ans.question}</div>
+                <div class="review-q-text">${idx + 1}. ${formatScienceText(ans.question)}</div>
                 ${diagramHtml}
                 <div class="review-options">
                     <div class="review-opt ${ans.isCorrect ? 'r-correct' : 'r-wrong'}">
-                        Your Answer: ${ans.selectedAnswer}
+                        Your Answer: ${formatScienceText(ans.selectedAnswer)}
                     </div>
-                    ${!ans.isCorrect ? `<div class="review-opt r-correct">Correct Answer: ${ans.correctAnswer}</div>` : ''}
+                    ${!ans.isCorrect ? `<div class="review-opt r-correct">Correct Answer: ${formatScienceText(ans.correctAnswer)}</div>` : ''}
                 </div>
                 ${explanationHtml}
             `;
