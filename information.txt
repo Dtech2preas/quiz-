@@ -1,246 +1,241 @@
-# D-TECH Quiz Platform System Overview
-(Last Major Update: 2026 August 2rd)
-
-## What is this platform?
-D-TECH is an educational platform designed for Grade 1-12 learners in South Africa. It helps students practice past papers and CAPS/NSC curriculum questions (like Mathematics, Physical Sciences, and more) through an interactive, gamified quiz system.
-Users can track their progress, earn points, buy cosmetic items, and compete on leaderboards.
-
-## High-Level Flow
-1. **Entry:** A user visits `index.html` (the landing page) or opens the Android App.
-2. **Authentication:** They log in or sign up via Firebase Authentication (`login.html` / `signup.html`).
-3. **Dashboard:** Once logged in, they are taken to the `dashboard.html`, which fetches their real-time stats from Firebase and displays their progress.
-4. **Taking a Quiz:** The user navigates to `subjects.html` to pick a subject, and then takes a quiz in `quiz.html`. As they answer questions, the app checks if they are correct.
-5. **Saving Results:** When the quiz is done, JavaScript calculates their score, XP, and D-TECH Points, and writes this back to Firebase (or IndexedDB if offline).
-6. **Leaderboards & Store:** The user can view how they rank against others (`leaderboard.html`) or spend their earned D-TECH points on profile cosmetics (`store.html`).
+# D-TECH Quiz Platform — Production Architecture & Systems Reference
+(Updated: 2026-12-01 | Production Domain: `https://quiz.dtech-services.co.za`)
 
 ---
 
-# Updates & Changes - 2026 August 2rd
-Several major architectural enhancements have been made to the platform to improve security, offline capability, scaling, and anti-cheat measures.
-- **Offline-First Architecture:** The platform now fully supports offline usage via Service Workers (`sw.js`) for the browser and WebResource interception for Android. Datasets are pre-fetched and stored in IndexedDB.
-- **Background Syncing:** A robust queue system (`offline_engine.js`) stores users' progress (XP, points, quiz results) when offline and aggressively syncs them back to Firebase when connectivity is restored via the Cloudflare Worker.
-- **Cloudflare Worker Backend:** To handle scaling, reduce Firebase loads, and hide sensitive operations, a Cloudflare Worker (`worker.js`) now acts as the intermediary. It handles token generation, cosmetic purchases, global leaderboard caching (KV), and data aggregation.
-- **Dataset Generators Engine:** Dozens of Python scripts (`generate_*.py`) dynamically generate over 1,000 distinct questions per topic, categorized into Easy, Medium, and Hard. A robust hashing mechanism ensures no duplicate questions occur.
-- **Enhanced Security & Anti-Cheat:** Added `security.js` to prevent cheating by disabling text selection, copying, right-clicking, developer tools, and app switching.
-- **Automated Manifests & Service Worker Caching:** Any changes to datasets update `manifest.json`, which the Service Worker and Offline Engine track to fetch exactly what changed. The Service Worker ensures a seamless offline fallback via `offline.html` when network failures happen.
+## 1. Platform Overview & Production Topology
+
+D-TECH (`quiz.dtech-services.co.za`) is an offline-first, gamified South African CAPS/NSC quiz and exam-preparation platform serving **Grades 6–12**. It delivers over **148,000+ curriculum-aligned practice questions** plus auto-generated weekly exams across web browsers (PWA) and a native Android WebView wrapper.
+
+### High-Level Production Architecture
+1. **Static Web & PWA Frontend (GitHub Pages / Cloudflare Pages via `CNAME`):**
+   - Pure HTML5/CSS/Vanilla JS multi-page application (`index.html`, `dashboard.html`, `subjects.html`, `quiz.html`, `weekly_quiz.html`, etc.).
+   - Renders LaTeX equations via **MathJax 3**, interactive curriculum diagrams via **`dtech_diagrams.js` (57 pure-SVG engines)**, and downloadable certificates/report cards via **`html2canvas`**.
+   - Offline shell & asset caching handled by **`sw.js`** + **`register_sw.js`**; dataset caching & sync queuing handled by **`offline_engine.js` (`dtech_offline_db` IndexedDB)**.
+2. **Serverless Edge Backend (`worker.js` — Cloudflare Worker + `RANK_KV`):**
+   - Deployed at `https://billowing-hall-4748.nakiaklocko57.workers.dev` with strict `ALLOWED_ORIGIN` (`https://quiz.dtech-services.co.za`) CORS enforcement.
+   - Acts as the **primary source of truth** in Cloudflare KV (`RANK_KV`) for user accounts, hashed credentials, XP/streaks, cosmetic inventories, school rankings, and all leaderboards.
+   - Runs a **scheduled cron (`handleScheduledSync`)** to reconcile fallback commands from Firebase Realtime Database.
+3. **Hybrid Durable Command Queue (`firebase_config.js` — Firebase RTDB):**
+   - Connects to `https://quiz-b03ce-default-rtdb.firebaseio.com` using **Firebase Anonymous Auth** (`signInAnonymously`).
+   - Acts as a durable secondary write buffer (`user_commands/${userId}/${unique_id}`) when direct Worker requests fail or for asynchronous point/XP reconciliation.
+4. **Native Android App (`android_app/` — Kotlin WebView Shell):**
+   - Targets **SDK 34** (`minSdk 21`, `compileSdk 34`), wrapping `quiz.dtech-services.co.za` with `FLAG_SECURE` screen protection, native certificate saving, Chrome Custom Tab ad routing, offline fallback (`assets/offline.html`), daily study reminders, and OTA release checks (`version.json`).
+5. **Automated Content & Release Pipelines (`.github/workflows/`):**
+   - Python parametric question generators, weekly exam builders (`build_weekly_exams.py`), SHA-256 manifest indexing (`build_manifest.py` -> `manifest.json`), and signed Android APK builds (`android_build.yml`).
 
 ---
 
-# File-by-File Exhaustive Breakdown
+## 2. Core Production Systems & Logic
 
-## 1. Frontend HTML Files (The Views)
+### 2.1 Authentication & Cross-Device Session Flow (`worker.js`, `login.html`, `signup.html`)
+- **Primary Auth (Cloudflare KV, not Firebase Auth):**
+  - `POST /api/signup`: Validates username uniqueness via `user_by_name:${username}` and enforces password strength (min 8 characters, at least 1 uppercase letter and 1 digit). Passwords are **SHA-256 hashed** (`hashPassword`) and stored in `user:${userId}` inside `RANK_KV`, immediately seeding the user on the leaderboards with `0 XP`.
+  - `POST /api/login`: Resolves `username -> userId`, verifies SHA-256 `password_hash`, and updates `last_active_date`.
+  - Client session persists via `localStorage` (`user_id`, `user_grade`, etc.).
+- **Single-Use Cross-Device Login Tokens:**
+  - `POST /api/generate-token` creates a `crypto.randomUUID()` token stored in `RANK_KV` under `login_token:${token}` with a **300-second (5-minute) TTL**.
+  - `POST /api/consume-token` validates and immediately deletes the token (single-use), returning `user_id`.
 
-### `index.html`
-**Technical Summary:** The SEO-optimized root landing page. It provides public information about the platform, features, and links to login or sign up. It does not require authentication.
-**Why & Where:** To provide a marketing front for new users.
+### 2.2 Quiz Engine, UX & Pure-SVG Diagrams (`quiz.html`, `weekly_quiz.html`, `dtech_diagrams.js`)
+- **Question Loading & Randomization:**
+  - `subjects.html` reads `map.json` to render grades, subjects, and topics dynamically.
+  - `quiz.html` loads topic JSONs through `OfflineAPI.getDataset(path)` (IndexedDB-first with network fallback), shuffles questions, selects 3 random distractors from `wrong_answers_pool` alongside `correct_answer`, and auto-saves in-progress quiz state to `localStorage`.
+  - `weekly_quiz.html` reads `dataset/weekly_quiz/weekly_map.json` for ISO-week (`YYYY-Www`) multi-topic exams and submits to `/api/submit-weekly-exam` (enforcing one completion per `exam_week_subject`).
+- **Rendering & Accessibility UX:**
+  - **MathJax 3 (`tex-mml-chtml.js`):** Typesets LaTeX expressions while preserving HTML tags and formatting plain-text science units/subscripts cleanly.
+  - **Loading Skeleton & Progress Bar:** Shimmer skeleton (`#quiz-loading`) during dataset load and animated completion bar (`#quiz-progress-fill`).
+  - **Keyboard Navigation:** `1`–`4` keys select answer options; `Enter` or `Space` advances via `#next-btn`.
+  - **Post-Quiz Review:** Supports `"Show Incorrect Only"` and `"Expand All Explanations"` filters (`toggleIncorrectOnly()`, `toggleAllExplanations()`), plus `html2canvas` downloadable certificates.
+- **Pure-SVG Diagram Engine (`dtech_diagrams.js` — 57 Renderers):**
+  - Renders crisp, theme-aware inline `<svg>` diagrams directly from compact JSON `diagram` config objects inside questions—requiring zero external image files.
+  - Covers Physics (`inclined_plane`, `circuit`, `pulley_atwood`, `free_body`, `doppler_wave`, `coulomb_charges`, `internal_resistance_graph`, `photoelectric_graph`, `generator_motor`, `ac_wave_graph`, `momentum_collision`, `work_energy_track`, `transformer_circuit`, `lens_ray_diagram`, `simple_pendulum`, `magnetic_field_wire`, `electric_field_lines`, `impulse_force_time`, `snell_refraction`, `single_slit_diffraction`), Chemistry (`galvanic_cell`, `energy_profile`, `titration_curve`, `electrolytic_cell`, `maxwell_boltzmann`, `organic_structural`, `esterification_reaction`, `chemical_equilibrium_graph`, `gas_syringe_rate`, `dynamic_equilibrium_box`, `gas_law_graph`), Mathematics (`cartesian_graph`, `hyperbola_graph`, `trig_graph`, `analytical_geometry`, `euclidean_circle_geometry`, `box_and_whisker`, `ogive_curve`, `histogram_frequency`, `exponential_log_graph`), and Life Sciences (`pedigree`, `endocrine_feedback`, `punnett_square`, `menstrual_cycle`, `eye_anatomy`, `ear_anatomy`, `dna_nucleotide`, `reflex_arc`, `karyotype_chart`, `meiosis_stages`, `dihybrid_cross`, `monohybrid_mendel`, `sex_determination`, `incomplete_codominance`), plus `red_blue_shift` and `kinematics_graph`.
 
-### `login.html` & `signup.html`
-**Technical Summary:** Handles user authentication using Firebase Auth. `signup.html` collects metadata like grade, province, and school.
-**Why & Where:** The secure entry points. All protected routes check for `localStorage.getItem('user_id')`.
+### 2.3 XP, Anti-Farming Rules & Leaderboards (`quiz.html`, `worker.js`)
+- **Dual XP Tracking (Personal vs. Ranked/Public):**
+  - **Personal XP (`personal_total_xp`, `personal_subjects_xp`):** Always awards `+5 XP` per correct answer regardless of pass/fail or daily caps, tracking lifetime study effort.
+  - **Public/Ranked XP (`total_xp`, `weekly_xp`, `subjects_xp`):** Drives competitive leaderboards and requires passing a **>= 50% score threshold**.
+- **Anti-Farming Controls:**
+  - **Topic Rotation Gate (`rewarded_completions`):** Each topic allows **3 rewarded completions per cycle**. To unlock the next cycle of 3 rewards on a topic, the learner must complete at least **50% of the other topics** in that subject at the current cycle level.
+  - **Daily Ranked Cap:** Public/Ranked XP is capped at **1,000 XP per day** (`daily_xp`), tracked across `local_profile_overrides_${userId}` and KV.
+  - **Study Streaks:** Passing a quiz (`>= 50%`) on consecutive UTC dates increments `study_streak_days`; missing a day resets it to `1`.
+- **Leaderboard Architecture (`RANK_KV`):**
+  - Updated asynchronously (`ctx.waitUntil`) on quiz/batch submissions and truncated to **Top 1,000** per board:
+    - `leaderboard:${grade}:overall` & `leaderboard:allgrades:overall`
+    - `leaderboard:${grade}:weekly:${currentWeek}` & `leaderboard:allgrades:weekly:${currentWeek}`
+    - `leaderboard:${grade}:${subject}` & `leaderboard:allgrades:${subject}`
+    - `leaderboard:schools:overall` (aggregates `publicXpEarned` by `user.school`)
+  - `GET /api/leaderboard` supports `grade`, `type` (`overall`, `weekly`, `schools`, or subject), `week`, and `user_id` (to compute rank even outside the top slice).
 
-### `dashboard.html`
-**Technical Summary:** The main hub for authenticated users. Fetches real-time data from Firebase (or via local IndexedDB fallback if offline) to display XP, Points, and Activity.
-**Why & Where:** Central navigation and progress tracking.
+### 2.4 Cosmetics Store & Points Economy (`earn_points.html`, `store.html`, `dtech_cosmetics.js`, `worker.js`)
+- **Earning D-TECH Points (`dtech_points`):**
+  - Passing rewarded quizzes earns `floor(publicXpEarned / 5)` points.
+  - `earn_points.html` integrates ad monetization (`POST /api/store/click-ad` awards `1–50` random points, capped at **30 ad clicks/day**; `POST /api/store/sync-points` reconciles offline ad clicks under the same 30/day & 50 pts/click cap plus a **100-point daily push claim**).
+- **Store & Equip Flow (`STORE_CATALOG` in `worker.js`):**
+  - Categories: `font` (`100–300`), `theme` (`100–600`), `avatar_border` (`500–5,000`), `name_color` (`800–2,000`), `quiz_celebration` (`1,000–2,500`), `certificate_template` (`1,000–2,000`), and `ultimate_bundle` (can equip in `ultimate_profile` or `ultimate_global` mode, mutually exclusive).
+  - `POST /api/store/purchase` performs a **mini-sync** against Firebase `user_commands/${user_id}` to credit any pending `action: "points"` commands into `RANK_KV` before validating price and deducting points, then deletes the consumed Firebase commands.
+  - `dtech_cosmetics.js` reads `localStorage` (`dtech_theme`, `dtech_font`, `dtech_ultimate_profile`, `dtech_ultimate_global`) to style pages globally while preserving `viewing-ultimate-profile` on `public_profile.html`.
 
-### `subjects.html`
-**Technical Summary:** Reads the `map.json` file to generate a dynamic list of subjects and topics available for the user's specific grade.
-**Why & Where:** Dynamic curriculum selection menu.
+### 2.5 Offline-First PWA & Hybrid Sync (`sw.js`, `register_sw.js`, `offline_engine.js`, `firebase_config.js`)
+- **Service Worker (`sw.js`):**
+  - Caches all core HTML pages, JS modules, `logo.png`, and whitelisted CDNs (`cdn.jsdelivr.net`, `cdnjs.cloudflare.com`) under versioned caches (`dtech-app-shell-v<N>`), intentionally **excluding** `/api/` and `/dataset/` (which belong to IndexedDB).
+  - **Atomic Self-Healing Updates (`UPDATE_CACHE`):** Triggered by `register_sw.js` on load and `online` events. Downloads assets into a temporary cache, validates responses to guard against captive portals, and promotes to `dtech-app-shell-v<N+1>` only if all assets succeed. Falls back to `/offline.html` or `/dashboard.html` on document navigation failures.
+- **IndexedDB Data Layer (`offline_engine.js` -> `dtech_offline_db` v1):**
+  - Object stores: `manifest`, `datasets` (indexed by `grade`, `subject`), `user`, `sync_queue` (indexed by `status`), `metadata`.
+  - **Manifest Diffing:** Compares remote `/manifest.json` (SHA-256 hashes & sizes generated by `build_manifest.py`) against local IndexedDB to download/update datasets for the user's grade (auto-triggered on load inside Android WebView).
+  - **Action Queue & Profile Merging:** Offline quiz/point actions queue into `sync_queue` and flush via `OfflineAPI.attemptSync()` -> `POST /api/batch-sync`. `OfflineAPI.getProfile()` merges pending queued XP/points and `local_profile_overrides_${userId}` with cached profile data so dashboard stats update immediately even offline.
+- **Cron & Countdown (`update_timer.js`):**
+  - `worker.js` `scheduled()` runs `handleScheduledSync(env)` to drain `user_commands` from Firebase RTDB into `RANK_KV`; `update_timer.js` displays the live 5-minute countdown (`.global-update-timer`) across UI pages.
 
-### `quiz.html`
-**Technical Summary:** The core quiz engine. Loads the dataset for the chosen topic, presents questions sequentially, validates answers locally (hiding correct/incorrect feedback until the end), calculates XP/points, and writes the result to Firebase/Offline Engine. It also features `html2canvas` to generate downloadable certificates. State is auto-saved to localStorage on every question.
-**Why & Where:** The main interactive test environment.
+### 2.6 Security & Anti-Cheat (`security.js`, `MainActivity.kt`, `worker.js`)
+- **Client Quiz Hardening (`security.js`):** Active on `quiz.html`, `weekly_quiz.html`, and `test_run_quiz.html`. Blocks `contextmenu`, `copy`, `cut`, `paste`, `dragstart`, `drop`, disables CSS `user-select` (except inputs), blocks DevTools shortcuts, detects app/tab switching, and overlays a user watermark.
+- **Android Hardware Protection:** `MainActivity.kt` applies `WindowManager.LayoutParams.FLAG_SECURE` to block screenshots and screen recording.
+- **Backend Controls (`worker.js`):** Origin checking (`ALLOWED_ORIGIN`), server-side `STORE_CATALOG` price validation, per-quiz sanity caps (`Math.min(rawPublicXpEarned, correct_answers * 5)`), weekly exam one-shot lock (`completed_weekly_exams`), daily ad click limits, and secret-gated admin endpoints (`/api/admin/data`, `DELETE /api/admin/user/:id`).
 
-### `weekly_quiz.html`
-**Technical Summary:** Specifically handles weekly exam papers by parsing `weekly_map.json`. It omits the `topic` field in submissions.
-**Why & Where:** To provide structured, long-term studying via past papers.
-
-### `leaderboard.html` & `global_leaderboard.html`
-**Technical Summary:** `leaderboard.html` shows local/grade rankings. `global_leaderboard.html` fetches the Top 100 list cached in Cloudflare KV via `worker.js`.
-**Why & Where:** To gamify the learning experience.
-
-### `store.html`
-**Technical Summary:** Interface for "Cosmetic Currency". Users spend D-TECH Points on avatars, borders, and themes. Purchases are transacted securely via the Cloudflare Worker.
-**Why & Where:** Monetization and user reward system.
-
-### `profile.html` & `public_profile.html`
-**Technical Summary:** `profile.html` edits personal details and cosmetics. `public_profile.html` reads other users' public data via Cloudflare Worker endpoints.
-**Why & Where:** Social and customization hubs.
-
-### `earn_points.html`
-**Technical Summary:** Embeds Monetag ad scripts and profitablecpmrate links. Uses native Android hooks (`window.onAdOpened`) to handle external ad links safely.
-**Why & Where:** To generate revenue by rewarding users for interacting with ads.
-
-### `stats.html`
-**Technical Summary:** Displays detailed analytical data summarizing performance across subjects. Uses topic accuracy stored in Firebase.
-**Why & Where:** For personalized student feedback.
-
-### `test_run_grades.html`, `test_run_subjects.html`, `test_run_quiz.html`
-**Technical Summary:** Unauthenticated trial version of the platform. Limits to 10 questions, hides explanations, uses localStorage instead of Firebase.
-**Why & Where:** Try-before-you-buy feature for new visitors.
-
-### `admin.html`
-**Technical Summary:** Secured dashboard for admins. Calculates metrics client-side from the `/api/admin/data` payload. Uses HTML2Canvas for certificates.
-**Why & Where:** Administrative oversight and metric tracking.
-
-### `ecosystem.html`
-**Technical Summary:** Houses external D-TECH tools (WhatsApp, University Eligibility Checker).
-**Why & Where:** Keeps main app focused strictly on quizzes, pushing external tools to a separate page.
-
-### `offline.html`
-**Technical Summary:** Bundled in Android assets and cached by Service Worker to serve as a fallback when a connection failure occurs.
-**Why & Where:** To prevent native Chrome error pages.
-
-### `privacy.html`, `terms.html`
-**Technical Summary:** Legal documents listing terms of service and the official contact email (`dtech2services@gmail.com`).
-
-## 2. Core JavaScript Files (The Logic & Engine)
-
-### `offline_engine.js`
-**Technical Summary:** The heart of the offline capabilities.
-- **Manifest Tracking:** Fetches `manifest.json` on startup to detect dataset changes compared to local IndexedDB.
-- **Background Caching:** Downloads JSON datasets in chunks and caches them in IndexedDB.
-- **Action Queuing:** If a user finishes a quiz while offline, the payload (`/api/submit-quiz`) is saved to an IndexedDB queue.
-- **Syncing:** `OfflineAPI.attemptSync()` constantly tries to flush this queue to the Cloudflare Worker when connectivity restores, dispatching `offlineSyncComplete` when done.
-- **Profile Merging:** `OfflineAPI.getProfile` dynamically merges pending offline XP/Points with the local cached profile so stats appear instantly updated on the dashboard before sync completes.
-**Why & Where:** Ensures students in low-connectivity areas in South Africa can study seamlessly.
-
-### `sw.js` & `register_sw.js`
-**Technical Summary:** The Service Worker.
-- Employs a strict offline-first strategy via `caches.match({ ignoreSearch: true })`.
-- Handles exact versioning (`CACHE_PREFIX`).
-- Updates are atomic: `register_sw.js` sends an `UPDATE_CACHE` message. `sw.js` downloads to a temporary cache, validates against captive portals, and promotes to live only if 100% successful.
-**Why & Where:** Browser-level offline caching and progressive web app (PWA) features.
-
-### `worker.js` (Cloudflare Worker Backend)
-**Technical Summary:** The serverless backend.
-- Intermediary between frontend and Firebase to protect API keys.
-- **Endpoints:** Handles `/api/submit-quiz`, `/api/submit-weekly-exam`, `/api/purchase`, `/api/admin/data`.
-- **KV Storage:** Manages Leaderboards (e.g., `updateLeaderboards` for dynamic subject leaderboards) and Rate Limiting.
-- **Background Syncs:** Processes batched arrays of offline actions pushed by `offline_engine.js`.
-**Why & Where:** Secure, scalable backend that handles business logic the client shouldn't touch (like validating store prices and updating leaderboards).
-
-### `security.js`
-**Technical Summary:** Client-side anti-cheat logic. Blocks copy/paste, right-click, developer tools shortcuts, and detects app-switching during tests. It also adds a watermark over the screen.
-**Why & Where:** To maintain quiz integrity and prevent answer leaking.
-
-### `dtech_cosmetics.js`
-**Technical Summary:** Applies customized themes and fonts to the HTML DOM. Interacts closely with purchased items in `store.html`.
-**Why & Where:** Renders the user's purchased cosmetic items visually on the page.
-
-### `update_timer.js`
-**Technical Summary:** Calculates when the next 5-minute data refresh interval happens on the dashboard.
-**Why & Where:** Reduces server strain by only checking for live data updates periodically.
-
-### `firebase_config.js`
-**Technical Summary:** Initializes the Firebase app and Auth services.
-**Why & Where:** Used everywhere an online connection to Google's backend is needed.
-
-## 3. Dataset Generation Pipeline (Python Scripts)
-
-### The Question Engine (`generator_base.py` & `generators_common.py`)
-**Technical Summary:** The modular architecture behind question generation.
-- **Separation of Concerns:** The knowledge base (facts, definitions) is strictly separated from the generation logic.
-- **Schema:** Requires `a` (entity), `desc` (description), and `w` (3-5 biologically plausible distractors) in the knowledge base JSON.
-- **Question Families:** Generates varied question formats based on cognitive difficulty.
-- **Anti-Duplicate Hashing:** Uses MD5 hashes of the educational signature (concept + family + answer) to ensure 100% unique questions.
-- **Output:** Every topic generates exactly 1000 questions (300 easy, 500 medium, 200 hard). Every question has at least 6 distractors in the `wrong_answers_pool`.
-**Why & Where:** To provide an infinite, non-repetitive learning experience.
-
-### Subject Generators (`generate_*.py`)
-- `generate_math_dataset.py`, `generate_life_sciences.py`, `generate_grade12_life_sciences.py`, `generate_accounting12.py`, etc.
-**Technical Summary:** Individual scripts for each subject. Subjects like Mathematics and Accounting include procedural generation for multi-step calculations to create realistic scenarios and plausible distractors based on common human errors.
-**Why & Where:** Custom logic per subject to adhere to CAPS/NSC Examination Guidelines.
-
-### Knowledge Bases (`extracted_topics.json`, `kb_*.json`)
-**Technical Summary:** Raw factual data. Grade 12 Life Sciences uses modular files (e.g., `kb_meiosis.json`) while others use larger structures. Facts are often extracted from official DBE past papers and "Mind the Gap" resources.
-
-### Utility Scripts (`build_manifest.py`, `verify_datasets.py`)
-**Technical Summary:**
-- `build_manifest.py`: Hashes all JSON datasets to create `manifest.json`. Called by GitHub Actions to ensure the Service Worker detects dataset updates automatically.
-- `verify_datasets.py`: Validates dataset size, difficulty distributions, and cross-file duplicates before commits.
-
-## 4. Native Android App (`android_app/`)
-The Android app acts as a highly specialized WebView Wrapper targeting SDK 34 (Android 14+). It intercepts network requests to provide native integrations.
-
-### `MainActivity.kt`
-**Technical Summary:** The brain of the app.
-- **WebView Setup:** Loads `https://quiz.dtech-services.co.za` and injects JavaScript interfaces.
-- **AndroidDownloader:** Captures Base64 images (certificates) from the web and saves them to the native Android MediaStore.
-- **AndroidCacher:** Handles background downloading of datasets.
-- **AndroidExternalBrowser:** Intercepts ads and forces them to open in Chrome Custom Tabs, maintaining the app state.
-- **Security:** Sets `WindowManager.LayoutParams.FLAG_SECURE` to natively block screen recording and screenshots.
-**Why & Where:** Merges web flexibility with native hardware capabilities.
-
-### `AppUpdater.kt` & `version.json`
-**Technical Summary:** Implements Over-The-Air (OTA) updates. Bypasses the Play Store for direct updates. Direct GitHub release URLs are decoupled via `version.json`.
-**Why & Where:** Fast, independent app updates.
-
-### `NotificationHelper.kt`
-**Technical Summary:** Uses inexact alarms (`setAndAllowWhileIdle`) instead of exact alarms to comply with Android 14+ security restrictions, preventing `SecurityException` crashes.
-
-### `offline.html` (Android Asset)
-**Technical Summary:** Android's `WebViewClient` overrides `onReceivedError` to intercept `ERROR_HOST_LOOKUP` (internet disconnected) and redirect to this native asset to prevent showing the Chrome dinosaur page.
+### 2.7 Native Android Wrapper (`android_app/`)
+- **`MainActivity.kt`:** Loads `https://quiz.dtech-services.co.za` in `WebView` with file-chooser support and 5 `@JavascriptInterface` bridges:
+  - `AndroidDownloader.saveBase64Image(base64Data, filename)`: Saves `html2canvas` PNG certificates to `Pictures/DTechQuizzes` via `MediaStore` (Android Q+) or legacy storage.
+  - `AndroidExternalBrowser.openUrl(url)`: Launches external ad/tool URLs outside WebView.
+  - `AndroidExit.closeApp()`: Flushes `OfflineAPI.attemptSync()` on back-press exit.
+  - `AndroidTheme.setColors(statusBarHex, navBarHex)`: Syncs Android system bars with equipped web themes.
+  - `AndroidReminders.enableReminder(hour, minute)` / `disableReminder()`: Configures daily study notifications via `NotificationHelper.kt` (`AlarmManager` inexact alarms for Android 14+ compliance) and `BootReceiver.kt`.
+- **Offline & OTA Updates:** `onReceivedError` redirects host-lookup/network failures to `file:///android_asset/offline.html`; `AppUpdater.kt` checks `version.json` and `BuildConfig.GIT_TAG` for direct APK OTA updates.
 
 ---
-End of Document.
 
+## 3. Dedicated Deep Dive: Producing 68,000 Grade 12 Questions in Under 30 Seconds
 
-## 5. Helper & Utility Scripts (Python & JS)
+Grade 12 is the platform's benchmark dataset: **68 topics x 1,000 questions = 68,000 verified questions** across **7 CAPS/NSC subjects**, regenerated end-to-end and audited in **under 30 seconds** inside GitHub Actions (`.github/workflows/master_grade12_generator.yml`, which enforces a 5-minute ceiling and typically completes in well under half a minute).
 
-### Python Helpers
-- `build_script.py`: A stub script for initializing generator configurations (e.g., base templates for math generation).
-- `copy_quiz_style.py`: Extracts styles and scripts from `quiz.html` to inject/merge into `weekly_quiz.html`.
-- `create_topics.py`: A massive data structure containing the raw topics, subtopics, facts, and distractor pools (knowledge base definitions) used to generate specific datasets.
-- `deep_check.py`: Validation script that checks dataset size, difficulty distribution, and question variety by analyzing generated JSONs in the `dataset/` directory.
-- `replace_dashboard.py` / `replace_leaderboards.py`: Simple DOM-manipulation scripts to inject update timers and adjust HTML structures programmatically without manual edits.
-- `start_server.py`: A simple local Python HTTP server (`http.server`) running on port 8000 for local testing.
-- `test_validate.py`: A placeholder test script for CI/CD environments ("No standard tests to run...").
+### 3.1 Grade 12 Coverage Matrix (68 Topics / 68,000 Questions)
+| Subject | Topics (`paper*.json`) | Questions | Generator Scripts (`generators/`) | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Physical Sciences** | 15 | 15,000 | 15 | Newton's Laws, Vertical Projectile, Momentum, Work/Energy/Power, Electrostatics, Circuits, Electrodynamics, Optical Phenomena, Doppler, Organic Chem, Reaction Rates, Chemical Equilibrium, Acids & Bases, Electrochemistry, Chemical Industry |
+| **Life Sciences** | 11 | 11,000 | 10 | `generate_meiosis.py` generates both `paper1_life_meiosis.json` and `paper2_life_meiosis.json`; backed by `kb_*.json` knowledge bases |
+| **Mathematics** | 10 | 10,000 | 10 | Algebra, Sequences, Functions, Finance, Calculus, Probability, Statistics, Analytical, Trigonometry, Euclidean Geometry |
+| **Technical Sciences** | 10 | 10,000 | 10 (+ `techsci_common.py`) | Elasticity, Electricity, Electromagnetism, Momentum, Newton's Laws, Waves, Work/Energy, Electrochemistry, Materials, Organic |
+| **Accounting** | 8 | 8,000 | 8 | Companies, Financial Statements, Cash Flow, Ratio Analysis, Manufacturing, Budgeting, Inventory, Reconciliations |
+| **Technical Mathematics** | 8 | 8,000 | 8 (+ `verify_techmath.py`) | Algebra, Functions, Finance, Calculus, Analytical, Trigonometry, Circle/Angular, Mensuration |
+| **Mathematical Literacy** | 6 | 6,000 | 6 | Finance, Data Handling, P1 Probability, Measurement, Maps & Plans, P2 Probability |
+| **Total** | **68** | **68,000** | **67 scripts** | **1,000 questions/topic (`300 easy / 500 medium / 200 hard`)** |
 
-### JavaScript Helpers
-- `test.js` / `test_empty_source.js`: Scripts to check if specific DOM elements (like `#certificate-template` and `#report-card-template`) exist in frontend HTML files.
-- `test_upload_base64.js` / `test_upload_blob.js`: Test scripts for interacting with the ImgBB API (`api.imgbb.com`) to upload images (like generated certificates).
-- `create_map_json.js`: Dynamically generates the `map.json` structure from the `dataset/` directory contents, applying overrides for backwards compatibility.
+### 3.2 Why It Runs in < 30 Seconds (4-Stage Pipeline Anatomy)
 
-## 6. Configuration & Manifest Files
-- `manifest.json`: Pre-computes file hashes and sizes for every dataset file. Consumed by `offline_engine.js` to detect which dataset files require updating.
-- `map.json`: The core hierarchical JSON file mapping Grades -> Subjects -> Topic files. Used by `subjects.html` to build the curriculum UI.
-- `weekly_map.json`: Similar to `map.json`, but structured specifically for weekly exams/past papers consumed by `weekly_quiz.html`.
-- `version.json`: Used by `AppUpdater.kt` for Over-The-Air (OTA) version tracking and update prompts.
-- `CNAME`: Configures the custom domain routing for deployment (e.g., Cloudflare Pages/GitHub Pages).
-- `robots.txt` / `sitemap.xml`: SEO setup to guide web crawlers on indexable pages.
+#### Stage 1: Subject Routing (`.github/workflows/master_grade12_generator.yml`)
+- Triggered manually via `workflow_dispatch` with a `subject` selector (`all` or any of the 7 subjects) on `ubuntu-latest` (Python `3.10`).
+- Executes each topic's standalone `.py` generator sequentially in a single Python environment—eliminating container startup overhead per topic.
 
-## 7. Datasets & Raw Knowledge Bases (`/dataset/`)
-- **Structure:** The `dataset/` directory holds the generated JSON question files grouped by grade (e.g., `grade10`, `grade12`) and subject. It also holds `weekly_quiz/` data.
-- **Raw Sources:** Files like `accounting.txt` and `life_science.txt` act as raw text inputs/references that developers parse into JSON knowledge bases.
-- **Processed KBs:** `extracted_topics.json` and `extracted_topics_accounting.json` contain structured entities, descriptions, and distractors mapped to specific curriculum topics.
+#### Stage 2: High-Speed In-Memory Parametric Generation
+Each script runs in **~0.1–0.4 seconds** (67 scripts totaling **< 30 seconds**) by adhering to strict performance and correctness constraints:
+1. **Zero Network / Scraping Latency:** Every generator runs **100% offline** using only Python standard library modules (`os`, `sys`, `random`, `math`, `json`, `time`). No HTTP calls, PDF parsing, or external DB connections occur at build time.
+2. **O(1) Exact-String Deduplication:** Each generator tracks `seen_texts = set()` in memory, checking `q_clean in seen_texts` in $O(1)$ time instead of comparing against disk files or quadratic lists.
+3. **Combinatorial Parameter Spaces (No Infinite Spin):**
+   - **Easy (`300`):** Definitions, laws, SI units, formula recognition, and direct single-step recall across curated domain lists and contexts.
+   - **Medium (`500`):** Procedural multi-step CAPS calculations with randomized physical/financial/mathematical inputs and **error-modelled distractors** (e.g., forgetting to square $r$ in Coulomb/Gravitation, wrong sign conventions, unit conversion slips, wrong ratio denominators).
+   - **Hard (`200`):** Multi-concept synthesis, systems of equations, proportional/ratio reasoning, and edge-case analysis.
+   - Parameter pools are sized (or backed by deterministic index/context variations) so loops saturate `300 / 500 / 200` on the first pass without rejection-sampling stalls.
+4. **The `add_q(...)` Gatekeeper Function:**
+   Every candidate question passes through an in-memory validator before acceptance:
+   - Enforces exact quota caps (`easy: 300`, `medium: 500`, `hard: 200`).
+   - Rejects duplicates (`q_clean in seen_texts`).
+   - Sanitizes `wrong_answers_pool`: strips whitespace, removes any distractor matching `correct_answer`, applies domain-specific collision guards (e.g., blocking generic `"Frictional force"` when static/kinetic friction is the answer), deduplicates distractors (`w_seen`), **rejects if `< 6` valid wrong answers remain**, and caps stored pools at `[:8]`.
+   - Auto-tags cognitive level (`easy -> Knowledge`, `medium -> Application`, `hard -> Analysis`) and assigns deterministic sequential IDs (e.g., `PS12_P1_NL_0001`).
+   - Emits standardized schema (`id`, `topic`, `subtopic`, `paper`, `difficulty`, `question`, `correct_answer`, `wrong_answers_pool`, `explanation`, `tags`, and optional `diagram` config for `dtech_diagrams.js`).
 
-## 8. CI/CD & GitHub Actions (`.github/workflows/`)
-Automated pipelines to streamline releases and updates:
-- `android.yml` / `android_build.yml`: Workflows likely handling the assembly of the Android APK (`./gradlew assembleDebug`).
-- `generate_weekly_exams.yml`: Automates the generation of new weekly exams.
-- `update_manifest.yml`: Automatically runs `build_manifest.py` whenever dataset contents change, ensuring hashes are updated and Service Workers trigger updates.
+#### Stage 3: Strict 68-Topic Quality & Deduplication Audit (Fail-Fast)
+Immediately after generation, the workflow runs an inline Python verifier across all 68 `dataset/grade12/<subject>/paper*.json` files, asserting for every single file:
+- `count == 1000`
+- `diffs == {'easy': 300, 'medium': 500, 'hard': 200}`
+- `bad_wrongs == 0` (every question has `>= 6` wrong answers)
+- `corr_in_wrongs == 0` (correct answer never appears in `wrong_answers_pool`)
+- `dups == 0` (zero duplicate question text within a topic)
+If any topic fails any check, `sys.exit(1)` aborts the run before touching `manifest.json` or `main`.
 
-## 9. Key System Capabilities & Functionalities
+#### Stage 4: Manifest Rebuild & Auto-Commit
+- Runs `python build_manifest.py` to recompute SHA-256 hashes and byte sizes across all datasets into `manifest.json` (triggering automatic differential sync in `offline_engine.js` for users).
+- Commits and pushes `dataset/grade12/` and `manifest.json` with `[skip ci]`.
 
-### Database Schema (Firebase)
-- **Users Collection:** Stores standard profile details (name, grade, province, XP, D-TECH points).
-- **Results/Activity Collections:** Tracks individual quiz completion records, storing metadata like `topic_accuracy` (used for Topic Mastery stats).
+---
 
-### Caching Strategy & Offline Support
-- **Service Worker (`sw.js`):** Intercepts browser requests, utilizing a Cache API strategy (`caches.match`). Bypasses caching for dynamic API calls but aggressively caches static HTML/JS/CSS.
-- **IndexedDB Sync Queue:** Maintains pending points, XP, and completed quizzes when disconnected.
+## 4. Cross-Grade Rollout Plan: Scaling the Generative Engine to Grades 6–11
 
-### Rate Limiting & Security
-- Cloudflare Worker limits abusive requests per IP via KV stores. `security.js` blocks client-side tampering (right-clicks, DevTools, copy/paste, screen-switching).
+### 4.1 Current Dataset & Generator Footprint Across All Grades
+| Grade | Subjects & Topics | Current Question Count | Generator & CI Status |
+| :--- | :--- | :---: | :--- |
+| **Grade 12** | 7 subjects, 68 topics | **68,000** | **Production Benchmark:** 67 parametric scripts + `master_grade12_generator.yml` (< 30s) |
+| **Grade 11** | 5 subjects, 42 topics (`agricultural_sciences` 4, `life_sciences` 12, `mathematical_literacy` 7, `mathematics` 9, `physical_sciences` 10) | **41,271** *(WIP in `physical_sciences`)* | **In Migration:** `master_grade11_generator.yml` active; converting legacy wrapper scripts (`physci11_common.py`) and incomplete topics to full Grade 12-style `add_q(...)` parametric generators under a `< 60s` per-subject target |
+| **Grade 10** | 4 subjects, 38 topics (`life_sciences` 12, `mathematical_literacy` 6, `mathematics` 9, `physical_sciences` 11) | **16,150** | **Static JSONs:** `mathematics` (9,000) & `mathematical_literacy` (6,000) at 1,000/topic; `life_sciences` (600) & `physical_sciences` (550) at 50/topic; no per-subject `generators/` or master CI |
+| **Grade 9** | 1 subject, 5 topics (`mathematics` 5) | **5,000** | **Static JSONs:** 1,000/topic; no per-subject `generators/` or master CI |
+| **Grade 8** | 2 subjects, 12 topics (`mathematics` 6, `natural_sciences` 6) | **12,000** | **Static JSONs:** 1,000/topic; no per-subject `generators/` or master CI |
+| **Grade 6** | 2 subjects, 10 topics (`mathematics` 6, `natural_sciences_and_technology` 4) | **9,649** | **Static JSONs:** `natural_sciences_and_technology` at 4,000; `mathematics` at 5,649; no per-subject `generators/` or master CI |
+| **Weekly Quiz** | Grades 6, 8, 9, 10, 11, 12 (`dataset/weekly_quiz/`) | **980 files** | Automated via `build_weekly_exams.py` & `generate_weekly_exams.yml` (cron `1 0 * * 6`) |
 
-### Push Notifications (Android)
-- Handled natively in the Android app using `NotificationHelper.kt` and `AlarmManager`. Uses inexact alarms (`setAndAllowWhileIdle`) for compatibility with Android 14+ permission policies.
+*(Note: A legacy flat `dataset/mathematical_literacy/` folder with 6 files / 6,000 questions also remains alongside the grade-nested folders.)*
 
-### Certificate Generation
-- Generates aesthetic certificates client-side via `html2canvas` in `admin.html` and `quiz.html`. Templates are styled via CSS and remain off-screen during rendering. Can upload via ImgBB APIs as seen in utility tests.
+### 4.2 Planned Rollout Architecture (Detailed in `GRADE12_ARCHITECTURE_AND_UPGRADE_GUIDE.md`)
+1. **Shared Generator Core (`core/generator_utils.py`):**
+   - Extract the duplicated `add_q(...)` boilerplate into a unified `QuestionBankBuilder(prefix, topic, paper, grade, subject)` class handling `300/500/200` quotas, `seen_texts` dedup, distractor sanitization (`6–8` unique wrong answers), cognitive-level auto-tagging, diagram schema validation, and top-level JSON list serialization.
+2. **Complete Grade 11 Full-Subject Parity (`< 60s` Standard):**
+   - Finish migrating all 10 Grade 11 Physical Sciences generators (resolving schema/diagram alignment with `dtech_diagrams.js` and `acids_bases` easy-quota shortfall) and replace any remaining pass-through wrappers with parametric generators so all 42 Grade 11 topics pass `master_grade11_generator.yml` (`42,000` questions).
+3. **Build Modular `generators/` for Grades 6, 8, 9, and 10:**
+   - Create `dataset/grade<N>/<subject>/generators/` folders across every subject—prioritizing Grade 10 Life Sciences (`600 -> 12,000`) and Physical Sciences (`550 -> 11,000`), and Grade 6 Mathematics (`5,649 -> 6,000`).
+   - Convert existing static JSONs into seed templates or full parametric generators outputting `1,000` unique questions per topic (`300/500/200`), `>= 6` distractors, full `tags`, and SVG `diagram` configs.
+4. **Master CI Audits Per Grade:**
+   - Clone `master_grade12_generator.yml` into `master_grade10_generator.yml`, `master_grade9_generator.yml`, `master_grade8_generator.yml`, and `master_grade6_generator.yml`, enforcing the identical fail-fast `1000 / (300/500/200) / 0 errors / 0 dups` audit, `build_manifest.py` rebuild, and `[skip ci]` commit flow.
+5. **DBE Past-Paper & LTSM Reference Ingestion (`scripts/fetch_dbe_papers.py`):**
+   - `scripts/fetch_dbe_papers.py` crawls official `education.gov.za` NSC index pages (`--list-terms`, `--exam-url`, `--term`) to extract **English-only** `LinkClick.aspx` PDF streaming URLs without persisting large PDFs in Git.
+   - Before extracting phrasing, mark allocations, or distractor patterns into Grade 6–12 generators, each subject requires an explicit **Question Number -> Topic** mapping (e.g., Physics P1 Q2 = Newton's Laws, Q3 = Vertical Projectile Motion), alongside grade-appropriate DBE CAPS, Siyavula, Mind the Gap, State-Owned Textbooks (Gr 4–9), and Rainbow Workbooks references mapped in `GRADE12_ARCHITECTURE_AND_UPGRADE_GUIDE.md`.
 
-### Analytics & Logging
-- Primarily reliant on Firebase Analytics and data aggregated through Cloudflare Worker endpoints. The Admin dashboard reads from the `/api/admin/data` payload to construct performance reports.
+---
 
-### Error Handling & Fallbacks
-- Native Android app uses a local `file:///android_asset/offline.html` asset fallback to prevent standard Chrome offline dinosaurs. The web version relies on `sw.js` offline fallbacks.
+## 5. Production File, API & Workflow Inventory
+
+### 5.1 Frontend HTML Views
+- `index.html`: Public SEO landing page.
+- `login.html` & `signup.html`: Worker KV authentication & registration (username, password, name, surname, grade, school).
+- `dashboard.html`: Authenticated learner hub (XP, streaks, sync status, offline download trigger, `update_timer.js`).
+- `subjects.html`: Curriculum browser driven by `map.json`.
+- `quiz.html`: Core topic quiz engine (MathJax 3, `dtech_diagrams.js`, keyboard shortcuts, skeleton/progress bar, review filters, anti-farming, `html2canvas` certificates).
+- `weekly_quiz.html`: Weekly exam runner driven by `dataset/weekly_quiz/weekly_map.json`.
+- `leaderboard.html` & `global_leaderboard.html`: Grade, subject, weekly, all-grades, and school leaderboards via `/api/leaderboard`.
+- `store.html` & `earn_points.html`: Cosmetic shop (`STORE_CATALOG`) and ad-reward point earning.
+- `profile.html` & `public_profile.html`: Personal profile/cosmetics management and public profile viewing.
+- `stats.html`: Subject and topic accuracy analytics (`topic_accuracy`).
+- `test_run_grades.html`, `test_run_subjects.html`, `test_run_quiz.html`: Unauthenticated 10-question trial flow using `localStorage`.
+- `admin.html`: Secret-gated admin analytics, user management, and `html2canvas` Student of the Week/Month certificate generator.
+- `ecosystem.html`: External tools hub (Community, University Eligibility Checker, Past Exam Papers).
+- `offline.html`, `privacy.html`, `terms.html`: Offline fallback and legal/contact pages (`dtech2services@gmail.com`).
+
+### 5.2 Core JavaScript Modules
+- `worker.js`: Cloudflare Worker API + `RANK_KV` + Firebase cron sync.
+- `offline_engine.js`: `OfflineAPI` (`dtech_offline_db` IndexedDB caching, manifest diffing, sync queue, profile merging).
+- `sw.js` & `register_sw.js`: Offline-first Service Worker and atomic cache updater.
+- `dtech_diagrams.js`: `DTechDiagrams` (57 pure-SVG STEM & Life Sciences diagram engines).
+- `security.js`: Client-side anti-cheat (blocks copy/paste/right-click/DevTools, adds watermark).
+- `dtech_cosmetics.js`: Global theme/font/ultimate-bundle DOM applier.
+- `firebase_config.js`: Firebase Anonymous Auth & `user_commands` fallback queue (`queueFirebaseAction`).
+- `update_timer.js`: 5-minute sync countdown UI widget.
+
+### 5.3 Cloudflare Worker API Endpoints (`worker.js`)
+- `POST /api/signup`, `POST /api/login`
+- `POST /api/generate-token`, `POST /api/consume-token`
+- `GET /api/user/:id`, `PUT /api/user/:id/avatar`, `PUT /api/user/:id/profile`, `GET /api/public-user/:id`
+- `POST /api/submit-quiz`, `POST /api/submit-weekly-exam`, `POST /api/batch-sync`
+- `GET /api/leaderboard`, `GET /api/schools`
+- `POST /api/store/click-ad`, `POST /api/store/sync-points`, `POST /api/store/purchase`, `POST /api/store/equip`
+- `GET /api/admin/data`, `DELETE /api/admin/user/:id`
+
+### 5.4 GitHub Actions Workflows (`.github/workflows/`)
+- `master_grade12_generator.yml` & `master_grade11_generator.yml`: Master parametric generation, strict quality audit, `build_manifest.py`, and `[skip ci]` commit.
+- `generate_*.yml`: Individual subject generator workflows (`accounting`, `life_sciences`, `mathematical_literacy`, `mathematics`, `physical_sciences`, `technical_mathematics`, `technical_sciences`, `grade11_physical_sciences`).
+- `generate_weekly_exams.yml`: Saturday cron (`1 0 * * 6`) running `build_weekly_exams.py` + `build_manifest.py`.
+- `update_manifest.yml`: Runs `build_manifest.py` on pushes to `main` (ignoring `github-actions[bot]`).
+- `android_build.yml` & `android.yml`: Builds and signs release APKs (`./gradlew :app:assembleRelease`) tagged with short commit SHA.
+
+### 5.5 Key Data, Config & Script Files
+- `manifest.json` (`build_manifest.py`): Global SHA-256 index of all datasets and assets.
+- `map.json` (`create_map_json.js`): Grade -> Subject -> Topic registry consumed by `subjects.html` and `build_weekly_exams.py`.
+- `dataset/weekly_quiz/weekly_map.json`: Weekly exam registry by ISO week, grade, and subject.
+- `version.json`: Android OTA release metadata.
+- `GRADE12_ARCHITECTURE_AND_UPGRADE_GUIDE.md`: Deep reference for Grade 12 pipeline, `< 60s` target, and DBE curriculum mapping.
+- `scripts/fetch_dbe_papers.py`: Automated English DBE `LinkClick.aspx` past-paper URL extractor.
