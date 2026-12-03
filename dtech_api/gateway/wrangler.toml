@@ -1,7 +1,9 @@
 name = "sparkling-lake-f2d4"
 main = "worker.js"
 compatibility_date = "2026-01-01"
-workers_dev = true
+# Custom domain https://qapi.dtech-services.co.za is the sole entrypoint;
+# deploy_worker.yml preserves the API_KEYS_KV binding automatically during CI deploys.
+workers_dev = false
 # Keeps CLOUD_RUN_URL and other Cloudflare Dashboard variables intact on Wrangler deploy.
 keep_vars = true
 
@@ -14,9 +16,9 @@ crons = ["*/10 4-20 * * *"]
 # namespace named API_KEYS_KV in Cloudflare Dashboard (or `npx wrangler kv namespace create API_KEYS_KV`)
 # and either bind `API_KEYS_KV` in Cloudflare Dashboard -> Worker Settings -> Bindings
 # OR uncomment and fill in the namespace ID below:
-# [[kv_namespaces]]
-# binding = "API_KEYS_KV"
-# id = "YOUR_KV_NAMESPACE_ID"
+[[kv_namespaces]]
+binding = "API_KEYS_KV"
+id = "33acb91319444c3c831dfc7d3b224863"
 
 # Custom domain qapi.dtech-services.co.za is managed directly in Cloudflare Dashboard
 # so deploying via GitHub Actions only needs Workers Edit permissions (not Zone DNS Edit).
