@@ -242,8 +242,10 @@ def build_p2_probability_dataset():
             add_q("Quality Control & Manufacturing Tolerances", "medium", q_ot1, c_ot1, d_ot1, exp_ot1)
 
             p_cond_fail = round((m[1][1] / r1_tot) * 100.0, 1)
-            q_ot2 = (f"Using the operational audit data for {o_title} (Grand Total = {grand_tot}):\n"
-                     f"GIVEN that an item is from the '{rows[1]}' category, calculate the conditional probability that it is '{cols[1]}', expressed as a percentage.")
+            q_ot2 = (f"The table below shows operational inspection data for {o_title} (Grand Total = {grand_tot}):\n"
+                     f"• {rows[0]}: {cols[0]} = {m[0][0]}, {cols[1]} = {m[0][1]} (Row Total = {r0_tot})\n"
+                     f"• {rows[1]}: {cols[0]} = {m[1][0]}, {cols[1]} = {m[1][1]} (Row Total = {r1_tot})\n"
+                     f"GIVEN that an item is from the '{rows[1]}' category, calculate the conditional probability that it is '{cols[1]}', expressed as a percentage. (Round to 1 decimal place).")
             c_ot2 = f"{p_cond_fail}%"
             d_ot2 = [
                 f"{round((m[1][1] / grand_tot) * 100.0, 1)}%",
@@ -258,8 +260,10 @@ def build_p2_probability_dataset():
             add_q("Quality Control & Manufacturing Tolerances", "medium", q_ot2, c_ot2, d_ot2, exp_ot2)
 
             p_joint = round((m[0][0] / grand_tot) * 100.0, 1)
-            q_ot3 = (f"From the audit dataset for {o_title} (Grand Total = {grand_tot}):\n"
-                     f"Determine the probability that a randomly audited item is BOTH '{rows[0]}' AND '{cols[0]}', expressed as a percentage.")
+            q_ot3 = (f"The table below shows operational inspection data for {o_title} (Grand Total = {grand_tot}):\n"
+                     f"• {rows[0]}: {cols[0]} = {m[0][0]}, {cols[1]} = {m[0][1]} (Row Total = {r0_tot})\n"
+                     f"• {rows[1]}: {cols[0]} = {m[1][0]}, {cols[1]} = {m[1][1]} (Row Total = {r1_tot})\n"
+                     f"Determine the probability that a randomly audited item is BOTH '{rows[0]}' AND '{cols[0]}', expressed as a percentage. (Round to 1 decimal place).")
             c_ot3 = f"{p_joint}%"
             d_ot3 = [
                 f"{p_r0}%",

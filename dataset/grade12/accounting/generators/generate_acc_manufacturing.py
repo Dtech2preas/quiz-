@@ -402,8 +402,8 @@ def build_manufacturing():
         cop_fg = tot_mfg_costs + wip_b - wip_e
         unit_cop = cop_fg / units_s
 
-        marg_inc = sp_s - vc_s
-        bep_units = tfc_s / marg_inc
+        marg_inc = round(sp_s - vc_s, 2)
+        bep_units = round(tfc_s / marg_inc)
         mos_units = units_s - bep_units
 
         # 1. Medium Q: Total Cost of Production of Finished Goods
@@ -717,7 +717,8 @@ def build_manufacturing():
                 "Reduce the quality of raw materials purchased to the cheapest grade available on the market",
                 "Ignore the variance because material wastage of 20% to 30% is standard and unavoidable under King IV"
             ]
-            q_rec = (f"Referring to the raw material wastage at **{co_w}** on *{prod_w}*: "
+            q_rec = (f"**{co_w}** recorded raw material wastage of **{wastage_units:,.1f} units** (costing **R{wastage_cost:,.2f}**) "
+                     f"on *{prod_w}* (standard {std_m:.2f} vs actual {act_m:.2f} per unit). "
                      f"Which internal control recommendation and corrective managerial action should the Cost Accountant advise?")
             exp_rec = f"Correct Internal Control Action: **{c_rec}**. CAPS Cost Accounting requires identification of causes and practical control measures."
             add_q("hard", "Internal Control in Manufacturing", q_rec, c_rec, w_rec, "Evaluating", f"Internal control for wastage in {co_w}", exp_rec)

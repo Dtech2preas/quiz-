@@ -1,0 +1,97 @@
+name: Verify API Engine & Registry
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Syntax check Python (zero warnings) & JavaScript
+        run: |
+          python3 -W error::SyntaxWarning -m py_compile registry.py engine.py sanitizer.py svg_renderer.py handlers.py main.py dev_server.py
+          python3 -W error::SyntaxWarning - <<'EOF'
+          import glob
+          for path in sorted(glob.glob("generators/**/*.py", recursive=True)):
+              with open(path, encoding="utf-8") as f:
+                  compile(f.read(), path, "exec")
+          print("All generator scripts compiled with 0 SyntaxWarnings.")
+          EOF
+          node -c render_svg.js
+          node -c gateway/worker.js
+
+      - name: Verify catalog discovery, sanitizer quality gate & live HTTP endpoints
+        run: |
+          python3 - <<'EOF'
+          import json, subprocess, sys, time, urllib.request
+          import registry, engine, sanitizer
+
+          cat = registry.get_catalog()
+          g11 = sum(v["topic_count"] for v in cat["grades"]["11"]["subjects"].values())
+          g12 = sum(v["topic_count"] for v in cat["grades"]["12"]["subjects"].values())
+          print(f"Discovered topics: total={cat['total_topics']} (G11={g11}, G12={g12})")
+          assert cat["total_topics"] == 108 and g11 == 40 and g12 == 68
+
+          # Quality gate across sample high-risk topics
+          for g, s, t in [
+              ("12", "accounting", "inventory"),
+              ("12", "accounting", "manufacturing"),
+              ("12", "accounting", "analysis"),
+              ("12", "accounting", "budgeting"),
+              ("12", "physical_sciences", "chemical_industry"),
+              ("12", "mathematics", "trigonometry"),
+              ("11", "physical_sciences", "energy_change"),
+          ]:
+              res, err = engine.generate_questions(g, s, t, difficulty="mixed", count=60)
+              assert err is None, err
+              for q in res["questions"]:
+                  ck = sanitizer.canonical_choice_key(q["correct_answer"])
+                  wrongs = q.get("wrong_answers_pool", [])
+                  wks = [sanitizer.canonical_choice_key(w) for w in wrongs]
+                  assert ck not in wks, f"Collision in {g}/{s}/{t}: {q['correct_answer']}"
+                  assert len(set(wks)) == len(wks), f"Dup wrong in {g}/{s}/{t}: {wrongs}"
+                  assert len(wrongs) >= 5, f"Too few wrongs in {g}/{s}/{t}: {len(wrongs)}"
+                  for w in wrongs:
+                      m = sanitizer._TRAILING_PAREN_RE.search(str(w))
+                      assert not (m and sanitizer._SPOILER_KW_RE.search(m.group(1)) and "$" not in m.group(1)), f"Spoiler in {g}/{s}/{t}: {w}"
+
+          proc = subprocess.Popen([sys.executable, "dev_server.py", "--port", "18082"])
+          try:
+              time.sleep(1.5)
+              with urllib.request.urlopen("http://127.0.0.1:18082/health", timeout=5) as r:
+                  h = json.loads(r.read())
+                  assert r.status == 200 and h["status"] == "ok" and h["svg_renderer"] is True
+
+              head_req = urllib.request.Request("http://127.0.0.1:18082/", method="HEAD")
+              with urllib.request.urlopen(head_req, timeout=5) as r:
+                  assert r.status == 200
+
+              with urllib.request.urlopen("http://127.0.0.1:18082/v1/questions?grade=11&subject=physical_sciences&topic=electricity&difficulty=middle&count=10&diagrams=svg", timeout=15) as r:
+                  q = json.loads(r.read())
+                  assert r.status == 200 and q["meta"]["count"] == 10
+                  svgs = [x.get("diagram_svg") for x in q["questions"] if x.get("diagram")]
+                  assert svgs and all("<svg" in s for s in svgs)
+              print("CI verification & quality gate PASSED!")
+          finally:
+              proc.terminate()
+              proc.wait(timeout=5)
+          EOF

@@ -1,0 +1,109 @@
+"""FastAPI entrypoint for Google Cloud Run deployment."""
+
+from __future__ import annotations
+
+import os
+from typing import Optional
+
+from fastapi import FastAPI, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from handlers import handle_catalog, handle_health, handle_questions, handle_root
+
+
+app = FastAPI(
+    title="D-TECH CAPS Question Generation API",
+    version="1.0.0",
+    description=(
+        "Deterministic, parametric South African CAPS Grade 11 & 12 question "
+        "generator with engineered distractors and SVG diagram support."
+    ),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "HEAD", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+async def root() -> JSONResponse:
+    status, data = handle_root()
+    return JSONResponse(content=data, status_code=status)
+
+
+@app.head("/")
+async def root_head() -> Response:
+    return Response(status_code=200)
+
+
+@app.get("/health")
+async def health() -> JSONResponse:
+    status, data = handle_health()
+    return JSONResponse(content=data, status_code=status)
+
+
+@app.head("/health")
+async def health_head() -> Response:
+    return Response(status_code=200)
+
+
+@app.get("/v1/catalog")
+async def catalog(
+    grade: Optional[str] = Query(default=None, description="Grade filter, e.g. 11 or 12"),
+    subject: Optional[str] = Query(default=None, description="Subject filter, e.g. mathematics"),
+) -> JSONResponse:
+    status, data = handle_catalog(grade=grade, subject=subject)
+    return JSONResponse(content=data, status_code=status)
+
+
+@app.get("/v1/questions")
+async def get_questions(
+    grade: str = Query(..., description="Grade level: 11 or 12"),
+    subject: str = Query(..., description="Subject ID from /v1/catalog"),
+    topic: str = Query("all", description="Topic ID, comma-separated IDs, or 'all'"),
+    difficulty: str = Query("mixed", description="easy | medium | middle | hard | mixed"),
+    count: int = Query(20, ge=1, le=500, description="Number of questions (1-500)"),
+    subtopic: Optional[str] = Query(default=None, description="Optional subtopic filter"),
+    seed: Optional[int] = Query(default=None, description="Optional reproducible seed"),
+    fresh: bool = Query(default=False, description="Force fresh parametric run bypassing pool cache"),
+    diagrams: str = Query("config", description="config | svg | none"),
+    mode: str = Query("mcq", description="mcq | exam"),
+) -> JSONResponse:
+    status, data = handle_questions(
+        {
+            "grade": grade,
+            "subject": subject,
+            "topic": topic,
+            "difficulty": difficulty,
+            "count": count,
+            "subtopic": subtopic,
+            "seed": seed,
+            "fresh": fresh,
+            "diagrams": diagrams,
+            "mode": mode,
+        }
+    )
+    return JSONResponse(content=data, status_code=status)
+
+
+@app.post("/v1/questions")
+async def post_questions(request: Request) -> JSONResponse:
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(content={"error": "Invalid JSON body."}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse(content={"error": "Request body must be a JSON object."}, status_code=400)
+    status, data = handle_questions(body)
+    return JSONResponse(content=data, status_code=status)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", "8080"))
+    uvicorn.run("main:app", host="0.0.0.0", port=port)

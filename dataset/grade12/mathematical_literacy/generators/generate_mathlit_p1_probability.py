@@ -197,8 +197,10 @@ def build_probability_dataset():
             add_q("Two-Way Contingency Tables", "medium", q_cp1, c_cp1, d_cp1, exp_cp1)
 
             p_joint = round((m[0][0] / grand_tot) * 100.0, 1)
-            q_cp2 = (f"Using the contingency table for {c_title} (Grand Total = {grand_tot}):\n"
-                     f"Determine the probability that a randomly selected person is BOTH '{rows[0]}' AND '{cols[0]}', expressed as a percentage.")
+            q_cp2 = (f"The two-way contingency table below summarizes survey data for {c_title} (Grand Total = {grand_tot}):\n"
+                     f"• {rows[0]}: {cols[0]} = {m[0][0]}, {cols[1]} = {m[0][1]} (Row Total = {r0_tot})\n"
+                     f"• {rows[1]}: {cols[0]} = {m[1][0]}, {cols[1]} = {m[1][1]} (Row Total = {r1_tot})\n"
+                     f"Determine the probability that a randomly selected person is BOTH '{rows[0]}' AND '{cols[0]}', expressed as a percentage. (Round to 1 decimal place).")
             c_cp2 = f"{p_joint}%"
             d_cp2 = [
                 f"{p_r0_pct}%",
@@ -213,8 +215,10 @@ def build_probability_dataset():
             add_q("Two-Way Contingency Tables", "medium", q_cp2, c_cp2, d_cp2, exp_cp2)
 
             p_cond = round((m[0][0] / r0_tot) * 100.0, 1)
-            q_cp3 = (f"From the contingency table for {c_title}:\n"
-                     f"GIVEN that a selected individual is '{rows[0]}', calculate the conditional probability that they have '{cols[0]}', expressed as a percentage.")
+            q_cp3 = (f"The two-way contingency table below summarizes survey data for {c_title} (Grand Total = {grand_tot}):\n"
+                     f"• {rows[0]}: {cols[0]} = {m[0][0]}, {cols[1]} = {m[0][1]} (Row Total = {r0_tot})\n"
+                     f"• {rows[1]}: {cols[0]} = {m[1][0]}, {cols[1]} = {m[1][1]} (Row Total = {r1_tot})\n"
+                     f"GIVEN that a selected individual is '{rows[0]}', calculate the conditional probability that they have '{cols[0]}', expressed as a percentage. (Round to 1 decimal place).")
             c_cp3 = f"{p_cond}%"
             d_cp3 = [
                 f"{p_joint}%",

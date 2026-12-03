@@ -166,7 +166,7 @@ def generate_physci11_energy_change():
                 "Cannot change because mass is conserved",
             ]
             q_text = f"{ctx} a reaction with $\\Delta H = {dh_val:+d}\\text{{ kJ}}\\cdot\\text{{mol}}^{{-1}}$ occurs in an aqueous solution. What happens to the temperature of the thermometer reading?"
-            expl = f"{'Exothermic ($\Delta H < 0$) reactions release heat into the solution, raising its temperature.' if is_exo else 'Endothermic ($\Delta H > 0$) reactions absorb heat from the solution, lowering its temperature.'}"
+            expl = f"{'Exothermic ($\\\\Delta H < 0$) reactions release heat into the solution, raising its temperature.' if is_exo else 'Endothermic ($\\\\Delta H > 0$) reactions absorb heat from the solution, lowering its temperature.'}"
             add_q("easy", "Calorimetry & Temperature", q_text, corr, wrongs, expl)
 
     # ==========================================================

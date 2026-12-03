@@ -401,11 +401,11 @@ def build_inventory():
         tot_rev = sold_u * sp_val
         fifo_gp = tot_rev - fifo_cos
 
-        # Weighted Average Cost Method:
-        w_avg_cost_u = tot_cost_avail / tot_u_avail
-        w_avg_cl_val = cl_units * w_avg_cost_u
-        w_avg_cos = tot_cost_avail - w_avg_cl_val
-        w_avg_gp = tot_rev - w_avg_cos
+        # Weighted Average Cost Method (round unit cost first to match displayed inputs):
+        w_avg_cost_u = round(tot_cost_avail / tot_u_avail, 2)
+        w_avg_cl_val = round(cl_units * w_avg_cost_u, 2)
+        w_avg_cos = round(tot_cost_avail - w_avg_cl_val, 2)
+        w_avg_gp = round(tot_rev - w_avg_cos, 2)
 
         # 1. Medium Q: Closing Stock Valuation under FIFO
         if counts["medium"] < 500:
@@ -558,7 +558,12 @@ def build_inventory():
                 f"R{(tot_cost_avail + 90000):,.2f}",
                 f"R{(tot_cost_avail - 80000):,.2f}"
             ]
-            q_tca = (f"Calculate the **Total Cost of Goods Available for Sale** for **{co_s}** (*{prod_s}*) including all purchase batches and carriage on purchases:")
+            q_tca = (f"The stock records of **{co_s}** for *{prod_s}* show the following for the year:\n"
+                     f"- Opening stock: **{op_u:,.0f} units** at **R{op_p:.2f}**\n"
+                     f"- Purchase Batch 1 (May): **{b1_u:,.0f} units** at **R{b1_p:.2f}** (carriage R{b1_c:.2f}/unit)\n"
+                     f"- Purchase Batch 2 (August): **{b2_u:,.0f} units** at **R{b2_p:.2f}** (carriage R{b2_c:.2f}/unit)\n"
+                     f"- Purchase Batch 3 (November): **{b3_u:,.0f} units** at **R{b3_p:.2f}** (carriage R{b3_c:.2f}/unit)\n"
+                     f"Calculate the **Total Cost of Goods Available for Sale** including all purchase batches and carriage on purchases:")
             exp_tca = (f"Total Available Cost = Opening Stock + All Purchases (including carriage)\n"
                        f"= ({op_u:,.0f} x R{op_p:.2f}) + ({b1_u:,.0f} x R{c_b1:.2f}) + ({b2_u:,.0f} x R{c_b2:.2f}) + ({b3_u:,.0f} x R{c_b3:.2f})\n"
                        f"= {c_tca}.")

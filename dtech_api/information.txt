@@ -1,0 +1,184 @@
+# D-TECH CAPS Question Generation API — Architecture & Deployment Guide
+(Version 1.0 — Open Mode / No Auth for Initial Build & Testing)
+
+---
+
+## 1. Architecture Overview
+
+`dtech_api/` is structured so its contents can live directly at the root of a standalone GitHub repository and deploy cleanly to all three services without reorganizing files:
+
+1. **Google Cloud Run (Repo Root `.`)** — builds directly from the root `Dockerfile` (`python:3.12-slim` + `nodejs` + FastAPI + Uvicorn + all Python generators + `dtech_diagrams.js`), while `.dockerignore` excludes `frontend/`, `gateway/`, and `information.txt`.
+2. **Cloudflare Pages (`frontend/`)** — connects to the exact same GitHub repository with Build Output Directory set to `frontend`, serving `frontend/index.html` and defaulting to `https://qapi.dtech-services.co.za`.
+3. **Cloudflare Worker Gateway (`gateway/worker.js`)** — mapped to `qapi.dtech-services.co.za`, sits in front of your Cloud Run URL, handles CORS, edge-caches `/v1/catalog`, validates `/v1/questions` params, and provides clean v2 hooks for API keys and quotas.
+
+```text
+[ Frontend / Clients ]          Cloudflare Pages (Build output dir: frontend/)
+        │                       -> https://...pages.dev (calls https://qapi.dtech-services.co.za)
+        ▼
+[ Cloudflare Worker Gateway ]   gateway/worker.js -> https://qapi.dtech-services.co.za
+  • CORS + edge /v1/catalog cache (600s -> 0 Google Cloud hits)
+  • Edge validation on /v1/questions (blocks invalid requests at $0)
+  • v2 Ready: API keys + KV monthly quotas + X-Gateway-Secret
+        │
+        ▼
+[ Google Cloud Run ]            Root Dockerfile + main.py + engine.py + generators/
+  • Auto-discovers 108 parametric topics (Grade 11: 40, Grade 12: 68)
+  • Executes generators purely in RAM (0 disk writes)
+  • Returns JSON with optional batch-rendered inline <svg> diagrams
+```
+
+---
+
+## 2. Folder Structure (`dtech_api/` -> New Repo Root)
+
+```text
+.                               # Copy contents of dtech_api/ straight to new repo root
+├── Dockerfile                  # Python 3.12-slim + Node.js + FastAPI container
+├── .dockerignore               # Excludes frontend/, gateway/, information.txt from Cloud Run image
+├── requirements.txt            # fastapi, uvicorn[standard]
+├── main.py                     # FastAPI ASGI app for Google Cloud Run
+├── dev_server.py               # Zero-dependency stdlib server for local/Termux testing
+├── handlers.py                 # Pure-Python HTTP handlers shared by main.py and dev_server.py
+├── registry.py                 # Auto-discovers generators/grade<N>/<subject>/generate_*.py
+├── engine.py                   # Thread-safe in-memory runner, virtual JSON capture, seed override, LRU cache
+├── svg_renderer.py             # Batched Node.js SVG bridge
+├── render_svg.js               # Node VM wrapper around dtech_diagrams.js
+├── dtech_diagrams.js           # 69 zero-leak pure-SVG CAPS diagram engines
+├── generators/
+│   ├── grade11/                # 40 generators across 5 subjects (+ 5 *_common.py helpers)
+│   └── grade12/                # 67 scripts (68 topics) across 7 subjects (+ techsci_common.py)
+├── frontend/
+│   └── index.html              # Cloudflare Pages UI (defaults to https://qapi.dtech-services.co.za)
+├── gateway/
+│   └── worker.js               # Cloudflare Worker API gateway (mapped to qapi.dtech-services.co.za)
+└── information.txt             # This guide
+```
+
+---
+
+## 3. API Specification (v1)
+
+### `GET /health`
+Returns server status, SVG availability, discovered grades, and topic count.
+
+### `GET /v1/catalog`
+Lists all available grades, subjects, and topic IDs.
+- Optional query params: `grade=11|12`, `subject=<subject_id>`
+
+### `GET /v1/questions` or `POST /v1/questions`
+Generates or samples CAPS-aligned questions for the requested scope.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `grade` | string | **required** | `"11"` or `"12"` (also accepts `"grade11"`, `"grade12"`) |
+| `subject` | string | **required** | e.g. `mathematics`, `physical_sciences`, `life_sciences`, `mathematical_literacy`, `agricultural_sciences`, `accounting`, `technical_mathematics`, `technical_sciences` |
+| `topic` | string | `"all"` | Specific topic ID from `/v1/catalog`, comma-separated list (`algebra,functions`), or `"all"` |
+| `difficulty` | string | `"mixed"` | `"easy"`, `"medium"` (alias `"middle"`), `"hard"`, or `"mixed"` |
+| `count` | int | `20` | `1` to `500` |
+| `subtopic` | string | `null` | Case-insensitive substring filter on `tags.subtopic` |
+| `seed` | int | random | Pass an integer to get reproducible output (great for test papers + memos); omit for fresh randomization |
+| `fresh` | bool | `false` | Set `true` to bypass the 64-topic RAM pool cache and force a fresh generator run |
+| `diagrams` | string | `"config"` | `"svg"` (attaches rendered `<svg>...</svg>` in `diagram_svg`), `"config"` (JSON only), or `"none"` |
+| `mode` | string | `"mcq"` | `"mcq"` (includes `wrong_answers_pool`) or `"exam"` (strips distractors for open-ended test/memo use) |
+
+**Example Request (Production):**
+```bash
+curl "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&topic=calculus&difficulty=hard&count=50&diagrams=svg&mode=mcq"
+```
+
+**POST JSON Example:**
+```json
+{
+  "grade": "11",
+  "subject": "physical_sciences",
+  "topic": "electricity",
+  "difficulty": "middle",
+  "count": 200,
+  "diagrams": "svg",
+  "mode": "exam"
+}
+```
+
+---
+
+## 4. How Adding New Grades / Subjects / Topics Works
+
+`registry.py` automatically scans `generators/grade<N>/<subject>/generate_*.py` at startup.
+
+To add **Grade 10**, **Grade 9**, or any new subject later:
+1. Create `generators/grade10/<subject>/`.
+2. Drop any `generate_*.py` scripts (plus any helper module `*_common.py`) inside it.
+3. Restart / push to GitHub (auto-redeploys Cloud Run).
+
+Zero edits to `registry.py`, `engine.py`, `handlers.py`, or `worker.js` are needed (unless a single script writes multiple distinct JSON outputs, in which case add an entry to `MULTI_OUTPUT_SCRIPTS` in `registry.py`).
+
+---
+
+## 5. Testing Locally (Zero External Packages Needed)
+
+`dev_server.py` runs completely on Python stdlib + Node.js (`render_svg.js`):
+
+```bash
+python3 dev_server.py --port 8080
+```
+
+Then either:
+- Curl `http://localhost:8080/v1/questions?grade=12&subject=mathematics&topic=calculus&count=5&diagrams=svg`
+- Or serve `frontend/` locally (`python3 -m http.server 8090 --directory frontend`) and click **"Switch to Localhost (:8080)"**.
+
+---
+
+## 6. Deploying to Google Cloud Run (From New Repo Root)
+
+### Option A: Continuous Auto-Deploy From GitHub (Recommended)
+1. Copy the contents of `dtech_api/` into the **root** of your new GitHub repository (`Dockerfile` sits right at `/Dockerfile`).
+2. In **Google Cloud Console -> Cloud Run -> Create Service**:
+   - Select **Continuously deploy from a repository** and click **Set up with Cloud Build**.
+   - Pick your new repository and branch `main`.
+   - Build Type: **Dockerfile**, Source location: `/Dockerfile` (default!).
+   - Region: `us-central1` (stays in Tier-1 Always Free quotas: 2M requests/mo, 180k vCPU-sec/mo, 360k GiB-sec/mo).
+   - Authentication: **Allow unauthenticated invocations**.
+   - Container settings: Memory `512 MiB`, CPU `1`, Max instances `5`.
+3. Set a **$1 / $5 Billing Budget Alert** in GCP Billing -> Budgets & alerts.
+4. Every `git push` to your new repo now automatically rebuilds and updates Cloud Run, while `.dockerignore` keeps `frontend/`, `gateway/`, and `information.txt` out of the container.
+
+### Option B: One-Command Deploy via Google Cloud Shell
+```bash
+git clone <your-new-repo-url> && cd <your-new-repo>
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+gcloud run deploy dtech-question-api \
+  --source . \
+  --region us-central1 \
+  --memory 512Mi \
+  --cpu 1 \
+  --max-instances 5 \
+  --allow-unauthenticated
+```
+
+---
+
+## 7. Cloudflare Setup (`gateway/worker.js` + `frontend/`)
+
+### A. API Gateway Worker -> `qapi.dtech-services.co.za`
+1. Cloudflare Dashboard -> **Workers & Pages -> Create Worker** (e.g. `dtech-qapi`).
+2. Paste `gateway/worker.js` and deploy.
+3. Worker **Settings -> Variables & Secrets** -> set `CLOUD_RUN_URL` = your `https://....run.app` URL.
+4. Worker **Settings -> Domains & Routes -> Add -> Custom Domain**: `qapi.dtech-services.co.za`.
+5. Verify `https://qapi.dtech-services.co.za/v1/catalog` returns your JSON catalog.
+
+### B. Frontend UI -> Cloudflare Pages (`frontend/`)
+1. Cloudflare Dashboard -> **Workers & Pages -> Create -> Pages -> Connect to Git**.
+2. Pick the **same new GitHub repository** (`main` branch).
+3. Framework preset: **None**.
+4. Build command: *(leave blank)*.
+5. **Build output directory:** `frontend`.
+6. Deploy — Cloudflare Pages serves `frontend/index.html`, which already points to `https://qapi.dtech-services.co.za`.
+
+---
+
+## 8. V2 Security & Monetization Roadmap (When Ready)
+
+Auth is intentionally disabled in v1 (`auth_required: false`) so testing and debugging stay frictionless. When ready to onboard paying API users:
+1. Create a Cloudflare KV namespace (`API_KEYS_KV`) bound to `gateway/worker.js` storing `{ plan, monthly_quota, used_this_month, active }`.
+2. Enable `X-API-Key` validation + rate limiting inside the marked `V2 AUTH` block of `gateway/worker.js`.
+3. Inject a shared `X-Gateway-Secret` header from `worker.js` and require it in `handlers.py` / `main.py` so nobody can bypass `qapi.dtech-services.co.za` to hit Cloud Run directly.
