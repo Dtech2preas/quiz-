@@ -5,5 +5,10 @@ workers_dev = true
 # Keeps CLOUD_RUN_URL and other Cloudflare Dashboard variables intact on Wrangler deploy.
 keep_vars = true
 
+# Keep Render Free warm every 10 minutes during SA daytime hours (06:00-22:50 SAST)
+# (~17 hrs/day = ~527 hrs/mo, well under Render's 750 free hours/month limit).
+[triggers]
+crons = ["*/10 4-20 * * *"]
+
 # Custom domain qapi.dtech-services.co.za is managed directly in Cloudflare Dashboard
 # so deploying via GitHub Actions only needs Workers Edit permissions (not Zone DNS Edit).

@@ -26,7 +26,7 @@ from svg_renderer import render_diagrams_batch
 MAX_COUNT = 500
 DEFAULT_COUNT = 20
 DEFAULT_SEED = 2026
-_CACHE_MAX_ENTRIES = 64
+_CACHE_MAX_ENTRIES = 128
 _MAX_TOPUP_PASSES = 3
 
 DIFFICULTY_ALIASES = {
@@ -395,6 +395,8 @@ def generate_questions(
 
         for idx, sp in enumerate(topic_list):
             want = base_q + (1 if idx < rem else 0)
+            if want <= 0:
+                continue
             sub_seed = (seed + idx) if seed is not None else None
             pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
             if from_cache:
@@ -407,6 +409,28 @@ def generate_questions(
                 selected_keys.add(str(q.get("question", "")))
             if len(filtered) > want:
                 leftover_pools.extend(filtered[want:])
+
+        if len(selected_raw) < count:
+            # Top up from unused topics (where want == 0) before leftovers if needed
+            for idx, sp in enumerate(topic_list):
+                if len(selected_raw) >= count:
+                    break
+                want = base_q + (1 if idx < rem else 0)
+                if want > 0:
+                    continue
+                sub_seed = (seed + idx) if seed is not None else None
+                pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
+                if from_cache:
+                    any_cached = True
+                filtered = _filter_pool(pool, diff_key, subtopic)
+                rng.shuffle(filtered)
+                for q in filtered:
+                    qt = str(q.get("question", ""))
+                    if qt not in selected_keys:
+                        selected_keys.add(qt)
+                        selected_raw.append(q)
+                        if len(selected_raw) >= count:
+                            break
 
         if len(selected_raw) < count and leftover_pools:
             rng.shuffle(leftover_pools)

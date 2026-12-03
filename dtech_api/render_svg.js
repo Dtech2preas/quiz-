@@ -1,12 +1,16 @@
 /**
- * Batch CLI bridge for dtech_diagrams.js.
- * Reads a JSON array of diagram config objects from stdin and writes a JSON
- * array of rendered <svg> strings (or null) to stdout.
+ * Batch CLI & persistent daemon bridge for dtech_diagrams.js.
+ *
+ * Modes:
+ *   1. One-shot (default): reads one JSON array from stdin to EOF and writes JSON to stdout.
+ *   2. Persistent (--server): reads newline-delimited JSON arrays from stdin and writes
+ *      compact newline-delimited JSON arrays to stdout using the warm VM context.
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const readline = require('readline');
 const vm = require('vm');
 
 const diagramsPath = path.join(__dirname, 'dtech_diagrams.js');
@@ -21,22 +25,9 @@ if (!DTechDiagrams || typeof DTechDiagrams.getSVG !== 'function') {
     process.exit(1);
 }
 
-let input = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => {
-    input += chunk;
-});
-process.stdin.on('end', () => {
-    let configs = [];
-    try {
-        const parsed = JSON.parse(input || '[]');
-        configs = Array.isArray(parsed) ? parsed : [];
-    } catch (err) {
-        process.stderr.write(`Invalid JSON input: ${err.message}\n`);
-        process.exit(1);
-    }
-
-    const out = configs.map((cfg) => {
+function renderBatch(configs) {
+    if (!Array.isArray(configs)) return [];
+    return configs.map((cfg) => {
         if (!cfg || typeof cfg !== 'object') {
             return null;
         }
@@ -50,6 +41,42 @@ process.stdin.on('end', () => {
             return null;
         }
     });
+}
 
-    process.stdout.write(JSON.stringify(out));
-});
+if (process.argv.includes('--server')) {
+    const rl = readline.createInterface({
+        input: process.stdin,
+        crlfDelay: Infinity,
+    });
+    rl.on('line', (line) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+            process.stdout.write('[]\n');
+            return;
+        }
+        try {
+            const configs = JSON.parse(trimmed);
+            const out = renderBatch(configs);
+            process.stdout.write(`${JSON.stringify(out)}\n`);
+        } catch (_) {
+            process.stdout.write('[]\n');
+        }
+    });
+} else {
+    let input = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+        input += chunk;
+    });
+    process.stdin.on('end', () => {
+        let configs = [];
+        try {
+            const parsed = JSON.parse(input || '[]');
+            configs = Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+            process.stderr.write(`Invalid JSON input: ${err.message}\n`);
+            process.exit(1);
+        }
+        process.stdout.write(JSON.stringify(renderBatch(configs)));
+    });
+}

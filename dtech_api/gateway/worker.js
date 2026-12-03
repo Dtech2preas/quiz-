@@ -223,4 +223,17 @@ export default {
             );
         }
     },
+
+    async scheduled(event, env, ctx) {
+        const upstreamBase = getUpstreamBase(env);
+        if (!isUpstreamConfigured(upstreamBase)) {
+            return;
+        }
+        ctx.waitUntil(
+            fetch(`${upstreamBase}/health`, {
+                method: 'GET',
+                headers: { Accept: 'application/json', 'User-Agent': 'DTech-KeepWarm-Cron/1.0' },
+            }).catch(() => {})
+        );
+    },
 };
