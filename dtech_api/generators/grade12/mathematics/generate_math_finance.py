@@ -105,18 +105,35 @@ def generate_math_finance():
             str(yrs), str(yrs * 4), str(months + 12), str(months - 12), str(yrs * 2), str(months * 2), str(yrs * 10)
         ], f"$n = {yrs} \\times 12 = {months}$ monthly periods.")
 
-    # Top up easy to 300
-    e_idx = 1
+    # Top up easy to 300 using wide distinct combinations (zero counter tags)
     while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        p_val = random.choice([5000, 10000, 20000, 50000])
-        r_val = random.choice([5, 8, 10, 12])
-        yrs = random.choice([2, 3, 4, 5])
-        ans_simple = int(p_val * (1 + (r_val / 100) * yrs))
-        q = f"Calculate the simple interest accumulated value of $R{p_val}$ invested at ${r_val}\\%$ p.a. simple interest for ${yrs}$ years (variant {e_idx})."
-        add_q("easy", "Simple Interest", q, f"R{ans_simple}", [
-            f"R{ans_simple + 500}", f"R{ans_simple - 500}", f"R{p_val}", f"R{ans_simple * 2}", f"R{ans_simple + 1000}", f"R{ans_simple - 1000}", f"R{p_val * 2}"
-        ], f"$A = P(1 + in) = {p_val}(1 + {r_val/100} \\times {yrs}) = R{ans_simple}$.")
-        e_idx += 1
+        p_val = random.randrange(2000, 96000, 500)
+        r_val = random.choice([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+        yrs = random.randint(2, 10)
+        q_kind = random.choice(["simple", "compound", "straight_dep"])
+        if q_kind == "simple":
+            ans_val = round(p_val * (1 + (r_val / 100.0) * yrs), 2)
+            q = f"Calculate the simple interest accumulated value of R{p_val:,} invested at ${r_val}\\%$ p.a. simple interest for ${yrs}$ years."
+            add_q("easy", "Simple Interest", q, f"R{ans_val:,.2f}", [
+                f"R{ans_val * 1.1:,.2f}", f"R{ans_val * 0.9:,.2f}", f"R{p_val:,.2f}",
+                f"R{p_val * ((1 + r_val / 100.0) ** yrs):,.2f}", f"R{ans_val + 1000:,.2f}", f"R{max(500.0, ans_val - 1000):,.2f}", f"R{ans_val * 1.25:,.2f}"
+            ], f"$A = P(1 + in) = {p_val}(1 + {r_val/100} \\times {yrs}) = \\text{{R}}{ans_val:,.2f}$.")
+        elif q_kind == "compound":
+            ans_val = round(p_val * ((1 + r_val / 100.0) ** yrs), 2)
+            q = f"Calculate the compound interest accumulated value of R{p_val:,} invested at ${r_val}\\%$ p.a. compounded annually for ${yrs}$ years."
+            add_q("easy", "Compound Interest", q, f"R{ans_val:,.2f}", [
+                f"R{p_val * (1 + (r_val / 100.0) * yrs):,.2f}", f"R{ans_val * 1.1:,.2f}", f"R{ans_val * 0.9:,.2f}",
+                f"R{ans_val + 1200:,.2f}", f"R{max(500.0, ans_val - 1200):,.2f}", f"R{p_val:,.2f}", f"R{ans_val * 1.2:,.2f}"
+            ], f"$A = P(1 + i)^n = {p_val}(1 + {r_val/100})^{{{yrs}}} = \\text{{R}}{ans_val:,.2f}$.")
+        else:
+            r_sl = min(r_val, 15)
+            yrs_sl = min(yrs, 5)
+            ans_val = round(p_val * (1 - (r_sl / 100.0) * yrs_sl), 2)
+            q = f"Equipment worth R{p_val:,} depreciates on a straight-line basis at ${r_sl}\\%$ p.a. What is its book value after ${yrs_sl}$ years?"
+            add_q("easy", "Depreciation", q, f"R{ans_val:,.2f}", [
+                f"R{p_val * ((1 - r_sl / 100.0) ** yrs_sl):,.2f}", f"R{ans_val * 1.15:,.2f}", f"R{ans_val * 0.85:,.2f}",
+                f"R{ans_val + 800:,.2f}", f"R{max(100.0, ans_val - 800):,.2f}", f"R{p_val:,.2f}", f"R{p_val * (r_sl / 100.0) * yrs_sl:,.2f}"
+            ], f"$A = P(1 - in) = {p_val}(1 - {r_sl/100} \\times {yrs_sl}) = \\text{{R}}{ans_val:,.2f}$.")
 
     # ----------------------------------------------------
     # 2. MEDIUM QUESTIONS (Target: 500)
@@ -166,63 +183,163 @@ def generate_math_finance():
                 f"R{p_loan / 240:.2f}", f"R{x_pmt * 1.05:.2f}", f"R{x_pmt * 0.95:.2f}"
             ], f"$P_v = \\frac{{x[1 - (1 + i)^{{-n}}]}}{{i}} \\implies x = \\frac{{{p_loan} \\times {i_m:.6f}}}{{1 - (1 + {i_m:.6f})^{{-240}}}} = {ans_x}$.", "Application")
 
-    # Top up medium to 500
-    m_idx = 1
+    # Top up medium to 500 using wide distinct combinations (zero counter tags)
     while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        x_dep = random.choice([500, 1000, 1500, 2000, 2500])
-        r_ann = random.choice([8.0, 9.0, 10.0, 11.0])
-        i_m = (r_ann / 100.0) / 12.0
-        n_m = random.choice([60, 120]) # 5 or 10 years
-        fv = round(x_dep * (((1 + i_m) ** n_m - 1) / i_m), 2)
-        q = f"A student deposits $R{x_dep}$ at the end of each month into an annuity earning ${r_ann}\\%$ p.a. compounded monthly for ${n_m // 12}$ years (${n_m}$ months) (case {m_idx}). What will be the future value ($F_v$) of the investment?"
-        ans_fv = f"R{fv:.2f}"
-        add_q("medium", "Future Value Annuities", q, ans_fv, [
-            f"R{fv * 1.1:.2f}", f"R{fv * 0.9:.2f}", f"R{x_dep * n_m:.2f}", f"R{fv + 2000:.2f}", f"R{fv - 2000:.2f}", f"R{fv * 1.2:.2f}", f"R{fv * 0.8:.2f}"
-        ], f"$F_v = \\frac{{x[(1 + i)^n - 1]}}{{i}} = {ans_fv}$.", "Application")
-        m_idx += 1
+        m_kind = random.choice(["fv", "pv", "dep_rb"])
+        if m_kind == "fv":
+            x_dep = random.randrange(400, 8000, 100)
+            r_ann = random.choice([6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0])
+            i_m = (r_ann / 100.0) / 12.0
+            n_m = random.choice([24, 36, 48, 60, 72, 84, 96, 120, 144, 180])
+            fv = round(x_dep * (((1 + i_m) ** n_m - 1) / i_m), 2)
+            q = f"An investor deposits R{x_dep:,} at the end of each month into an annuity earning ${r_ann}\\%$ p.a. compounded monthly for ${n_m // 12}$ years (${n_m}$ months). What is the future value ($F_v$) of the investment?"
+            ans_fv = f"R{fv:,.2f}"
+            add_q("medium", "Future Value Annuities", q, ans_fv, [
+                f"R{fv * 1.1:,.2f}", f"R{fv * 0.9:,.2f}", f"R{x_dep * n_m:,.2f}", f"R{fv + 3500:,.2f}",
+                f"R{max(500.0, fv - 3500):,.2f}", f"R{fv * 1.2:,.2f}", f"R{fv * 0.8:,.2f}"
+            ], f"$F_v = \\frac{{x[(1 + i)^n - 1]}}{{i}} = \\text{{R}}{fv:,.2f}$.", "Application")
+        elif m_kind == "pv":
+            p_loan = random.randrange(150000, 2200000, 25000)
+            r_p = random.choice([8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0, 12.5])
+            i_m = (r_p / 100.0) / 12.0
+            yrs = random.choice([5, 10, 15, 20, 25])
+            n_m = yrs * 12
+            x_pmt = round((p_loan * i_m) / (1 - (1 + i_m) ** (-n_m)), 2)
+            q = f"A loan of R{p_loan:,} is repaid over ${yrs}$ years (${n_m}$ monthly installments) at ${r_p}\\%$ p.a. compounded monthly. Calculate the monthly repayment."
+            add_q("medium", "Present Value Annuities", q, f"R{x_pmt:,.2f}", [
+                f"R{x_pmt * 1.12:,.2f}", f"R{x_pmt * 0.88:,.2f}", f"R{x_pmt + 650:,.2f}", f"R{max(100.0, x_pmt - 650):,.2f}",
+                f"R{p_loan / n_m:,.2f}", f"R{x_pmt * 1.06:,.2f}", f"R{x_pmt * 0.94:,.2f}"
+            ], f"$x = \\frac{{P_v i}}{{1 - (1 + i)^{{-n}}}} = \\text{{R}}{x_pmt:,.2f}$.", "Application")
+        else:
+            p_cost = random.randrange(80000, 950000, 10000)
+            rate = random.choice([10, 12, 14, 15, 16, 18, 20, 22, 25])
+            n_yrs = random.randint(2, 8)
+            i_val = rate / 100.0
+            book_val = round(p_cost * ((1 - i_val) ** n_yrs), 2)
+            q = f"Machinery costing R{p_cost:,} depreciates at ${rate}\\%$ p.a. on the reducing-balance method. Calculate its book value after ${n_yrs}$ years."
+            add_q("medium", "Depreciation", q, f"R{book_val:,.2f}", [
+                f"R{book_val * 1.1:,.2f}", f"R{book_val * 0.9:,.2f}", f"R{p_cost * (1 - i_val * n_yrs):,.2f}",
+                f"R{book_val + 6000:,.2f}", f"R{max(500.0, book_val - 6000):,.2f}", f"R{p_cost:,.2f}", f"R{book_val * 1.2:,.2f}"
+            ], f"$A = P(1 - i)^n = {p_cost}(1 - {i_val})^{{{n_yrs}}} = \\text{{R}}{book_val:,.2f}$.", "Application")
 
     # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
+    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Formulas
     # ----------------------------------------------------
     print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
 
-    hard_scenarios = [
-        # Outstanding Balance on Loan
-        ("A loan of R500 000 is repaid by monthly installments of R5 160,94 at 11% p.a. compounded monthly over 20 years (240 payments). Calculate the outstanding balance immediately after the 100th payment.",
-         "R393 056,22",
-         ["R250 000,00", "R415 200,50", "R362 890,14", "R380 000,00", "R425 110,80", "R310 500,00"],
-         "Balance equals the present value of the remaining $240 - 100 = 140$ payments: $P_v = \\frac{5160.94[1 - (1 + \\frac{0.11}{12})^{-140}]}{\\frac{0.11}{12}} \\approx \\text{R393 056,22}$.", "Analysis"),
-
-        # Sinking Fund with Inflation and Scrap Value
-        ("A company purchases a machine for R400 000. It is estimated that the machine will depreciate at 15% p.a. on a reducing-balance basis over 5 years. A replacement machine will increase in cost by 8% p.a. compound inflation. A sinking fund is created where the scrap value of the old machine is used towards the replacement. What amount must the sinking fund accumulate over the 5 years?",
-         "R406 200,75",
-         ["R587 731,20", "R177 400,00", "R410 330,45", "R350 000,00", "R450 120,00", "R390 000,00"],
-         "Replacement cost: $A = 400000(1 + 0.08)^5 = \\text{R587 731,20}$. Scrap value: $S = 400000(1 - 0.15)^5 = \\text{R177 481,25}$. Sinking fund required: $587 731,20 - 177 481,25 \\approx \\text{R406 200,75}$.", "Analysis"),
-
-        # Deferred Annuity (Loan starts later)
-        ("A person takes out a loan of R300 000 at 12% p.a. compounded monthly. The first payment is made 4 months after the loan was granted. If the loan is to be fully repaid over 5 years (60 total monthly payments), calculate the required monthly repayment.",
-         "R6 876,21",
-         ["R6 673,33", "R7 120,45", "R5 000,00", "R6 450,10", "R7 340,80", "R6 200,00"],
-         "Interest capitalizes for 3 months: $P_3 = 300000(1 + 0.01)^3 = \\text{R309 090,30}$. Then $P_v$ annuity with $n = 60$ payments gives $x = \\frac{309090.30 \\times 0.01}{1 - (1.01)^{-60}} \\approx \\text{R6 876,21}$.", "Analysis"),
-
-        # Calculating number of payments (n) using logarithms
-        ("A borrower repays a loan of R100 000 at 10% p.a. compounded monthly by making regular monthly payments of R2 500. Calculate how many full payments of R2 500 are required to pay off the loan.",
-         "49 full payments",
-         ["40 full payments", "52 full payments", "48 full payments", "45 full payments", "60 full payments", "36 full payments"],
-         "$P_v = \\frac{x[1 - (1+i)^{-n}]}{i} \\implies 1 - \\frac{100000 \\times (0.10/12)}{2500} = (1 + \\frac{0.10}{12})^{-n} \\implies (1.008333)^{-n} = 0.666667 \\implies -n = \\frac{\\log(0.666667)}{\\log(1.008333)} \\approx -48.84 \\implies 49$ full payments.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_scenarios:
-        for prefix in ["", "CAPS Financial Mathematics Problem: ", "Advanced Annuity Investigation: ", "Amortization & Capital Sinking Fund: "]:
-            add_q("hard", "Advanced Annuity Calculations", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_idx = 1
     while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_scenarios)
-        q = f"Advanced financial problem {h_idx}: {base_h[0]}"
-        add_q("hard", "Advanced Annuity Calculations", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_idx += 1
+        h_kind = random.choice(["balance", "sinking", "deferred", "solve_n"])
+
+        if h_kind == "balance":
+            p_loan = random.randrange(250000, 1500000, 25000)
+            r_p = random.choice([8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0, 12.5])
+            yrs = random.choice([10, 15, 20])
+            n_m = yrs * 12
+            k_paid = random.randrange(24, n_m - 24, 12)
+            rem = n_m - k_paid
+            i_m = (r_p / 100.0) / 12.0
+            # Round displayed installment first, then calculate balance from exact displayed x_pmt
+            x_pmt = round((p_loan * i_m) / (1 - (1 + i_m) ** (-n_m)), 2)
+            bal = round(x_pmt * (1 - (1 + i_m) ** (-rem)) / i_m, 2)
+            q = (f"A loan of R{p_loan:,} is repaid by monthly installments of R{x_pmt:,.2f} at ${r_p}\\%$ p.a. compounded monthly "
+                 f"over ${yrs}$ years (${n_m}$ payments). Calculate the outstanding balance immediately after the {k_paid}th payment.")
+            ans = f"R{bal:,.2f}"
+            wrongs = [
+                f"R{round(x_pmt * rem, 2):,.2f}",
+                f"R{round(bal * 0.90, 2):,.2f}",
+                f"R{round(bal * 1.10, 2):,.2f}",
+                f"R{round(p_loan * (rem / n_m), 2):,.2f}",
+                f"R{round(bal + 18500, 2):,.2f}",
+                f"R{max(5000.0, round(bal - 18500, 2)):,.2f}",
+                f"R{round(x_pmt * (1 - (1 + i_m) ** (-k_paid)) / i_m, 2):,.2f}",
+            ]
+            expl = (f"Remaining payments = ${n_m} - {k_paid} = {rem}$. Using the displayed installment R{x_pmt:,.2f}: "
+                    f"$P_v = \\frac{{{x_pmt:.2f}[1 - (1 + i)^{{-{rem}}}]}}{{i}} = \\text{{R}}{bal:,.2f}$.")
+            add_q("hard", "Loan Balance", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "sinking":
+            p_cost = random.randrange(150000, 950000, 25000)
+            inf = random.choice([5, 6, 7, 8, 9, 10])
+            dep = random.choice([10, 12, 15, 18, 20])
+            n_yrs = random.randint(4, 8)
+            repl = round(p_cost * ((1 + inf / 100.0) ** n_yrs), 2)
+            scrap = round(p_cost * ((1 - dep / 100.0) ** n_yrs), 2)
+            sinking = round(repl - scrap, 2)
+            q = (f"A company buys equipment for R{p_cost:,}. It depreciates at ${dep}\\%$ p.a. on a reducing-balance basis over ${n_yrs}$ years, "
+                 f"while replacement cost increases by ${inf}\\%$ p.a. compound inflation. If the old equipment is traded in at scrap value, "
+                 f"what net amount must a sinking fund accumulate over the ${n_yrs}$ years?")
+            ans = f"R{sinking:,.2f}"
+            wrongs = [
+                f"R{repl:,.2f}",
+                f"R{scrap:,.2f}",
+                f"R{round(repl + scrap, 2):,.2f}",
+                f"R{round(sinking * 1.12, 2):,.2f}",
+                f"R{round(sinking * 0.88, 2):,.2f}",
+                f"R{round(sinking + 15000, 2):,.2f}",
+                f"R{max(5000.0, round(sinking - 15000, 2)):,.2f}",
+            ]
+            expl = (f"Replacement cost $= {p_cost}(1 + {inf/100})^{{{n_yrs}}} = \\text{{R}}{repl:,.2f}$. "
+                    f"Scrap value $= {p_cost}(1 - {dep/100})^{{{n_yrs}}} = \\text{{R}}{scrap:,.2f}$. "
+                    f"Sinking fund required $= \\text{{R}}{repl:,.2f} - \\text{{R}}{scrap:,.2f} = \\text{{R}}{sinking:,.2f}$.")
+            add_q("hard", "Sinking Funds", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "deferred":
+            p_loan = random.randrange(120000, 900000, 20000)
+            r_p = random.choice([8.0, 9.0, 10.0, 11.0, 12.0, 13.5])
+            defer_m = random.choice([3, 4, 5, 6])
+            n_yrs = random.choice([4, 5, 6, 8, 10])
+            n_pmts = n_yrs * 12
+            cap_m = defer_m - 1
+            i_m = (r_p / 100.0) / 12.0
+            p_cap = round(p_loan * ((1 + i_m) ** cap_m), 2)
+            x_pmt = round((p_cap * i_m) / (1 - (1 + i_m) ** (-n_pmts)), 2)
+            x_no_def = round((p_loan * i_m) / (1 - (1 + i_m) ** (-n_pmts)), 2)
+            q = (f"A borrower takes out a loan of R{p_loan:,} at ${r_p}\\%$ p.a. compounded monthly. "
+                 f"The first payment is made ${defer_m}$ months after the loan is granted, followed by ${n_pmts - 1}$ further monthly payments "
+                 f"(${n_pmts}$ total payments). Calculate the required monthly repayment.")
+            ans = f"R{x_pmt:,.2f}"
+            wrongs = [
+                f"R{x_no_def:,.2f}",
+                f"R{round(x_pmt * (1 + i_m), 2):,.2f}",
+                f"R{round(x_pmt * 1.12, 2):,.2f}",
+                f"R{round(x_pmt * 0.88, 2):,.2f}",
+                f"R{round(x_pmt + 450, 2):,.2f}",
+                f"R{max(200.0, round(x_pmt - 450, 2)):,.2f}",
+                f"R{round(p_loan / n_pmts, 2):,.2f}",
+            ]
+            expl = (f"Interest capitalizes for ${cap_m}$ months: $P_{{{cap_m}}} = \\text{{R}}{p_cap:,.2f}$. "
+                    f"Then $x = \\frac{{P_{{{cap_m}}} i}}{{1 - (1 + i)^{{-{n_pmts}}}}} = \\text{{R}}{x_pmt:,.2f}$.")
+            add_q("hard", "Deferred Annuities", q, ans, wrongs, expl, "Analysis")
+
+        else:
+            p_loan = random.randrange(60000, 460000, 10000)
+            r_p = random.choice([8.0, 9.0, 10.0, 11.0, 12.0])
+            i_m = (r_p / 100.0) / 12.0
+            min_pmt = int((p_loan * i_m * 1.45) // 100) * 100 + 200
+            pmt = min_pmt + random.randrange(0, 2500, 100)
+            ratio = (p_loan * i_m) / pmt
+            if ratio >= 0.92:
+                continue
+            n_exact = -math.log(1.0 - ratio) / math.log(1.0 + i_m)
+            # Keep fractional part away from 0 so floor(n) is completely unambiguous
+            if not (18 < n_exact < 240) or abs(n_exact - round(n_exact)) < 0.08:
+                continue
+            full_n = math.floor(n_exact)
+            q = (f"A borrower repays a loan of R{p_loan:,} at ${r_p}\\%$ p.a. compounded monthly by making regular monthly payments of R{pmt:,}. "
+                 f"How many full monthly payments of R{pmt:,} are required before a smaller final payment?")
+            ans = f"{full_n} full payments"
+            wrongs = [
+                f"{full_n + 1} full payments",
+                f"{full_n - 1} full payments",
+                f"{full_n + 4} full payments",
+                f"{max(5, full_n - 4)} full payments",
+                f"{full_n + 8} full payments",
+                f"{max(4, full_n - 8)} full payments",
+                f"{int(round(p_loan / pmt))} full payments",
+            ]
+            expl = (f"$1 - \\frac{{{p_loan} \\cdot i}}{{{pmt}}} = (1 + i)^{{-n}} \\implies n = {n_exact:.2f}$. "
+                    f"Therefore, ${full_n}$ full monthly payments are required (with a smaller final payment).")
+            add_q("hard", "Loan Term (Logarithms)", q, ans, wrongs, expl, "Analysis")
 
     counts = {'easy': 0, 'medium': 0, 'hard': 0}
     for q in questions:

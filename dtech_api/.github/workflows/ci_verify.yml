@@ -57,6 +57,12 @@ jobs:
               ("12", "accounting", "manufacturing"),
               ("12", "accounting", "analysis"),
               ("12", "accounting", "budgeting"),
+              ("12", "mathematics", "finance"),
+              ("12", "mathematics", "calculus"),
+              ("12", "mathematics", "analytical"),
+              ("12", "mathematics", "algebra"),
+              ("12", "mathematics", "functions"),
+              ("12", "mathematics", "sequences"),
               ("12", "physical_sciences", "chemical_industry"),
               ("12", "mathematics", "trigonometry"),
               ("11", "physical_sciences", "energy_change"),
@@ -64,6 +70,9 @@ jobs:
               res, err = engine.generate_questions(g, s, t, difficulty="mixed", count=60)
               assert err is None, err
               for q in res["questions"]:
+                  qt = q["question"]
+                  assert "(variant " not in qt.lower() and "(problem " not in qt.lower() and "(case " not in qt.lower()
+                  assert "- -" not in qt and "(x - -" not in qt and "(y - -" not in qt
                   ck = sanitizer.canonical_choice_key(q["correct_answer"])
                   wrongs = q.get("wrong_answers_pool", [])
                   wks = [sanitizer.canonical_choice_key(w) for w in wrongs]
@@ -72,7 +81,8 @@ jobs:
                   assert len(wrongs) >= 5, f"Too few wrongs in {g}/{s}/{t}: {len(wrongs)}"
                   for w in wrongs:
                       m = sanitizer._TRAILING_PAREN_RE.search(str(w))
-                      assert not (m and sanitizer._SPOILER_KW_RE.search(m.group(1)) and "$" not in m.group(1)), f"Spoiler in {g}/{s}/{t}: {w}"
+                      if m and not sanitizer._is_preserved_paren(str(w)[:m.start()].strip(), m.group(1).strip()):
+                          assert not sanitizer._SPOILER_OR_HINT_KW_RE.search(m.group(1)), f"Spoiler in {g}/{s}/{t}: {w}"
 
           proc = subprocess.Popen([sys.executable, "dev_server.py", "--port", "18082"])
           try:

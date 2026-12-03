@@ -1,4 +1,5 @@
 import json
+import math
 import random
 import os
 import time
@@ -107,17 +108,29 @@ def generate_math_calculus():
             if len([q for q in questions if q['difficulty'] == 'easy']) >= 200: break
         if len([q for q in questions if q['difficulty'] == 'easy']) >= 200: break
 
-    # Top up easy to 300
-    e_idx = 1
+    # Top up easy to 300 with parametric polynomial derivatives (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        n_p = random.choice([3, 4, 5, 6])
-        q = f"Find $\\frac{{d}}{{dx}}[x^{{{n_p}}}]$ (variant {e_idx})."
-        ans_p = f"{n_p}x^{{{n_p - 1}}}"
+        c1 = random.choice([2, 3, 4, 5, 6, 7, 8, -2, -3, -4])
+        n_p = random.choice([3, 4, 5, 6, 7])
+        c2 = random.choice([-9, -7, -5, -3, -1, 1, 2, 4, 6, 8])
+        m_p = random.choice([1, 2])
+        term2_q = f"{'+' if c2 >= 0 else '-'} {abs(c2)}x" if m_p == 1 else f"{'+' if c2 >= 0 else '-'} {abs(c2)}x^2"
+        d_c1 = c1 * n_p
+        if m_p == 1:
+            ans_p = f"{d_c1}x^{{{n_p - 1}}} {'+' if c2 >= 0 else '-'} {abs(c2)}"
+        else:
+            d_c2 = c2 * 2
+            ans_p = f"{d_c1}x^{{{n_p - 1}}} {'+' if d_c2 >= 0 else '-'} {abs(d_c2)}x"
+        q = f"Find $\\frac{{d}}{{dx}}[{c1}x^{{{n_p}}} {term2_q}]$."
         add_q("easy", "Rules of Differentiation", q, ans_p, [
-            f"x^{{{n_p - 1}}}", f"{n_p}x^{{{n_p}}}", f"{n_p - 1}x^{{{n_p}}}", f"{n_p + 1}x^{{{n_p}}}",
-            f"\\frac{{x^{{{n_p + 1}}}}}{{{n_p + 1}}}", f"{n_p}x", f"{n_p * 2}x^{{{n_p - 1}}}"
-        ], f"$\\frac{{d}}{{dx}}[x^n] = n x^{{n-1}} \\implies {ans_p}$.")
-        e_idx += 1
+            f"{c1}x^{{{n_p - 1}}} {'+' if c2 >= 0 else '-'} {abs(c2)}",
+            f"{d_c1}x^{{{n_p}}} {'+' if c2 >= 0 else '-'} {abs(c2)}",
+            f"{d_c1}x^{{{n_p - 1}}} {'-' if c2 >= 0 else '+'} {abs(c2)}",
+            f"{c1 + n_p}x^{{{n_p - 1}}} {'+' if c2 >= 0 else '-'} {abs(c2)}",
+            f"{d_c1 * 2}x^{{{n_p - 1}}}",
+            f"{d_c1}x^{{{n_p - 1}}}",
+            f"{c1}x^{{{n_p + 1}}}",
+        ], f"Differentiate term by term using the power rule: $\\frac{{d}}{{dx}} = {ans_p}$.")
 
     # ----------------------------------------------------
     # 2. MEDIUM QUESTIONS (Target: 500)
@@ -166,66 +179,121 @@ def generate_math_calculus():
             q = f"Find the x-coordinate of the point of inflection of the curve $f(x) = {a if a!=1 and a!=-1 else ('-' if a==-1 else '')}x^3 {b_sgn} {abs(b)}x^2 + 4x - 1$."
             add_q("medium", "Points of Inflection", q, str(x_poi), get_w_ints(x_poi), f"$f'(x) = {3*a}x^2 + {2*b}x + 4$, $f''(x) = {6*a}x + {2*b} = 0 \\implies x = {x_poi}$.", "Application")
 
-    # Top up medium to 500
-    m_idx = 1
+    # Top up medium to 500 with wide distinct parametric tangent curves (no counters)
     while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        a_val = random.choice([2, 3, 4, 5])
-        c_val = random.choice([-5, -3, 2, 4, 6])
-        x_pt = random.choice([1, 2, 3])
-        # f(x) = a x^2 + c x => f'(x) = 2a x + c
+        a_val = random.choice([1, 2, 3, 4, 5, -1, -2, -3, -4])
+        c_val = random.choice([-9, -7, -5, -3, -2, 2, 3, 4, 6, 8, 10])
+        k_val = random.randint(-8, 8)
+        x_pt = random.choice([-4, -3, -2, -1, 1, 2, 3, 4, 5])
         m_calc = 2 * a_val * x_pt + c_val
-        q = f"Determine the gradient of the tangent to $y = {a_val}x^2 {'+' if c_val>=0 else '-'} {abs(c_val)}x$ at $x = {x_pt}$ (problem {m_idx})."
-        add_q("medium", "Tangents to Curves", q, str(m_calc), get_w_ints(m_calc), f"$\\frac{{dy}}{{dx}} = {2*a_val}x {'+' if c_val>=0 else '-'} {abs(c_val)}$. At $x = {x_pt}$, $m = {m_calc}$.", "Application")
-        m_idx += 1
+        k_part = f" {'+' if k_val >= 0 else '-'} {abs(k_val)}" if k_val != 0 else ""
+        a_str = "-" if a_val == -1 else ("" if a_val == 1 else str(a_val))
+        q = f"Determine the gradient of the tangent to $y = {a_str}x^2 {'+' if c_val >= 0 else '-'} {abs(c_val)}x{k_part}$ at $x = {x_pt}$."
+        add_q("medium", "Tangents to Curves", q, str(m_calc), get_w_ints(m_calc),
+              f"$\\frac{{dy}}{{dx}} = {2*a_val}x {'+' if c_val >= 0 else '-'} {abs(c_val)}$. At $x = {x_pt}$, $m = {m_calc}$.", "Application")
 
     # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
+    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Optimization & Curve Analysis
     # ----------------------------------------------------
     print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
 
-    hard_scenarios = [
-        # Cubic curve root values f(x) = k
-        ("A cubic function $f(x) = x^3 - 3x^2 - 9x + 5$ has local turning points at $(-1; 10)$ and $(3; -22)$. For which values of $k$ will the equation $f(x) = k$ have three distinct real roots?",
-         "-22 < k < 10",
-         ["k < -22 or k > 10", "-1 < k < 3", "k = -22 or k = 10", "k > 0", "k <= -22 or k >= 10", "-22 <= k <= 10"],
-         "A horizontal line $y = k$ intersects the cubic in three distinct points when $k$ lies strictly between the local minimum and local maximum: $-22 < k < 10$.", "Analysis"),
-
-        # Increasing / Decreasing intervals
-        ("A cubic function has derivative $f'(x) = 3(x + 2)(x - 4)$. On which interval is the original function $f(x)$ decreasing?",
-         "-2 < x < 4",
-         ["x < -2 or x > 4", "-4 < x < 2", "x > 4", "x < -2", "-2 <= x <= 4", "x in R"],
-         "A function is decreasing where its derivative is negative: $f'(x) < 0 \\implies 3(x + 2)(x - 4) < 0 \\implies -2 < x < 4$.", "Analysis"),
-
-        # Optimization Box Problem
-        ("An open rectangular box is formed from a rectangular sheet of metal measuring 30 cm by 16 cm by cutting equal squares of side length $x$ cm from each corner and folding up the sides. What value of $x$ maximizes the volume of the box?",
-         "x = 3.33 cm (or 10/3 cm)",
-         ["x = 5 cm", "x = 4 cm", "x = 2.5 cm", "x = 8 cm", "x = 6 cm", "x = 1.5 cm"],
-         "Volume $V(x) = x(30 - 2x)(16 - 2x) = 4x^3 - 92x^2 + 480x$. $V'(x) = 12x^2 - 184x + 480 = 0 \\implies 3x^2 - 46x + 120 = 0 \\implies (3x - 10)(x - 12) = 0$. Since $x < 8$, $x = \\frac{10}{3} \\approx 3.33$ cm.", "Analysis"),
-
-        # Kinematics displacement, velocity, acceleration
-        ("The displacement of a particle moving along a straight line is given by $s(t) = t^3 - 6t^2 + 9t + 2$ (in meters, $t \\ge 0$). At what time $t$ is the particle momentarily at rest?",
-         "t = 1 s and t = 3 s",
-         ["t = 2 s only", "t = 3 s only", "t = 1 s only", "t = 4 s and t = 6 s", "t = 0 s and t = 2 s", "t = 6 s"],
-         "Velocity $v(t) = s'(t) = 3t^2 - 12t + 9 = 0 \\implies t^2 - 4t + 3 = 0 \\implies (t - 1)(t - 3) = 0 \\implies t = 1$ s and $t = 3$ s.", "Analysis"),
-
-        # Concavity of cubic
-        ("For the cubic function $f(x) = 2x^3 - 6x^2 + 4x - 1$, on which interval is the graph concave up?",
-         "x > 1",
-         ["x < 1", "x > 0", "x < 0", "0 < x < 1", "x >= 2", "x in R"],
-         "Concave up where $f''(x) > 0$. $f'(x) = 6x^2 - 12x + 4 \\implies f''(x) = 12x - 12 > 0 \\implies 12x > 12 \\implies x > 1$.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_scenarios:
-        for prefix in ["", "CAPS Differential Calculus Synthesis: ", "Optimization & Curve Analysis: ", "Advanced Calculus Application: "]:
-            add_q("hard", "Optimization & Curve Sketching", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_idx = 1
     while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_scenarios)
-        q = f"Advanced calculus case {h_idx}: {base_h[0]}"
-        add_q("hard", "Optimization & Curve Sketching", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_idx += 1
+        h_kind = random.choice(["three_roots", "monotone", "box_opt", "kinematics", "concavity"])
+
+        if h_kind == "three_roots":
+            x1 = random.randint(-4, 0)
+            x2 = random.randint(1, 5)
+            y_min = random.randint(-35, -3)
+            y_max = random.randint(3, 35)
+            q = (f"A cubic function $f(x)$ has local turning points at $({x1}; {y_max})$ and $({x2}; {y_min})$. "
+                 f"For which values of $k$ will the equation $f(x) = k$ have three distinct real roots?")
+            ans = f"{y_min} < k < {y_max}"
+            wrongs = [
+                f"k < {y_min} or k > {y_max}", f"{x1} < k < {x2}", f"k = {y_min} or k = {y_max}",
+                f"{y_min} <= k <= {y_max}", f"k > 0", f"k < {y_max}", f"k > {y_min}",
+            ]
+            expl = f"A horizontal line $y = k$ cuts the cubic in three distinct points when $k$ lies strictly between the local minimum and maximum: ${y_min} < k < {y_max}$."
+            add_q("hard", "Optimization & Curve Sketching", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "monotone":
+            a = random.choice([3, 6])
+            r1 = random.randint(-6, 1)
+            r2 = random.randint(r1 + 2, 7)
+            s1 = f"- {r1}" if r1 > 0 else (f"+ {abs(r1)}" if r1 < 0 else "")
+            s2 = f"- {r2}" if r2 > 0 else (f"+ {abs(r2)}" if r2 < 0 else "")
+            f1 = f"(x {s1})" if s1 else "x"
+            f2 = f"(x {s2})" if s2 else "x"
+            want_dec = random.choice([True, False])
+            if want_dec:
+                q = f"A cubic function has derivative $f'(x) = {a}{f1}{f2}$. On which interval is $f(x)$ strictly decreasing?"
+                ans = f"{r1} < x < {r2}"
+                wrongs = [f"x < {r1} or x > {r2}", f"{-r2} < x < {-r1}", f"x > {r2}", f"x < {r1}", f"{r1} <= x <= {r2}", "x in R"]
+                expl = f"$f(x)$ decreases where $f'(x) < 0$, between the critical values: ${r1} < x < {r2}$."
+            else:
+                q = f"A cubic function has derivative $f'(x) = {a}{f1}{f2}$. On which intervals is $f(x)$ strictly increasing?"
+                ans = f"x < {r1} or x > {r2}"
+                wrongs = [f"{r1} < x < {r2}", f"x < {-r2} or x > {-r1}", f"x > {r1}", f"x < {r2}", f"{r1} <= x <= {r2}", "x in R"]
+                expl = f"$f(x)$ increases where $f'(x) > 0$, outside the critical values: $x < {r1}$ or $x > {r2}$."
+            add_q("hard", "Optimization & Curve Sketching", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "box_opt":
+            # Construct sheets from clean quadratic stationary roots: 12x^2 - 4(L+W)x + L*W = 0
+            # Choose L = 6*k + W? Simpler: pick valid integer/half-integer L, W from wide scan
+            L = random.randint(12, 48)
+            W = random.randint(10, L)
+            disc = (L + W) ** 2 - 3 * L * W
+            x_opt = round(((L + W) - math.sqrt(disc)) / 6.0, 2)
+            if x_opt < 1.0 or x_opt >= W / 2.0:
+                continue
+            q = (f"An open rectangular box is formed from a rectangular sheet of metal measuring ${L}$ cm by ${W}$ cm by cutting equal squares of side length $x$ cm "
+                 f"from each corner and folding up the sides. What value of $x$ (to 2 decimal places) maximizes the volume?")
+            ans = f"x = {x_opt:.2f} cm"
+            wrongs = [
+                f"x = {round(x_opt + 1.25, 2):.2f} cm", f"x = {round(max(0.5, x_opt - 1.15), 2):.2f} cm",
+                f"x = {round(W / 2.0, 2):.2f} cm", f"x = {round((L + W) / 6.0, 2):.2f} cm",
+                f"x = {round(((L + W) + math.sqrt(disc)) / 6.0, 2):.2f} cm", f"x = {round(x_opt * 1.4, 2):.2f} cm",
+            ]
+            expl = f"$V(x) = x({L} - 2x)({W} - 2x)$. Setting $V'(x) = 12x^2 - 4({L + W})x + {L * W} = 0$ and taking $x < {W/2:.1f}$ gives $x = {x_opt:.2f}$ cm."
+            add_q("hard", "Optimization & Curve Sketching", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "kinematics":
+            t1 = random.randint(1, 5)
+            t2 = random.randint(t1 + 1, 9)
+            d_const = random.randint(1, 15)
+            b_coef = 3 * (t1 + t2)
+            c_coef = 6 * t1 * t2
+            q = (f"The displacement of a particle along a straight line is $s(t) = 2t^3 - {b_coef}t^2 + {c_coef}t + {d_const}$ (metres, $t \\ge 0$). "
+                 f"At what times $t$ is the particle momentarily at rest?")
+            ans = f"t = {t1} s and t = {t2} s"
+            wrongs = [
+                f"t = {t1} s", f"t = {t2} s", f"t = {t1 + 1} s and t = {t2 + 1} s",
+                f"t = {t1 + t2} s", f"t = 0 s and t = {t2} s", f"t = {max(1, t1 - 1)} s and t = {t2 + 2} s",
+            ]
+            expl = f"$v(t) = s'(t) = 6t^2 - {2*b_coef}t + {c_coef} = 6(t - {t1})(t - {t2}) = 0 \\implies t = {t1}$ s and $t = {t2}$ s."
+            add_q("hard", "Optimization & Curve Sketching", q, ans, wrongs, expl, "Analysis")
+
+        else:
+            a = random.choice([1, 2, 3, -1, -2, -3])
+            x_inf = random.randint(-6, 6)
+            b = -3 * a * x_inf
+            c = random.choice([-7, -5, -3, -1, 1, 2, 4, 6])
+            d = random.randint(-9, 9)
+            a_s = "-" if a == -1 else ("" if a == 1 else str(a))
+            b_p = f" {'+' if b >= 0 else '-'} {abs(b)}x^2" if b != 0 else ""
+            c_p = f" {'+' if c >= 0 else '-'} {abs(c)}x"
+            d_p = f" {'+' if d >= 0 else '-'} {abs(d)}" if d != 0 else ""
+            want_up = a > 0 if random.random() < 0.5 else a < 0
+            q = f"For the cubic function $f(x) = {a_s}x^3{b_p}{c_p}{d_p}$, on which interval is the graph concave {'up' if want_up else 'down'}?"
+            up_cond = f"x > {x_inf}" if a > 0 else f"x < {x_inf}"
+            down_cond = f"x < {x_inf}" if a > 0 else f"x > {x_inf}"
+            ans = up_cond if want_up else down_cond
+            wrongs = [
+                down_cond if want_up else up_cond,
+                f"x > {x_inf + 2}", f"x < {x_inf - 2}", f"x = {x_inf}",
+                f"{x_inf - 1} < x < {x_inf + 1}", f"x >= {-x_inf}", "x in R",
+            ]
+            expl = f"$f''(x) = {6*a}x {'+' if 2*b >= 0 else '-'} {abs(2*b)}$. Inflection at $x = {x_inf}$; concave {'up ($f\'\'(x)>0$)' if want_up else 'down ($f\'\'(x)<0$)'} gives ${ans}$."
+            add_q("hard", "Optimization & Curve Sketching", q, ans, wrongs, expl, "Analysis")
 
     counts = {'easy': 0, 'medium': 0, 'hard': 0}
     for q in questions:

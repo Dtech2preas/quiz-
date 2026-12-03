@@ -115,15 +115,17 @@ def generate_math_functions():
             ]
             add_q("easy", "Parabola Turning Point", q_text2, ans_tp, wrongs_tp, f"In the form $y = a(x - p)^2 + q$, the vertex is $(p; q) = ({p}; {q_val})$.")
 
-    # Top up easy to 300
-    e_idx = 1
+    # Top up easy to 300 using wide distinct parabolas (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        c_val = random.randint(-10, 10)
-        q = f"Find the y-intercept of the quadratic function $f(x) = 3x^2 - 5x {'+' if c_val>=0 else '-'} {abs(c_val)}$ (variant {e_idx})."
+        a_val = random.choice([1, 2, 3, 4, 5, -1, -2, -3, -4])
+        b_val = random.choice([-9, -7, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 9])
+        c_val = random.randint(-18, 18)
+        a_s = "-" if a_val == -1 else ("" if a_val == 1 else str(a_val))
+        q = f"Find the y-intercept of the quadratic function $f(x) = {a_s}x^2 {'+' if b_val >= 0 else '-'} {abs(b_val)}x {'+' if c_val >= 0 else '-'} {abs(c_val)}$."
         add_q("easy", "Intercepts", q, f"(0; {c_val})", [
-            f"(0; {-c_val})", f"({c_val}; 0)", f"(0; 3)", f"(0; -5)", f"(3; -5)", f"(0; {c_val + 2})", f"(0; {c_val - 2})"
+            f"(0; {-c_val})", f"({c_val}; 0)", f"(0; {a_val})", f"(0; {b_val})",
+            f"({a_val}; {b_val})", f"(0; {c_val + 2})", f"(0; {c_val - 2})"
         ], f"The y-intercept occurs where $x = 0$: $f(0) = {c_val} \\implies (0; {c_val})$.")
-        e_idx += 1
 
     # ----------------------------------------------------
     # 2. MEDIUM QUESTIONS (Target: 500)
@@ -189,68 +191,110 @@ def generate_math_functions():
             ]
             add_q("medium", "Hyperbola Symmetry", q, ans_sym, w_sym, f"Axis of symmetry with $m = 1$: $y = (x - p) + q = (x - ({p})) + ({q_val}) = x {'+' if c1>=0 else '-'} {abs(c1)}$.", "Application")
 
-    # Top up medium to 500
-    m_idx = 1
+    # Top up medium to 500 with wide distinct exponential functions (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        base = random.choice([2, 3, 5])
-        q_val = random.choice([-5, -3, -1, 1, 3, 5])
-        q = f"State the range of the exponential function $f(x) = {base}^x {'+' if q_val>=0 else '-'} {abs(q_val)}$ (case {m_idx})."
-        ans_r = f"y > {q_val}"
+        base = random.choice([2, 3, 4, 5, 6, 7])
+        p_shift = random.randint(-5, 5)
+        q_val = random.choice([v for v in range(-15, 16) if v != 0])
+        is_neg = random.random() < 0.35
+        exp_part = "x" if p_shift == 0 else f"x {'+' if p_shift > 0 else '-'} {abs(p_shift)}"
+        lead = "-" if is_neg else ""
+        q = f"State the range of the exponential function $f(x) = {lead}{base}^{{{exp_part}}} {'+' if q_val >= 0 else '-'} {abs(q_val)}$."
+        ans_r = f"y < {q_val}" if is_neg else f"y > {q_val}"
         w_r = [
-            f"y \\ge {q_val}", f"y < {q_val}", f"y \\le {q_val}", f"y \\in \\mathbb{{R}}",
-            f"y > 0", f"y > {-q_val}", f"x > {q_val}"
+            f"y \\le {q_val}" if is_neg else f"y \\ge {q_val}",
+            f"y > {q_val}" if is_neg else f"y < {q_val}",
+            f"y \\ge {q_val}" if is_neg else f"y \\le {q_val}",
+            "y \\in \\mathbb{R}",
+            "y > 0",
+            f"y > {-q_val}",
+            f"x > {q_val}",
         ]
-        add_q("medium", "Function Range", q, ans_r, w_r, f"Since ${base}^x > 0$ for all real $x$, the range is $y > {q_val}$.", "Application")
-        m_idx += 1
+        add_q("medium", "Function Range", q, ans_r, w_r,
+              f"Since ${lead}{base}^{{{exp_part}}} {'<' if is_neg else '>'} 0$ for all real $x$, the range is ${ans_r}$.", "Application")
 
     # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
+    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Advanced Functions
     # ----------------------------------------------------
     print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
 
-    hard_scenarios = [
-        # Domain restriction for parabolic inverse
-        ("Given the function $f(x) = 2x^2$. How must the domain of $f$ be restricted so that its inverse $f^{-1}$ is a function?",
-         "x >= 0 (or x <= 0)",
-         ["x in R", "x > 2", "x != 0", "x > -2", "-2 <= x <= 2", "x >= 2"],
-         "A parabola is many-to-one; restricting the domain to $x \\ge 0$ (one half of the parabola) makes it one-to-one, ensuring $f^{-1}$ passes the vertical line test.", "Analysis"),
-
-        # Points of intersection between parabola and line
-        ("Find the points of intersection of the parabola $f(x) = x^2 - 2x - 3$ and the line $g(x) = x + 1$.",
-         "(-1; 0) and (4; 5)",
-         ["(1; 2) and (-4; -3)", "(-1; 2) and (4; 3)", "(0; -3) and (1; 2)", "(-3; 0) and (1; 0)", "(2; -3) and (3; 4)", "(-2; -1) and (3; 4)"],
-         "Set $x^2 - 2x - 3 = x + 1 \\implies x^2 - 3x - 4 = 0 \\implies (x - 4)(x + 1) = 0 \\implies x = 4$ or $x = -1$. Substitute into $g(x)$: $g(4) = 5 \\implies (4; 5)$ and $g(-1) = 0 \\implies (-1; 0)$.", "Analysis"),
-
-        # Reading graphical inequalities: f(x) * g(x) <= 0
-        ("The parabola $f(x) = -(x - 1)(x - 5)$ and the straight line $g(x) = x - 3$ are sketched. For which values of $x$ is $f(x) \\cdot g(x) \\le 0$ on the interval $x > 0$?",
-         "1 <= x <= 3 or x >= 5",
-         ["x <= 1 or 3 <= x <= 5", "1 < x < 5", "3 <= x <= 5", "x >= 3", "0 < x <= 1", "1 <= x <= 5"],
-         "$f(x) \\ge 0$ on $[1; 5]$ and $g(x) \\ge 0$ for $x \\ge 3$. The product is $\\le 0$ when $f$ and $g$ have opposite signs or are zero: $1 \\le x \\le 3$ (where $f \\ge 0, g \\le 0$) and $x \\ge 5$ (where $f \\le 0, g \\ge 0$).", "Analysis"),
-
-        # Horizontal and vertical shifts: g(x) = f(x - 2) + 3
-        ("The turning point of a parabola $f(x)$ is $(3; -4)$. If $g(x) = f(x - 2) + 5$, what are the coordinates of the turning point of $g$?",
-         "(5; 1)",
-         ["(1; 1)", "(5; -9)", "(1; -9)", "(3; 1)", "(5; -4)", "(-1; 1)"],
-         "$f(x - 2)$ shifts the graph 2 units to the right ($3 + 2 = 5$), and $+ 5$ shifts it 5 units upwards ($-4 + 5 = 1$). The new turning point is $(5; 1)$.", "Analysis"),
-
-        # Average gradient
-        ("Calculate the average gradient of the function $f(x) = 2x^2 - 3$ between the points where $x = 1$ and $x = 4$.",
-         "10",
-         ["8", "12", "6", "14", "5", "9"],
-         "Average gradient $= \\frac{f(4) - f(1)}{4 - 1} = \\frac{(2(16) - 3) - (2(1) - 3)}{3} = \\frac{29 - (-1)}{3} = \\frac{30}{3} = 10$.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_scenarios:
-        for prefix in ["", "CAPS Analytical Function Problem: ", "Advanced Graph Interpretation: ", "Calculus/Algebra Function Synthesis: "]:
-            add_q("hard", "Advanced Graph Interpretation", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_idx = 1
     while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_scenarios)
-        q = f"Advanced function investigation {h_idx}: {base_h[0]}"
-        add_q("hard", "Advanced Graph Interpretation", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_idx += 1
+        h_kind = random.choice(["shift_tp", "avg_grad", "intersection", "prod_ineq"])
+
+        if h_kind == "shift_tp":
+            x0 = random.randint(-6, 6)
+            y0 = random.randint(-8, 8)
+            h_shift = random.choice([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5])
+            v_shift = random.choice([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6])
+            nx = x0 + h_shift
+            ny = y0 + v_shift
+            # f(x - h_shift) shifts right by h_shift
+            x_expr = f"x - {h_shift}" if h_shift > 0 else f"x + {abs(h_shift)}"
+            q = (f"The turning point of a parabola $f(x)$ is $({x0}; {y0})$. "
+                 f"If $g(x) = f({x_expr}) {'+' if v_shift >= 0 else '-'} {abs(v_shift)}$, what are the coordinates of the turning point of $g$?")
+            ans = f"({nx}; {ny})"
+            wrongs = [
+                f"({x0 - h_shift}; {ny})", f"({nx}; {y0 - v_shift})", f"({x0 - h_shift}; {y0 - v_shift})",
+                f"({nx + 1}; {ny})", f"({nx}; {ny + 2})", f"({ny}; {nx})", f"({x0}; {ny})",
+            ]
+            expl = f"Horizontal shift by ${h_shift:+d}$ and vertical shift by ${v_shift:+d}$ gives turning point $({nx}; {ny})$."
+            add_q("hard", "Function Transformations", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "avg_grad":
+            a = random.choice([1, 2, 3, -1, -2])
+            b = random.randint(-4, 4)
+            c = random.randint(-6, 6)
+            x1 = random.randint(-2, 2)
+            x2 = random.randint(x1 + 1, x1 + 4)
+            fx1 = a * (x1 ** 2) + b * x1 + c
+            fx2 = a * (x2 ** 2) + b * x2 + c
+            if (fx2 - fx1) % (x2 - x1) != 0:
+                continue
+            avg_g = (fx2 - fx1) // (x2 - x1)
+            a_s = "-" if a == -1 else ("" if a == 1 else str(a))
+            b_p = f" {'+' if b >= 0 else '-'} {abs(b)}x" if b != 0 else ""
+            c_p = f" {'+' if c >= 0 else '-'} {abs(c)}" if c != 0 else ""
+            q = f"Calculate the average gradient of $f(x) = {a_s}x^2{b_p}{c_p}$ between $x = {x1}$ and $x = {x2}$."
+            add_q("hard", "Average Gradient", q, str(avg_g), get_w_ints(avg_g),
+                  f"Average gradient $= \\frac{{f({x2}) - f({x1})}}{{{x2} - ({x1})}} = \\frac{{{fx2} - ({fx1})}}{{{x2 - x1}}} = {avg_g}$.", "Analysis")
+
+        elif h_kind == "intersection":
+            r1 = random.randint(-5, 1)
+            r2 = random.randint(r1 + 2, 6)
+            m = random.choice([-2, -1, 1, 2, 3])
+            k = random.randint(-4, 4)
+            y1 = m * r1 + k
+            y2 = m * r2 + k
+            # x^2 + b x + c = m x + k => x^2 + (b - m)x + (c - k) = (x - r1)(x - r2)
+            b = m - (r1 + r2)
+            c = k + (r1 * r2)
+            b_p = f" {'+' if b >= 0 else '-'} {abs(b)}x" if b != 0 else ""
+            c_p = f" {'+' if c >= 0 else '-'} {abs(c)}" if c != 0 else ""
+            m_s = "-" if m == -1 else ("" if m == 1 else str(m))
+            k_p = f" {'+' if k >= 0 else '-'} {abs(k)}" if k != 0 else ""
+            q = f"Find the points of intersection of the parabola $f(x) = x^2{b_p}{c_p}$ and the line $g(x) = {m_s}x{k_p}$."
+            ans = f"({r1}; {y1}) and ({r2}; {y2})"
+            wrongs = [
+                f"({-r1}; {y1}) and ({-r2}; {y2})", f"({r1}; {y2}) and ({r2}; {y1})",
+                f"({r1 + 1}; {y1 + 1}) and ({r2 - 1}; {y2 - 1})", f"({r1}; 0) and ({r2}; 0)",
+                f"({y1}; {r1}) and ({y2}; {r2})", f"({r1}; {-y1}) and ({r2}; {-y2})",
+            ]
+            expl = f"Equating $f(x) = g(x)$ gives $(x - {r1})(x - {r2}) = 0$, intersecting at $({r1}; {y1})$ and $({r2}; {y2})$."
+            add_q("hard", "Graph Intersections", q, ans, wrongs, expl, "Analysis")
+
+        else:
+            r1 = random.randint(1, 3)
+            r3 = random.randint(r1 + 1, 5)
+            r2 = random.randint(r3 + 1, 8)
+            q = (f"The parabola $f(x) = -(x - {r1})(x - {r2})$ and the line $g(x) = x - {r3}$ are sketched. "
+                 f"For which values of $x$ is $f(x) \\cdot g(x) \\le 0$ for $x > 0$?")
+            ans = f"{r1} <= x <= {r3} or x >= {r2}"
+            wrongs = [
+                f"x <= {r1} or {r3} <= x <= {r2}", f"{r1} < x < {r2}", f"{r3} <= x <= {r2}",
+                f"x >= {r3}", f"0 < x <= {r1}", f"{r1} <= x <= {r2}",
+            ]
+            expl = f"$f(x) \\ge 0$ on $[{r1}; {r2}]$ and $g(x) \\ge 0$ for $x \\ge {r3}$; opposite signs or zeros occur on ${ans}$."
+            add_q("hard", "Graphical Inequalities", q, ans, wrongs, expl, "Analysis")
 
     counts = {'easy': 0, 'medium': 0, 'hard': 0}
     for q in questions:

@@ -377,7 +377,11 @@ def generate_math_analytical():
         # We can align horizontally or vertically:
         p_x = c_x + d_val
         p_y = c_y
-        circ_eq = f"(x - {c_x})^2 + (y - {c_y})^2 = {r**2}" if (c_x != 0 or c_y != 0) else f"x^2 + y^2 = {r**2}"
+        sgn_cx = f"- {c_x}" if c_x > 0 else (f"+ {abs(c_x)}" if c_x < 0 else "")
+        sgn_cy = f"- {c_y}" if c_y > 0 else (f"+ {abs(c_y)}" if c_y < 0 else "")
+        tx = f"(x {sgn_cx})^2" if sgn_cx else "x^2"
+        ty = f"(y {sgn_cy})^2" if sgn_cy else "y^2"
+        circ_eq = f"{tx} + {ty} = {r**2}"
         q = f"Determine the length of the tangent drawn from the external point $P({p_x}; {p_y})$ to the circle ${circ_eq}$."
         ans = str(L)
         wrongs = get_w_ints(L)

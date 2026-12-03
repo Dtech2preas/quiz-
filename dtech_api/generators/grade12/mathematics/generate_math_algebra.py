@@ -128,15 +128,28 @@ def generate_math_algebra():
     for q, ans, wrongs, expl in core_rules:
         add_q("easy", "Algebra Fundamentals", q, ans, wrongs, expl)
 
-    # Top up easy to 300
-    e_idx = 1
+    # Top up easy to 300 using wide distinct logarithms & quadratic roots (zero counter tags)
     while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        base = random.choice([2, 3, 5, 10])
-        p = random.choice([1, 2, 3, 4])
-        val = base ** p
-        q = f"Evaluate without a calculator (variant {e_idx}): $\\log_{{{base}}}({val})$"
-        add_q("easy", "Logarithms", q, str(p), get_w_ints(p), f"$\\log_{{{base}}}({val}) = \\log_{{{base}}}({base}^{{{p}}}) = {p}$.")
-        e_idx += 1
+        if random.random() < 0.65:
+            base = random.choice([2, 3, 4, 5, 6, 7, 8, 9, 10])
+            p = random.choice([1, 2, 3, 4, 5, 6])
+            mult = random.choice([1, 2, 3, 4, 5])
+            val = base ** p
+            ans_e = mult * p
+            q = (f"Evaluate without a calculator: $\\log_{{{base}}}({val})$." if mult == 1
+                 else f"Evaluate without a calculator: ${mult}\\log_{{{base}}}({val})$.")
+            add_q("easy", "Logarithms", q, str(ans_e), get_w_ints(ans_e),
+                  f"$\\log_{{{base}}}({val}) = {p}$, so value $= {ans_e}$.")
+        else:
+            r1 = random.randint(-9, 6)
+            r2 = random.randint(r1 + 1, 10)
+            b_val = -(r1 + r2)
+            c_val = r1 * r2
+            b_p = f" {'+' if b_val >= 0 else '-'} {abs(b_val)}x" if b_val != 0 else ""
+            c_p = f" {'+' if c_val >= 0 else '-'} {abs(c_val)}" if c_val != 0 else ""
+            q = f"Find the positive or larger root of $x^2{b_p}{c_p} = 0$."
+            add_q("easy", "Quadratic Equations", q, str(r2), get_w_ints(r2),
+                  f"Factorising gives $(x - {r1})(x - {r2}) = 0$, larger root is $x = {r2}$.")
 
     # ----------------------------------------------------
     # 2. MEDIUM QUESTIONS (Target: 500)
@@ -219,69 +232,111 @@ def generate_math_algebra():
         ]
         add_q("medium", "Nature of Roots", q, ans_k, wrongs_k, f"Equal roots imply $\\Delta = b^2 - 4ac = 0$. $k^2 - 4(2)({c}) = 0 \\implies k^2 = {8*c} \\implies k = \\pm {val_k}$.", "Application")
 
-    # Top up medium to 500
-    m_idx = 1
+    # Top up medium to 500 using wide distinct logarithmic & quadratic inequality params (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        base = random.choice([2, 3, 5])
-        a_shift = random.choice([1, 2, 3])
-        x_val = random.choice([2, 3, 4, 5])
-        rhs = int(math.log(x_val + a_shift, base)) if (x_val + a_shift) in [base, base**2, base**3] else 1
-        x_real = (base ** rhs) - a_shift
-        q = f"Solve for $x$ (problem {m_idx}): $\\log_{{{base}}}(x + {a_shift}) = {rhs}$"
-        add_q("medium", "Logarithmic Equations", q, str(x_real), get_w_ints(x_real), f"$x + {a_shift} = {base}^{{{rhs}}} \\implies x = {base**rhs} - {a_shift} = {x_real}$.", "Application")
-        m_idx += 1
+        base = random.choice([2, 3, 4, 5, 6, 7])
+        k_mult = random.choice([1, 2, 3, 4])
+        rhs = random.choice([1, 2, 3])
+        x_real = random.randint(-5, 15)
+        target = base ** rhs
+        a_shift = target - k_mult * x_real
+        if a_shift == 0:
+            continue
+        kx_str = "x" if k_mult == 1 else f"{k_mult}x"
+        q = f"Solve for $x$: $\\log_{{{base}}}({kx_str} {'+' if a_shift >= 0 else '-'} {abs(a_shift)}) = {rhs}$."
+        add_q("medium", "Logarithmic Equations", q, str(x_real), get_w_ints(x_real),
+              f"${kx_str} {'+' if a_shift >= 0 else '-'} {abs(a_shift)} = {base}^{{{rhs}}} = {target} \\implies x = {x_real}$.", "Application")
 
     # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
+    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Advanced Algebra
     # ----------------------------------------------------
     print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
 
-    hard_scenarios = [
-        # Simultaneous equations
-        ("Solve simultaneously for $x$ and $y$: $y - x = 2$ and $x^2 + y^2 = 20$.",
-         "(x = -4; y = -2) or (x = 2; y = 4)",
-         ["(x = 4; y = 2) or (x = -2; y = -4)", "(x = 2; y = 0) or (x = -4; y = 6)", "(x = 3; y = 5) or (x = -3; y = -1)", "(x = 1; y = 3) or (x = -5; y = -3)", "(x = -2; y = 0) or (x = 4; y = 6)", "(x = 0; y = 2) or (x = -2; y = 4)"],
-         "Substitute $y = x + 2$ into $x^2 + (x + 2)^2 = 20 \\implies 2x^2 + 4x - 16 = 0 \\implies x^2 + 2x - 8 = 0 \\implies (x + 4)(x - 2) = 0$. Thus $x = -4 \\implies y = -2$ or $x = 2 \\implies y = 4$.", "Analysis"),
-
-        ("Solve simultaneously for $x$ and $y$: $x + 2y = 3$ and $x^2 + 3xy = 10$.",
-         "(x = -5; y = 4) or (x = 2; y = 0.5)",
-         ["(x = 5; y = -1) or (x = -2; y = 2.5)", "(x = 1; y = 1) or (x = -4; y = 3.5)", "(x = 3; y = 0) or (x = -2; y = 2.5)", "(x = 4; y = -0.5) or (x = -1; y = 2)", "(x = -3; y = 3) or (x = 2; y = 1)"],
-         "Substitute $x = 3 - 2y$ into $(3 - 2y)^2 + 3(3 - 2y)y = 10$, simplify to quadratic in $y$, and solve for corresponding $x$.", "Analysis"),
-
-        # k-substitution in exponential equations
-        ("Solve for $x$: $2^{2x} - 6 \\cdot 2^x + 8 = 0$.",
-         "x = 1 or x = 2",
-         ["x = 2 or x = 4", "x = -1 or x = -2", "x = 0 or x = 3", "x = 1 or x = 8", "x = 3 or x = 4", "x = \\pm 2"],
-         "Let $k = 2^x$. Then $k^2 - 6k + 8 = 0 \\implies (k - 2)(k - 4) = 0 \\implies k = 2$ or $k = 4$. Since $2^x = 2 \\implies x = 1$; $2^x = 4 \\implies x = 2$.", "Analysis"),
-
-        ("Solve for $x$: $3^{2x} - 10 \\cdot 3^x + 9 = 0$.",
-         "x = 0 or x = 2",
-         ["x = 1 or x = 9", "x = 1 or x = 3", "x = 0 or x = 9", "x = -1 or x = 2", "x = 2 or x = 3", "x = 3 or x = 9"],
-         "Let $k = 3^x$. $k^2 - 10k + 9 = 0 \\implies (k - 1)(k - 9) = 0 \\implies 3^x = 1 \\implies x = 0$; $3^x = 9 \\implies x = 2$.", "Analysis"),
-
-        # Nature of roots parameter range
-        ("Determine the values of $k$ for which the equation $x^2 + 2kx + (k + 6) = 0$ has real and unequal roots.",
-         "k < -2 or k > 3",
-         ["-2 < k < 3", "-3 < k < 2", "k < -3 or k > 2", "k = -2 or k = 3", "k > 0", "k < 6"],
-         "Real and unequal roots require $\\Delta > 0$. $\\Delta = (2k)^2 - 4(1)(k + 6) = 4k^2 - 4k - 24 > 0 \\implies k^2 - k - 6 > 0 \\implies (k - 3)(k + 2) > 0 \\implies k < -2$ or $k > 3$.", "Analysis"),
-
-        ("For which values of $m$ will the roots of $2x^2 - 4x + m = 0$ be non-real?",
-         "m > 2",
-         ["m < 2", "m \\ge 2", "m \\le 2", "m > 4", "m < -2", "m = 2"],
-         "Non-real roots require $\\Delta < 0$. $(-4)^2 - 4(2)(m) < 0 \\implies 16 - 8m < 0 \\implies -8m < -16 \\implies m > 2$.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_scenarios:
-        for prefix in ["", "CAPS High-Level Algebra: ", "Solve the advanced equation: ", "Analytical Problem: "]:
-            add_q("hard", "Advanced Equations", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_idx = 1
     while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_scenarios)
-        q = f"Advanced problem case {h_idx}: {base_h[0]}"
-        add_q("hard", "Advanced Equations", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_idx += 1
+        h_kind = random.choice(["simultaneous", "k_sub", "nature_range", "non_real_m"])
+
+        if h_kind == "simultaneous":
+            # Line y = m*x + c intersecting circle x^2 + y^2 = r_sq at two distinct integer points?
+            # Construct with x^2 + y = d parabola + line: y = m*x + c and y = x^2 + p*x + q -> (x - r1)(x - r2) = 0
+            x1 = random.randint(-5, 1)
+            x2 = random.randint(x1 + 2, 6)
+            m = random.choice([-2, -1, 1, 2, 3])
+            c = random.randint(-5, 5)
+            y1 = m * x1 + c
+            y2 = m * x2 + c
+            # Choose y - m*x = c and y - x^2 = (m - p)*x + c - q => simpler: x^2 + p*x + q = m*x + c => p = m - (x1+x2), q = c + x1*x2
+            p = m - (x1 + x2)
+            qv = c + x1 * x2
+            p_str = f" {'+' if p >= 0 else '-'} {abs(p)}x" if p != 0 else ""
+            q_str = f" {'+' if qv >= 0 else '-'} {abs(qv)}" if qv != 0 else ""
+            c_s = f"- {m}x" if m > 0 else f"+ {abs(m)}x"
+            q = f"Solve simultaneously for $x$ and $y$: $y {c_s} = {c}$ and $y = x^2{p_str}{q_str}$."
+            ans = f"(x = {x1}; y = {y1}) or (x = {x2}; y = {y2})"
+            wrongs = [
+                f"(x = {-x1}; y = {y1}) or (x = {-x2}; y = {y2})",
+                f"(x = {x1 + 1}; y = {y1 + 1}) or (x = {x2 - 1}; y = {y2 - 1})",
+                f"(x = {y1}; y = {x1}) or (x = {y2}; y = {x2})",
+                f"(x = {x1}; y = {y2}) or (x = {x2}; y = {y1})",
+                f"(x = {x1 - 1}; y = {y1}) or (x = {x2 + 1}; y = {y2})",
+                f"(x = {x1}; y = {-y1}) or (x = {x2}; y = {-y2})",
+            ]
+            expl = (f"Substitute $y = {m}x {'+' if c >= 0 else '-'} {abs(c)}$ into the quadratic: $x^2 - {x1 + x2}x + {x1 * x2} = 0 "
+                    f"\\implies (x - {x1})(x - {x2}) = 0$, giving $({x1}; {y1})$ and $({x2}; {y2})$.")
+            add_q("hard", "Simultaneous Equations", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "k_sub":
+            base = random.choice([2, 3, 5])
+            p1 = random.randint(0, 2)
+            p2 = random.randint(p1 + 1, 3 if base == 5 else 4)
+            r1 = base ** p1
+            r2 = base ** p2
+            s = r1 + r2
+            prod = r1 * r2
+            q = f"Solve for $x$: ${base}^{{2x}} - {s} \\cdot {base}^x + {prod} = 0$."
+            ans = f"x = {p1} or x = {p2}"
+            wrongs = [
+                f"x = {r1} or x = {r2}", f"x = {p1 + 1} or x = {p2 + 1}",
+                f"x = {-p1} or x = {-p2}" if p1 > 0 else f"x = 1 or x = {p2 + 2}",
+                f"x = {p1} or x = {r2}", f"x = {r1} or x = {p2}",
+                f"x = {p2} or x = {p2 + 2}", f"x = {p1 + 1} or x = {p2 * 2}",
+            ]
+            expl = f"Let $k = {base}^x$: $k^2 - {s}k + {prod} = (k - {r1})(k - {r2}) = 0 \\implies {base}^x = {r1}$ or ${base}^x = {r2} \\implies x = {p1}$ or $x = {p2}$."
+            add_q("hard", "k-Substitution Exponentials", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "nature_range":
+            # k^2 - (r1+r2)k + r1*r2 > 0 => x^2 + 2kx + (a*k + b) = 0 has real unequal roots when Delta > 0
+            # Delta = 4(k^2 - (a*k + b)) > 0 => a = r1 + r2, b = -r1 * r2
+            r1 = random.randint(-6, 1)
+            r2 = random.randint(r1 + 2, 7)
+            a_coef = r1 + r2
+            b_const = -(r1 * r2)
+            a_str = f"{a_coef}k" if a_coef not in (0, 1, -1) else ("k" if a_coef == 1 else ("-k" if a_coef == -1 else ""))
+            b_str = f" {'+' if b_const >= 0 else '-'} {abs(b_const)}" if b_const != 0 else ""
+            inner = f"{a_str}{b_str}".strip()
+            q = f"Determine the values of $k$ for which $x^2 + 2kx + ({inner}) = 0$ has real and unequal roots."
+            ans = f"k < {r1} or k > {r2}"
+            wrongs = [
+                f"{r1} < k < {r2}", f"k <= {r1} or k >= {r2}", f"{-r2} < k < {-r1}",
+                f"k < {-r2} or k > {-r1}", f"k = {r1} or k = {r2}", f"k > {r2}", f"k < {r1}",
+            ]
+            expl = f"$\\Delta = 4k^2 - 4({inner}) = 4(k - {r1})(k - {r2}) > 0 \\implies k < {r1}$ or $k > {r2}$."
+            add_q("hard", "Nature of Roots", q, ans, wrongs, expl, "Analysis")
+
+        else:
+            a = random.choice([1, 2, 3, 4])
+            k_val = random.randint(2, 10)
+            b = 2 * a * k_val
+            # (2ak)^2 - 4*a*m < 0 => 4a^2 k^2 < 4am => m > a*k^2
+            m_bound = a * (k_val ** 2)
+            sgn_b = random.choice(["+", "-"])
+            q = f"For which values of $m$ will the roots of ${a if a > 1 else ''}x^2 {sgn_b} {b}x + m = 0$ be non-real?"
+            ans = f"m > {m_bound}"
+            wrongs = [
+                f"m < {m_bound}", f"m >= {m_bound}", f"m <= {m_bound}",
+                f"m > {m_bound // 2}", f"m > {m_bound * 2}", f"m = {m_bound}", f"m < -{m_bound}",
+            ]
+            expl = f"Non-real roots require $\\Delta < 0$: $({b})^2 - 4({a})m < 0 \\implies m > {m_bound}$."
+            add_q("hard", "Nature of Roots", q, ans, wrongs, expl, "Analysis")
 
     counts = {'easy': 0, 'medium': 0, 'hard': 0}
     for q in questions:

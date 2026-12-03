@@ -108,16 +108,14 @@ def generate_math_sequences():
             q2 = f"Find the 5th term ($T_5$) of the geometric sequence: ${t1};\\ {t2};\\ {t3};\\ \\dots$"
             add_q("easy", "Geometric Sequences", q2, str(t5), get_w_ints(t5), f"$T_5 = a r^4 = {a}({r})^4 = {t5}$.")
 
-    # Top up easy to 300
-    e_idx = 1
+    # Top up easy to 300 with wide distinct AP terms (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        a = random.randint(1, 15)
-        d = random.randint(2, 8)
-        term_num = random.choice([4, 5, 6, 7])
+        a = random.randint(-12, 24)
+        d = random.randint(2, 16)
+        term_num = random.randint(4, 15)
         ans = a + (term_num - 1) * d
-        q = f"Find term $T_{{{term_num}}}$ (variant {e_idx}) of the arithmetic progression: ${a};\\ {a+d};\\ {a+2*d};\\ \\dots$"
+        q = f"Find term $T_{{{term_num}}}$ of the arithmetic progression: ${a};\\ {a+d};\\ {a+2*d};\\ \\dots$"
         add_q("easy", "Arithmetic Sequences", q, str(ans), get_w_ints(ans), f"$T_{{{term_num}}} = {a} + ({term_num}-1)({d}) = {ans}$.")
-        e_idx += 1
 
     # ----------------------------------------------------
     # 2. MEDIUM QUESTIONS (Target: 500)
@@ -212,63 +210,96 @@ def generate_math_sequences():
                 q = f"Evaluate the sum: $\\sum_{{k=1}}^{{{n_terms}}} ({a}k {'+' if b>=0 else '-'} {abs(b)})$"
                 add_q("medium", "Sigma Notation", q, str(s_val), get_w_ints(s_val), f"This is an arithmetic series with $n = {n_terms}, a = {t1}, l = {tn}$. $S_{{{n_terms}}} = \\frac{{{n_terms}}}{{2}}({t1} + {tn}) = {s_val}$.", "Application")
 
-    # Top up medium to 500
-    m_idx = 1
+    # Top up medium to 500 with wide distinct AP term-index questions (no counter tags)
     while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        a = random.choice([2, 5, 8, 11])
-        d = random.choice([3, 4, 6])
-        n_term = random.choice([22, 28, 35, 45])
+        a = random.randint(1, 30)
+        d = random.randint(2, 14)
+        n_term = random.randint(12, 65)
         ans_val = a + (n_term - 1) * d
-        q = f"In the arithmetic sequence ${a};\\ {a+d};\\ {a+2*d};\\ \\dots$ (case {m_idx}), determine the value of term $n$ if $T_n = {ans_val}$."
+        q = f"In the arithmetic sequence ${a};\\ {a+d};\\ {a+2*d};\\ \\dots$, determine the term position $n$ if $T_n = {ans_val}$."
         add_q("medium", "Arithmetic Sequences", q, f"n = {n_term}", [
-            f"n = {n_term + 1}", f"n = {n_term - 1}", f"n = {n_term + 3}", f"n = {n_term - 3}", f"n = {n_term * 2}", f"n = {n_term // 2}", "n = 50"
+            f"n = {n_term + 1}", f"n = {n_term - 1}", f"n = {n_term + 3}", f"n = {n_term - 3}", f"n = {n_term * 2}", f"n = {max(2, n_term // 2)}", f"n = {n_term + 5}"
         ], f"$T_n = {a} + {d}(n - 1) = {ans_val} \\implies n = {n_term}$.", "Application")
-        m_idx += 1
 
     # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
+    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Series Problems
     # ----------------------------------------------------
     print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
 
-    hard_scenarios = [
-        # Simultaneous sequence problems
-        ("In an arithmetic sequence, the 3rd term is 11 and the 10th term is 39. Find the first term ($a$) and the common difference ($d$).",
-         "a = 3 and d = 4",
-         ["a = 4 and d = 3", "a = 2 and d = 5", "a = 1 and d = 4", "a = 5 and d = 2", "a = -3 and d = 4", "a = 3 and d = -4"],
-         "$T_3 = a + 2d = 11$ and $T_{10} = a + 9d = 39$. Subtracting gives $7d = 28 \\implies d = 4$. Then $a + 2(4) = 11 \\implies a = 3$.", "Analysis"),
-
-        ("The sum of the first $n$ terms of a sequence is given by $S_n = 2n^2 + 3n$. Determine the general formula for the nth term ($T_n$).",
-         "T_n = 4n + 1",
-         ["T_n = 4n + 3", "T_n = 2n + 1", "T_n = 4n - 1", "T_n = 2n^2 + 1", "T_n = 4n + 5", "T_n = 3n + 2"],
-         "$T_n = S_n - S_{n-1} = (2n^2 + 3n) - (2(n-1)^2 + 3(n-1)) = (2n^2 + 3n) - (2n^2 - n - 1) = 4n + 1$.", "Analysis"),
-
-        ("The first three terms of a geometric sequence are $(x - 1)$, $(x + 1)$, and $(x + 5)$. Find the value of $x$.",
-         "x = 3",
-         ["x = 2", "x = 4", "x = -3", "x = 5", "x = 1", "x = -1"],
-         "Common ratio $r = \\frac{T_2}{T_1} = \\frac{T_3}{T_2} \\implies \\frac{x+1}{x-1} = \\frac{x+5}{x+1} \\implies (x+1)^2 = (x-1)(x+5) \\implies x^2 + 2x + 1 = x^2 + 4x - 5 \\implies 2x = 6 \\implies x = 3$.", "Analysis"),
-
-        ("A quadratic sequence has general term $T_n = -2n^2 + 20n - 15$. Which term ($n$) has the maximum value?",
-         "n = 5",
-         ["n = 10", "n = 4", "n = 6", "n = 20", "n = 2", "n = 8"],
-         "The vertex occurs at $n = -\\frac{b}{2a} = -\\frac{20}{2(-2)} = 5$. Since $n$ must be a positive integer, the 5th term yields the maximum value.", "Analysis"),
-
-        ("Given the series $\\sum_{k=1}^n 2^k = 1022$. Calculate the value of $n$.",
-         "n = 9",
-         ["n = 10", "n = 8", "n = 7", "n = 11", "n = 12", "n = 5"],
-         "This is a geometric series: $a = 2, r = 2$. $S_n = \\frac{a(r^n - 1)}{r - 1} = \\frac{2(2^n - 1)}{2 - 1} = 2(2^n - 1) = 1022 \\implies 2^n - 1 = 511 \\implies 2^n = 512 \\implies n = 9$.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_scenarios:
-        for prefix in ["", "CAPS High-Level Sequence Problem: ", "Advanced Series Analysis: ", "Combinatorial Progression Investigation: "]:
-            add_q("hard", "Advanced Sequences & Series", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_idx = 1
     while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_scenarios)
-        q = f"Advanced sequence case {h_idx}: {base_h[0]}"
-        add_q("hard", "Advanced Sequences & Series", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_idx += 1
+        h_kind = random.choice(["two_terms_ap", "sn_to_tn", "gp_x", "quad_max", "geo_sigma"])
+
+        if h_kind == "two_terms_ap":
+            a = random.randint(-5, 14)
+            d = random.randint(2, 11)
+            p = random.randint(2, 6)
+            q_idx = random.randint(p + 3, 15)
+            tp = a + (p - 1) * d
+            tq = a + (q_idx - 1) * d
+            q = f"In an arithmetic sequence, $T_{{{p}}} = {tp}$ and $T_{{{q_idx}}} = {tq}$. Find the first term ($a$) and common difference ($d$)."
+            ans = f"a = {a} and d = {d}"
+            wrongs = [
+                f"a = {d} and d = {a}", f"a = {a + 1} and d = {d}", f"a = {a} and d = {d + 1}",
+                f"a = {a - 2} and d = {d + 2}", f"a = {-a if a != 0 else 2} and d = {d}", f"a = {a} and d = {-d}",
+            ]
+            expl = f"Subtracting $T_{{{p}}} = a + {p-1}d$ from $T_{{{q_idx}}} = a + {q_idx-1}d$ gives ${q_idx-p}d = {tq-tp} \\implies d = {d},\\ a = {a}$."
+            add_q("hard", "Simultaneous Arithmetic Sequences", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "sn_to_tn":
+            A = random.randint(1, 6)
+            B = random.choice([-7, -5, -3, -1, 1, 2, 3, 5, 7, 9])
+            m = 2 * A
+            c = B - A
+            c_str = f" {'+' if c >= 0 else '-'} {abs(c)}" if c != 0 else ""
+            q = f"The sum of the first $n$ terms of a sequence is $S_n = {A if A > 1 else ''}n^2 {'+' if B >= 0 else '-'} {abs(B)}n$. Determine the general formula for $T_n$."
+            ans = f"T_n = {m}n{c_str}"
+            wrongs = [
+                f"T_n = {m}n {'-' if c >= 0 else '+'} {abs(c) + 2}", f"T_n = {A}n {'+' if B >= 0 else '-'} {abs(B)}",
+                f"T_n = {m}n^2{c_str}", f"T_n = {m + 1}n{c_str}", f"T_n = {m}n {'+' if c + 3 >= 0 else '-'} {abs(c + 3)}",
+                f"T_n = {max(1, m - 2)}n{c_str}",
+            ]
+            expl = f"$T_n = S_n - S_{{n-1}} = {m}n{c_str}$."
+            add_q("hard", "Sum-to-Term Relationship", q, ans, wrongs, expl, "Analysis")
+
+        elif h_kind == "gp_x":
+            x_sol = random.randint(1, 9)
+            t1 = random.randint(2, 6)
+            r = random.choice([2, 3])
+            k1 = t1 - x_sol
+            k2 = t1 * r - x_sol
+            k3 = t1 * (r ** 2) - x_sol
+            def fmt_term(k):
+                return "x" if k == 0 else (f"(x + {k})" if k > 0 else f"(x - {abs(k)})")
+            q = f"The first three terms of a geometric sequence are ${fmt_term(k1)}$, ${fmt_term(k2)}$, and ${fmt_term(k3)}$ (for positive terms). Find the value of $x$."
+            add_q("hard", "Geometric Unknown Term", q, f"x = {x_sol}", [
+                f"x = {x_sol + 1}", f"x = {x_sol - 1}", f"x = {x_sol + 2}",
+                f"x = {max(0, x_sol - 2)}", f"x = {-x_sol}", f"x = {x_sol + 4}",
+            ], f"$\\frac{{{fmt_term(k2)}}}{{{fmt_term(k1)}}} = \\frac{{{fmt_term(k3)}}}{{{fmt_term(k2)}}} \\implies x = {x_sol}$ (with $r = {r}$).", "Analysis")
+
+        elif h_kind == "quad_max":
+            a = random.choice([1, 2, 3])
+            n_max = random.randint(3, 14)
+            c = random.randint(-25, 25)
+            b = 2 * a * n_max
+            c_str = f" {'+' if c >= 0 else '-'} {abs(c)}" if c != 0 else ""
+            a_s = "-" if a == 1 else f"-{a}"
+            q = f"A quadratic sequence has general term $T_n = {a_s}n^2 + {b}n{c_str}$. Which term position ($n$) yields the maximum value?"
+            add_q("hard", "Quadratic Extremum", q, f"n = {n_max}", [
+                f"n = {n_max + 1}", f"n = {max(1, n_max - 1)}", f"n = {n_max * 2}",
+                f"n = {n_max + 3}", f"n = {max(1, n_max - 2)}", f"n = {b}",
+            ], f"$n = -\\frac{{b}}{{2a}} = -\\frac{{{b}}}{{2(-{a})}} = {n_max}$.", "Analysis")
+
+        else:
+            a = random.choice([1, 2, 3, 4])
+            r = random.choice([2, 3])
+            n_val = random.randint(5, 9 if r == 3 else 11)
+            total = a * ((r ** n_val) - 1) // (r - 1)
+            coef_s = f"{a} \\cdot " if a > 1 else ""
+            q = f"Given the finite geometric series $\\sum_{{k=1}}^n {coef_s}{r}^{{k-1}} = {total}$. Calculate the value of $n$."
+            add_q("hard", "Geometric Sigma Solve n", q, f"n = {n_val}", [
+                f"n = {n_val + 1}", f"n = {n_val - 1}", f"n = {n_val + 2}",
+                f"n = {n_val - 2}", f"n = {n_val + 3}", f"n = {max(2, n_val - 3)}",
+            ], f"$S_n = \\frac{{{a}({r}^n - 1)}}{{{r} - 1}} = {total} \\implies {r}^n = {r**n_val} \\implies n = {n_val}$.", "Analysis")
 
     counts = {'easy': 0, 'medium': 0, 'hard': 0}
     for q in questions:

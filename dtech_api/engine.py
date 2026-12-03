@@ -9,6 +9,7 @@ import io
 import json
 import os
 import random
+import re
 import runpy
 import secrets
 import sys
@@ -167,6 +168,53 @@ def _extract_topic_questions(
     raise RuntimeError(f"Generator '{os.path.basename(spec.script_path)}' emitted no questions")
 
 
+def _norm_q_key(q: Dict[str, Any]) -> str:
+    return re.sub(r"\s+", " ", str(q.get("question", "")).strip()).lower()
+
+
+def _dedupe_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    seen = set()
+    unique: List[Dict[str, Any]] = []
+    for q in questions:
+        k = _norm_q_key(q)
+        if k and k not in seen:
+            seen.add(k)
+            unique.append(q)
+    return unique
+
+
+def _interleave_questions(
+    questions: List[Dict[str, Any]], rng: random.Random
+) -> List[Dict[str, Any]]:
+    """Round-robin interleave template buckets so identical forms don't repeat back-to-back."""
+    if len(questions) <= 2:
+        return list(questions)
+
+    buckets: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    for q in questions:
+        sub = str((q.get("tags") or {}).get("subtopic", ""))
+        sig = re.sub(r"\d+(?:\.\d+)?", "#", str(q.get("question", "")))[:60]
+        buckets.setdefault((sub, sig), []).append(q)
+
+    bucket_list = list(buckets.values())
+    for b in bucket_list:
+        rng.shuffle(b)
+    rng.shuffle(bucket_list)
+
+    interleaved: List[Dict[str, Any]] = []
+    idx = 0
+    while len(interleaved) < len(questions):
+        added_round = False
+        for b in bucket_list:
+            if idx < len(b):
+                interleaved.append(b[idx])
+                added_round = True
+        if not added_round:
+            break
+        idx += 1
+    return interleaved
+
+
 def _run_topic_pool(spec: TopicSpec, seed: Optional[int]) -> List[Dict[str, Any]]:
     """Run generator with custom seed, safely falling back to native seed if needed."""
     effective_seed = seed if seed is not None else secrets.randbits(31)
@@ -174,19 +222,19 @@ def _run_topic_pool(spec: TopicSpec, seed: Optional[int]) -> List[Dict[str, Any]
         captured = _execute_script_once(spec, override_seed=effective_seed)
         qs = _extract_topic_questions(spec, captured)
         if qs:
-            return sanitize_pool(qs, seed=effective_seed)
+            return _dedupe_questions(sanitize_pool(qs, seed=effective_seed))
     except Exception:
         if seed is None:
             # Retry with generator's built-in seed if tightly bounded assertions failed.
             captured = _execute_script_once(spec, override_seed=None)
-            return sanitize_pool(
-                _extract_topic_questions(spec, captured), seed=effective_seed
+            return _dedupe_questions(
+                sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
             )
         raise
 
     captured = _execute_script_once(spec, override_seed=None)
-    return sanitize_pool(
-        _extract_topic_questions(spec, captured), seed=effective_seed
+    return _dedupe_questions(
+        sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
     )
 
 
@@ -253,12 +301,10 @@ def _sample_single_topic(
                 break
 
     if len(filtered) <= target_count:
-        chosen = list(filtered)
-        rng.shuffle(chosen)
-        return chosen, from_cache
+        return _interleave_questions(filtered, rng), from_cache
 
     chosen = rng.sample(filtered, target_count)
-    return chosen, from_cache
+    return _interleave_questions(chosen, rng), from_cache
 
 
 def _format_question(
@@ -371,7 +417,7 @@ def generate_questions(
                     selected_raw.append(q)
                     if len(selected_raw) >= count:
                         break
-        rng.shuffle(selected_raw)
+        selected_raw = _interleave_questions(_dedupe_questions(selected_raw), rng)
 
     formatted = [_format_question(q, quiz_mode, diagrams_mode) for q in selected_raw[:count]]
 
