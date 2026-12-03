@@ -64,16 +64,16 @@ A truly world-class **D-TECH Question Generation Engine** hits five standards:
 
 ### Milestone 2 — Engine Optimization (`v1.2`)
 - [ ] Refactor high-traffic generators to accept native `target_count` & `target_difficulty` so generating `20` hard questions doesn't build all `1,000` internally first.
-- [ ] Replace per-batch Node subprocess calls with a persistent warm Node worker process inside the container so `diagrams=svg` renders in < 5ms.
+- [x] Replace per-batch Node subprocess calls with a persistent warm Node worker process inside the container so `diagrams=svg` renders cleanly (`--server` mode in `render_svg.js`).
 
 ### Milestone 3 — Grade 6–10 Parametric Expansion (`v1.3`)
 - [ ] Write genuine parametric CAPS generators for **Grade 10** (Mathematics, Physical Sciences, Life Sciences, Math Lit), then Grades 8–9 and Grade 6.
 - [ ] Drop them into `generators/grade10/...` (auto-discovered by `registry.py`).
 
-### Milestone 4 — V2 Auth, Quotas & Monetization (`v2.0`)
-- [ ] Enforce `X-Gateway-Secret` between `gateway/worker.js` and Cloud Run so nobody can bypass edge limits.
-- [ ] Add `X-API-Key` + Cloudflare KV monthly usage metering in `gateway/worker.js`.
-- [ ] Launch simple tiered pricing (e.g., Free Sandbox -> Indie/Bot Tier -> Platform/School Tier) with automated key provisioning.
+### Milestone 4 — V2 Auth, Quotas & Key Management (`v2.0`)
+- [x] Enforce `X-Gateway-Secret` between `gateway/worker.js` and origin (`handlers.py` / `main.py`) so nobody can bypass edge limits.
+- [x] Add `X-API-Key` + Cloudflare KV monthly usage metering, RPM rate limiting & `/v1/usage` in `gateway/worker.js`.
+- [x] Add tiered plan quotas (`free`, `indie`, `school`, `unlimited`) and an Admin Key Management API + `frontend/admin.html` console (bind `API_KEYS_KV` + set `ADMIN_SECRET` & `GATEWAY_SECRET` to activate; payment processor deferred for later).
 
 ### Milestone 5 — Teacher Printable Exam & Memo Studio (`v3.0`)
 - [ ] Build a clean no-code interface on top of `mode=exam` + `seed` + `diagrams=svg` so South African teachers and tutors can generate randomized tests + marking memorandums as downloadable PDFs in 10 seconds.

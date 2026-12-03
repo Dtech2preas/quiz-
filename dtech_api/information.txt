@@ -176,9 +176,29 @@ gcloud run deploy dtech-question-api \
 
 ---
 
-## 8. V2 Security & Monetization Roadmap (When Ready)
+## 8. V2 Authentication, Plan Quotas & Origin Lockdown Activation Guide
 
-Auth is intentionally disabled in v1 (`auth_required: false`) so testing and debugging stay frictionless. When ready to onboard paying API users:
-1. Create a Cloudflare KV namespace (`API_KEYS_KV`) bound to `gateway/worker.js` storing `{ plan, monthly_quota, used_this_month, active }`.
-2. Enable `X-API-Key` validation + rate limiting inside the marked `V2 AUTH` block of `gateway/worker.js`.
-3. Inject a shared `X-Gateway-Secret` header from `worker.js` and require it in `handlers.py` / `main.py` so nobody can bypass `qapi.dtech-services.co.za` to hit Cloud Run directly.
+Auth, rate-limiting, monthly quotas, and Render origin lockdown are built into `gateway/worker.js` (`v2.0.0`) and `handlers.py` / `main.py`. No external payment processor is required—plans (`free`, `indie`, `school`, `unlimited`) and custom monthly quotas are managed directly via `ADMIN_SECRET` and `frontend/admin.html`.
+
+### Activation Checklist (3 Minutes in Cloudflare + Render)
+1. **Create & Bind KV Namespace (`API_KEYS_KV`) in Cloudflare:**
+   - Cloudflare Dashboard → **Storage & Databases → KV** → **Create a namespace** named `API_KEYS_KV`.
+   - Open Worker **`sparkling-lake-f2d4`** → **Settings → Bindings → Add → KV Namespace** → Variable name: **`API_KEYS_KV`**, select your namespace.
+   - *(Tip: To prevent future Wrangler deploys from detaching it, also add the `[[kv_namespaces]]` ID in `gateway/wrangler.toml`.)*
+2. **Add Encrypted Secrets on Worker `sparkling-lake-f2d4` (Settings → Variables and Secrets):**
+   - `ADMIN_SECRET` — strong random password (used to access `admin.html` / `/v1/admin/*`).
+   - `GATEWAY_SECRET` — strong random shared secret (32+ chars) forwarded to Render on `/v1/*`.
+   - `AUTH_REQUIRED` *(optional variable)* = `"true"` (fails closed with HTTP 503 if `API_KEYS_KV` is unbound).
+3. **Add `GATEWAY_SECRET` on Render (`dtech-question-api` → Environment):**
+   - Set `GATEWAY_SECRET` to the exact same value configured on the Cloudflare Worker and redeploy.
+   - Direct calls to `https://dtech-question-api.onrender.com/v1/*` without `X-Gateway-Secret` return `HTTP 403` and `/docs` is automatically disabled.
+4. **Issue Your First Key:**
+   - Open **`https://quiz-api.dtech-services.co.za/admin.html`**, enter `ADMIN_SECRET`, generate a `dtech_live_...` API key, and test it in `frontend/index.html` or `GET /v1/usage`.
+
+### Plan Limits Enforced by `gateway/worker.js`
+| Plan | Monthly Quota | Max `count` / Request | Rate Limit |
+|---|---:|---:|---:|
+| `free` | 500 questions | 25 | 10 req/min |
+| `indie` | 15,000 questions | 200 | 60 req/min |
+| `school` | 150,000 questions | 500 | 180 req/min |
+| `unlimited` | Unlimited (`-1`) | 500 | 600 req/min |

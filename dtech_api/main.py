@@ -10,8 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from handlers import handle_catalog, handle_health, handle_questions, handle_root
+from handlers import (
+    FORBIDDEN_ORIGIN_RESPONSE,
+    handle_catalog,
+    handle_health,
+    handle_questions,
+    handle_root,
+    verify_gateway_secret,
+)
 
+_LOCKDOWN_ENABLED = bool(os.environ.get("GATEWAY_SECRET", "").strip())
 
 app = FastAPI(
     title="D-TECH CAPS Question Generation API",
@@ -20,6 +28,9 @@ app = FastAPI(
         "Deterministic, parametric South African CAPS Grade 11 & 12 question "
         "generator with engineered distractors and SVG diagram support."
     ),
+    docs_url=None if _LOCKDOWN_ENABLED else "/docs",
+    redoc_url=None if _LOCKDOWN_ENABLED else "/redoc",
+    openapi_url=None if _LOCKDOWN_ENABLED else "/openapi.json",
 )
 
 app.add_middleware(
@@ -29,6 +40,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+
+@app.middleware("http")
+async def gateway_secret_middleware(request: Request, call_next):
+    if request.method != "OPTIONS" and request.url.path.startswith("/v1/"):
+        if not verify_gateway_secret(request.headers.get("x-gateway-secret")):
+            status, body = FORBIDDEN_ORIGIN_RESPONSE
+            return JSONResponse(content=body, status_code=status)
+    return await call_next(request)
 
 
 @app.get("/")

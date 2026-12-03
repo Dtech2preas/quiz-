@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH Question API — Admin Key Console</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --panel: #111827;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-strong: #0284c7;
+            --green: #10b981;
+            --yellow: #f59e0b;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
+        h1 { margin: 0; font-size: 1.35rem; color: var(--accent); }
+        .subtitle { margin: 2px 0 0; font-size: 0.86rem; color: var(--muted); }
+        .pill {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            text-decoration: none;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 18px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 12px;
+        }
+        label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+        input, select {
+            width: 100%;
+            padding: 9px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text);
+            font-size: 0.9rem;
+        }
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-size: 0.86rem;
+            font-weight: 600;
+            background: var(--accent-strong);
+            color: #fff;
+        }
+        button.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+        button.danger { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; }
+        button.sm { padding: 5px 10px; font-size: 0.78rem; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .new-key-box {
+            margin-top: 14px;
+            padding: 14px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+        .new-key-box code {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 6px 10px;
+            background: #020617;
+            border-radius: 6px;
+            color: #6ee7b7;
+            font-size: 0.92rem;
+            word-break: break-all;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--accent);
+        }
+        .badge.active { background: rgba(16, 185, 129, 0.16); color: var(--green); }
+        .badge.revoked { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .msg { font-size: 0.85rem; margin-top: 8px; color: var(--muted); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>D-TECH API Admin Key Console</h1>
+            <p class="subtitle">Issue, upgrade, suspend, reset monthly quotas &amp; revoke developer API keys</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="index.html" class="pill">&larr; Back to Playground</a>
+            <span id="conn-pill" class="pill">Disconnected</span>
+        </div>
+    </header>
+
+    <section class="panel">
+        <div class="grid">
+            <div>
+                <label for="gw-url">Gateway Base URL</label>
+                <input id="gw-url" type="text" value="https://qapi.dtech-services.co.za" />
+            </div>
+            <div>
+                <label for="admin-secret">Admin Secret (<code>X-Admin-Secret</code> — session only)</label>
+                <input id="admin-secret" type="password" placeholder="Enter your Worker ADMIN_SECRET" />
+            </div>
+            <div style="display:flex; align-items:end; gap:8px;">
+                <button id="btn-load">Load Keys &amp; Plans</button>
+            </div>
+        </div>
+        <div id="admin-msg" class="msg">Enter your Admin Secret to manage API keys in Cloudflare KV.</div>
+    </section>
+
+    <section class="panel">
+        <h2 style="margin:0 0 12px; font-size:1rem;">Issue New API Key</h2>
+        <div class="grid">
+            <div>
+                <label for="new-owner">Owner / App Name *</label>
+                <input id="new-owner" type="text" placeholder="e.g. D-TECH Quiz App / Tutor Bot" />
+            </div>
+            <div>
+                <label for="new-email">Owner Email (optional)</label>
+                <input id="new-email" type="email" placeholder="owner@example.com" />
+            </div>
+            <div>
+                <label for="new-plan">Plan Tier</label>
+                <select id="new-plan">
+                    <option value="free">free — Free Sandbox (500/mo, max 25/req, 10 rpm)</option>
+                    <option value="indie">indie — Indie / Tutor (15,000/mo, max 200/req, 60 rpm)</option>
+                    <option value="school">school — School / Platform (150,000/mo, max 500/req, 180 rpm)</option>
+                    <option value="unlimited">unlimited — Unlimited Internal (max 500/req, 600 rpm)</option>
+                </select>
+            </div>
+            <div>
+                <label for="new-custom-quota">Custom Monthly Quota (optional)</label>
+                <input id="new-custom-quota" type="number" placeholder="Blank = plan default (-1 = unlimited)" />
+            </div>
+            <div>
+                <label for="new-expires">Expires At (optional ISO date)</label>
+                <input id="new-expires" type="text" placeholder="e.g. 2027-12-31T23:59:59Z" />
+            </div>
+            <div style="display:flex; align-items:end;">
+                <button id="btn-create">Generate API Key</button>
+            </div>
+        </div>
+
+        <div id="created-box" class="new-key-box hidden">
+            <strong>New API Key Created (copy now — shown once only):</strong><br/>
+            <code id="created-key-text"></code>
+            <button id="btn-copy-key" class="secondary sm" style="margin-left:8px;">Copy Key</button>
+        </div>
+    </section>
+
+    <section class="panel" style="overflow-x:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0; font-size:1rem;">Issued API Keys (<span id="key-count">0</span>)</h2>
+            <span id="period-label" style="font-size:0.82rem; color:var(--muted);"></span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Owner &amp; Prefix</th>
+                    <th>Plan</th>
+                    <th>Status</th>
+                    <th>Usage This Month</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="keys-tbody">
+                <tr><td colspan="5" style="color:var(--muted);">Click "Load Keys &amp; Plans" above.</td></tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+
+<script>
+const gwUrlEl = document.getElementById('gw-url');
+const secretEl = document.getElementById('admin-secret');
+const connPill = document.getElementById('conn-pill');
+const adminMsg = document.getElementById('admin-msg');
+const btnLoad = document.getElementById('btn-load');
+const btnCreate = document.getElementById('btn-create');
+const createdBox = document.getElementById('created-box');
+const createdKeyText = document.getElementById('created-key-text');
+const btnCopyKey = document.getElementById('btn-copy-key');
+const keysTbody = document.getElementById('keys-tbody');
+const keyCountEl = document.getElementById('key-count');
+const periodLabel = document.getElementById('period-label');
+const newPlanEl = document.getElementById('new-plan');
+
+const savedSecret = sessionStorage.getItem('dtech_admin_secret');
+if (savedSecret) secretEl.value = savedSecret;
+
+function escapeHtml(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function headers() {
+    const sec = secretEl.value.trim();
+    if (sec) sessionStorage.setItem('dtech_admin_secret', sec);
+    return {
+        'Content-Type': 'application/json',
+        'X-Admin-Secret': sec,
+    };
+}
+
+function baseUrl() {
+    return gwUrlEl.value.trim().replace(/\/+$/, '');
+}
+
+async function apiFetch(path, opts = {}) {
+    const res = await fetch(`${baseUrl()}${path}`, {
+        ...opts,
+        headers: { ...headers(), ...(opts.headers || {}) },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(`${res.status}: ${data.error || 'Request failed'}`);
+    return data;
+}
+
+async function loadAll() {
+    adminMsg.textContent = 'Loading keys...';
+    adminMsg.style.color = 'var(--muted)';
+    try {
+        const [plansData, keysData] = await Promise.all([
+            apiFetch('/v1/admin/plans'),
+            apiFetch('/v1/admin/keys'),
+        ]);
+        connPill.textContent = 'Authenticated';
+        connPill.style.color = 'var(--green)';
+        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for period ${keysData.period}.`;
+
+        if (plansData.plans) {
+            newPlanEl.innerHTML = Object.entries(plansData.plans).map(([id, p]) => {
+                const qTxt = p.monthly_quota < 0 ? 'Unlimited' : `${p.monthly_quota.toLocaleString()}/mo`;
+                return `<option value="${escapeHtml(id)}">${escapeHtml(id)} — ${escapeHtml(p.label)} (${qTxt}, max ${p.max_count}/req, ${p.rpm} rpm)</option>`;
+            }).join('');
+        }
+
+        periodLabel.textContent = `Billing month (UTC): ${keysData.period}`;
+        keyCountEl.textContent = String(keysData.total);
+        renderKeys(keysData.keys || []);
+    } catch (err) {
+        connPill.textContent = 'Auth Error';
+        connPill.style.color = 'var(--red)';
+        adminMsg.textContent = err.message;
+        adminMsg.style.color = 'var(--red)';
+    }
+}
+
+function renderKeys(items) {
+    if (!items.length) {
+        keysTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No API keys issued yet.</td></tr>';
+        return;
+    }
+    keysTbody.innerHTML = items.map((k) => {
+        const qTxt = k.monthly_quota < 0
+            ? `${k.used.toLocaleString()} / Unlimited`
+            : `${k.used.toLocaleString()} / ${k.monthly_quota.toLocaleString()} (${k.remaining.toLocaleString()} left)`;
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(k.owner_name)}</strong><br/>
+                    <span style="color:var(--muted); font-size:0.78rem;"><code>${escapeHtml(k.key_prefix)}</code>${k.owner_email ? ' • ' + escapeHtml(k.owner_email) : ''}</span>
+                </td>
+                <td>
+                    <select class="plan-sel" data-hash="${escapeHtml(k.key_hash)}" style="width:auto; padding:4px 6px; font-size:0.8rem;">
+                        ${['free', 'indie', 'school', 'unlimited'].map((p) => `<option value="${p}" ${k.plan === p ? 'selected' : ''}>${p}</option>`).join('')}
+                    </select>
+                </td>
+                <td><span class="badge ${k.active ? 'active' : 'revoked'}">${k.active ? 'ACTIVE' : 'REVOKED'}</span></td>
+                <td>${escapeHtml(qTxt)}</td>
+                <td>
+                    <div class="actions">
+                        <button class="secondary sm btn-toggle" data-hash="${escapeHtml(k.key_hash)}" data-active="${k.active}">${k.active ? 'Suspend' : 'Activate'}</button>
+                        <button class="secondary sm btn-reset" data-hash="${escapeHtml(k.key_hash)}">Reset Usage</button>
+                        <button class="danger sm btn-del" data-hash="${escapeHtml(k.key_hash)}">Delete</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    keysTbody.querySelectorAll('.plan-sel').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+            try {
+                await apiFetch('/v1/admin/keys/update', {
+                    method: 'POST',
+                    body: JSON.stringify({ key_hash: sel.dataset.hash, plan: sel.value }),
+                });
+                loadAll();
+            } catch (err) { alert(err.message); }
+        });
+    });
+
+    keysTbody.querySelectorAll('.btn-toggle').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const currentlyActive = btn.dataset.active === 'true';
+            try {
+                await apiFetch('/v1/admin/keys/update', {
+                    method: 'POST',
+                    body: JSON.stringify({ key_hash: btn.dataset.hash, active: !currentlyActive }),
+                });
+                loadAll();
+            } catch (err) { alert(err.message); }
+        });
+    });
+
+    keysTbody.querySelectorAll('.btn-reset').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            try {
+                await apiFetch('/v1/admin/keys/update', {
+                    method: 'POST',
+                    body: JSON.stringify({ key_hash: btn.dataset.hash, reset_usage: true }),
+                });
+                loadAll();
+            } catch (err) { alert(err.message); }
+        });
+    });
+
+    keysTbody.querySelectorAll('.btn-del').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            if (!confirm('Permanently delete this API key?')) return;
+            try {
+                await apiFetch(`/v1/admin/keys?key_hash=${encodeURIComponent(btn.dataset.hash)}`, { method: 'DELETE' });
+                loadAll();
+            } catch (err) { alert(err.message); }
+        });
+    });
+}
+
+btnCreate.addEventListener('click', async () => {
+    const owner_name = document.getElementById('new-owner').value.trim();
+    const owner_email = document.getElementById('new-email').value.trim();
+    const plan = newPlanEl.value;
+    const customRaw = document.getElementById('new-custom-quota').value.trim();
+    const expiresRaw = document.getElementById('new-expires').value.trim();
+    if (!owner_name) {
+        alert('Owner / App Name is required.');
+        return;
+    }
+    try {
+        const payload = { owner_name, plan };
+        if (owner_email) payload.owner_email = owner_email;
+        if (customRaw !== '') payload.custom_monthly_quota = Number(customRaw);
+        if (expiresRaw) payload.expires_at = expiresRaw;
+        const created = await apiFetch('/v1/admin/keys', { method: 'POST', body: JSON.stringify(payload) });
+        createdKeyText.textContent = created.api_key;
+        createdBox.classList.remove('hidden');
+        document.getElementById('new-owner').value = '';
+        document.getElementById('new-email').value = '';
+        document.getElementById('new-custom-quota').value = '';
+        document.getElementById('new-expires').value = '';
+        loadAll();
+    } catch (err) {
+        adminMsg.textContent = err.message;
+        adminMsg.style.color = 'var(--red)';
+    }
+});
+
+btnCopyKey.addEventListener('click', () => {
+    navigator.clipboard.writeText(createdKeyText.textContent).then(() => {
+        btnCopyKey.textContent = 'Copied!';
+        setTimeout(() => { btnCopyKey.textContent = 'Copy Key'; }, 1500);
+    });
+});
+
+btnLoad.addEventListener('click', loadAll);
+if (savedSecret) loadAll();
+</script>
+</body>
+</html>

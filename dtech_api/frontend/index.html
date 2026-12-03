@@ -164,7 +164,10 @@
             <h1>D-TECH CAPS Question API Playground</h1>
             <p class="subtitle">Test Grade 11 &amp; 12 parametric generators, difficulty splits, exam mode &amp; live SVG diagrams</p>
         </div>
-        <div id="health-pill" class="status-pill">Not connected</div>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <a href="admin.html" class="status-pill" style="text-decoration:none; color:var(--accent);">Admin Keys</a>
+            <div id="health-pill" class="status-pill">Not connected</div>
+        </div>
     </header>
 
     <section class="panel">
@@ -173,10 +176,20 @@
                 <label for="api-base">API Base URL (Cloudflare Worker Gateway, Cloud Run, or Local Dev Server)</label>
                 <input id="api-base" type="text" value="https://qapi.dtech-services.co.za" placeholder="https://qapi.dtech-services.co.za" />
             </div>
+            <div class="grow">
+                <label for="api-key">API Key (<code>X-API-Key</code> — saved locally)</label>
+                <div style="display:flex; gap:6px;">
+                    <input id="api-key" type="password" placeholder="dtech_live_..." />
+                    <button id="btn-toggle-key" type="button" class="secondary" style="white-space:nowrap;">Show</button>
+                </div>
+            </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button id="btn-toggle-env" type="button" class="secondary">Switch to Localhost (:8080)</button>
-                <button id="btn-connect" class="secondary">Connect &amp; Load Catalog</button>
+                <button id="btn-connect" class="secondary">Connect &amp; Check Quota</button>
             </div>
+        </div>
+        <div id="quota-bar" style="margin-top:10px; font-size:0.83rem; color:var(--muted);">
+            Plan &amp; Quota: Enter your API key and click Connect to check remaining monthly questions.
         </div>
     </section>
 
@@ -253,6 +266,9 @@
 
 <script>
 const apiBaseInput = document.getElementById('api-base');
+const apiKeyInput = document.getElementById('api-key');
+const btnToggleKey = document.getElementById('btn-toggle-key');
+const quotaBar = document.getElementById('quota-bar');
 const healthPill = document.getElementById('health-pill');
 const selGrade = document.getElementById('sel-grade');
 const selSubject = document.getElementById('sel-subject');
@@ -280,6 +296,19 @@ let lastResponse = null;
 
 const savedUrl = localStorage.getItem('dtech_api_playground_url');
 if (savedUrl) apiBaseInput.value = savedUrl;
+
+const savedKey = localStorage.getItem('dtech_api_playground_key');
+if (savedKey) apiKeyInput.value = savedKey;
+
+function getApiKey() {
+    const val = apiKeyInput.value.trim();
+    if (val) {
+        localStorage.setItem('dtech_api_playground_key', val);
+    } else {
+        localStorage.removeItem('dtech_api_playground_key');
+    }
+    return val;
+}
 
 function syncToggleLabel() {
     const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
@@ -363,14 +392,47 @@ function buildRequestUrl() {
 
 function updateSnippet() {
     const reqUrl = buildRequestUrl();
+    const key = getApiKey() || 'YOUR_API_KEY';
     snippetPre.textContent =
 `# cURL
-curl -s "${reqUrl}"
+curl -s -H "X-API-Key: ${key}" "${reqUrl}"
 
 # JavaScript fetch()
-const res = await fetch("${reqUrl}");
+const res = await fetch("${reqUrl}", {
+    headers: { "X-API-Key": "${key}" }
+});
 const data = await res.json();
 console.log(data.meta, data.questions);`;
+}
+
+async function refreshUsage() {
+    const base = getBaseUrl();
+    const key = getApiKey();
+    if (!key) {
+        quotaBar.textContent = 'Plan & Quota: No API key entered (required when v2 strict auth is active).';
+        quotaBar.style.color = 'var(--muted)';
+        return;
+    }
+    try {
+        const res = await fetch(`${base}/v1/usage`, { headers: { 'X-API-Key': key } });
+        const u = await res.json();
+        if (!res.ok) {
+            quotaBar.textContent = `API Key Error (${res.status}): ${u.error || 'Invalid key'}`;
+            quotaBar.style.color = 'var(--red)';
+            return;
+        }
+        if (!u.auth_required) {
+            quotaBar.textContent = 'Mode: Open v1 (auth not yet enforced by gateway).';
+            quotaBar.style.color = 'var(--yellow)';
+            return;
+        }
+        const remTxt = u.monthly_quota < 0 ? 'Unlimited' : `${u.remaining.toLocaleString()} / ${u.monthly_quota.toLocaleString()} remaining (${u.period})`;
+        quotaBar.innerHTML = `<strong>${escapeHtml(u.owner_name)}</strong> • Plan: <span class="badge">${escapeHtml(u.plan_label)}</span> • Max/req: <strong>${u.max_count_per_request}</strong> • Rate: <strong>${u.rate_limit_per_min} req/min</strong> • Monthly Quota: <strong>${remTxt}</strong>`;
+        quotaBar.style.color = 'var(--text)';
+    } catch (_) {
+        quotaBar.textContent = 'Could not fetch quota status from /v1/usage.';
+        quotaBar.style.color = 'var(--muted)';
+    }
 }
 
 async function connectAndLoadCatalog() {
@@ -389,6 +451,7 @@ async function connectAndLoadCatalog() {
         healthPill.textContent = `Online • ${health.total_topics} topics • SVG: ${health.svg_renderer ? 'ON' : 'OFF'}`;
         healthPill.className = 'status-pill status-ok';
         populateGrades();
+        refreshUsage();
     } catch (err) {
         healthPill.textContent = `Offline (${err.message})`;
         healthPill.className = 'status-pill status-err';
@@ -397,16 +460,28 @@ async function connectAndLoadCatalog() {
 
 async function generate() {
     const reqUrl = buildRequestUrl();
+    const key = getApiKey();
     updateSnippet();
     btnGenerate.disabled = true;
     btnGenerate.textContent = 'Generating...';
     const t0 = performance.now();
     try {
-        const res = await fetch(reqUrl);
+        const headers = key ? { 'X-API-Key': key } : {};
+        const res = await fetch(reqUrl, { headers });
         const data = await res.json();
         const rtt = Math.round(performance.now() - t0);
         lastResponse = data;
         jsonPre.textContent = JSON.stringify(data, null, 2);
+
+        const qPlan = res.headers.get('X-Plan');
+        const qLimit = res.headers.get('X-Quota-Limit');
+        const qRem = res.headers.get('X-Quota-Remaining');
+        const qPeriod = res.headers.get('X-Quota-Period');
+        if (qPlan && qLimit !== null) {
+            const remTxt = Number(qLimit) < 0 ? 'Unlimited' : `${Number(qRem).toLocaleString()} / ${Number(qLimit).toLocaleString()} remaining (${qPeriod || ''})`;
+            quotaBar.innerHTML = `Plan: <span class="badge">${escapeHtml(qPlan)}</span> • Monthly Quota: <strong>${remTxt}</strong>`;
+            quotaBar.style.color = 'var(--text)';
+        }
 
         if (!res.ok) {
             metaBar.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error || 'Error'}`;
@@ -482,6 +557,15 @@ btnToggleEnv.addEventListener('click', () => {
     apiBaseInput.value = cur === LOCAL_API_URL ? PROD_API_URL : LOCAL_API_URL;
     syncToggleLabel();
     connectAndLoadCatalog();
+});
+btnToggleKey.addEventListener('click', () => {
+    const hidden = apiKeyInput.type === 'password';
+    apiKeyInput.type = hidden ? 'text' : 'password';
+    btnToggleKey.textContent = hidden ? 'Hide' : 'Show';
+});
+apiKeyInput.addEventListener('change', () => {
+    updateSnippet();
+    refreshUsage();
 });
 apiBaseInput.addEventListener('input', syncToggleLabel);
 btnConnect.addEventListener('click', connectAndLoadCatalog);

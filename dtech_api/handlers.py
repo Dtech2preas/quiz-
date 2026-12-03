@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+import os
 from typing import Any, Dict, Optional, Tuple
 
 from engine import DEFAULT_COUNT, generate_questions
@@ -10,6 +12,23 @@ from svg_renderer import is_available as svg_available
 
 
 API_VERSION = "1.0.0"
+
+FORBIDDEN_ORIGIN_RESPONSE: Tuple[int, Dict[str, Any]] = (
+    403,
+    {
+        "error": "Direct origin access forbidden. Use https://qapi.dtech-services.co.za",
+        "error_code": "forbidden_origin_access",
+    },
+)
+
+
+def verify_gateway_secret(header_value: Optional[str]) -> bool:
+    """Validate X-Gateway-Secret when GATEWAY_SECRET env var is configured."""
+    expected = os.environ.get("GATEWAY_SECRET", "").strip()
+    if not expected:
+        return True
+    provided = (header_value or "").strip()
+    return hmac.compare_digest(provided, expected)
 
 
 def _parse_int(val: Any, name: str, default: Optional[int] = None) -> Tuple[Optional[int], Optional[str]]:
@@ -34,7 +53,7 @@ def handle_root() -> Tuple[int, Dict[str, Any]]:
     return 200, {
         "service": "D-TECH CAPS Question Generation API",
         "version": API_VERSION,
-        "auth_required": False,
+        "origin_lockdown": bool(os.environ.get("GATEWAY_SECRET", "").strip()),
         "svg_renderer_available": svg_available(),
         "total_grades": catalog["total_grades"],
         "total_topics": catalog["total_topics"],

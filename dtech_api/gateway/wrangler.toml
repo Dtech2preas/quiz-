@@ -10,5 +10,13 @@ keep_vars = true
 [triggers]
 crons = ["*/10 4-20 * * *"]
 
+# To enable v2 strict API key auth & quota metering via Wrangler, create a KV
+# namespace named API_KEYS_KV in Cloudflare Dashboard (or `npx wrangler kv namespace create API_KEYS_KV`)
+# and either bind `API_KEYS_KV` in Cloudflare Dashboard -> Worker Settings -> Bindings
+# OR uncomment and fill in the namespace ID below:
+# [[kv_namespaces]]
+# binding = "API_KEYS_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
+
 # Custom domain qapi.dtech-services.co.za is managed directly in Cloudflare Dashboard
 # so deploying via GitHub Actions only needs Workers Edit permissions (not Zone DNS Edit).
