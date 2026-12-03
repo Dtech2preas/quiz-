@@ -81,21 +81,19 @@ jobs:
           fi
 
           if [ "$SUBJECT" = "all" ] || [ "$SUBJECT" = "life_sciences" ]; then
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_homeostasis.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_endocrine_system.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_environment_humans.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_environment_plants.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_photosynthesis.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_animal_nutrition.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_cellular_respiration.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_gaseous_exchange.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_excretion.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_biodiversity_microorganisms.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_biodiversity_plants.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_biodiversity_animals.py
+            python dataset/grade11/life_sciences/generators/generate_lifesci11_population_ecology.py
             python dataset/grade11/life_sciences/generators/generate_lifesci11_human_impact.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_human_reproduction.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_reproduction_vertebrates.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_p1_meiosis.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_dna_code.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_evolution.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_genetics.py
-            python dataset/grade11/life_sciences/generators/generate_lifesci11_p2_meiosis.py
           fi
 
-      - name: Strict 42-Topic Quality & Deduplication Audit
+      - name: Strict 40-Topic Quality & Deduplication Audit
         run: |
           python -c "
           import glob, os, json, sys
@@ -138,12 +136,14 @@ jobs:
                   else:
                       print(f'PASS: {s}/{fname} (1000 Qs, 300/500/200, 0 err, 0 dups)')
 
-          print(f'\nTotal Grade 11 Topics Audited: {total_topics}/42')
-          print(f'Total Grade 11 Questions Audited: {total_questions}/42000')
+          print(f'\nTotal Grade 11 Topics Audited: {total_topics}/40')
+          print(f'Total Grade 11 Questions Audited: {total_questions}/40000')
+          if total_topics != 40 or total_questions != 40000:
+              all_passed = False
           if not all_passed:
               print('Master Grade 11 Audit FAILED! Aborting deployment.')
               sys.exit(1)
-          print('Master Grade 11 Audit 100% PASSED across all 42 Grade 11 datasets!')
+          print('Master Grade 11 Audit 100% PASSED across all 40 Grade 11 datasets!')
           "
 
       - name: Rebuild Global Dataset Manifest

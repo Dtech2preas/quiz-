@@ -2102,7 +2102,7 @@
 
             /**
              * 40. OPTICAL LENS RAY DIAGRAM
-             * Config: { lens_type: 'convex'|'concave' }
+             * Config: { lens_type: 'convex'|'concave', object_pos: 'beyond_2F'|'at_2F'|'between_F_and_2F'|'inside_F', show_image: boolean }
              */
             lens_ray_diagram(cfg) {
                 const c = this.getColors();
@@ -2110,6 +2110,40 @@
                 const height = 200;
                 const isConvex = cfg.lens_type !== 'concave';
                 const cy = 100;
+                const pos = cfg.object_pos || 'beyond_2F';
+                const showImage = cfg.show_image === true;
+
+                // Object position (x coordinate)
+                let ox = 45;
+                let oy = 50;
+                if (pos === 'at_2F') { ox = 60; oy = 50; }
+                else if (pos === 'between_F_and_2F') { ox = 90; oy = 50; }
+                else if (pos === 'inside_F') { ox = 150; oy = 60; }
+
+                // Image coordinates
+                let ix = 270, iy = 130, isReal = true;
+                if (!isConvex) {
+                    ix = 145; iy = 80; isReal = false;
+                } else if (pos === 'at_2F') {
+                    ix = 300; iy = 150;
+                } else if (pos === 'between_F_and_2F') {
+                    ix = 330; iy = 165;
+                } else if (pos === 'inside_F') {
+                    ix = 100; iy = 30; isReal = false;
+                }
+
+                // Ray 1 refracted endpoint
+                let r1_end_x = 330;
+                let r1_end_y = oy + (cy - oy) * (330 - 180) / (240 - 180);
+                if (!isConvex) {
+                    r1_end_x = 216;
+                    r1_end_y = 20;
+                }
+
+                // Ray 2 endpoint (optical centre straight line)
+                const r2_m = (cy - oy) / (180 - ox);
+                const r2_end_x = 330;
+                const r2_end_y = cy + (330 - 180) * r2_m;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -2139,20 +2173,23 @@
                     <circle cx="300" cy="${cy}" r="3" fill="${c.yellow}"/>
                     <text x="300" y="${cy + 15}" fill="${c.yellow}" font-size="9" text-anchor="middle">2F₂</text>
 
-                    <!-- Object Arrow (Upright on left beyond 2F) -->
-                    <line x1="45" y1="${cy}" x2="45" y2="50" stroke="${c.green}" stroke-width="2.5" marker-end="url(#dtech-arrow-green)"/>
-                    <text x="45" y="42" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Object</text>
+                    <!-- Object Arrow -->
+                    <line x1="${ox}" y1="${cy}" x2="${ox}" y2="${oy}" stroke="${c.green}" stroke-width="2.5" marker-end="url(#dtech-arrow-green)"/>
+                    <text x="${ox}" y="${oy - 8}" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Object</text>
 
-                    <!-- Ray 1: Parallel to axis, refracts through F2 -->
-                    <line x1="45" y1="50" x2="180" y2="50" stroke="${c.red}" stroke-width="1.5"/>
-                    <line x1="180" y1="50" x2="310" y2="158" stroke="${c.red}" stroke-width="1.5"/>
+                    <!-- Ray 1: Parallel to axis, then refracts -->
+                    <line x1="${ox}" y1="${oy}" x2="180" y2="${oy}" stroke="${c.red}" stroke-width="1.5"/>
+                    <line x1="180" y1="${oy}" x2="${r1_end_x}" y2="${r1_end_y}" stroke="${c.red}" stroke-width="1.5"/>
+                    ${!isConvex ? `<line x1="120" y1="${cy}" x2="180" y2="${oy}" stroke="${c.red}" stroke-width="1" stroke-dasharray="3,3"/>` : ''}
 
                     <!-- Ray 2: Through optical centre O unbent -->
-                    <line x1="45" y1="50" x2="310" y2="158" stroke="${c.blue}" stroke-width="1.5"/>
+                    <line x1="${ox}" y1="${oy}" x2="${r2_end_x}" y2="${r2_end_y}" stroke="${c.blue}" stroke-width="1.5"/>
 
-                    <!-- Real Inverted Image Arrow -->
-                    <line x1="270" y1="${cy}" x2="270" y2="130" stroke="${c.yellow}" stroke-width="2.5" marker-end="url(#dtech-arrow-yellow)"/>
-                    <text x="270" y="146" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">Real Image</text>
+                    <!-- Image Arrow (Rendered only if show_image is true) -->
+                    ${showImage ? `
+                    <line x1="${ix}" y1="${cy}" x2="${ix}" y2="${iy}" stroke="${c.yellow}" stroke-width="2.5" ${!isReal ? 'stroke-dasharray="4,3"' : ''} marker-end="url(#dtech-arrow-yellow)"/>
+                    <text x="${ix}" y="${isReal ? iy + 16 : iy - 8}" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${isReal ? 'Real Image' : 'Virtual Image'}</text>
+                    ` : ''}
                 </svg>`;
             },
 
@@ -2628,7 +2665,7 @@
 
             /**
              * 50. EUCLIDEAN GEOMETRY (Circle Theorems)
-             * Config: { theorem: 'angle_at_centre'|'cyclic_quad'|'tangent_chord' }
+             * Config: { theorem: 'angle_at_centre'|'cyclic_quad'|'tangent_chord'|'chord_perp'|'semicircle' }
              */
             euclidean_circle_geometry(cfg) {
                 const c = this.getColors();
@@ -2654,6 +2691,40 @@
                     <text x="245" y="155" fill="${c.green}" font-size="11" font-weight="bold">C</text>
                     <text x="105" y="165" fill="${c.green}" font-size="11" font-weight="bold">D</text>
                     <text x="170" y="205" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">Cyclic Quadrilateral ABCD</text>
+                    ` : theorem === 'tangent_chord' ? `
+                    <!-- Tangent at A and inscribed triangle ABC -->
+                    <line x1="70" y1="185" x2="270" y2="185" stroke="${c.yellow}" stroke-width="2.2"/>
+                    <text x="80" y="198" fill="${c.yellow}" font-size="10" font-weight="bold">T₁</text>
+                    <text x="260" y="198" fill="${c.yellow}" font-size="10" font-weight="bold">T₂</text>
+                    <polygon points="170,185 115,72 232,85" fill="rgba(59, 130, 246, 0.12)" stroke="${c.cyan}" stroke-width="2"/>
+                    <circle cx="170" cy="185" r="3.5" fill="${c.green}"/>
+                    <text x="170" y="199" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">A</text>
+                    <text x="105" y="68" fill="${c.green}" font-size="11" font-weight="bold">B</text>
+                    <text x="238" y="83" fill="${c.green}" font-size="11" font-weight="bold">C</text>
+                    <text x="170" y="213" fill="${c.cyan}" font-size="10" text-anchor="middle">Tangent T₁AT₂ &amp; Chord AB</text>
+                    ` : theorem === 'chord_perp' ? `
+                    <!-- Chord AB and perpendicular OM from centre O -->
+                    <line x1="114" y1="157" x2="226" y2="157" stroke="${c.cyan}" stroke-width="2.5"/>
+                    <line x1="170" y1="115" x2="170" y2="157" stroke="${c.yellow}" stroke-width="2"/>
+                    <rect x="170" y="149" width="8" height="8" fill="none" stroke="${c.yellow}" stroke-width="1.5"/>
+                    <circle cx="114" cy="157" r="3.5" fill="${c.green}"/>
+                    <circle cx="226" cy="157" r="3.5" fill="${c.green}"/>
+                    <circle cx="170" cy="157" r="3.5" fill="${c.red}"/>
+                    <text x="104" y="162" fill="${c.green}" font-size="11" font-weight="bold">A</text>
+                    <text x="232" y="162" fill="${c.green}" font-size="11" font-weight="bold">B</text>
+                    <text x="170" y="172" fill="${c.red}" font-size="10" font-weight="bold" text-anchor="middle">M</text>
+                    <text x="170" y="205" fill="${c.cyan}" font-size="10" text-anchor="middle">Centre O, Chord AB &amp; Midpoint M</text>
+                    ` : theorem === 'semicircle' ? `
+                    <!-- Diameter AB through O and angle ACB -->
+                    <line x1="100" y1="115" x2="240" y2="115" stroke="${c.yellow}" stroke-width="2.2"/>
+                    <polygon points="100,115 240,115 198,51" fill="rgba(59, 130, 246, 0.12)" stroke="${c.cyan}" stroke-width="2"/>
+                    <circle cx="100" cy="115" r="3.5" fill="${c.green}"/>
+                    <circle cx="240" cy="115" r="3.5" fill="${c.green}"/>
+                    <circle cx="198" cy="51" r="3.5" fill="${c.cyan}"/>
+                    <text x="88" y="119" fill="${c.green}" font-size="11" font-weight="bold">A</text>
+                    <text x="246" y="119" fill="${c.green}" font-size="11" font-weight="bold">B</text>
+                    <text x="202" y="44" fill="${c.cyan}" font-size="11" font-weight="bold">C</text>
+                    <text x="170" y="205" fill="${c.cyan}" font-size="10" text-anchor="middle">Diameter AOB &amp; Inscribed Triangle ABC</text>
                     ` : `
                     <!-- Subtended Arc AB -->
                     <circle cx="120" cy="165" r="3.5" fill="${c.green}"/>
@@ -2797,7 +2868,8 @@
                 const cx = 110;
                 const cy = 130;
                 const hideInverseEq = cfg.hide_inverse !== false;
-                const title = cfg.title || 'Exponential and Inverse Functions (Reflection y = x)';
+                const onlyExp = cfg.only_exp === true;
+                const title = cfg.title || (onlyExp ? 'Exponential Function y = a·b^(x+p) + q' : 'Exponential and Inverse Functions (Reflection y = x)');
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -2808,6 +2880,14 @@
                     <text x="${cx + 8}" y="25" fill="${c.text}" font-size="11" font-weight="bold">y</text>
                     <text x="${cx - 12}" y="${cy + 15}" fill="${c.muted}" font-size="10">0</text>
 
+                    ${onlyExp ? `
+                    <!-- Horizontal Asymptote -->
+                    <line x1="20" y1="${cy + 20}" x2="315" y2="${cy + 20}" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <text x="295" y="${cy + 34}" fill="${c.yellow}" font-size="9" text-anchor="end">y = q</text>
+                    <!-- Exponential Curve -->
+                    <path d="M 25 ${cy + 16} Q ${cx} ${cy + 10} ${cx + 45} ${cy - 30} Q ${cx + 85} ${cy - 75} 245 28" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
+                    <text x="250" y="38" fill="${c.blue}" font-size="10" font-weight="bold">y = f(x)</text>
+                    ` : `
                     <!-- Line of symmetry y = x -->
                     <line x1="30" y1="210" x2="220" y2="20" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="3,3"/>
                     <text x="215" y="32" fill="${c.muted}" font-size="9">y = x</text>
@@ -2823,8 +2903,616 @@
                     <circle cx="${cx + 28}" cy="${cy}" r="3.5" fill="${c.yellow}"/>
                     <text x="${cx + 30}" y="${cy + 15}" fill="${c.yellow}" font-size="9">(1; 0)</text>
                     <text x="275" y="55" fill="${c.green}" font-size="10" font-weight="bold">${hideInverseEq ? 'y = f⁻¹(x)' : 'y = log₂(x)'}</text>
+                    `}
 
-                    <text x="220" y="185" fill="${c.cyan}" font-size="10" text-anchor="middle">${title}</text>
+                    <text x="220" y="195" fill="${c.cyan}" font-size="10" text-anchor="middle">${title}</text>
+                </svg>`;
+            },
+
+            /**
+             * 55. SNELL'S LAW & REFRACTION / TIR
+             * Config: {
+             *   medium1: 'Air (n₁ = 1.00)',
+             *   medium2: 'Glass (n₂ = 1.52)',
+             *   theta1: '45°',
+             *   theta2: '28°',
+             *   mode: 'refraction' | 'critical' | 'tir'
+             * }
+             */
+            snell_refraction(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const med1 = cfg.medium1 || 'Medium 1 (n₁)';
+                const med2 = cfg.medium2 || 'Medium 2 (n₂)';
+                const mode = cfg.mode || 'refraction';
+                const t1 = cfg.theta1 || 'θ₁';
+                const t2 = cfg.theta2 || (mode === 'critical' ? '90°' : (mode === 'tir' ? 'θᵣ' : 'θ₂'));
+                const cx = 180;
+                const cy = 110;
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">Refraction of Light: Snell's Law</text>
+
+                    <!-- Medium 2 Tinted Background -->
+                    <rect x="20" y="${cy}" width="320" height="95" fill="rgba(6, 182, 212, 0.08)" rx="4"/>
+
+                    <!-- Boundary Line -->
+                    <line x1="20" y1="${cy}" x2="340" y2="${cy}" stroke="${c.cyan}" stroke-width="2"/>
+                    <text x="25" y="${cy - 8}" fill="${c.text}" font-size="10" font-weight="bold">${med1}</text>
+                    <text x="25" y="${cy + 18}" fill="${c.cyan}" font-size="10" font-weight="bold">${med2}</text>
+
+                    <!-- Normal Line (Dashed) -->
+                    <line x1="${cx}" y1="28" x2="${cx}" y2="202" stroke="${c.muted}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <text x="${cx + 6}" y="38" fill="${c.muted}" font-size="9">Normal</text>
+
+                    <!-- Incident Ray (Top Left to Center) -->
+                    <line x1="105" y1="35" x2="${cx}" y2="${cy}" stroke="${c.yellow}" stroke-width="2.5" marker-end="url(#dtech-arrow-yellow)"/>
+                    <!-- Angle theta 1 Arc -->
+                    <path d="M 155 85 A 35 35 0 0 0 180 75" fill="none" stroke="${c.yellow}" stroke-width="1.2"/>
+                    <text x="160" y="70" fill="${c.yellow}" font-size="10" font-weight="bold">${t1}</text>
+
+                    ${mode === 'critical' ? `
+                    <!-- Critical Angle: Ray along boundary -->
+                    <line x1="${cx}" y1="${cy}" x2="330" y2="${cy}" stroke="${c.red}" stroke-width="2.5" marker-end="url(#dtech-arrow-red)"/>
+                    <text x="280" y="${cy - 8}" fill="${c.red}" font-size="9" font-weight="bold">θ₂ = 90°</text>
+                    ` : mode === 'tir' ? `
+                    <!-- Total Internal Reflection -->
+                    <line x1="${cx}" y1="${cy}" x2="255" y2="35" stroke="${c.red}" stroke-width="2.5" marker-end="url(#dtech-arrow-red)"/>
+                    <path d="M 180 75 A 35 35 0 0 0 205 85" fill="none" stroke="${c.red}" stroke-width="1.2"/>
+                    <text x="200" y="70" fill="${c.red}" font-size="10" font-weight="bold">${t2}</text>
+                    <text x="260" y="30" fill="${c.red}" font-size="9" font-weight="bold">TIR Ray</text>
+                    ` : `
+                    <!-- Refracted Ray into Medium 2 -->
+                    <line x1="${cx}" y1="${cy}" x2="235" y2="195" stroke="${c.red}" stroke-width="2.5" marker-end="url(#dtech-arrow-red)"/>
+                    <!-- Angle theta 2 Arc -->
+                    <path d="M 180 145 A 35 35 0 0 0 200 138" fill="none" stroke="${c.red}" stroke-width="1.2"/>
+                    <text x="195" y="155" fill="${c.red}" font-size="10" font-weight="bold">${t2}</text>
+                    `}
+                </svg>`;
+            },
+
+            /**
+             * 56. SINGLE-SLIT DIFFRACTION PATTERN & HUYGENS' PRINCIPLE
+             * Config: {
+             *   slit_width: 'a = 2.5 μm',
+             *   wavelength: 'λ = 650 nm',
+             *   min_label: 'θ₁ (First Minimum)'
+             * }
+             */
+            single_slit_diffraction(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const aLabel = cfg.slit_width || 'Slit width (a)';
+                const lamLabel = cfg.wavelength || 'Wavelength (λ)';
+                const minLabel = cfg.min_label || 'θ₁ (First Minimum)';
+
+                const sx = 140;
+                const cy = 110;
+                const slitH = 30;
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">Single-Slit Diffraction Pattern</text>
+
+                    <!-- Incident Plane Wavefronts -->
+                    <line x1="30" y1="40" x2="30" y2="180" stroke="${c.cyan}" stroke-width="2"/>
+                    <line x1="60" y1="40" x2="60" y2="180" stroke="${c.cyan}" stroke-width="2"/>
+                    <line x1="90" y1="40" x2="90" y2="180" stroke="${c.cyan}" stroke-width="2"/>
+                    <line x1="120" y1="40" x2="120" y2="180" stroke="${c.cyan}" stroke-width="2"/>
+                    <text x="75" y="32" fill="${c.cyan}" font-size="9" text-anchor="middle">${lamLabel}</text>
+                    <line x1="75" y1="70" x2="105" y2="70" stroke="${c.yellow}" stroke-width="1.5" marker-end="url(#dtech-arrow-yellow)"/>
+
+                    <!-- Slit Barrier -->
+                    <line x1="${sx}" y1="30" x2="${sx}" y2="${cy - slitH / 2}" stroke="${c.text}" stroke-width="4"/>
+                    <line x1="${sx}" y1="${cy + slitH / 2}" x2="${sx}" y2="190" stroke="${c.text}" stroke-width="4"/>
+                    <!-- Slit width annotation -->
+                    <line x1="${sx - 15}" y1="${cy - slitH / 2}" x2="${sx - 15}" y2="${cy + slitH / 2}" stroke="${c.yellow}" stroke-width="1.2"/>
+                    <text x="${sx - 20}" y="${cy + 4}" fill="${c.yellow}" font-size="9" text-anchor="end">${aLabel}</text>
+
+                    <!-- Central axis (dashed) -->
+                    <line x1="${sx}" y1="${cy}" x2="330" y2="${cy}" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3"/>
+
+                    <!-- Screen (Right) -->
+                    <line x1="320" y1="30" x2="320" y2="190" stroke="${c.muted}" stroke-width="2"/>
+                    <text x="325" y="38" fill="${c.muted}" font-size="9">Screen</text>
+
+                    <!-- Diffraction Intensity Profile on Screen -->
+                    <path d="M 320 50 Q 280 60 320 70 Q 240 110 320 150 Q 280 160 320 170" fill="rgba(234, 179, 8, 0.15)" stroke="${c.yellow}" stroke-width="2"/>
+                    <text x="270" y="${cy + 4}" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="end">Central Max</text>
+                    <circle cx="320" cy="70" r="2.5" fill="${c.red}"/>
+                    <text x="315" y="65" fill="${c.red}" font-size="8" text-anchor="end">${minLabel}</text>
+                </svg>`;
+            },
+
+            /**
+             * 57. GAS LAW GRAPH (Boyle's, Charles's, Gay-Lussac's & Real Gas Deviations)
+             * Config: {
+             *   law: 'boyle_pv' | 'boyle_p_inv_v' | 'charles_v_t' | 'gay_lussac_p_t' | 'real_gas_deviation',
+             *   title: 'Boyle\'s Law: P vs V',
+             *   x_axis: 'Volume V (dm³)',
+             *   y_axis: 'Pressure P (kPa)'
+             * }
+             */
+            gas_law_graph(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const law = cfg.law || 'boyle_pv';
+                const title = cfg.title || "Gas Law Graphical Relationship";
+                const xLabel = cfg.x_axis || "Volume V (dm³)";
+                const yLabel = cfg.y_axis || "Pressure P (kPa)";
+                const cx = 55;
+                const cy = 175;
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+
+                    <!-- Coordinate Axes -->
+                    <line x1="${cx}" y1="${cy}" x2="330" y2="${cy}" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="${cx}" y1="${cy}" x2="${cx}" y2="30" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <text x="325" y="${cy + 16}" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="end">${xLabel}</text>
+                    <text x="${cx - 8}" y="35" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="end">${yLabel}</text>
+                    <text x="${cx - 10}" y="${cy + 12}" fill="${c.muted}" font-size="9">0</text>
+
+                    ${law === 'boyle_pv' ? `
+                    <!-- Boyle's Law: Hyperbolic Isotherm P vs V -->
+                    <path d="M 75 50 Q 95 140 310 162" fill="none" stroke="${c.cyan}" stroke-width="2.5"/>
+                    <text x="210" y="90" fill="${c.cyan}" font-size="10" font-weight="bold">T = constant (P ∝ 1/V)</text>
+                    ` : law === 'boyle_p_inv_v' ? `
+                    <!-- Boyle's Law: Linear P vs 1/V through origin -->
+                    <line x1="${cx}" y1="${cy}" x2="305" y2="45" stroke="${c.cyan}" stroke-width="2.5"/>
+                    <text x="220" y="80" fill="${c.cyan}" font-size="10" font-weight="bold">Slope = k = nRT</text>
+                    ` : law === 'charles_v_t' ? `
+                    <!-- Charles's Law: V vs T in °C or K -->
+                    <line x1="${cx}" y1="120" x2="305" y2="45" stroke="${c.yellow}" stroke-width="2.5"/>
+                    <line x1="${cx - 30}" y1="${cy}" x2="${cx}" y2="120" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
+                    <circle cx="${cx - 30}" cy="${cy}" r="3" fill="${c.red}"/>
+                    <text x="${cx - 25}" y="${cy - 8}" fill="${c.red}" font-size="9">-273 °C (0 K)</text>
+                    <text x="220" y="65" fill="${c.yellow}" font-size="10" font-weight="bold">P = constant (V ∝ T)</text>
+                    ` : law === 'gay_lussac_p_t' ? `
+                    <!-- Gay-Lussac's Law: Linear P vs T(K) through origin -->
+                    <line x1="${cx}" y1="${cy}" x2="305" y2="45" stroke="${c.green}" stroke-width="2.5"/>
+                    <text x="220" y="80" fill="${c.green}" font-size="10" font-weight="bold">V = constant (P ∝ T)</text>
+                    ` : `
+                    <!-- Real Gas Deviations: PV/nRT vs P -->
+                    <!-- Ideal gas reference line = 1.0 -->
+                    <line x1="${cx}" y1="100" x2="315" y2="100" stroke="${c.muted}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <text x="${cx - 8}" y="103" fill="${c.muted}" font-size="9" text-anchor="end">1.0</text>
+                    <text x="250" y="93" fill="${c.muted}" font-size="9">Ideal Gas (PV = nRT)</text>
+                    <!-- Real Gas (e.g. CO2 / NH3 with attractive dip) -->
+                    <path d="M ${cx} 100 Q 140 145 220 120 Q 280 90 315 45" fill="none" stroke="${c.red}" stroke-width="2.2"/>
+                    <text x="315" y="40" fill="${c.red}" font-size="9" font-weight="bold" text-anchor="end">Real Gas</text>
+                    `}
+                </svg>`;
+            },
+
+            /**
+             * 58. MOLECULAR GEOMETRY (VSEPR & Bond Polarity)
+             * Config: { shape: 'linear'|'angular_bent'|'trigonal_planar'|'trigonal_pyramidal'|'tetrahedral'|'trigonal_bipyramidal'|'octahedral', center: 'C', outer: 'H', title: 'VSEPR Geometry', show_angle: false }
+             */
+            molecular_geometry(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const shape = cfg.shape || 'tetrahedral';
+                const center = cfg.center || 'A';
+                const outer = cfg.outer || 'X';
+                const title = cfg.title || 'VSEPR Electron-Pair Geometry';
+                const showAngle = cfg.show_angle === true;
+                const cx = 170;
+                const cy = 112;
+
+                const atom = (x, y, lbl, col, r = 14) => `
+                    <circle cx="${x}" cy="${y}" r="${r}" fill="${col}" opacity="0.22" stroke="${col}" stroke-width="2"/>
+                    <text x="${x}" y="${y + 4}" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${lbl}</text>`;
+
+                let body = '';
+                if (shape === 'linear') {
+                    body = `
+                    <line x1="80" y1="${cy}" x2="260" y2="${cy}" stroke="${c.text}" stroke-width="3"/>
+                    ${atom(cx, cy, center, c.blue, 16)}
+                    ${atom(80, cy, outer, c.cyan)}
+                    ${atom(260, cy, outer, c.cyan)}
+                    ${showAngle ? `<text x="${cx}" y="${cy - 26}" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">180°</text>` : ''}`;
+                } else if (shape === 'angular_bent') {
+                    body = `
+                    <line x1="${cx}" y1="${cy - 10}" x2="105" y2="160" stroke="${c.text}" stroke-width="3"/>
+                    <line x1="${cx}" y1="${cy - 10}" x2="235" y2="160" stroke="${c.text}" stroke-width="3"/>
+                    <ellipse cx="${cx - 14}" cy="${cy - 36}" rx="8" ry="12" fill="rgba(245,158,11,0.18)" stroke="${c.yellow}" stroke-width="1.2" stroke-dasharray="2,2"/>
+                    <ellipse cx="${cx + 14}" cy="${cy - 36}" rx="8" ry="12" fill="rgba(245,158,11,0.18)" stroke="${c.yellow}" stroke-width="1.2" stroke-dasharray="2,2"/>
+                    <text x="${cx}" y="${cy - 54}" fill="${c.yellow}" font-size="9" text-anchor="middle">2 Lone Pairs</text>
+                    ${atom(cx, cy - 10, center, c.red, 16)}
+                    ${atom(105, 160, outer, c.cyan)}
+                    ${atom(235, 160, outer, c.cyan)}
+                    ${showAngle ? `<text x="${cx}" y="${cy + 36}" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">~104.5°</text>` : ''}`;
+                } else if (shape === 'trigonal_planar') {
+                    body = `
+                    <line x1="${cx}" y1="${cy}" x2="${cx}" y2="48" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy}" x2="108" y2="152" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy}" x2="232" y2="152" stroke="${c.text}" stroke-width="2.8"/>
+                    ${atom(cx, cy, center, c.green, 16)}
+                    ${atom(cx, 48, outer, c.cyan)}
+                    ${atom(108, 152, outer, c.cyan)}
+                    ${atom(232, 152, outer, c.cyan)}
+                    ${showAngle ? `<text x="${cx + 28}" y="${cy - 14}" fill="${c.yellow}" font-size="10" font-weight="bold">120°</text>` : ''}`;
+                } else if (shape === 'trigonal_pyramidal') {
+                    body = `
+                    <ellipse cx="${cx}" cy="${cy - 42}" rx="12" ry="16" fill="rgba(245,158,11,0.18)" stroke="${c.yellow}" stroke-width="1.2" stroke-dasharray="2,2"/>
+                    <text x="${cx}" y="${cy - 62}" fill="${c.yellow}" font-size="9" text-anchor="middle">Lone Pair</text>
+                    <line x1="${cx}" y1="${cy - 5}" x2="102" y2="154" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy - 5}" x2="238" y2="154" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy - 5}" x2="${cx}" y2="170" stroke="${c.text}" stroke-width="2.8"/>
+                    ${atom(cx, cy - 5, center, c.blue, 16)}
+                    ${atom(102, 154, outer, c.cyan)}
+                    ${atom(238, 154, outer, c.cyan)}
+                    ${atom(cx, 170, outer, c.cyan)}
+                    ${showAngle ? `<text x="${cx + 38}" y="${cy + 36}" fill="${c.yellow}" font-size="10" font-weight="bold">~107°</text>` : ''}`;
+                } else {
+                    body = `
+                    <line x1="${cx}" y1="${cy}" x2="${cx}" y2="48" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy}" x2="102" y2="148" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy}" x2="238" y2="148" stroke="${c.text}" stroke-width="2.8"/>
+                    <line x1="${cx}" y1="${cy}" x2="195" y2="176" stroke="${c.text}" stroke-width="2.8"/>
+                    ${atom(cx, cy, center, c.blue, 16)}
+                    ${atom(cx, 48, outer, c.cyan)}
+                    ${atom(102, 148, outer, c.cyan)}
+                    ${atom(238, 148, outer, c.cyan)}
+                    ${atom(195, 176, outer, c.cyan)}
+                    ${showAngle ? `<text x="${cx + 32}" y="${cy - 12}" fill="${c.yellow}" font-size="10" font-weight="bold">109.5°</text>` : ''}`;
+                }
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${body}
+                </svg>`;
+            },
+
+            /**
+             * 59. STOICHIOMETRY FLASK & BALANCE SETUP
+             * Config: { gas: 'H₂', title: 'Stoichiometric Reaction Vessel', stp: true }
+             */
+            stoichiometry_flask(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const title = cfg.title || 'Quantitative Reaction Apparatus';
+                const gas = cfg.gas || 'Gas';
+                const isStp = cfg.stp === true;
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Electronic Balance Base -->
+                    <rect x="45" y="165" width="120" height="24" rx="4" fill="${c.bg}" stroke="${c.border}" stroke-width="2"/>
+                    <text x="105" y="181" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Mass Balance</text>
+                    <!-- Conical Flask -->
+                    <polygon points="75,165 135,165 117,95 93,95" fill="rgba(59, 130, 246, 0.2)" stroke="${c.blue}" stroke-width="2"/>
+                    <rect x="92" y="83" width="26" height="12" fill="#475569"/>
+                    <text x="105" y="152" fill="${c.cyan}" font-size="9" text-anchor="middle">Reactants</text>
+                    <!-- Delivery Tube to Gas Collection -->
+                    <path d="M 105 83 L 105 55 L 220 55 L 220 92" fill="none" stroke="${c.yellow}" stroke-width="2.5"/>
+                    <text x="165" y="48" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${gas}</text>
+                    <!-- Graduated Gas Cylinder -->
+                    <rect x="200" y="92" width="42" height="80" rx="4" fill="rgba(16, 185, 129, 0.14)" stroke="${c.green}" stroke-width="2"/>
+                    <line x1="200" y1="115" x2="212" y2="115" stroke="${c.muted}" stroke-width="1.2"/>
+                    <line x1="200" y1="135" x2="212" y2="135" stroke="${c.muted}" stroke-width="1.2"/>
+                    <line x1="200" y1="155" x2="212" y2="155" stroke="${c.muted}" stroke-width="1.2"/>
+                    <text x="275" y="128" fill="${c.muted}" font-size="9" text-anchor="middle">${isStp ? 'STP Conditions' : 'Collected Gas'}</text>
+                    <text x="275" y="142" fill="${c.cyan}" font-size="9" text-anchor="middle">${isStp ? '(273 K, 101.3 kPa)' : 'V (dm³)'}</text>
+                </svg>`;
+            },
+
+            /**
+             * 60. FLOOR PLAN SCALE DIAGRAM (Math Literacy)
+             * Config: { scale_text: '1 : 100', room_a: 'Living Room', room_b: 'Kitchen', width_label: 'W', length_label: 'L', title: 'Architectural Floor Plan' }
+             */
+            floor_plan_scale(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const title = cfg.title || 'Building Floor Plan';
+                const scaleText = cfg.scale_text || 'Scale Diagram';
+                const roomA = cfg.room_a || 'Main Room';
+                const roomB = cfg.room_b || 'Store / Utility';
+                const lLbl = cfg.length_label || 'Length';
+                const wLbl = cfg.width_label || 'Width';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="165" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Outer Walls -->
+                    <rect x="45" y="40" width="230" height="125" fill="rgba(59, 130, 246, 0.08)" stroke="${c.text}" stroke-width="3"/>
+                    <!-- Dividing Wall -->
+                    <line x1="185" y1="40" x2="185" y2="165" stroke="${c.text}" stroke-width="2.5"/>
+                    <!-- Door Swing Arc -->
+                    <path d="M 185 115 A 22 22 0 0 1 207 93" fill="none" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,2"/>
+                    <line x1="185" y1="115" x2="185" y2="93" stroke="${c.bg}" stroke-width="4"/>
+                    <text x="115" y="108" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">${roomA}</text>
+                    <text x="230" y="108" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">${roomB}</text>
+                    <!-- Dimension Arrows -->
+                    <line x1="45" y1="182" x2="275" y2="182" stroke="${c.yellow}" stroke-width="1.5" marker-start="url(#dtech-arrow-yellow)" marker-end="url(#dtech-arrow-yellow)"/>
+                    <text x="160" y="196" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${lLbl}</text>
+                    <line x1="30" y1="40" x2="30" y2="165" stroke="${c.yellow}" stroke-width="1.5" marker-start="url(#dtech-arrow-yellow)" marker-end="url(#dtech-arrow-yellow)"/>
+                    <text x="20" y="105" fill="${c.yellow}" font-size="10" font-weight="bold" transform="rotate(-90, 20, 105)" text-anchor="middle">${wLbl}</text>
+                    <!-- North Arrow & Scale -->
+                    <line x1="315" y1="80" x2="315" y2="42" stroke="${c.red}" stroke-width="2" marker-end="url(#dtech-arrow-red)"/>
+                    <text x="315" y="35" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="middle">N</text>
+                    <rect x="285" y="135" width="62" height="22" rx="4" fill="${c.bg}" stroke="${c.border}" stroke-width="1.2"/>
+                    <text x="316" y="150" fill="${c.muted}" font-size="9" text-anchor="middle">${scaleText}</text>
+                </svg>`;
+            },
+
+            /**
+             * 61. TARIFF / BREAK-EVEN GRAPH (Math Literacy)
+             * Config: { title: 'Income vs Expenses Break-Even', x_label: 'Units Sold', y_label: 'Amount (R)' }
+             */
+            tariff_break_even(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 210;
+                const title = cfg.title || 'Cost vs Income Analysis';
+                const xLbl = cfg.x_label || 'Quantity / Units';
+                const yLbl = cfg.y_label || 'Amount (Rand)';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="50" y1="175" x2="325" y2="175" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="55" y1="180" x2="55" y2="28" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <text x="320" y="193" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="end">${xLbl}</text>
+                    <text x="64" y="34" fill="${c.text}" font-size="10" font-weight="bold">${yLbl}</text>
+                    <!-- Fixed + Variable Cost Line -->
+                    <line x1="55" y1="135" x2="305" y2="68" stroke="${c.red}" stroke-width="2.5"/>
+                    <text x="298" y="84" fill="${c.red}" font-size="10" font-weight="bold" text-anchor="end">Total Cost</text>
+                    <!-- Income Line from Origin -->
+                    <line x1="55" y1="175" x2="295" y2="42" stroke="${c.green}" stroke-width="2.5"/>
+                    <text x="285" y="38" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="end">Income</text>
+                    <!-- Break-Even Point -->
+                    <circle cx="177" cy="107" r="4.5" fill="${c.yellow}"/>
+                    <line x1="177" y1="107" x2="177" y2="175" stroke="${c.yellow}" stroke-width="1.4" stroke-dasharray="3,3"/>
+                    <text x="177" y="190" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">Break-even</text>
+                </svg>`;
+            },
+
+            /**
+             * 62. SOIL PROFILE HORIZONS (Agricultural Sciences)
+             * Config: { highlight: 'A'|'B'|'C'|'O'|'R'|'', title: 'Soil Profile Horizons' }
+             */
+            soil_profile(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 220;
+                const hl = cfg.highlight || '';
+                const title = cfg.title || 'Vertical Soil Profile Cross-Section';
+                const horizons = [
+                    { code: 'O', y: 34, h: 24, col: '#365314', desc: 'Organic Litter Layer' },
+                    { code: 'A', y: 58, h: 36, col: '#78350f', desc: 'Topsoil (Humus-Rich)' },
+                    { code: 'B', y: 94, h: 42, col: '#b45309', desc: 'Subsoil (Illuviation)' },
+                    { code: 'C', y: 136, h: 38, col: '#78716c', desc: 'Parent Material' },
+                    { code: 'R', y: 174, h: 32, col: '#475569', desc: 'Unweathered Bedrock' }
+                ];
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${horizons.map(hz => {
+                        const isHl = hl === hz.code;
+                        return `
+                        <rect x="65" y="${hz.y}" width="110" height="${hz.h}" fill="${hz.col}" opacity="${isHl ? '0.95' : '0.65'}" stroke="${isHl ? c.yellow : c.border}" stroke-width="${isHl ? '2.8' : '1.2'}"/>
+                        <text x="120" y="${hz.y + hz.h / 2 + 4}" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">${isHl ? '?' : hz.code + ' Horizon'}</text>
+                        <text x="190" y="${hz.y + hz.h / 2 + 4}" fill="${isHl ? c.yellow : c.muted}" font-size="10">${isHl ? 'Target Horizon' : hz.desc}</text>`;
+                    }).join('')}
+                </svg>`;
+            },
+
+            /**
+             * 63. SOIL TEXTURE COMPOSITION (Agricultural Sciences)
+             * Config: { sand: 60, silt: 25, clay: 15, title: 'Soil Texture Composition' }
+             */
+            soil_texture_triangle(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const sand = cfg.sand !== undefined ? cfg.sand : 50;
+                const silt = cfg.silt !== undefined ? cfg.silt : 30;
+                const clay = cfg.clay !== undefined ? cfg.clay : 20;
+                const title = cfg.title || 'Soil Particle Size Fractions (%)';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <polygon points="170,38 70,175 270,175" fill="rgba(59, 130, 246, 0.1)" stroke="${c.blue}" stroke-width="2"/>
+                    <text x="170" y="32" fill="${c.red}" font-size="10" font-weight="bold" text-anchor="middle">Clay (${clay}%)</text>
+                    <text x="64" y="192" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">Sand (${sand}%)</text>
+                    <text x="276" y="192" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Silt (${silt}%)</text>
+                    <rect x="95" y="105" width="150" height="24" rx="4" fill="${c.bg}" stroke="${c.border}" stroke-width="1.2"/>
+                    <text x="170" y="121" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">Sample: ${sand}% / ${silt}% / ${clay}%</text>
+                </svg>`;
+            },
+
+            /**
+             * 64. CHLOROPLAST & PHOTOSYNTHESIS (Life Sciences G11)
+             * Config: { highlight: 'grana'|'stroma'|'light'|'calvin', title: 'Chloroplast Structure & Stages' }
+             */
+            chloroplast_photosynthesis(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 210;
+                const title = cfg.title || 'Chloroplast: Photosynthesis';
+                const hl = cfg.highlight || '';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="175" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Double Membrane -->
+                    <ellipse cx="175" cy="112" rx="135" ry="72" fill="rgba(16, 185, 129, 0.12)" stroke="${c.green}" stroke-width="3"/>
+                    <ellipse cx="175" cy="112" rx="127" ry="64" fill="none" stroke="${c.green}" stroke-width="1.5"/>
+                    <!-- Grana (Thylakoid Stacks) -->
+                    ${[105, 175, 245].map(gx => [92, 104, 116, 128].map(gy => `<rect x="${gx - 18}" y="${gy}" width="36" height="8" rx="3" fill="${hl === 'grana' ? c.yellow : c.green}" opacity="0.75" stroke="${c.text}" stroke-width="0.8"/>`).join('')).join('')}
+                    <line x1="123" y1="112" x2="157" y2="112" stroke="${c.green}" stroke-width="2"/>
+                    <line x1="193" y1="112" x2="227" y2="112" stroke="${c.green}" stroke-width="2"/>
+                    <!-- Labels -->
+                    <text x="105" y="76" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'grana' ? 'Structure A' : 'Grana (Light Phase)'}</text>
+                    <text x="245" y="158" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'stroma' ? 'Region B' : 'Stroma (Calvin Cycle)'}</text>
+                    <text x="65" y="42" fill="${c.yellow}" font-size="9">Light + H₂O</text>
+                    <text x="275" y="42" fill="${c.cyan}" font-size="9" text-anchor="end">CO₂ → Glucose</text>
+                </svg>`;
+            },
+
+            /**
+             * 65. MITOCHONDRION & CELLULAR RESPIRATION (Life Sciences G11)
+             * Config: { highlight: 'cristae'|'matrix', title: 'Mitochondrion: Aerobic Respiration' }
+             */
+            mitochondrion_respiration(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 210;
+                const title = cfg.title || 'Mitochondrion Structure';
+                const hl = cfg.highlight || '';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="175" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Outer Membrane -->
+                    <rect x="45" y="48" width="260" height="124" rx="58" fill="rgba(239, 68, 68, 0.12)" stroke="${c.red}" stroke-width="3"/>
+                    <!-- Folded Inner Membrane (Cristae) -->
+                    <path d="M 65 110 C 65 65, 95 65, 105 95 C 110 115, 120 65, 138 65 C 155 65, 160 115, 175 115 C 190 115, 195 65, 212 65 C 230 65, 238 115, 250 95 C 260 65, 285 65, 285 110 C 285 155, 260 155, 248 125 C 236 105, 228 155, 210 155 C 192 155, 188 105, 175 105 C 162 105, 158 155, 140 155 C 122 155, 114 105, 102 125 C 90 155, 65 155, 65 110 Z" fill="rgba(245, 158, 11, 0.16)" stroke="${c.yellow}" stroke-width="2"/>
+                    <text x="175" y="192" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'cristae' ? 'Part A: Folded Inner Membrane' : (hl === 'matrix' ? 'Region B: Fluid Interior' : 'Cristae (Ox. Phos.) & Matrix (Krebs)')}</text>
+                </svg>`;
+            },
+
+            /**
+             * 66. SMALL INTESTINE VILLUS (Life Sciences G11)
+             * Config: { highlight: 'lacteal'|'capillary'|'epithelium', title: 'Structure of an Intestinal Villus' }
+             */
+            villus_nutrition(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 220;
+                const title = cfg.title || 'Intestinal Villus Cross-Section';
+                const hl = cfg.highlight || '';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Epithelial Layer -->
+                    <path d="M 95 195 L 95 95 C 95 38, 245 38, 245 95 L 245 195" fill="rgba(59, 130, 246, 0.1)" stroke="${c.blue}" stroke-width="6"/>
+                    <!-- Capillary Loop -->
+                    <path d="M 132 195 L 132 95 C 132 62, 208 62, 208 95 L 208 195" fill="none" stroke="${c.red}" stroke-width="3"/>
+                    <!-- Central Lacteal -->
+                    <path d="M 162 195 L 162 85 C 162 72, 178 72, 178 85 L 178 195" fill="rgba(16, 185, 129, 0.35)" stroke="${c.green}" stroke-width="2"/>
+                    <text x="60" y="95" fill="${c.blue}" font-size="10" font-weight="bold" text-anchor="end">${hl === 'epithelium' ? 'A' : 'Epithelium'}</text>
+                    <text x="272" y="115" fill="${c.red}" font-size="10" font-weight="bold">${hl === 'capillary' ? 'B' : 'Capillaries'}</text>
+                    <text x="170" y="210" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'lacteal' ? 'Central Vessel C' : 'Central Lacteal'}</text>
+                </svg>`;
+            },
+
+            /**
+             * 67. ALVEOLUS & CAPILLARY GAS EXCHANGE (Life Sciences G11)
+             * Config: { title: 'Alveolar Gas Exchange' }
+             */
+            alveoli_gas_exchange(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const title = cfg.title || 'Alveolus & Pulmonary Capillary';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Alveolus Air Sac -->
+                    <path d="M 150 35 L 150 62 C 110 68, 95 105, 120 132 C 145 158, 195 158, 220 132 C 245 105, 230 68, 190 62 L 190 35" fill="rgba(6, 182, 212, 0.14)" stroke="${c.cyan}" stroke-width="2.5"/>
+                    <text x="170" y="102" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">Alveolar Air</text>
+                    <!-- Pulmonary Capillary Below -->
+                    <path d="M 45 168 Q 170 185 295 168" fill="none" stroke="${c.red}" stroke-width="14" opacity="0.28"/>
+                    <path d="M 45 161 Q 170 178 295 161" fill="none" stroke="${c.red}" stroke-width="1.8"/>
+                    <path d="M 45 175 Q 170 192 295 175" fill="none" stroke="${c.red}" stroke-width="1.8"/>
+                    <!-- Diffusion Arrows -->
+                    <line x1="150" y1="138" x2="150" y2="165" stroke="${c.green}" stroke-width="2" marker-end="url(#dtech-arrow-green)"/>
+                    <text x="135" y="154" fill="${c.green}" font-size="9" font-weight="bold" text-anchor="end">O₂</text>
+                    <line x1="192" y1="165" x2="192" y2="138" stroke="${c.yellow}" stroke-width="2" marker-end="url(#dtech-arrow-yellow)"/>
+                    <text x="206" y="154" fill="${c.yellow}" font-size="9" font-weight="bold">CO₂</text>
+                </svg>`;
+            },
+
+            /**
+             * 68. RENAL NEPHRON (Life Sciences G11)
+             * Config: { highlight: 'bowman'|'pct'|'henle'|'collecting', title: 'Structure of a Nephron' }
+             */
+            nephron_excretion(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 210;
+                const title = cfg.title || 'Kidney Nephron Functional Unit';
+                const hl = cfg.highlight || '';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="175" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <!-- Bowman's Capsule + Glomerulus -->
+                    <path d="M 75 55 C 50 55, 50 105, 75 105 L 105 90" fill="rgba(59, 130, 246, 0.15)" stroke="${c.blue}" stroke-width="2.5"/>
+                    <circle cx="80" cy="80" r="14" fill="rgba(239, 68, 68, 0.3)" stroke="${c.red}" stroke-width="2"/>
+                    <!-- PCT -> Loop of Henle -> DCT -> Collecting Duct -->
+                    <path d="M 105 90 Q 125 65 145 90 L 145 170 Q 160 190 175 170 L 175 90 Q 200 65 225 90 L 255 90 L 255 185" fill="none" stroke="${c.yellow}" stroke-width="3"/>
+                    <text x="72" y="45" fill="${c.red}" font-size="9" font-weight="bold" text-anchor="middle">${hl === 'bowman' ? 'Region 1' : 'Malpighian Body'}</text>
+                    <text x="160" y="198" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${hl === 'henle' ? 'Region 3' : 'Loop of Henle'}</text>
+                    <text x="270" y="140" fill="${c.cyan}" font-size="9" font-weight="bold">${hl === 'collecting' ? 'Duct 4' : 'Collecting Duct'}</text>
+                </svg>`;
+            },
+
+            /**
+             * 69. POPULATION GROWTH CURVE & PYRAMID (Life Sciences G11)
+             * Config: { mode: 'logistic'|'geometric'|'pyramid_expanding'|'pyramid_declining', title: 'Population Growth Model' }
+             */
+            population_curve(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 210;
+                const mode = cfg.mode || 'logistic';
+                const title = cfg.title || 'Population Ecology Graph';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="175" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="45" y1="175" x2="315" y2="175" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="55" y1="185" x2="55" y2="30" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    ${mode === 'geometric' ? `
+                    <path d="M 55 170 Q 190 165 285 40" fill="none" stroke="${c.red}" stroke-width="2.5"/>
+                    <text x="295" y="190" fill="${c.muted}" font-size="9" text-anchor="end">Time</text>
+                    <text x="64" y="38" fill="${c.muted}" font-size="9">Population Size (N)</text>
+                    ` : mode === 'pyramid_expanding' ? `
+                    <polygon points="85,170 265,170 185,45 165,45" fill="rgba(16, 185, 129, 0.25)" stroke="${c.green}" stroke-width="2"/>
+                    <text x="175" y="192" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Wide Base (Pre-reproductive)</text>
+                    ` : mode === 'pyramid_declining' ? `
+                    <polygon points="145,170 205,170 235,95 205,45 145,45 115,95" fill="rgba(245, 158, 11, 0.25)" stroke="${c.yellow}" stroke-width="2"/>
+                    <text x="175" y="192" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">Narrow Base</text>
+                    ` : `
+                    <line x1="55" y1="55" x2="305" y2="55" stroke="${c.red}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <text x="295" y="48" fill="${c.red}" font-size="9" font-weight="bold" text-anchor="end">Carrying Capacity (K)</text>
+                    <path d="M 55 170 C 120 170, 145 140, 175 110 C 205 80, 230 58, 300 58" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
+                    <text x="295" y="190" fill="${c.muted}" font-size="9" text-anchor="end">Time</text>
+                    <text x="64" y="38" fill="${c.muted}" font-size="9">Population Size (N)</text>
+                    `}
                 </svg>`;
             }
 

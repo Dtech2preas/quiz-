@@ -2,7 +2,10 @@ import json
 import os
 import time
 
+
 class LifeSci11Generator:
+    """Shared Grade 11 Life Sciences parametric question bank builder (300/500/200)."""
+
     def __init__(self, filename, prefix, topic_name, paper):
         self.filename = filename
         self.prefix = prefix
@@ -14,7 +17,10 @@ class LifeSci11Generator:
         self.targets = {"easy": 300, "medium": 500, "hard": 200}
         self.start_time = time.time()
 
-    def add_q(self, difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive=None):
+    def done(self, difficulty):
+        return self.diff_counts[difficulty.lower()] >= self.targets[difficulty.lower()]
+
+    def add_q(self, difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive=None, diagram=None):
         difficulty = difficulty.lower()
         if difficulty not in self.targets:
             difficulty = "medium"
@@ -43,9 +49,9 @@ class LifeSci11Generator:
 
         self.seen_texts.add(q_clean)
         self.diff_counts[difficulty] += 1
-        q_id = f"{self.prefix}_{len(self.questions)+1:04d}"
+        q_id = f"{self.prefix}_{len(self.questions) + 1:04d}"
 
-        self.questions.append({
+        q_obj = {
             "id": q_id,
             "topic": self.topic_name,
             "subtopic": subtopic,
@@ -62,15 +68,20 @@ class LifeSci11Generator:
                 "topic": self.topic_name,
                 "subtopic": subtopic,
                 "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
+                "difficulty": difficulty,
+            },
+        }
+        if diagram is not None:
+            q_obj["diagram"] = diagram
+        self.questions.append(q_obj)
         return True
 
     def is_done(self):
-        return (self.diff_counts["easy"] >= self.targets["easy"] and
-                self.diff_counts["medium"] >= self.targets["medium"] and
-                self.diff_counts["hard"] >= self.targets["hard"])
+        return (
+            self.diff_counts["easy"] >= self.targets["easy"]
+            and self.diff_counts["medium"] >= self.targets["medium"]
+            and self.diff_counts["hard"] >= self.targets["hard"]
+        )
 
     def save(self):
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -81,5 +92,5 @@ class LifeSci11Generator:
         with open(fpath, "w", encoding="utf-8") as f:
             json.dump(self.questions, f, indent=2, ensure_ascii=False)
 
-        print(f"[{time.time()-self.start_time:.2f}s] Saved 1000 Qs for Grade 11 Life Sciences: {self.topic_name} ({self.diff_counts}) -> {self.filename}")
+        print(f"[{time.time() - self.start_time:.2f}s] Saved 1000 Qs for Grade 11 Life Sciences: {self.topic_name} ({self.diff_counts}) -> {self.filename}")
         return self.questions

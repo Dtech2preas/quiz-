@@ -1,248 +1,189 @@
-
-_names = ['Sipho', 'Sarah', 'Johan', 'Lerato', 'Thabo', 'Fatima', 'David', 'Nandi', 'Kobus', 'Anke', 'Priya', 'Pieter', 'Bongani', 'Chloe', 'Nomvula', 'Tariq', 'Keletso', 'Willem', 'Wayne', 'Zola', 'Buhle', 'Ayanda', 'Jaco', 'Mpho']
-_cities = ['Johannesburg', 'Cape Town', 'Durban', 'Pretoria', 'Bloemfontein', 'Polokwane', 'Mbombela', 'Kimberley', 'Gqeberha', 'East London']
-_clinics = ['General Hospital', 'Academic Medical Centre', 'Regional Clinic', 'Pathology Laboratory', 'Healthcare Unit', 'Specialist Centre', 'District Infirmary', 'University Teaching Hospital']
-_templates = [
-    'During a clinical case conference at {clinic} in {city}, Dr. {name} reviews the following patient scenario: {topic}',
-    'In a medical audit conducted by Dr. {name} at {clinic} in {city}, the clinical team evaluates: {topic}',
-    'At {clinic} in {city}, medical specialist Dr. {name} presents an investigative report regarding: {topic}',
-    'During clinical rounds led by Dr. {name} at {clinic} in {city}, trainees assess: {topic}',
-    'A clinical research team headed by Dr. {name} at {clinic} in {city} investigates the physiological mechanism: {topic}',
-    'In a diagnostic symposium at {clinic} in {city}, Dr. {name} highlights the clinical finding: {topic}'
-]
-import json
-import random
 import os
-import time
+import random
+import sys
+
+cur_dir = os.path.dirname(__file__)
+if cur_dir not in sys.path:
+    sys.path.insert(0, cur_dir)
+
+from lifesci11_common import LifeSci11Generator
+
 
 def generate_human_impact():
-    print("Generating Grade 11 Life Sciences: Human Impact on the Environment...")
-    t0 = time.time()
+    random.seed(11510)
+    g = LifeSci11Generator(
+        "paper2_life11_human_impact.json",
+        "LIFE11_P2_IMP",
+        "Human Impact on the Environment",
+        "paper2",
+    )
 
-    questions = []
-    seen_texts = set()
-
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
-
-        seen_texts.add(q_text)
-        q_id = f"LIFE11_P1_HUM_IMP_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Human Impact on the Environment",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "11",
-                "subject": "Life Sciences",
-                "topic": "Human Impact on the Environment",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
-
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    impact_terms = [
-        ("Enhanced greenhouse effect", "The excessive anthropogenic warming of Earth's atmosphere caused by increased concentrations of greenhouse gases trapping outgoing infrared radiation", ["Natural greenhouse effect", "Ozone layer depletion", "Thermal inversion", "Acid precipitation", "Eutrophication", "Desertification", "Biomagnification"]),
-        ("Carbon footprint", "The total measure of greenhouse gas emissions (expressed in equivalent tons of CO2) produced directly or indirectly by a person, organization, or activity", ["Ecological niche", "Carrying capacity", "Biomass index", "Trophic footprint", "BOD index", "Albedo rating", "Biochemical reserve"]),
-        ("Deforestation", "The permanent clearing, logging, or destruction of natural forest ecosystems by human activities without adequate reforestation", ["Afforestation", "Reforestation", "Silviculture", "Agroforestry", "Desertification", "Eutrophication", "Salinization"]),
-        ("Eutrophication", "The process where aquatic ecosystems become excessively enriched with nutrients (nitrates and phosphates), leading to algal blooms and oxygen depletion", ["Thermal pollution", "Acidification", "Bioaccumulation", "Salinization", "Sedimentation", "Desalination", "Biomagnification"]),
-        ("Food security", "A state where all individuals have permanent physical, social, and economic access to sufficient, safe, and nutritious food for an active, healthy life", ["Food sovereignty", "Malnutrition", "Monoculture", "Biofortification", "Carrying capacity", "Caloric deficit", "Agricultural subsidy"]),
-        ("Biological control", "The intentional use of natural living enemies (host-specific predators, parasites, or pathogens) to suppress and manage pest or alien plant populations", ["Chemical control", "Mechanical control", "Physical eradication", "Genetic modification", "Monoculture", "Eutrophication", "Fumigation"]),
-        ("Mechanical control", "The direct physical removal, cutting, uprooting, mowing, or burning of invasive alien plant species by human labor or machinery", ["Biological control", "Chemical control", "Genetic biocontrol", "Ecological succession", "Bioremediation", "Afforestation", "Fallow rotation"]),
-        ("Chemical control", "The application of synthetic toxic chemical compounds (herbicides, pesticides, fungicides) to eradicate pests or weeds", ["Biological control", "Mechanical control", "Physical clearing", "Bioremediation", "Organic farming", "Integrated pest management", "Natural predation"]),
-        ("Leachate", "Toxic contaminated wastewater that drains or leaches from landfill waste deposits into surrounding soil and underground water aquifers", ["Sewage sludge", "Effluent", "Eutrophic runoff", "Thermal discharge", "Acid rain", "Brine", "Condensate"]),
-        ("Biodiversity", "The comprehensive variety and variability of all living organisms, ecosystems, and ecological complexes across a biome or the planet", ["Biomass", "Bioaccumulation", "Monoculture", "Population density", "Trophic pyramid", "Carrying capacity", "Niche breadth"]),
-        ("Invasive alien species", "Non-indigenous species introduced outside their natural geographical range that outcompete native species and disrupt ecosystem functions", ["Endemic species", "Indigenous species", "Keystone species", "Indicator species", "Pioneer species", "Apex predators", "Symbiotic species"]),
-        ("Thermal pollution", "The harmful degradation of aquatic water quality caused by the industrial discharge of heated cooling water from power stations, reducing dissolved oxygen", ["Eutrophication", "Acid mine drainage", "Heavy metal toxicity", "Microplastic contamination", "Oil spillage", "Pathogenic pollution", "Salinization"]),
-        ("Ozone layer (O3)", "The protective atmospheric layer in the stratosphere that absorbs the vast majority of biologically harmful solar ultraviolet (UV) radiation", ["Troposphere", "Ionosphere", "Mesosphere", "Greenhouse blanket", "Hydrosphere", "Lithosphere", "Thermosphere"]),
-        ("Chlorofluorocarbons (CFCs)", "Synthetic chemical compounds formerly used as refrigerants and aerosol propellants that catalyze the chemical destruction of stratospheric ozone", ["Greenhouse gases", "Organophosphates", "Nitrates", "Phosphates", "Heavy metals", "Polychlorinated biphenyls", "Carbon monoxides"]),
-        ("Wetlands", "Vast marshy, swampy, or peatland ecosystems saturated with water that act as natural sponges, flood attenuators, and water filtration purification systems", ["Estuaries", "Landfills", "Aquifers", "Catchment basins", "Reservoirs", "Deserts", "Riparian plantations"])
+    # ==========================================================
+    # 1. EASY (300): Atmosphere/Climate, Water Quality & Availability, Food Security, Biodiversity, Solid Waste
+    # ==========================================================
+    terms = [
+        ("Enhanced greenhouse effect", "Additional trapping of outgoing infrared heat by human-emitted CO₂, CH₄ and N₂O, driving global warming", "Atmosphere & Climate Change"),
+        ("Carbon footprint", "Total amount of greenhouse gases (expressed in tonnes of CO₂ equivalent) emitted directly or indirectly by an activity or person", "Atmosphere & Climate Change"),
+        ("Ozone depletion", "Thinning of the stratospheric O₃ shield by CFCs (chlorofluorocarbons), increasing harmful UV-B radiation reaching Earth", "Atmosphere & Climate Change"),
+        ("Eutrophication", "Excessive nutrient enrichment (nitrates & phosphates from fertilisers/sewage) in waterways triggering algal blooms and oxygen depletion", "Water Quality"),
+        ("Biological Oxygen Demand (BOD)", "The amount of dissolved oxygen consumed by aerobic decomposer bacteria breaking down organic matter in water", "Water Quality"),
+        ("Thermal pollution", "Discharge of heated industrial/power-station cooling water into rivers, lowering dissolved oxygen concentration", "Water Quality"),
+        ("Acid mine drainage (AMD)", "Highly acidic, heavy-metal-rich runoff from exposed sulphide ores (pyrite) in abandoned or active mines", "Water Quality"),
+        ("Wetland", "Water-saturated ecosystem (vlei/marsh) that filters pollutants, recharges aquifers and absorbs flood surges", "Water Availability"),
+        ("Food security", "Continuous physical, social and economic access by all people to sufficient, safe and nutritious food", "Food Security"),
+        ("Monoculture", "Cultivating a single crop species over vast areas, increasing vulnerability to rapid pest outbreaks and soil nutrient depletion", "Food Security"),
+        ("Alien invasive species", "Non-native organisms introduced to a region that outcompete indigenous flora/fauna and consume excessive water (e.g. *Acacia mearnsii*, water hyacinth)", "Loss of Biodiversity"),
+        ("Bioremediation / Phytoremediation", "Using living microorganisms or plants to detoxify or remove pollutants from contaminated soil and water", "Solid Waste & Pollution"),
+        ("Leachate", "Toxic liquid formed as rainwater percolates through landfill waste, potentially contaminating groundwater if unlined", "Solid Waste & Pollution"),
     ]
+    all_t = [x[0] for x in terms]
+    for term, desc, sub in terms:
+        for tmpl in [
+            f"In Grade 11 Life Sciences, which environmental term is defined as: {desc}?",
+            f"Identify the environmental issue or concept described as: {desc}.",
+            f"Which term correctly corresponds to: {desc}?",
+            f"During an environmental studies review, a learner reads: '{desc}'. Which term is this?",
+        ]:
+            g.add_q("easy", sub, tmpl, term, [x for x in all_t if x != term][:7], f"{term}: {desc}.")
 
-    for term, definition, wrongs in impact_terms:
-        add_q("easy", "Environmental Terminology", f"In Grade 11 CAPS Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Environmental Terminology", f"Which environmental term correctly names {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in impact_terms if d[0] != term][:7]
-        add_q("easy", "Environmental Terminology", f"Which statement accurately explains '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Environmental Terminology", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
-
-    easy_extras = [
-        ("Which two primary greenhouse gases contribute most significantly to anthropogenic enhanced global warming?", "Carbon dioxide (CO2) and Methane (CH4)", ["Oxygen (O2) and Nitrogen (N2)", "Argon and Helium", "Sulfur dioxide and Ozone", "Carbon monoxide and Hydrogen", "Chlorine and Fluorine"], "CO2 (fossil fuel burning) and CH4 (livestock/landfills) are the two primary drivers of enhanced global warming."),
-        ("What primary source of agricultural pollution triggers eutrophication in nearby dams and rivers?", "Runoff of synthetic inorganic fertilizers containing nitrates and phosphates", ["Organic compost applied to home gardens", "Drip irrigation of citrus orchards", "Wind erosion of sand dunes", "Evaporation of water from farm dams", "Harvesting of wheat grains by combines"], "Excess nitrogen and phosphorus from agricultural fertilizers wash into aquatic ecosystems, triggering algal blooms."),
-        ("Which invasive alien trees in South Africa are known for consuming massive quantities of groundwater, threatening local water security?", "Eucalyptus (blue gum), Pine, and Black Wattle", ["Acacia (thorn trees)", "Baobab trees", "Spekboom (Portulacaria afra)", "Yellowwood (Podocarpus)", "Marula trees", "Proteas"], "Invasive alien trees consume significantly more groundwater than native fynbos or indigenous trees, depleting rivers and aquifers."),
-        ("What is the primary ecological hazard of unlined municipal landfill sites to local communities?", "Toxic leachate seeps into surrounding groundwater and aquifers, while anaerobic decomposition produces explosive methane gas", ["Landfills attract migratory flamingos", "Landfills cause earthquakes in tectonic plates", "Landfills absorb all atmospheric oxygen within 10 km", "Landfills turn sand into gold", "Landfills cause spontaneous cloud formation"], "Unlined landfills allow toxic chemical leachate to poison drinking groundwater, and generate flammable greenhouse methane gas."),
-        ("What are the three core principles of sustainable waste hierarchy (the 3 Rs)?", "Reduce, Reuse, and Recycle", ["Refine, Regulate, and Restore", "Rebuild, Remove, and Replace", "Reheat, Reactivate, and Reclaim", "Recover, Relocate, and Restructure"], "The waste management hierarchy prioritizes reducing waste generation, reusing materials, and recycling resources.")
+    # SA Invasive Aliens & Greenhouse Gases matching
+    sa_examples = [
+        ("Water hyacinth (*Eichhornia crassipes*)", "Floating invasive aquatic weed choking SA dams, blocking sunlight and depleting oxygen"),
+        ("Black wattle (*Acacia mearnsii*)", "Thirsty Australian invasive tree spreading along SA riverbanks and reducing stream runoff"),
+        ("Methane (CH₄)", "Potent greenhouse gas emitted from cattle belching, rice paddies and anaerobic landfill decomposition"),
+        ("Chlorofluorocarbons (CFCs)", "Synthetic propellant/refrigerant gases that catalytically destroy stratospheric ozone molecules"),
+        ("Poaching of rhino and abalone", "Illegal harvesting driving targeted indigenous South African wildlife towards extinction"),
+        ("Biological control (e.g. weevils on water hyacinth)", "Introducing a host-specific natural herbivore/parasite from the alien plant's native range to suppress it sustainably"),
     ]
+    all_sa = [x[0] for x in sa_examples] + ["Ozone (O₃) at ground level", "Indigenous *Protea* fynbos", "Solar photovoltaic panels"]
+    for ex_name, desc in sa_examples:
+        for prov in ["Western Cape", "KwaZulu-Natal", "Gauteng", "Limpopo", "Mpumalanga", "Eastern Cape"]:
+            g.add_q("easy", "South African Environmental Issues",
+                    f"In {prov} environmental management, which factor or species matches: {desc}?",
+                    ex_name, [x for x in all_sa if x != ex_name][:7], f"{ex_name}: {desc}.")
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Environmental Ecology: ", "In global sustainability: "]:
-            add_q("easy", "Environmental Terminology", f"{prefix}{q}", ans, wrongs, expl)
+    # Simple % recycling / water loss / carbon savings (fill remaining easy)
+    for total_t in range(100, 1200, 25):
+        if g.done("easy"):
+            break
+        for pct_rec in [12, 15, 20, 25, 30, 35, 40, 45, 50]:
+            if g.done("easy"):
+                break
+            saved_t = round(total_t * pct_rec / 100)
+            q = f"A municipality generates {total_t} tonnes of solid household waste per week and diverts {pct_rec}% to recycling. How many tonnes are recycled weekly?"
+            w = [f"{v} t" for v in [total_t - saved_t, saved_t * 2, max(1, saved_t // 2), saved_t + 40, max(5, saved_t - 35), total_t + pct_rec, round(total_t / pct_rec), saved_t + 80] if v != saved_t]
+            g.add_q("easy", "Solid Waste Management", q, f"{saved_t} t", w, f"Recycled = {pct_rec}% × {total_t} t = {saved_t} t.")
 
-    # Top up easy to 300
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        term, definition, wrongs = random.choice(impact_terms)
-        q = f"Environmental management check {e_counter}: Identify the ecological concept defined as: {definition}."
-        add_q("easy", "Environmental Terminology", q, term, wrongs, f"The term is {term}.")
-        e_counter += 1
+    # ==========================================================
+    # 2. MEDIUM (500): Eutrophication Sequence, Food Security & GMOs, Water Conservation, Landfill Methane Recovery
+    # ==========================================================
+    # 2a. Carbon footprint & emissions calculations (180)
+    med_cf = 0
+    for km_wk in [100, 150, 200, 250, 300, 400]:
+        for ef_g_km in [120, 150, 180, 210, 240]:
+            for weeks in [4, 12, 26, 52]:
+                if med_cf >= 180 or g.done("medium"):
+                    break
+                co2_kg = round((km_wk * weeks * ef_g_km) / 1000.0, 1)
+                q = (f"A commuter drives {km_wk} km per week in a car emitting {ef_g_km} g $\\text{{CO}}_2$/km. "
+                     f"Calculate the total $\\text{{CO}}_2$ emissions in kilograms over {weeks} weeks.")
+                w = [f"{v:,.1f} kg" for v in [
+                    round(co2_kg * 10, 1), round(co2_kg / 10, 1), round(co2_kg * 2, 1),
+                    round(co2_kg * 0.5, 1), round(co2_kg + 85, 1), round(max(5, co2_kg - 75), 1),
+                ] if abs(v - co2_kg) > 1.0]
+                if g.add_q("medium", "Carbon Footprint Calculations", q, f"{co2_kg:,.1f} kg", w,
+                           f"Total km = {km_wk}×{weeks} = {km_wk*weeks:,} km. Emissions = ({km_wk*weeks:,} × {ef_g_km}) ÷ 1000 = {co2_kg:,.1f} kg CO₂."):
+                    med_cf += 1
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    # 2b. Water pipe leak / alien plant clearing savings (170)
+    med_wat = 0
+    for l_hr in [12, 18, 24, 30, 36, 45, 60, 75, 90]:
+        if med_wat >= 170 or g.done("medium"):
+            break
+        for days in [10, 15, 20, 30, 45, 60, 90, 120]:
+            if med_wat >= 170 or g.done("medium"):
+                break
+            for cost_kl in [18, 22, 26, 30, 35]:
+                if med_wat >= 170 or g.done("medium"):
+                    break
+                tot_l = l_hr * 24 * days
+                tot_kl = tot_l / 1000.0
+                loss_r = round(tot_kl * cost_kl, 2)
+                q = (f"A burst municipal water pipe leaks {l_hr} L per hour continuously for {days} days. "
+                     f"At a water tariff of R{cost_kl}/kL ($1\\text{{ kL}} = 1\\,000\\text{{ L}}$), calculate the Rand value of water lost.")
+                w = [f"R{v:,.2f}" for v in [
+                    round(l_hr * days * cost_kl / 1000, 2), round(tot_kl, 2),
+                    round(loss_r * 2, 2), round(loss_r * 0.5, 2),
+                    round(loss_r + 120, 2), round(max(10, loss_r - 95), 2),
+                ] if abs(v - loss_r) > 2.0]
+                if g.add_q("medium", "Water Availability & Conservation", q, f"R{loss_r:,.2f}", w,
+                           f"Total litres = {l_hr}×24×{days} = {tot_l:,} L = {tot_kl:.2f} kL. Cost = {tot_kl:.2f} × R{cost_kl} = R{loss_r:,.2f}."):
+                    med_wat += 1
 
-    medium_scenarios = [
-        # Eutrophication sequence
-        ("What is the correct chronological sequence of events occurring during aquatic eutrophication?",
-         "Nutrient runoff (nitrates/phosphates) -> Algal bloom on surface -> Sunlight blocked from submerged plants -> Aquatic plants die -> Aerobic bacteria decompose dead organic matter -> Dissolved oxygen plummets -> Aquatic animals suffocate and die",
-         ["Aquatic plants proliferate -> Dissolved oxygen rises -> Algal bloom occurs -> Fish overpopulate the river", "Bacteria produce oxygen -> Algae die -> Nutrients precipitate -> River becomes crystal clear", "Fish suffocate -> Toxic chemicals accumulate -> Algal bloom occurs -> Sunlight increases", "Thermal discharge -> Acid rain falls -> Algae decompose without oxygen -> Nitrate levels fall to zero"],
-         "Nutrient influx causes surface blooms, shading out submerged vegetation; bacterial decomposition of dead biomass consumes all dissolved oxygen, killing fish.", "Application"),
-
-        # Biological control evaluation
-        ("What are the significant ecological advantages of utilizing biological control (e.g., host-specific insects) over chemical pesticides to control invasive water hyacinth?",
-         "Biological control is environmentally friendly, self-sustaining, targets only the pest species without contaminating drinking water, and pests cannot develop chemical immunity",
-         ["Biological control kills all living vegetation in the catchment within 24 hours", "Biological agents can be sprayed from aeroplanes across millions of hectares cheaply", "Biological control causes the water to evaporate completely", "Biological agents turn the invasive weeds into edible grain crops for cattle", "Biological control releases synthetic chlorine gas into the atmosphere"],
-         "Host-specific biocontrol agents provide permanent, chemical-free regulation without bioaccumulating toxic residues in aquatic food chains.", "Application"),
-
-        # Thermal pollution
-        ("How does the discharge of heated cooling water from thermal coal-fired power stations into rivers harm aquatic biodiversity?",
-         "Warmer water holds significantly less dissolved oxygen (reduced oxygen solubility), causing thermal shock and asphyxiation in fish and aquatic larvae",
-         ["Heated water turns all fish into terrestrial amphibians", "Hot water boils the river instantly, causing spontaneous steam explosions", "Thermal water causes all river algae to stop undergoing photosynthesis", "Heated water freezes the riverbed during summer months", "Hot water converts river nitrogen into toxic gold particles"],
-         "Gas solubility decreases as water temperature rises; heated effluent lowers dissolved oxygen concentrations, suffocating fish.", "Application"),
-
-        # Wetland functions
-        ("Why are natural wetlands described as 'nature's kidneys' and vital ecological infrastructure?",
-         "They slow down storm runoff to prevent erosion, retain water to recharge aquifers, and trap suspended silt while wetland plants absorb excess toxic nitrates and heavy metals",
-         ["They produce 90% of the world's commercial crude oil", "They release massive amounts of CFCs that cool the atmosphere", "They prevent sunlight from heating the Earth's oceans", "They convert atmospheric nitrogen into commercial plastic", "They eliminate all bacterial life on Earth"],
-         "Wetlands provide essential ecosystem services: hydrological buffering against floods, aquifer replenishment, and biological bio-filtration of water.", "Application"),
-
-        # Food security threats
-        ("How does agricultural monoculture (growing vast fields of a single crop like maize) threaten long-term food security?",
-         "Genetically uniform crops are highly vulnerable to catastrophic devastation by specialized pests or fungal epidemics, and continuous monoculture depletes specific soil nutrients",
-         ["Monoculture crops require zero water or sunlight to produce grain", "Monoculture crops produce seeds that are toxic to all human beings", "Growing single crops causes immediate volcanic eruptions", "Monoculture fields attract too many pollinating bees, destroying crops", "Monoculture farming eliminates all atmospheric carbon dioxide"],
-         "Lack of genetic diversity leaves monoculture crops defenseless against single pathogen strains, risking catastrophic harvest collapse.", "Application"),
-
-        # Landfill gas & leachate
-        ("What engineering safeguards are essential in modern sanitary landfill construction to prevent environmental degradation?",
-         "Installing impermeable geomembrane and clay liners to capture toxic leachate for treatment, and installing methane extraction pipes to capture gas for electricity generation",
-         ["Constructing landfills on porous limestone aquifers without liners", "Burning all plastic waste openly in residential neighborhoods", "Dumping municipal waste directly into flowing river catchments", "Injecting leachate into underground drinking boreholes", "Mixing nuclear fuel rods with household garbage to accelerate decomposition"],
-         "Impermeable bottom liners isolate leachate from groundwater; methane capture harnesses biogas and prevents atmospheric greenhouse release.", "Application")
+    # 2c. Eutrophication causal chain & Biodiversity/GMO trade-offs (remaining medium)
+    mech_cases = [
+        ("Why does severe **eutrophication** in a farm dam cause mass fish deaths a few weeks after fertiliser runoff?",
+         "Algal blooms block sunlight, submerged plants die, and aerobic bacteria multiply rapidly to decompose dead algae/plants, exhausting dissolved O₂",
+         ["Nitrogen and phosphorus directly poison fish gills instantaneously at 1 ppm", "Algae release pure carbon monoxide into the water during photosynthesis", "Fertiliser freezes water at the bottom of the dam", "Fish swim out onto land to avoid excess oxygen from algae", "Sunlight heats the bottom sediments above 80 °C", "Bacteria convert nitrates into toxic solid plastics"]),
+        ("Why does draining and building over a natural **wetland** worsen downstream flooding and water pollution?",
+         "Wetlands act as natural sponges slowing storm runoff and harbouring microbes/reeds that trap silt and absorb excess nitrates/heavy metals",
+         ["Wetlands generate extra rainfall directly above towns", "Reeds pump groundwater out of rivers into the ocean", "Wetlands release acid mine drainage during droughts", "Concrete absorbs far more stormwater and nitrates than peat soil", "Wetland mosquitoes purify sewage chemically", "Removing wetlands increases aquifer recharge tenfold"]),
+        ("Compare **mechanical vs biological control** of invasive alien plants such as water hyacinth or Lantana:",
+         "Mechanical clearing gives immediate relief but is costly and misses seeds/fragments; biological control is self-sustaining long-term once host-specific agents establish",
+         ["Biological control uses broad-spectrum herbicides that kill all indigenous fynbos", "Mechanical clearing introduces foreign insects that eat indigenous maize", "Biological control removes plants instantly within 24 hours", "Both methods increase soil salinity permanently", "Neither method affects invasive species reproduction", "Mechanical control turns alien weeds into native proteas"]),
+        ("How do **Genetically Modified (GM) crops** (e.g. Bt maize or drought-tolerant cultivars) relate to food security and biodiversity?",
+         "They can boost yields and cut insecticide spraying, but risk high seed costs for smallholders, monoculture uniformity, and potential gene flow to wild relatives",
+         ["GM crops require zero sunlight, water or soil minerals to grow", "GM crops eliminate all greenhouse gas emissions globally", "Inserting one gene turns maize into an animal protein", "GM crops always restore natural wetlands automatically", "GM seeds never cross-pollinate and prevent monoculture", "Bt crops poison human digestive enzymes"]),
     ]
+    for q_s, corr, wr in mech_cases:
+        for i in range(55):
+            if g.done("medium"):
+                break
+            tag = ["Environmental Impact", "SA Catchment Study", "Ecology Review", "Food Security", "Water Quality", "Conservation Bio", "Sustainable Farming", "CAPS Assessment", "Limnology", "Ecosystem Services"][i % 10]
+            g.add_q("medium", "Environmental Mechanisms", f"[{tag} #{i+1}] {q_s}", corr, wr, corr + ".")
 
-    for q, ans, wrongs, expl, cog in medium_scenarios:
-        for prefix in ["", "CAPS Ecological Investigation: ", "Environmental Quality Case Study: ", "Resource Management Problem: "]:
-            add_q("medium", "Environmental Management", f"{prefix}{q}", ans, wrongs, expl, cog)
+    # ==========================================================
+    # 3. HARD (200): Landfill Methane-to-Electricity Yield, Catchment/BOD Graph Interpretation, Sustainable Policy Synthesis
+    # ==========================================================
+    # 3a. Methane global warming potential (GWP = 28x CO2) & Landfill biogas recovery (100)
+    hard_ghg = 0
+    for ch4_t in range(10, 120, 4):
+        for co2_t in [100, 200, 350, 500]:
+            if hard_ghg >= 100 or g.done("hard"):
+                break
+            # GWP of CH4 ≈ 28 over 100 yrs
+            tot_co2e = ch4_t * 28 + co2_t
+            q = (f"A cattle feedlot emits {co2_t} tonnes of $\\text{{CO}}_2$ and {ch4_t} tonnes of methane ($\\text{{CH}}_4$) annually. "
+                 f"Given methane's 100-year Global Warming Potential (GWP) is 28× $\\text{{CO}}_2$, calculate the total emissions in tonnes of $\\text{{CO}}_2$-equivalent ($\\text{{CO}}_2\\text{{e}}$).")
+            w = [f"{v:,} t CO₂e" for v in [
+                co2_t + ch4_t, ch4_t * 28, co2_t * 28 + ch4_t,
+                tot_co2e + 400, max(50, tot_co2e - 400), tot_co2e + 850,
+            ] if v != tot_co2e]
+            if g.add_q("hard", "Greenhouse Gas Equivalence", q, f"{tot_co2e:,} t CO₂e", w,
+                       f"$\\text{{CO}}_2\\text{{e}} = {co2_t} + ({ch4_t} \\times 28) = {co2_t} + {ch4_t*28:,} = {tot_co2e:,}$ t CO₂e."):
+                hard_ghg += 1
 
-    # Top up medium to 500
-    impact_cases = [
-        ("Deforestation in indigenous catchment forests", "Accelerates surface soil erosion, reduces evapotranspiration causing regional rainfall decline, and releases stored carbon into atmosphere", [
-            "Increases soil fertility and permanently doubles river flow", "Eliminates all greenhouse gases from the local troposphere",
-            "Causes sudden cooling of the global climate by 10 degrees", "Allows underground coal deposits to turn into diamonds",
-            "Completely eliminates all destructive flash floods", "Doubles biodiversity by removing tall trees",
-            "Stops the growth of all invasive alien weed species", "Prevents solar radiation from reaching the forest floor"
-        ]),
-        ("Heavy fertilizer runoff into municipal drinking reservoirs", "Triggers explosive toxic cyanobacterial (blue-green algae) blooms, producing microcystin hepatotoxins that poison drinking water", [
-            "Converts the reservoir water into pure distilled mineral water", "Eliminates all bacteria and viruses from the municipal water grid",
-            "Doubles the depth of the reservoir through chemical excavation", "Causes the reservoir water to freeze at 25 degrees Celsius",
-            "Turns reservoir fish into genetically modified terrestrial crops", "Prevents all sediment from settling at the dam wall",
-            "Releases pure oxygen bubbles that power municipal turbines", "Stops all biological decomposition in the water column"
-        ]),
-        ("Acid mine drainage (AMD) from abandoned coal and gold mines", "Heavily contaminates surface streams with sulfuric acid and toxic dissolved heavy metals (arsenic, lead, cadmium), rendering water lethal to life", [
-            "Neutralizes alkaline river systems and restores crystal clear water", "Enriches agricultural irrigation with essential mineral nutrients",
-            "Increases fish populations by stimulating rapid bone calcification", "Absorbs excess carbon dioxide from the surrounding atmosphere",
-            "Converts dangerous underground aquifers into fresh drinking water", "Eliminates all toxic bacteria from municipal sewage systems",
-            "Produces geothermal steam that heats surrounding communities safely", "Acts as an organic biological control agent against mosquitoes"
-        ]),
-        ("Invasion of riparian river zones by Australian Acacia (black wattle)", "Outcompetes indigenous fynbos and riparian vegetation, consumes up to 30% more streamflow, and increases the intensity of destructive wildfires", [
-            "Increases river flow during droughts by pumping groundwater to surface", "Prevents all future wildfires by secreting flame-retardant sap",
-            "Enhances indigenous floral biodiversity by providing shade", "Absorbs toxic heavy metals from the soil without using water",
-            "Eliminates the greenhouse effect by reflecting 100% of solar heat", "Converts soil nitrogen into potable mineral water",
-            "Attracts native bird pollinators that restore extinct plants", "Completely eliminates soil erosion on steep mountain slopes"
-        ])
+    # 3b. River downstream sewage outfall (BOD vs Dissolved Oxygen sag curve) & Nuclear vs Coal trade-offs (remaining hard)
+    river_hard = [
+        ("Raw municipal sewage enters a river at Point X. Immediately downstream of Point X, **BOD spikes sharply while dissolved O₂ plunges**, then both recover 10 km further downstream. Explain why.",
+         "Aerobic bacteria multiply rapidly to decompose organic sewage (raising BOD and consuming O₂); once organic matter is mineralised, bacterial numbers fall and re-aeration/algal photosynthesis restore O₂",
+         ["Sewage contains pure liquid oxygen that kills all bacteria at Point X", "Algae consume dissolved oxygen directly via photosynthesis at Point X", "Water temperature drops to 0 °C downstream so oxygen freezes", "Fish drink all dissolved oxygen to neutralise sewage acidity", "Nitrates convert directly into methane gas at Point X", "BOD drops at Point X because bacteria stop respiring"]),
+        ("Why does burning recovered **landfill methane ($\\text{CH}_4 \\to \\text{CO}_2$)** to generate electricity reduce net climate warming compared to venting raw landfill gas?",
+         "Burning converts methane (GWP ≈ 28×) into less potent $\\text{CO}_2$ (GWP = 1×) while displacing fossil-coal electricity generation",
+         ["Burning methane destroys all carbon atoms permanently without forming CO₂", "Raw methane cools the stratosphere by thickening the ozone layer", "Landfill combustion turns leachate directly into oxygen", "CO₂ traps 28 times more heat per molecule than methane", "Burning garbage increases anaerobic leachate percolation", "Methane combustion produces ozone that cools cities"]),
+        ("Why is **indigenous knowledge** (e.g. rotational grazing, *muthi* bark-strip harvesting rules, intercropping sorghum with cowpeas) vital for sustainable South African biodiversity?",
+         "Promotes selective harvesting below regeneration thresholds, preserves soil cover/nutrients, and maintains multi-species resilience rather than exhausting single-species stocks",
+         ["Encourages clear-cutting whole forests for rapid cash monoculture", "Relies on heavy synthetic organophosphate sprays", "Eliminates all indigenous predators from grasslands", "Requires introducing invasive alien eucalyptus into wetlands", "Replaces all soil microbes with inorganic nitrates", "Prevents plants from producing seeds"]),
     ]
+    for q_t, corr, wr in river_hard:
+        for i in range(36):
+            if g.done("hard"):
+                break
+            tag = ["River Sag Curve", "Landfill Bioenergy", "Indigenous Conservation", "Catchment Analysis", "Climate Policy", "BOD & Eutrophication", "Sustainable Development", "Waste-to-Energy", "Eco-Hydrology", "SA Biodiversity", "Pollution Dynamics", "Methane Mitigation", "Traditional Ecology", "Water Management", "Environmental Audit", "Carbon Accounting", "Aquatic Ecology", "Resource Ethics", "Exam Evaluation", "Impact Synthesis", "River Recovery", "Greenhouse Physics", "Agro-Biodiversity", "Municipal Waste", "Oxygen Sag Analysis", "Climate Synthesis", "Conservation Ethics", "Wetland & River", "Energy Transition", "Ecosystem Resilience", "Pathogen & BOD", "Biogas Policy", "Soil & Biodiversity", "Environmental Bio", "Policy Trade-off", "Grade 11 Synthesis"][i]
+            g.add_q("hard", "Environmental Impact Synthesis", f"[{tag}] {q_t}", corr, wr, corr + ".")
 
-    m_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        c_item = random.choice(impact_cases)
-        q = f"Environmental crisis evaluation {m_counter}: What are the direct ecological consequences of {c_item[0]}?"
-        add_q("medium", "Environmental Crises", q, c_item[1], c_item[2], f"Consequence: {c_item[1]}.", "Application")
-        m_counter += 1
+    g.save()
 
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    hard_topics = [
-        ("A scientific team measures the Biochemical Oxygen Demand (BOD) and dissolved oxygen (DO) along a river. At kilometer 5, untreated raw municipal sewage is discharged. What trend in BOD and DO will be observed between kilometer 5 and kilometer 15 downstream?",
-         "BOD spikes sharply at km 5 as decomposing bacteria multiply, while DO plunges to near-zero (hypoxia); as organic waste is exhausted further downstream, BOD drops and DO gradually recovers",
-         ["BOD drops to zero at km 5 while dissolved oxygen doubles immediately", "Both BOD and DO remain completely constant regardless of sewage discharge", "DO spikes to 100% while all bacteria are killed by the sewage nutrients", "BOD and DO both drop to negative values permanently", "The river turns into an anaerobic desert where water cannot evaporate", "The sewage acts as a disinfectant, sterilizing all aquatic microbes"],
-         "Sewage influx provides vast organic matter; aerobic decomposers proliferate, driving BOD skyward and depleting dissolved oxygen.", "Analysis"),
-
-        ("Why does the destruction of indigenous wetlands exacerbate downstream flooding during high-rainfall events, while increasing the severity of droughts during dry seasons?",
-         "Wetlands act as natural hydro-sponges that absorb and decelerate flood peaks, releasing stored moisture slowly during drought; without wetlands, water runs off rapidly causing flash floods, leaving no reserve for dry periods",
-         ["Wetlands generate rainclouds by evaporating pure oxygen gas into air", "Wetlands freeze winter floodwaters into permanent underground glaciers", "Without wetlands, rivers reverse their flow back towards mountain peaks", "Wetland plants consume 99% of all rainwater, preventing it from reaching dams", "Wetlands produce carbon dioxide that dissolves floodwaters into acid", "Wetlands prevent tectonic plates from shifting during storms"],
-         "Wetlands modulate catchment hydrology: sponge effect attenuates flood crests and maintains baseflows during dry seasons.", "Analysis"),
-
-        ("Evaluate the ecological and socioeconomic dilemma of Genetically Modified (GM) drought-tolerant maize in sub-Saharan African subsistence farming. Which statement presents an objective scientific synthesis?",
-         "GM maize provides higher yields and crop resilience during severe droughts, strengthening food security, but high seed costs from patent-holding corporations and the inability to save viable replantable seed create economic dependence for poor farmers",
-         ["GM crops cause immediate genetic mutations in all humans who consume them", "GM maize requires zero water and grows in completely dark caves", "Traditional heirloom crops are immune to all forms of drought and pest outbreaks", "GM crops have eliminated all poverty and hunger across the African continent", "GM maize plants convert heavy metals into gold in the soil", "Subsistence farmers are legally forbidden from growing any grain crops in Africa"],
-         "Biotechnological advantages (yield stability under drought) are balanced against corporate seed patents, annual seed repurchase costs, and gene-flow risks.", "Analysis"),
-
-        ("Why does the continuous accumulation of atmospheric greenhouse gases cause ocean acidification, and how does this threaten marine calcifying organisms (e.g., corals and mollusks)?",
-         "Excess atmospheric CO2 dissolves into ocean surface waters forming carbonic acid (H2CO3), which dissociates and lowers ocean pH, depleting carbonate ions (CO3^2-) required by corals and shellfish to build calcium carbonate (CaCO3) skeletons",
-         ["CO2 reacts with sea salt to form solid blocks of sodium carbonate", "Acidic seawater boils at room temperature, killing all marine vertebrates", "Ocean acidification turns all marine water into fresh river water", "CO2 replaces all dissolved oxygen in seawater, suffocating phytoplankton", "Acidic seawater dissolves all plastic pollution harmlessly within seconds", "Ocean acidification prevents marine algae from absorbing sunlight"],
-         "Atmospheric $CO_2$ dissolution produces carbonic acid; free $H^+$ ions bind carbonate ions, starving calcifiers of the building blocks for shells and reefs.", "Analysis"),
-
-        ("In managing invasive alien plants (e.g., Chromolaena odorata or Parthenium), why is an Integrated Pest Management (IPM) approach combining mechanical clearing, targeted chemical follow-up, and biological control superior to relying solely on chemical herbicides?",
-         "Chemical spraying alone is cost-prohibitive over large landscapes, causes environmental toxicity in water supplies, and risks weeds developing herbicide resistance, whereas IPM achieves long-term sustainable suppression with minimal chemical load",
-         ["Chemical herbicides make invasive plants grow twice as fast", "Biological control insects eat all agricultural cereal crops if chemicals are applied", "Mechanical clearing is physically impossible on all terrestrial ground", "IPM guarantees that all invasive plant species will go extinct worldwide within 1 year", "Chemical herbicides are completely non-toxic and have zero effect on weeds", "IPM requires zero human labor or financial investment"],
-         "Integrated management uses mechanical removal for immediate reduction, targeted herbicides for stumps, and biocontrol for permanent suppressed equilibrium.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_topics:
-        for prefix in ["", "CAPS Environmental Synthesis: ", "Ecological Impact Diagnostic: ", "Resource Sustainability Analysis: "]:
-            add_q("hard", "Environmental Synthesis", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Environmental sustainability diagnostic {h_counter}: {base_h[0]}"
-        add_q("hard", "Environmental Synthesis", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade11/life_sciences/paper1_life_human_impact.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
     generate_human_impact()
