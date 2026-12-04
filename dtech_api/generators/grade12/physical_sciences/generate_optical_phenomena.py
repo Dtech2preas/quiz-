@@ -1,586 +1,400 @@
+"""Grade 12 Physical Sciences (Paper 1) — Optical Phenomena and Properties of Matter generator."""
+
+from __future__ import annotations
+
 import json
 import math
 import os
+import random
+import time
 
-def build_optical_phenomena():
+from _physci_common import (
+    C_LIGHT,
+    H_PLANCK,
+    M_ELECTRON,
+    Q_ELECTRON,
+    fmt_sci,
+    get_target_counts,
+    make_adder,
+    phys_numeric_distractors,
+    run_balanced_builders,
+    sci_distractors,
+)
+
+TOPIC_LABEL = "Optical Phenomena and Properties of Matter"
+
+# Metals with authentic approximate threshold frequencies (Hz)
+METALS = [
+    ("Caesium", 4.7e14),
+    ("Potassium", 5.5e14),
+    ("Sodium", 5.6e14),
+    ("Lithium", 7.0e14),
+    ("Calcium", 6.5e14),
+    ("Zinc", 1.04e15),
+    ("Silver", 1.07e15),
+    ("Copper", 1.13e15),
+    ("Platinum", 1.52e15),
+]
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_questions = set()
+    seen = set()
     counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, cognitive, outcome, explanation):
-        if counts[difficulty] >= (300 if difficulty == "easy" else 500 if difficulty == "medium" else 200):
+    # ---------------- EASY ----------------
+    def b_easy_photon_energy(r: random.Random) -> bool:
+        if r.random() < 0.5:
+            f_e14 = round(r.uniform(3.5, 18.0), 2)
+            freq = f_e14 * 1e14
+            energy = H_PLANCK * freq
+            ans, wrongs = sci_distractors(
+                energy, unit=r"\text{ J}", decimals=2,
+                custom_vals=[H_PLANCK / freq, freq / H_PLANCK, energy * 10.0, energy * 0.5],
+            )
+            q = f"Calculate the energy of a photon of light having frequency $f = {f_e14:.2f} \\times 10^{{14}}\\text{{ Hz}}$. (Use $h = 6.63 \\times 10^{{-34}}\\text{{ J}}\\cdot\\text{{s}}$.)"
+            exp = f"$E = hf = (6.63 \\times 10^{{-34}})({f_e14:.2f} \\times 10^{{14}}) = {fmt_sci(energy, math_wrap=False)}\\text{{ J}}$."
+        else:
+            lam_nm = r.randint(180, 680)
+            lam_m = lam_nm * 1e-9
+            energy = (H_PLANCK * C_LIGHT) / lam_m
+            ans, wrongs = sci_distractors(
+                energy, unit=r"\text{ J}", decimals=2,
+                custom_vals=[H_PLANCK * lam_m, (H_PLANCK * C_LIGHT) / lam_nm, energy * 0.5, energy * 2.0],
+            )
+            q = f"Light of wavelength $\\lambda = {lam_nm}\\text{{ nm}}$ strikes a metal plate. Calculate the energy of each photon."
+            exp = f"$\\lambda = {lam_nm} \\times 10^{{-9}}\\text{{ m}}$. $E = \\frac{{hc}}{{\\lambda}} = \\frac{{(6.63\\times 10^{{-34}})(3.0\\times 10^8)}}{{{lam_nm}\\times 10^{{-9}}}} = {fmt_sci(energy, math_wrap=False)}\\text{{ J}}$."
+        return add_q("easy", "Photon Energy", q, ans, wrongs, exp, "Knowledge / Comprehension")
+
+    def b_easy_work_function_thresh(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        f0 = round(f0_base * r.uniform(0.95, 1.05), 3)
+        w0 = H_PLANCK * f0
+        if r.random() < 0.55:
+            ans, wrongs = sci_distractors(
+                w0, unit=r"\text{ J}", decimals=2,
+                custom_vals=[w0 * 10.0, w0 * 0.1, H_PLANCK / f0, w0 * 2.0],
+            )
+            q = f"The threshold frequency of {metal} is $f_0 = {fmt_sci(f0, decimals=2, math_wrap=False)}\\text{{ Hz}}$. Calculate the work function $W_0$ of {metal}."
+            exp = f"$W_0 = h f_0 = (6.63 \\times 10^{{-34}})({fmt_sci(f0, decimals=2, math_wrap=False)}) = {fmt_sci(w0, math_wrap=False)}\\text{{ J}}$."
+        else:
+            w0_disp = round(w0 * 1e19, 2) * 1e-19
+            lam0_nm = ((H_PLANCK * C_LIGHT) / w0_disp) * 1e9
+            ans, wrongs = phys_numeric_distractors(
+                lam0_nm, unit=r"\text{ nm}", decimals=1,
+                custom_vals=[lam0_nm * 0.5, lam0_nm * 2.0, (w0_disp / (H_PLANCK * C_LIGHT)) * 1e9, lam0_nm * 1.25],
+            )
+            q = f"A {metal} cathode has a work function of $W_0 = {fmt_sci(w0_disp, decimals=2, math_wrap=False)}\\text{{ J}}$. Calculate its threshold wavelength in nanometres."
+            exp = f"$\\lambda_0 = \\frac{{hc}}{{W_0}} = \\frac{{(6.63\\times 10^{{-34}})(3.0\\times 10^8)}}{{{fmt_sci(w0_disp, decimals=2, math_wrap=False)}}} = {lam0_nm:.1f}\\text{{ nm}}$."
+        return add_q("easy", "Work Function and Threshold", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_easy_ek_basic(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        w0_e19 = round((H_PLANCK * f0_base) * 1e19, 2)
+        w0 = w0_e19 * 1e-19
+        e_phot_e19 = round(w0_e19 + r.uniform(0.8, 4.5), 2)
+        e_phot = e_phot_e19 * 1e-19
+        ek_max = e_phot - w0
+        diag = {"type": "photoelectric_graph", "config": {"metal": metal, "hide_hints": True}} if r.random() < 0.45 else None
+        ans, wrongs = sci_distractors(
+            ek_max, unit=r"\text{ J}", decimals=2,
+            custom_vals=[e_phot + w0, e_phot, w0, ek_max * 0.5],
+        )
+        q = (
+            f"Photons each carrying energy $E = {e_phot_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$ strike a {metal} surface whose work function is "
+            f"$W_0 = {w0_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$. Calculate the maximum kinetic energy of the emitted photoelectrons."
+        )
+        exp = f"$E_{{k(\\max)}} = E - W_0 = ({e_phot_e19:.2f} - {w0_e19:.2f}) \\times 10^{{-19}} = {fmt_sci(ek_max, math_wrap=False)}\\text{{ J}}$."
+        return add_q("easy", "Photoelectric Equation", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    def b_easy_concepts_spectra(r: random.Random) -> bool:
+        variant = r.choice(["intensity", "below_f0", "graph_slope", "emission_spec", "absorption_spec"])
+        metal, _ = r.choice(METALS)
+        if variant == "intensity":
+            diag = {"type": "photoelectric_graph", "config": {"metal": metal, "hide_hints": True}}
+            q = (
+                f"Monochromatic light of frequency $f > f_0$ ejects photoelectrons from a {metal} plate. "
+                f"If the intensity of this same-frequency light is doubled, what happens to the photocurrent and $E_{{k(\\max)}}$?"
+            )
+            ans = "Photocurrent doubles; maximum kinetic energy remains unchanged."
+            wrongs = [
+                "Photocurrent stays constant; maximum kinetic energy doubles.",
+                "Both photocurrent and maximum kinetic energy double.",
+                "Photocurrent halves; maximum kinetic energy increases.",
+                "Neither photocurrent nor maximum kinetic energy changes.",
+                "Electrons stop being emitted because intensity does not carry energy.",
+            ]
+            exp = "Higher intensity at fixed frequency delivers more photons per second (more electrons, larger current), but each photon still has energy $hf$."
+        elif variant == "below_f0":
+            diag = None
+            q = (
+                f"Dim blue light ejects electrons from a {metal} surface immediately, whereas very intense red light of lower frequency than $f_0$ ejects no electrons. "
+                f"What does this confirm?"
+            )
+            ans = "Emission depends on photon frequency exceeding the threshold frequency, supporting the particle nature of light."
+            wrongs = [
+                "Light behaves purely as a continuous classical wave whose energy adds up over time.",
+                "Red light always moves faster than blue light in a vacuum.",
+                "Increasing the intensity of red light increases each photon's energy $hf$.",
+                "Work function $W_0$ doubles when red light is shone on the surface.",
+                "Blue light has a longer wavelength and therefore lower photon energy.",
+            ]
+            exp = "No electrons are emitted if $f < f_0$, regardless of intensity, confirming quantised photon packets $E = hf$."
+        elif variant == "graph_slope":
+            diag = {"type": "photoelectric_graph", "config": {"metal": metal, "hide_hints": True}}
+            q = (
+                f"The graph shows maximum kinetic energy $E_{{k(\\max)}}$ plotted against frequency $f$ for {metal}. "
+                f"What physical constant does the gradient of this straight line represent?"
+            )
+            ans = "Planck's constant, h"
+            wrongs = [
+                f"The work function of {metal}",
+                "The threshold frequency of the surface",
+                "The speed of light in vacuum",
+                "The elementary charge of an electron",
+                "The mass of an emitted photoelectron",
+            ]
+            exp = "From $E_{k(\\max)} = hf - W_0$, comparing with $y = mx + c$ shows the gradient $m$ equals Planck's constant $h$."
+        elif variant == "emission_spec":
+            diag = None
+            gas = r.choice(["low-pressure hydrogen gas", "neon gas in a discharge tube", "heated sodium vapour", "mercury vapour"])
+            q = f"How is an atomic line emission spectrum formed by {gas}?"
+            ans = "Excited electrons fall from higher energy levels to lower energy levels, emitting photons of specific frequencies."
+            wrongs = [
+                "Ground-state electrons absorb all visible wavelengths equally to create bright bands.",
+                "Free protons collide with neutrons to release a continuous rainbow spectrum.",
+                "Electrons gain kinetic energy continuously from thermal blackbody radiation only.",
+                "Photons are slowed down below $c$ inside empty space between gas atoms.",
+                "Electrons jump from lower energy levels to higher energy levels by releasing photons.",
+            ]
+            exp = "An emission line corresponds to a photon of frequency $f = \\Delta E / h$ emitted when an electron drops to a lower discrete energy state."
+        else:
+            diag = None
+            q = "How is an atomic line absorption spectrum produced when white light passes through a cool gas?"
+            ans = "Atoms absorb photons whose energies match exact transitions from lower to higher electron energy levels, leaving dark lines."
+            wrongs = [
+                "The gas emits bright monochromatic laser lines at all wavelengths simultaneously.",
+                "Cool gas atoms reflect only red wavelengths while transmitting ultraviolet light.",
+                "Free electrons annihilate white light photons independently of atomic energy levels.",
+                "Dark lines form because Planck's constant decreases inside a cool gas.",
+                "Excited electrons drop downwards to produce dark fringes by destructive gravity.",
+            ]
+            exp = "Cool gas atoms absorb specific wavelengths matching $\\Delta E = hf$ to excite electrons upward, creating dark absorption lines on a continuous background."
+        return add_q("easy", "Photoelectric Principles and Spectra", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    # ---------------- MEDIUM ----------------
+    def b_med_ek_from_lambda(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        w0 = H_PLANCK * f0_base
+        w0_e19 = round(w0 * 1e19, 2)
+        w0_clean = w0_e19 * 1e-19
+        lam_max_nm = int((H_PLANCK * C_LIGHT / w0_clean) * 1e9)
+        lam_nm = r.randint(max(110, lam_max_nm - 190), max(140, lam_max_nm - 35))
+        e_phot = (H_PLANCK * C_LIGHT) / (lam_nm * 1e-9)
+        ek = e_phot - w0_clean
+        if ek <= 1e-20:
             return False
+        ans, wrongs = sci_distractors(
+            ek, unit=r"\text{ J}", decimals=2,
+            custom_vals=[e_phot, e_phot + w0_clean, w0_clean, ek * 0.5],
+        )
+        q = (
+            f"Ultraviolet or visible light of wavelength $\\lambda = {lam_nm}\\text{{ nm}}$ falls on a {metal} surface "
+            f"whose work function is $W_0 = {w0_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$. "
+            f"Calculate the maximum kinetic energy of the ejected photoelectrons."
+        )
+        exp = f"$E = \\frac{{hc}}{{\\lambda}} = {fmt_sci(e_phot, math_wrap=False)}\\text{{ J}}$. $E_{{k(\\max)}} = E - W_0 = {fmt_sci(ek, math_wrap=False)}\\text{{ J}}$."
+        return add_q("medium", "Kinetic Energy from Wavelength", q, ans, wrongs, exp, "Routine Procedures")
 
-        q_clean = q_text.strip()
-        if q_clean in seen_questions:
+    def b_med_max_speed(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        w0_e19 = round((H_PLANCK * f0_base) * 1e19, 2)
+        w0 = w0_e19 * 1e-19
+        f_e14 = round((f0_base / 1e14) + r.uniform(1.8, 8.5), 2)
+        freq = f_e14 * 1e14
+        ek = H_PLANCK * freq - w0
+        v_max = math.sqrt((2.0 * ek) / M_ELECTRON)
+        ans, wrongs = sci_distractors(
+            v_max, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[math.sqrt(ek / M_ELECTRON), math.sqrt((2.0 * H_PLANCK * freq) / M_ELECTRON), (2.0 * ek) / M_ELECTRON, v_max * 0.5],
+        )
+        q = (
+            f"Electromagnetic radiation of frequency ${f_e14:.2f} \\times 10^{{14}}\\text{{ Hz}}$ strikes a {metal} plate "
+            f"of work function $W_0 = {w0_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$. "
+            f"Calculate the maximum speed of the emitted photoelectrons. (Use $m_e = 9.11 \\times 10^{{-31}}\\text{{ kg}}$.)"
+        )
+        exp = (
+            f"$E_{{k(\\max)}} = hf - W_0 = {fmt_sci(ek, math_wrap=False)}\\text{{ J}}$. "
+            f"$v_{{\\max}} = \\sqrt{{\\frac{{2 E_{{k(\\max)}}}}{{m_e}}}} = {fmt_sci(v_max, math_wrap=False)}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$."
+        )
+        return add_q("medium", "Maximum Photoelectron Speed", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_med_solve_f0_from_ek(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        f_e14 = round((f0_base / 1e14) + r.uniform(2.0, 9.0), 2)
+        freq = f_e14 * 1e14
+        v_e5 = round(math.sqrt(max(0.5, 2.0 * H_PLANCK * (freq - f0_base) / M_ELECTRON)) / 1e5, 2)
+        v_ms = v_e5 * 1e5
+        ek = 0.5 * M_ELECTRON * (v_ms ** 2)
+        w0 = H_PLANCK * freq - ek
+        if w0 <= 1e-19:
             return False
+        f0_calc = w0 / H_PLANCK
+        diag = {"type": "photoelectric_graph", "config": {"metal": metal, "show_f0_value": False, "hide_hints": True}} if r.random() < 0.4 else None
+        ans, wrongs = sci_distractors(
+            f0_calc, unit=r"\text{ Hz}", decimals=2,
+            custom_vals=[freq + ek / H_PLANCK, freq, ek / H_PLANCK, f0_calc * 0.5],
+        )
+        q = (
+            f"When radiation of frequency ${f_e14:.2f} \\times 10^{{14}}\\text{{ Hz}}$ illuminates a {metal} surface, "
+            f"photoelectrons are emitted with a maximum speed of ${v_e5:.2f} \\times 10^5\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"Calculate the threshold frequency $f_0$ of the surface."
+        )
+        exp = (
+            f"$E_{{k(\\max)}} = \\frac{{1}}{{2}}m_e v_{{\\max}}^2 = {fmt_sci(ek, math_wrap=False)}\\text{{ J}}$, "
+            f"$W_0 = hf - E_{{k(\\max)}} = {fmt_sci(w0, math_wrap=False)}\\text{{ J}}$, so $f_0 = \\frac{{W_0}}{{h}} = {fmt_sci(f0_calc, math_wrap=False)}\\text{{ Hz}}$."
+        )
+        return add_q("medium", "Determining Threshold Frequency", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-        c_str = str(correct).strip()
-        clean_wrongs = []
-        seen_w = set()
-        for w in wrongs:
-            w_str = str(w).strip()
-            if w_str != c_str and w_str not in seen_w:
-                seen_w.add(w_str)
-                clean_wrongs.append(w_str)
+    def b_med_atomic_transition(r: random.Random) -> bool:
+        e_low = round(r.uniform(1.2, 6.5), 2)
+        e_high = round(e_low + r.uniform(1.4, 5.5), 2)
+        de_e19 = e_high - e_low
+        de = de_e19 * 1e-19
+        if r.random() < 0.5:
+            freq = de / H_PLANCK
+            ans, wrongs = sci_distractors(
+                freq, unit=r"\text{ Hz}", decimals=2,
+                custom_vals=[(e_high * 1e-19) / H_PLANCK, (e_low * 1e-19) / H_PLANCK, (de_e19 * 1e-19) * H_PLANCK],
+            )
+            q = (
+                f"An electron in an atom transitions from a higher energy level $E_2 = {e_high:.2f} \\times 10^{{-19}}\\text{{ J}}$ "
+                f"to a lower energy level $E_1 = {e_low:.2f} \\times 10^{{-19}}\\text{{ J}}$. Calculate the frequency of the emitted photon."
+            )
+            exp = f"$\\Delta E = E_2 - E_1 = {de_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$, $f = \\frac{{\\Delta E}}{{h}} = {fmt_sci(freq, math_wrap=False)}\\text{{ Hz}}$."
+        else:
+            lam_nm = ((H_PLANCK * C_LIGHT) / de) * 1e9
+            ans, wrongs = phys_numeric_distractors(
+                lam_nm, unit=r"\text{ nm}", decimals=1,
+                custom_vals=[lam_nm * 0.5, lam_nm * 2.0, ((H_PLANCK * C_LIGHT) / (e_high * 1e-19)) * 1e9, lam_nm * 1.3],
+            )
+            q = (
+                f"An electron drops between two atomic energy levels separated by $\\Delta E = {de_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$. "
+                f"Calculate the wavelength of the emitted photon in nanometres."
+            )
+            exp = f"$\\lambda = \\frac{{hc}}{{\\Delta E}} = {lam_nm:.1f}\\text{{ nm}}$."
+        return add_q("medium", "Atomic Energy Level Transitions", q, ans, wrongs, exp, "Routine Procedures")
 
-        if len(clean_wrongs) < 6:
-            return False
+    # ---------------- HARD ----------------
+    def b_hard_two_frequencies(r: random.Random) -> bool:
+        f0_e14 = round(r.uniform(3.8, 7.5), 2)
+        f1_e14 = round(f0_e14 + r.uniform(1.5, 4.0), 2)
+        f2_e14 = round(f1_e14 + r.uniform(2.5, 6.0), 2)
+        ek1 = H_PLANCK * ((f1_e14 - f0_e14) * 1e14)
+        ek2 = H_PLANCK * ((f2_e14 - f0_e14) * 1e14)
+        ek1_disp = round(ek1 * 1e19, 2) * 1e-19
+        w0_calc = H_PLANCK * (f1_e14 * 1e14) - ek1_disp
+        ek2_calc = H_PLANCK * (f2_e14 * 1e14) - w0_calc
+        v2 = math.sqrt((2.0 * ek2_calc) / M_ELECTRON)
+        v1 = math.sqrt((2.0 * ek1_disp) / M_ELECTRON)
+        ans, wrongs = sci_distractors(
+            v2, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[v1 * (f2_e14 / f1_e14), math.sqrt((2.0 * H_PLANCK * f2_e14 * 1e14) / M_ELECTRON), v1 * math.sqrt(f2_e14 / f1_e14), v2 * 0.5],
+        )
+        q = (
+            f"When light of frequency $f_1 = {f1_e14:.2f} \\times 10^{{14}}\\text{{ Hz}}$ strikes a metal surface, the maximum kinetic energy of emitted electrons is "
+            f"${fmt_sci(ek1_disp, decimals=2, math_wrap=False)}\\text{{ J}}$. "
+            f"If the frequency is increased to $f_2 = {f2_e14:.2f} \\times 10^{{14}}\\text{{ Hz}}$, calculate the new maximum speed of the emitted photoelectrons."
+        )
+        exp = (
+            f"$W_0 = h f_1 - E_{{k1}} = {fmt_sci(w0_calc, math_wrap=False)}\\text{{ J}}$, "
+            f"$E_{{k2}} = h f_2 - W_0 = {fmt_sci(ek2_calc, math_wrap=False)}\\text{{ J}}$, "
+            f"so $v_2 = \\sqrt{{\\frac{{2 E_{{k2}}}}{{m_e}}}} = {fmt_sci(v2, math_wrap=False)}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$."
+        )
+        return add_q("hard", "Two-Frequency Photoelectric Experiment", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        seen_questions.add(q_clean)
-        counts[difficulty] += 1
-        qid = f"PS_P1_OPT_{len(questions) + 1:04d}"
-        questions.append({
-            "id": qid,
-            "topic": "Paper 1: Optical Phenomena and Properties of Matter",
-            "subtopic": subtopic,
-            "difficulty": difficulty,
-            "question": q_clean,
-            "correct_answer": c_str,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "tags": {
-                "grade": "12",
-                "subject": "Physical Sciences",
-                "topic": "Paper 1: Optical Phenomena and Properties of Matter",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty,
-                "learning_outcome": outcome
-            }
-        })
-        return True
-
-    # =========================================================================
-    # 1. EASY (Target: 300 Questions)
-    # Core Definitions, Dual Nature, Spectra Concepts, Intensity vs Frequency
-    # =========================================================================
-
-    core_definitions = [
-        ("Photoelectric Effect",
-         "The process whereby electrons are ejected from a metal surface when light of suitable frequency is incident on that surface.",
-         ["The emission of visible light when an electric current passes through a cold gas",
-          "The reflection of electromagnetic radiation from a polished metallic mirror",
-          "The splitting of white light into a rainbow spectrum by a glass prism",
-          "The creation of an electric current by moving a copper wire through a magnetic field",
-          "The continuous absorption of heat by a blackened metal plate",
-          "The thermal emission of electrons caused exclusively by high temperatures"],
-         "In CAPS Grade 12 Physical Sciences, the photoelectric effect is defined as the process whereby electrons are ejected from a metal surface when light of suitable frequency is incident on that surface."),
-
-        ("Threshold Frequency (Cut-off Frequency, f_0)",
-         "The minimum frequency of incident radiation required to eject photoelectrons from a particular metal surface.",
-         ["The maximum frequency of light that a metal can reflect without absorbing heat",
-          "The frequency at which electrons begin orbiting in opposite directions",
-          "The frequency of light that produces destructive wave interference",
-          "The speed of light divided by Planck's constant",
-          "The frequency of radiation emitted when an electron falls to the ground state",
-          "The constant frequency of all electromagnetic waves in vacuum"],
-         "Threshold frequency (f_0) is the minimum frequency of light needed to overcome the binding energy (work function) and eject an electron: W_0 = h * f_0."),
-
-        ("Work Function (W_0)",
-         "The minimum energy that an electron in a metal requires to be emitted from the metal surface.",
-         ["The kinetic energy of photoelectrons moving at the speed of light",
-          "The total electrical energy stored inside a fully charged capacitor",
-          "The mechanical work done in moving an electron between two plates",
-          "The thermal heat energy required to melt one mole of metal cathode",
-          "The energy released when an electron annihilates with a positron",
-          "The potential energy of a photon resting on a metallic surface"],
-         "Work function (W_0) is the minimum energy required to overcome the electrostatic attraction holding an electron to the metal lattice."),
-
-        ("Atomic Emission Spectrum",
-         "A pattern of discrete bright colored spectral lines on a dark background, formed when excited electrons in atoms transition from higher to lower energy levels, emitting photons of specific frequencies.",
-         ["A continuous rainbow band formed by glowing solid incandescent filaments",
-          "A series of dark absorption lines superimposed on a bright continuous spectrum",
-          "The shadow pattern cast by an obstacle during Fresnel diffraction",
-          "An alternating series of sound compression and rarefaction peaks",
-          "A graph showing the velocity distribution of photoelectrons",
-          "The electromagnetic radiation curve emitted by a black body at 0 K"],
-         "An atomic emission spectrum consists of discrete bright lines produced when excited electrons drop to lower energy levels: E = h * f = E_higher - E_lower."),
-
-        ("Atomic Absorption Spectrum",
-         "A pattern of dark lines on a continuous colored background, formed when white light passes through a cold gas and atoms absorb specific photon frequencies matching electron transitions.",
-         ["A pattern of bright glowing lines seen against a completely pitch-black backdrop",
-          "A continuous band of visible colors containing no interruptions or dark gaps",
-          "The pattern of electron diffraction rings produced through thin gold foil",
-          "A spectrogram showing complete reflection of all wavelengths",
-          "The spectrum produced by pure synchrotron radiation",
-          "A thermal gradient displaying temperature variations across a gas cloud"],
-         "An atomic absorption spectrum shows dark lines at exact frequencies where cold gas atoms absorbed photons matching their quantized excitation energy gaps."),
-
-        ("Photon",
-         "A quantum (discrete packet) of electromagnetic energy.",
-         ["A negatively charged fundamental particle inside atomic nuclei",
-          "A positively charged ion emitted during radioactive alpha decay",
-          "A stationary magnetic dipole embedded in a metal lattice",
-          "A sound wave pulse travelling through an acoustic medium",
-          "A unit of electrical capacitance equal to one farad",
-          "An electron that has been completely stripped of its electrical charge"],
-         "A photon is the discrete quantum of electromagnetic radiation with energy E = h * f.")
-    ]
-
-    stems = [
-        "In Grade 12 Physical Sciences, what is the official CAPS definition of **'{}'**?",
-        "According to the examination guidelines, **'{}'** is defined as:",
-        "Which statement provides the precise scientific definition for **'{}'**?",
-        "Identify the correct CAPS definition for **'{}'**:",
-        "When an examiner asks for the definition of **'{}'**, which statement receives full marks?"
-    ]
-
-    for term, corr_def, wr_defs, exp_def in core_definitions:
-        for st in stems:
-            add_q("easy", "Definitions", st.format(term), corr_def, wr_defs, "Remembering", f"Define {term}", exp_def)
-
-    # Dual Nature of Light & Wave vs Particle Models
-    dual_nature_questions = [
-        ("Which optical phenomenon provides definitive experimental evidence for the **PARTICLE (photon) nature** of light?",
-         "The Photoelectric Effect.",
-         ["Refraction of light through glass prisms",
-          "Diffraction of light around sharp edges",
-          "Interference of light in Young's double-slit experiment",
-          "Polarization of transverse light waves through Polaroid filters",
-          "Dispersion of white light into a rainbow",
-          "Total internal reflection inside optical fiber cables"],
-         "The photoelectric effect demonstrates that light transfers energy in discrete packets (quanta or photons), proving the particle model of light."),
-
-        ("Which physical phenomena provide empirical evidence for the **WAVE nature** of light?",
-         "Diffraction, interference, and polarization of light waves.",
-         ["The photoelectric effect and Compton scattering",
-          "Thermionic electron emission and cathode ray deflection",
-          "Alpha particle scattering and nuclear fission",
-          "The discrete emission line spectra of gaseous hydrogen",
-          "The blackbody radiation ultraviolet catastrophe",
-          "The constant mass-to-charge ratio of the electron"],
-         "Wave phenomena such as interference (Young's double slit), diffraction, and polarization confirm that light behaves as a transverse wave."),
-
-        ("What is the fundamental conclusion of the dual nature of electromagnetic radiation?",
-         "Light exhibits wave properties during propagation (interference, diffraction) and particle properties during interaction with matter (photoelectric effect).",
-         ["Light is composed solely of continuous classical water waves with zero particles.",
-          "Light consists exclusively of solid microscopic spheres that never undergo diffraction.",
-          "Electrons and photons have identical mass, charge, and spin at all times.",
-          "Light travels instantaneously at infinite speed through all physical media.",
-          "Light only exists when observed directly by a human eye.",
-          "Light loses its energy completely when passing through empty vacuum."],
-         "The wave-particle duality states that electromagnetic radiation propagates as a wave but exchanges energy with matter as discrete particles (photons).")
-    ]
-
-    for q_dn, c_dn, w_dn, exp_dn in dual_nature_questions:
-        add_q("easy", "Dual Nature of Light", q_dn, c_dn, w_dn, "Understanding", "Explain wave-particle duality of light", exp_dn)
-
-    # Intensity vs Frequency Qualitative Scenarios
-    param_effects = [
-        ("Increasing the INTENSITY (brightness) of incident light above the threshold frequency (f > f_0)",
-         "Increases the number of photoelectrons emitted per second (photocurrent), while leaving the maximum kinetic energy (E_k(max)) and maximum speed of ejected electrons UNCHANGED.",
-         ["Increases the maximum kinetic energy of the ejected photoelectrons.",
-          "Decreases the number of photoelectrons emitted per second.",
-          "Increases the threshold frequency (f_0) of the target metal.",
-          "Decreases the work function (W_0) of the metallic surface.",
-          "Stops electron emission completely due to space charge buildup.",
-          "Causes electrons to be emitted with relativistic velocities instantly."]),
-
-        ("Increasing the FREQUENCY of incident light above the threshold frequency (f > f_0) while keeping intensity constant",
-         "Increases the maximum kinetic energy (E_k(max)) and maximum velocity of the ejected photoelectrons, while the rate of electron emission (photocurrent) remains UNCHANGED.",
-         ["Increases the number of photoelectrons emitted per second.",
-          "Decreases the energy of individual incident photons.",
-          "Increases the work function (W_0) of the metal cathode.",
-          "Decreases the stopping potential required to halt photocurrent.",
-          "Causes the metal cathode to absorb photoelectrons from the circuit.",
-          "Doubles the threshold frequency of the metal."]),
-
-        ("Shining light with a frequency LOWER than the threshold frequency (f < f_0) onto a metal surface",
-         "Zero photoelectrons are emitted, regardless of how intense (bright) the light is or how long it shines on the surface.",
-         ["Electrons are emitted after a 10-minute delay as energy accumulates.",
-          "A small photocurrent is produced if the light beam is extremely bright.",
-          "Electrons are emitted with negative kinetic energy.",
-          "The metal cathode absorbs photons until its work function drops to zero.",
-          "Photoelectrons are emitted only from the deepest atomic layers.",
-          "The light converts into high-energy gamma rays at the surface."]),
-
-        ("What determines whether electrons will be emitted from a metal surface in the photoelectric effect?",
-         "The frequency (energy) of the incident photons relative to the threshold frequency (work function) of the specific metal.",
-         ["The surface area of the metal plate alone",
-          "The thickness of the glass vacuum tube containing the photocell",
-          "The distance between the metal cathode and the battery terminal",
-          "The color of the wire connecting the ammeter to the circuit",
-          "The total volume of light shining in the entire laboratory",
-          "The angle of the Earth's magnetic field relative to the cathode"])
-    ]
-
-    for q_pe, c_pe, w_pe in param_effects:
-        add_q("easy", "Photoelectric Principles", q_pe, c_pe, w_pe, "Understanding", "Understand frequency vs intensity effects", c_pe)
-
-    # Spectral Line Origins and Transitions
-    spectral_origins = [
-        ("How is a dark absorption line in an atomic absorption spectrum produced?",
-         "An electron in an atom absorbs a photon with energy EXACTLY equal to the difference between two quantum energy levels (E = E2 - E1 = h*f), jumping from a lower to a higher energy state.",
-         ["An electron falls from an outer orbit to an inner orbit emitting light.",
-          "A photon is reflected backward by the atomic nucleus.",
-          "An electron escapes completely from the atom as a free photoelectron.",
-          "Protons inside the nucleus absorb electromagnetic radiation.",
-          "The atom undergoes nuclear fusion to form a heavier element.",
-          "Light waves undergo total destructive interference with sound waves."]),
-
-        ("How is a bright emission line in an atomic emission spectrum produced?",
-         "An excited electron in an atom drops from a higher energy level to a lower energy level, emitting a single photon whose energy equals the exact difference between the two states (E = E_high - E_low = h*f).",
-         ["An electron absorbs white light and jumps to an excited energy state.",
-          "Photons collide with each other in empty space to create color.",
-          "The atomic nucleus expels an electron into the surrounding gas.",
-          "The gas undergoes chemical combustion in oxygen gas.",
-          "Electrons oscillate back and forth like classical pendulum bobs.",
-          "Heat energy is converted directly into gravitational potential energy."]),
-
-        ("What do the dark lines (Fraunhofer lines) observed in the solar spectrum indicate?",
-         "Specific chemical elements present in the cooler outer gaseous atmosphere (chromosphere) of the Sun that have absorbed characteristic photon frequencies from the continuous core spectrum.",
-         ["Defects in the optical glass lenses of Earth's astronomical telescopes.",
-          "Interstellar black holes absorbing all visible starlight along the line of sight.",
-          "Regions on the Sun where nuclear fusion has permanently ceased.",
-          "Shadows cast by planetary moons orbiting between the Sun and Earth.",
-          "Sound waves travelling across interplanetary space.",
-          "The cooling down of the Sun's core to absolute zero."])
-    ]
-
-    for q_so, c_so, w_so in spectral_origins:
-        add_q("easy", "Spectra Formation", q_so, c_so, w_so, "Understanding", "Explain origins of atomic spectra", c_so)
-
-    # Fill easy to exactly 300 with diverse threshold comparisons for various metals
-    # Metals and their work functions (in 10^-19 J)
-    metal_data = [
-        ("Caesium (Cs)", 3.42, 2.14, "alkali metal"),
-        ("Potassium (K)", 3.68, 2.30, "alkali metal"),
-        ("Sodium (Na)", 3.65, 2.28, "alkali metal"),
-        ("Lithium (Li)", 4.00, 2.50, "alkali metal"),
-        ("Calcium (Ca)", 4.60, 2.87, "alkaline earth metal"),
-        ("Magnesium (Mg)", 5.90, 3.68, "alkaline earth metal"),
-        ("Aluminium (Al)", 6.53, 4.08, "post-transition metal"),
-        ("Zinc (Zn)", 6.88, 4.30, "transition metal"),
-        ("Iron (Fe)", 7.20, 4.50, "transition metal"),
-        ("Copper (Cu)", 7.52, 4.70, "transition metal"),
-        ("Silver (Ag)", 7.58, 4.74, "precious metal"),
-        ("Gold (Au)", 8.16, 5.10, "noble metal"),
-        ("Platinum (Pt)", 10.16, 6.35, "noble metal")
-    ]
-
-    for m_name, w_j, w_ev, m_type in metal_data:
-        f_0 = (w_j * 1e-19) / 6.63e-34
-        for mult in [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.92, 0.95, 0.98,
-                     1.02, 1.05, 1.08, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.45, 1.50, 1.60, 1.75, 2.00]:
-            if counts["easy"] >= 300:
-                break
-            test_f = f_0 * mult
-            if mult < 1.0:
-                corr_out = f"NO photoelectrons are emitted, because the incident frequency ({test_f * 1e-14:.2f} × 10¹⁴ Hz) is LESS than the threshold frequency of {m_name} ({f_0 * 1e-14:.2f} × 10¹⁴ Hz)."
-                wr_outs = [
-                    f"Photoelectrons are emitted with high kinetic energy because intensity compensates for frequency.",
-                    f"Photoelectrons are emitted after a 5-minute time lag.",
-                    f"Photoelectrons are emitted but with negative kinetic energy.",
-                    f"The work function of {m_name} decreases to allow emission.",
-                    f"Electrons are absorbed by the incident light beam.",
-                    f"The threshold frequency of {m_name} drops to zero."
-                ]
-            else:
-                corr_out = f"Photoelectrons ARE emitted, because the incident frequency ({test_f * 1e-14:.2f} × 10¹⁴ Hz) EXCEEDS the threshold frequency of {m_name} ({f_0 * 1e-14:.2f} × 10¹⁴ Hz)."
-                wr_outs = [
-                    f"No photoelectrons are emitted because the frequency is too high.",
-                    f"Electrons are emitted only if the light intensity is above 1000 W/m².",
-                    f"Photoelectrons are emitted without any kinetic energy.",
-                    f"The metal cathode absorbs all incident photons without emission.",
-                    f"Emission occurs only if the metal is heated to 1000 °C.",
-                    f"Electrons convert into gamma rays inside the metal lattice."
-                ]
-            q_text = f"Monochromatic light of frequency {test_f * 1e-14:.2f} × 10¹⁴ Hz is shone onto a clean surface of {m_name} (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J, threshold frequency f_0 = {f_0 * 1e-14:.2f} × 10¹⁴ Hz). What occurs at the metal surface?"
-            add_q("easy", "Threshold Emission", q_text, corr_out, wr_outs, "Understanding", f"Predict photoelectric emission for {m_name}", corr_out)
-
-    # =========================================================================
-    # 2. MEDIUM (Target: 500 Questions)
-    # Direct Calculations: E = hf, E = hc/λ, W_0 = hf_0, E_k(max) = hf - W_0
-    # =========================================================================
-
-    # Physical Constants
-    h = 6.63e-34 # J s
-    c = 3.0e8    # m/s
-    m_e = 9.11e-31 # kg
-
-    # Category 1: Photon Energy Calculations (E = h*f and E = h*c/λ)
-    photon_freqs = [
-        (4.5e14, "red light", 667),
-        (5.0e14, "orange light", 600),
-        (5.5e14, "yellow light", 545),
-        (6.0e14, "green light", 500),
-        (6.5e14, "cyan light", 462),
-        (7.0e14, "blue light", 429),
-        (7.5e14, "violet light", 400),
-        (8.0e14, "near ultraviolet", 375),
-        (8.5e14, "ultraviolet radiation", 353),
-        (9.0e14, "ultraviolet radiation", 333),
-        (9.5e14, "ultraviolet radiation", 316),
-        (1.0e15, "middle ultraviolet", 300),
-        (1.1e15, "deep ultraviolet", 273),
-        (1.2e15, "extreme ultraviolet", 250),
-        (1.5e15, "vacuum ultraviolet", 200)
-    ]
-
-    for f_val, light_color, lam_nm in photon_freqs:
-        e_val = h * f_val
-        corr_e = f"{e_val * 1e19:.2f} × 10⁻¹⁹ J"
-        wrs_e = [
-            f"{(e_val * 1e19) * 2:.2f} × 10⁻¹⁹ J",
-            f"{(e_val * 1e19) / 2:.2f} × 10⁻¹⁹ J",
-            f"{(h / f_val) * 1e48:.2f} × 10⁻¹⁹ J (divided h by f)",
-            f"{e_val * 1e19 + 2.5:.2f} × 10⁻¹⁹ J",
-            f"{(e_val * 1e19) * 1.5:.2f} × 10⁻¹⁹ J",
-            f"{f_val * 1e-14:.2f} × 10⁻¹⁹ J",
-            f"{lam_nm:.2f} × 10⁻¹⁹ J"
-        ]
-        q_text = f"Calculate the energy of a single photon of {light_color} having a frequency of {f_val * 1e-14:.2f} × 10¹⁴ Hz (Planck's constant h = 6.63 × 10⁻³⁴ J·s):"
-        expl = f"E = h × f = (6.63 × 10⁻³⁴ J·s) × ({f_val * 1e-14:.2f} × 10¹⁴ s⁻¹) = {corr_e}."
-        add_q("medium", "Photon Energy", q_text, corr_e, wrs_e, "Applying", "Calculate photon energy from frequency", expl)
-
-        # Wavelength version: E = h * c / λ
+    def b_hard_laser_photons(r: random.Random) -> bool:
+        p_mw = r.randint(15, 250)
+        p_w = p_mw / 1000.0
+        lam_nm = r.randint(250, 650)
         lam_m = lam_nm * 1e-9
-        e_lam = (h * c) / lam_m
-        corr_elam = f"{e_lam * 1e19:.2f} × 10⁻¹⁹ J"
-        wrs_elam = [
-            f"{(e_lam * 1e19) * 2:.2f} × 10⁻¹⁹ J",
-            f"{(e_lam * 1e19) / 2:.2f} × 10⁻¹⁹ J",
-            f"{(h * lam_m / c) * 1e38:.2f} × 10⁻¹⁹ J (inverted wave equation)",
-            f"{e_lam * 1e19 + 1.8:.2f} × 10⁻¹⁹ J",
-            f"{(e_lam * 1e19) * 1.4:.2f} × 10⁻¹⁹ J",
-            f"{lam_nm:.1f} × 10⁻¹⁹ J",
-            f"{(h * c) * 1e25:.2f} × 10⁻¹⁹ J"
-        ]
-        q_text_lam = f"Calculate the energy of a photon of {light_color} having a wavelength of {lam_nm} nm in vacuum (h = 6.63 × 10⁻³⁴ J·s, c = 3.0 × 10⁸ m·s⁻¹):"
-        expl_lam = f"E = h × c / λ = (6.63 × 10⁻³⁴ × 3.0 × 10⁸) / ({lam_nm} × 10⁻⁹ m) = (1.989 × 10⁻²⁵) / ({lam_nm} × 10⁻⁹) = {corr_elam}."
-        add_q("medium", "Photon Energy", q_text_lam, corr_elam, wrs_elam, "Applying", "Calculate photon energy from wavelength", expl_lam)
+        e_phot = (H_PLANCK * C_LIGHT) / lam_m
+        n_per_sec = p_w / e_phot
+        ans, wrongs = sci_distractors(
+            n_per_sec, unit=r"\text{ photons}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[p_w * e_phot, p_mw / e_phot, e_phot / p_w, n_per_sec * 0.5],
+        )
+        q = (
+            f"A monochromatic laser pointer of power ${p_mw}\\text{{ mW}}$ emits light of wavelength $\\lambda = {lam_nm}\\text{{ nm}}$. "
+            f"Calculate the number of photons emitted per second."
+        )
+        exp = (
+            f"$E_{{\\text{{photon}}}} = \\frac{{hc}}{{\\lambda}} = {fmt_sci(e_phot, math_wrap=False)}\\text{{ J}}$. "
+            f"$\\frac{{N}}{{\\Delta t}} = \\frac{{P}}{{E_{{\\text{{photon}}}}}} = \\frac{{{p_w:.3f}}}{{{fmt_sci(e_phot, math_wrap=False)}}} = {fmt_sci(n_per_sec, math_wrap=False)}\\text{{ photons}}\\cdot\\text{{s}}^{{-1}}$."
+        )
+        return add_q("hard", "Photon Flux from Power", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    # Category 2: Threshold Frequency and Work Function Calculations
-    for m_name, w_j, w_ev, _ in metal_data:
-        w_joules = w_j * 1e-19
-        f_thresh = w_joules / h
-        corr_f0 = f"{f_thresh * 1e-14:.2f} × 10¹⁴ Hz"
-        wrs_f0 = [
-            f"{(f_thresh * 1e-14) * 2:.2f} × 10¹⁴ Hz",
-            f"{(f_thresh * 1e-14) / 2:.2f} × 10¹⁴ Hz",
-            f"{(w_joules * h) * 1e53:.2f} × 10¹⁴ Hz (multiplied W_0 by h)",
-            f"{f_thresh * 1e-14 + 1.5:.2f} × 10¹⁴ Hz",
-            f"{(f_thresh * 1e-14) * 1.5:.2f} × 10¹⁴ Hz",
-            f"{w_j:.2f} × 10¹⁴ Hz",
-            f"{w_ev:.2f} × 10¹⁴ Hz"
-        ]
-        q_text_w = f"The work function of {m_name} is {w_j:.2f} × 10⁻¹⁹ J. Taking Planck's constant as h = 6.63 × 10⁻³⁴ J·s, determine the threshold (cut-off) frequency (f_0) of this metal:"
-        expl_w = f"W_0 = h × f_0 => f_0 = W_0 / h = ({w_j:.2f} × 10⁻¹⁹ J) / (6.63 × 10⁻³⁴ J·s) = {corr_f0}."
-        add_q("medium", "Threshold Frequency", q_text_w, corr_f0, wrs_f0, "Applying", f"Calculate threshold frequency of {m_name}", expl_w)
+    def b_hard_stopping_potential(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        w0_e19 = round((H_PLANCK * f0_base) * 1e19, 2)
+        w0 = w0_e19 * 1e-19
+        lam_max_nm = int((H_PLANCK * C_LIGHT / w0) * 1e9)
+        lam_nm = r.randint(max(115, lam_max_nm - 180), max(135, lam_max_nm - 35))
+        e_phot = (H_PLANCK * C_LIGHT) / (lam_nm * 1e-9)
+        ek = e_phot - w0
+        if ek <= 2e-20:
+            return False
+        vs = ek / Q_ELECTRON
+        ans, wrongs = phys_numeric_distractors(
+            vs, unit=r"\text{ V}", decimals=2,
+            custom_vals=[e_phot / Q_ELECTRON, w0 / Q_ELECTRON, vs * 2.0, vs * 0.5],
+        )
+        q = (
+            f"Light of wavelength ${lam_nm}\\text{{ nm}}$ illuminates a {metal} photocathode ($W_0 = {w0_e19:.2f} \\times 10^{{-19}}\\text{{ J}}$). "
+            f"Calculate the minimum stopping potential $V_s$ required to just halt the fastest photoelectrons."
+        )
+        exp = f"$E_{{k(\\max)}} = \\frac{{hc}}{{\\lambda}} - W_0 = {fmt_sci(ek, math_wrap=False)}\\text{{ J}}$, so $V_s = \\frac{{E_{{k(\\max)}}}}{{q_e}} = {vs:.2f}\\text{{ V}}$."
+        return add_q("hard", "Stopping Potential", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        # Threshold wavelength: λ_0 = c / f_0 = h * c / W_0
-        lam_thresh = (h * c) / w_joules
-        lam_nm_0 = lam_thresh * 1e9
-        corr_lam0 = f"{lam_nm_0:.1f} nm"
-        wrs_lam0 = [
-            f"{lam_nm_0 * 2:.1f} nm",
-            f"{lam_nm_0 / 2:.1f} nm",
-            f"{(w_joules / (h * c)) * 1e-7:.1f} nm",
-            f"{lam_nm_0 + 80.0:.1f} nm",
-            f"{lam_nm_0 * 1.5:.1f} nm",
-            f"{f_thresh * 1e-14:.1f} nm",
-            f"{w_j * 100:.1f} nm"
-        ]
-        q_text_lam0 = f"Determine the maximum (cut-off) wavelength (λ_0) of incident light capable of ejecting photoelectrons from {m_name} (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J, c = 3.0 × 10⁸ m·s⁻¹, h = 6.63 × 10⁻³⁴ J·s):"
-        expl_lam0 = f"λ_0 = h × c / W_0 = (6.63 × 10⁻³⁴ × 3.0 × 10⁸) / ({w_j:.2f} × 10⁻¹⁹ J) = (1.989 × 10⁻²⁵) / ({w_j:.2f} × 10⁻¹⁹) = {corr_lam0}."
-        add_q("medium", "Threshold Wavelength", q_text_lam0, corr_lam0, wrs_lam0, "Applying", f"Calculate threshold wavelength of {m_name}", expl_lam0)
+    def b_hard_graph_y_intercept(r: random.Random) -> bool:
+        metal, f0_base = r.choice(METALS)
+        f0_e14 = round(f0_base / 1e14, 2)
+        f1_e14 = round(f0_e14 + r.uniform(2.0, 5.5), 2)
+        ek1 = round((H_PLANCK * (f1_e14 - f0_e14) * 1e14) * 1e19, 2) * 1e-19
+        # Compute from displayed rounded values: h_eff = H_PLANCK -> f0 = f1 - ek1/H_PLANCK -> W0 = H_PLANCK*f1 - ek1
+        w0_val = H_PLANCK * (f1_e14 * 1e14) - ek1
+        if w0_val <= 1e-19:
+            return False
+        y_int = -w0_val
+        diag = {"type": "photoelectric_graph", "config": {"metal": metal, "show_f0_value": False, "hide_hints": True}}
+        ans, wrongs = sci_distractors(
+            y_int, unit=r"\text{ J}", decimals=2, allow_negative=True,
+            custom_vals=[w0_val, -ek1, -(H_PLANCK * f1_e14 * 1e14), y_int * 2.0],
+        )
+        q = (
+            f"From an experiment on {metal}, a straight-line graph of $E_{{k(\\max)}}$ versus frequency $f$ passes through $(f = {f1_e14:.2f} \\times 10^{{14}}\\text{{ Hz}},\\; E_{{k(\\max)}} = {fmt_sci(ek1, decimals=2, math_wrap=False)}\\text{{ J}})$ "
+            f"with gradient $h = 6.63 \\times 10^{{-34}}\\text{{ J}}\\cdot\\text{{s}}$. Determine the y-intercept of the extrapolated line."
+        )
+        exp = f"At $f = 0$, the y-intercept is $-W_0 = E_{{k(\\max)}} - hf_1 = {fmt_sci(y_int, math_wrap=False)}\\text{{ J}}$."
+        return add_q("hard", "Photoelectric Graph Extrapolation", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-    # Category 3: Maximum Kinetic Energy Calculations: E_k(max) = E - W_0 = h*f - W_0
-    for m_name, w_j, w_ev, _ in metal_data:
-        w_joules = w_j * 1e-19
-        f_0 = w_joules / h
-        # Test frequencies above f_0
-        for f_factor in [1.10, 1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.50, 1.60, 1.75, 1.90, 2.00, 2.20]:
-            if counts["medium"] >= 500:
-                break
-            f_inc = f_0 * f_factor
-            e_phot = h * f_inc
-            ek_max = e_phot - w_joules
-            corr_ek = f"{ek_max * 1e19:.2f} × 10⁻¹⁹ J"
-            wrs_ek = [
-                f"{e_phot * 1e19:.2f} × 10⁻¹⁹ J (calculated total photon energy without subtracting W_0)",
-                f"{(e_phot + w_joules) * 1e19:.2f} × 10⁻¹⁹ J (added work function instead of subtracting)",
-                f"{(ek_max * 1e19) * 2:.2f} × 10⁻¹⁹ J",
-                f"{(ek_max * 1e19) / 2:.2f} × 10⁻¹⁹ J",
-                f"{w_j:.2f} × 10⁻¹⁹ J",
-                f"{ek_max * 1e19 + 1.25:.2f} × 10⁻¹⁹ J",
-                f"{(ek_max * 1e19) * 1.5:.2f} × 10⁻¹⁹ J"
-            ]
-            q_text_ek = f"Light of frequency {f_inc * 1e-14:.2f} × 10¹⁴ Hz shines on a clean plate of {m_name} (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J). Using h = 6.63 × 10⁻³⁴ J·s, calculate the maximum kinetic energy (E_k(max)) of the ejected photoelectrons:"
-            expl_ek = f"Photoelectric equation: E = W_0 + E_k(max) => E_k(max) = h × f - W_0 = (6.63 × 10⁻³⁴ × {f_inc * 1e-14:.2f} × 10¹⁴) - {w_j:.2f} × 10⁻¹⁹ J = {e_phot * 1e19:.2f} × 10⁻¹⁹ - {w_j:.2f} × 10⁻¹⁹ = {corr_ek}."
-            add_q("medium", "Kinetic Energy Calculations", q_text_ek, corr_ek, wrs_ek, "Applying", f"Calculate maximum photoelectron kinetic energy for {m_name}", expl_ek)
-
-    # Complete medium to exactly 500 with diverse, non-repeating quantitative questions
-    # 1. Quantized Atomic Energy Level Transitions in Hydrogen (Bohr Transitions)
-    for n_low in range(1, 6):
-        for n_high in range(n_low + 1, 9):
-            if counts["medium"] >= 500:
-                break
-            e_low = -13.6 / (n_low ** 2)
-            e_high = -13.6 / (n_high ** 2)
-            de_ev = round(e_high - e_low, 3)
-            de_joules = de_ev * 1.6e-19
-            f_trans = de_joules / h
-            lam_trans = (c / f_trans) * 1e9 # in nm
-
-            # Frequency of transition
-            corr_ft = f"{f_trans * 1e-14:.2f} × 10¹⁴ Hz"
-            wrs_ft = [
-                f"{(f_trans * 1e-14) * 2:.2f} × 10¹⁴ Hz",
-                f"{(f_trans * 1e-14) / 2:.2f} × 10¹⁴ Hz",
-                f"{de_ev:.2f} × 10¹⁴ Hz (omitted eV to Joule conversion)",
-                f"{f_trans * 1e-14 + 1.25:.2f} × 10¹⁴ Hz",
-                f"{(f_trans * 1e-14) * 1.5:.2f} × 10¹⁴ Hz",
-                f"{(de_joules * h) * 1e50:.2f} × 10¹⁴ Hz",
-                f"{de_ev * 10:.2f} × 10¹⁴ Hz"
-            ]
-            q_trans_f = f"In a hydrogen atom, an electron transitions from quantum energy level n = {n_high} ({e_high:.2f} eV) down to n = {n_low} ({e_low:.2f} eV). Calculate the frequency of the emitted photon (1 eV = 1.6 × 10⁻¹⁹ J, h = 6.63 × 10⁻³⁴ J·s):"
-            expl_trans_f = f"ΔE = E_high - E_low = ({e_high:.2f} eV) - ({e_low:.2f} eV) = {de_ev:.3f} eV = {de_ev:.3f} × 1.6 × 10⁻¹⁹ J = {de_joules:.3e} J. Frequency f = ΔE / h = ({de_joules:.3e} J) / (6.63 × 10⁻³⁴ J·s) = {corr_ft}."
-            add_q("medium", "Atomic Transitions", q_trans_f, corr_ft, wrs_ft, "Applying", f"Calculate photon frequency for hydrogen n={n_high} to n={n_low}", expl_trans_f)
-
-            # Wavelength of transition
-            if counts["medium"] < 500:
-                corr_lt = f"{lam_trans:.1f} nm"
-                wrs_lt = [
-                    f"{lam_trans * 2:.1f} nm",
-                    f"{lam_trans / 2:.1f} nm",
-                    f"{lam_trans + 95.0:.1f} nm",
-                    f"{lam_trans * 1.4:.1f} nm",
-                    f"{f_trans * 1e-14:.1f} nm",
-                    f"{de_ev * 100:.1f} nm",
-                    f"{lam_trans - 45.0:.1f} nm"
-                ]
-                q_trans_l = f"What is the wavelength in nanometers of the photon emitted when an excited hydrogen atom undergoes an electron transition from level n = {n_high} ({e_high:.2f} eV) to n = {n_low} ({e_low:.2f} eV) (c = 3.0 × 10⁸ m·s⁻¹, h = 6.63 × 10⁻³⁴ J·s)?"
-                expl_trans_l = f"ΔE = {de_joules:.3e} J. Wavelength λ = h × c / ΔE = (6.63 × 10⁻³⁴ × 3.0 × 10⁸) / ({de_joules:.3e}) = {lam_trans:.1f} × 10⁻⁹ m = {corr_lt}."
-                add_q("medium", "Atomic Transitions", q_trans_l, corr_lt, wrs_lt, "Applying", f"Calculate photon wavelength for hydrogen n={n_high} to n={n_low}", expl_trans_l)
-
-    # 2. Systematic Work Function Calculations from Threshold Frequencies
-    step = 1
-    while counts["medium"] < 500:
-        f_val = (3.0 + step * 0.15) * 1e14
-        w_val = h * f_val
-        w_ev_val = w_val / 1.6e-19
-        corr_wf = f"{w_val * 1e19:.2f} × 10⁻¹⁹ J"
-        wrs_wf = [
-            f"{(w_val * 1e19) * 2:.2f} × 10⁻¹⁹ J",
-            f"{(w_val * 1e19) / 2:.2f} × 10⁻¹⁹ J",
-            f"{w_ev_val:.2f} × 10⁻¹⁹ J (omitted conversion to Joules)",
-            f"{(h / f_val) * 1e48:.2f} × 10⁻¹⁹ J",
-            f"{w_val * 1e19 + 2.0:.2f} × 10⁻¹⁹ J",
-            f"{(w_val * 1e19) * 1.5:.2f} × 10⁻¹⁹ J",
-            f"{f_val * 1e-14:.2f} × 10⁻¹⁹ J"
-        ]
-        q_wf = f"A certain photosensitive metallic alloy has an experimentally determined threshold frequency of f_0 = {f_val * 1e-14:.2f} × 10¹⁴ Hz. Taking Planck's constant as h = 6.63 × 10⁻³⁴ J·s, calculate the work function (W_0) of this alloy:"
-        expl_wf = f"W_0 = h × f_0 = (6.63 × 10⁻³⁴ J·s) × ({f_val * 1e-14:.2f} × 10¹⁴ s⁻¹) = {corr_wf}."
-        add_q("medium", "Work Function Calculations", q_wf, corr_wf, wrs_wf, "Applying", "Calculate work function from threshold frequency", expl_wf)
-
-        # Cut-off wavelength to frequency
-        if counts["medium"] < 500:
-            lam_nm_val = 200 + (step * 8)
-            f_from_lam = c / (lam_nm_val * 1e-9)
-            corr_flam = f"{f_from_lam * 1e-14:.2f} × 10¹⁴ Hz"
-            wrs_flam = [
-                f"{(f_from_lam * 1e-14) * 2:.2f} × 10¹⁴ Hz",
-                f"{(f_from_lam * 1e-14) / 2:.2f} × 10¹⁴ Hz",
-                f"{lam_nm_val:.2f} × 10¹⁴ Hz",
-                f"{f_from_lam * 1e-14 + 1.5:.2f} × 10¹⁴ Hz",
-                f"{(f_from_lam * 1e-14) * 1.3:.2f} × 10¹⁴ Hz",
-                f"{(c * lam_nm_val) * 1e-7:.2f} × 10¹⁴ Hz",
-                f"{(f_from_lam * 1e-14) - 2.0:.2f} × 10¹⁴ Hz"
-            ]
-            q_flam = f"A metal photocathode has a threshold wavelength (cut-off wavelength) of λ_0 = {lam_nm_val} nm. Calculate the threshold frequency (f_0) of this metal (speed of light c = 3.0 × 10⁸ m·s⁻¹):"
-            expl_flam = f"f_0 = c / λ_0 = (3.0 × 10⁸ m·s⁻¹) / ({lam_nm_val} × 10⁻⁹ m) = {corr_flam}."
-            add_q("medium", "Threshold Calculations", q_flam, corr_flam, wrs_flam, "Applying", "Calculate threshold frequency from cut-off wavelength", expl_flam)
-
-        step += 1
-
-    # =========================================================================
-    # 3. HARD (Target: 200 Questions)
-    # Maximum Speed Calculations (v_max = sqrt(2*Ek/m_e)), Stopping Potential, Multi-step
-    # =========================================================================
-
-    for m_name, w_j, w_ev, _ in metal_data:
-        w_joules = w_j * 1e-19
-        f_0 = w_joules / h
-        for mult in [1.15, 1.25, 1.35, 1.45, 1.55, 1.65, 1.80, 2.00, 2.20, 2.50]:
-            if counts["hard"] >= 200:
-                break
-            f_inc = f_0 * mult
-            e_phot = h * f_inc
-            ek_max = e_phot - w_joules
-            # Maximum velocity: v_max = sqrt(2 * E_k / m_e)
-            v_max = math.sqrt((2.0 * ek_max) / m_e)
-            corr_v = f"{v_max * 1e-5:.2f} × 10⁵ m·s⁻¹"
-            wrs_v = [
-                f"{(v_max * 1e-5) * 2:.2f} × 10⁵ m·s⁻¹",
-                f"{(v_max * 1e-5) / 2:.2f} × 10⁵ m·s⁻¹",
-                f"{math.sqrt(ek_max / m_e) * 1e-5:.2f} × 10⁵ m·s⁻¹ (omitted factor of 2 under square root)",
-                f"{((2.0 * ek_max) / m_e) * 1e-11:.2f} × 10⁵ m·s⁻¹ (forgot to take square root)",
-                f"{v_max * 1e-5 + 2.5:.2f} × 10⁵ m·s⁻¹",
-                f"{(v_max * 1e-5) * 1.5:.2f} × 10⁵ m·s⁻¹",
-                f"{c * 1e-8:.2f} × 10⁵ m·s⁻¹ (speed of light)"
-            ]
-            q_text_v = f"Ultraviolet radiation of frequency {f_inc * 1e-14:.2f} × 10¹⁴ Hz strikes the surface of a {m_name} plate (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J). Using h = 6.63 × 10⁻³⁴ J·s and mass of an electron m_e = 9.11 × 10⁻³¹ kg, calculate the MAXIMUM SPEED (v_max) of the ejected photoelectrons:"
-            expl_v = f"1. E = h × f = (6.63 × 10⁻³⁴) × ({f_inc * 1e-14:.2f} × 10¹⁴) = {e_phot * 1e19:.2f} × 10⁻¹⁹ J. 2. E_k(max) = E - W_0 = {e_phot * 1e19:.2f} × 10⁻¹⁹ - {w_j:.2f} × 10⁻¹⁹ = {ek_max * 1e19:.2f} × 10⁻¹⁹ J. 3. v_max = √(2 × E_k / m_e) = √(2 × {ek_max:.3e} / 9.11 × 10⁻³¹) = {corr_v}."
-            add_q("hard", "Maximum Velocity", q_text_v, corr_v, wrs_v, "Evaluating", f"Calculate maximum photoelectron speed for {m_name}", expl_v)
-
-            # Stopping potential calculation: V_s = E_k(max) / e (where e = 1.6e-19 C)
-            if counts["hard"] < 200:
-                v_stop = ek_max / 1.6e-19
-                corr_vstop = f"{v_stop:.2f} V"
-                wrs_vstop = [
-                    f"{v_stop * 2:.2f} V",
-                    f"{v_stop / 2:.2f} V",
-                    f"{e_phot / 1.6e-19:.2f} V (omitted work function subtraction)",
-                    f"{w_ev:.2f} V (work function in eV)",
-                    f"{v_stop + 1.2:.2f} V",
-                    f"{v_stop * 1.5:.2f} V",
-                    f"0.00 V"
-                ]
-                q_text_vs = f"In a photoelectric experiment using a {m_name} cathode (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J), incident light has frequency {f_inc * 1e-14:.2f} × 10¹⁴ Hz. What minimum STOPPING POTENTIAL (V_s) must be applied across the photocell to reduce the photocurrent to zero (electron charge e = 1.6 × 10⁻¹⁹ C, h = 6.63 × 10⁻³⁴ J·s)?"
-                expl_vs = f"E_k(max) = h × f - W_0 = {ek_max * 1e19:.2f} × 10⁻¹⁹ J. Work done by stopping potential: e × V_s = E_k(max) => V_s = E_k(max) / e = ({ek_max * 1e19:.2f} × 10⁻¹⁹ J) / (1.6 × 10⁻¹⁹ C) = {corr_vstop}."
-                add_q("hard", "Stopping Potential", q_text_vs, corr_vstop, wrs_vstop, "Evaluating", f"Calculate stopping potential for {m_name}", expl_vs)
-
-    # Complete hard to exactly 200 with wavelength-to-velocity multi-step calculations
-    for m_name, w_j, w_ev, _ in metal_data:
-        w_joules = w_j * 1e-19
-        lam_0_m = (h * c) / w_joules
-        for frac in [0.50, 0.60, 0.70, 0.80]:
-            if counts["hard"] >= 200:
-                break
-            lam_inc_m = lam_0_m * frac
-            lam_inc_nm = round(lam_inc_m * 1e9, 1)
-            e_inc = (h * c) / (lam_inc_nm * 1e-9)
-            ek_calc = e_inc - w_joules
-            if ek_calc <= 0:
-                continue
-            v_calc = math.sqrt((2.0 * ek_calc) / m_e)
-            c_hard = f"{v_calc * 1e-5:.2f} × 10⁵ m·s⁻¹"
-            w_hard = [
-                f"{(v_calc * 1e-5) * 2:.2f} × 10⁵ m·s⁻¹",
-                f"{(v_calc * 1e-5) / 2:.2f} × 10⁵ m·s⁻¹",
-                f"{math.sqrt(ek_calc / m_e) * 1e-5:.2f} × 10⁵ m·s⁻¹",
-                f"{v_calc * 1e-5 + 1.8:.2f} × 10⁵ m·s⁻¹",
-                f"{(v_calc * 1e-5) * 1.4:.2f} × 10⁵ m·s⁻¹",
-                f"{lam_inc_nm:.1f} × 10⁵ m·s⁻¹",
-                f"{c * 1e-8:.2f} × 10⁵ m·s⁻¹"
-            ]
-            q_hard = f"Monochromatic light of wavelength {lam_inc_nm} nm shines on a {m_name} photocathode (work function W_0 = {w_j:.2f} × 10⁻¹⁹ J). Calculate the maximum speed of the emitted photoelectrons (h = 6.63 × 10⁻³⁴ J·s, c = 3.0 × 10⁸ m·s⁻¹, m_e = 9.11 × 10⁻³¹ kg):"
-            exp_hard = f"E = h × c / λ = (6.63 × 10⁻³⁴ × 3.0 × 10⁸) / ({lam_inc_nm} × 10⁻⁹) = {e_inc * 1e19:.2f} × 10⁻¹⁹ J. E_k(max) = E - W_0 = {ek_calc * 1e19:.2f} × 10⁻¹⁹ J. v_max = √(2 × E_k / m_e) = {c_hard}."
-            add_q("hard", "Maximum Velocity", q_hard, c_hard, w_hard, "Evaluating", f"Calculate photoelectron speed from wavelength for {m_name}", exp_hard)
-
+    builders = {
+        "easy": [b_easy_photon_energy, b_easy_work_function_thresh, b_easy_ek_basic, b_easy_concepts_spectra],
+        "medium": [b_med_ek_from_lambda, b_med_max_speed, b_med_solve_f0_from_ek, b_med_atomic_transition],
+        "hard": [b_hard_two_frequencies, b_hard_laser_photons, b_hard_stopping_potential, b_hard_graph_y_intercept],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
     return questions
 
-if __name__ == '__main__':
-    qs = build_optical_phenomena()
-    out_dir = "dataset/grade12/physical_sciences"
-    os.makedirs(out_dir, exist_ok=True)
-    out_file = os.path.join(out_dir, "paper1_optical_phenomena.json")
-    with open(out_file, 'w', encoding='utf-8') as f:
-        json.dump(qs, f, indent=2, ensure_ascii=False)
 
-    diffs = {"easy": 0, "medium": 0, "hard": 0}
-    for q in qs:
-        diffs[q['difficulty']] += 1
-    print(f"SUCCESS: {out_file} created with {len(qs)} questions: {diffs}")
+if __name__ == "__main__":
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../paper1_optical_phenomena.json"))
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

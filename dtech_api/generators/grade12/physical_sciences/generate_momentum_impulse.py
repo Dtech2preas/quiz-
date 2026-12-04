@@ -1,206 +1,366 @@
-import os
-import sys
-import random
-import math
+"""Grade 12 Physical Sciences (Paper 1) — Momentum and Impulse generator."""
+
+from __future__ import annotations
+
 import json
+import math
+import os
+import random
 import time
 
-def generate_momentum_impulse():
-    t0 = time.time()
-    print("Generating Grade 12 Physical Sciences: Momentum and Impulse...")
+from _physci_common import (
+    G_ACC,
+    get_target_counts,
+    make_adder,
+    phys_numeric_distractors,
+    run_balanced_builders,
+)
 
-    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../paper1_momentum_impulse.json"))
+TOPIC_LABEL = "Momentum and Impulse"
+VEHICLES = ["car", "truck", "trolley", "delivery van", "minibus", "railcar"]
+BALLS = ["soccer ball", "hockey ball", "cricket ball", "tennis ball", "golf ball"]
 
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
-    diff_counts = {"easy": 0, "medium": 0, "hard": 0}
-    targets = {"easy": 300, "medium": 500, "hard": 200}
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    vehicles = ["sports sedan", "minibus taxi", "freight truck", "SUV", "delivery motorcycle", "compact hatchback", "electric car", "pickup truck"]
-    sports = ["cricket ball", "tennis ball", "golf ball", "soccer ball", "hockey ball", "baseball", "squash ball"]
-
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive=None):
-        nonlocal questions, seen_texts, diff_counts
-        diff = difficulty.lower()
-        if diff_counts[diff] >= targets[diff]:
-            return False
-
-        q_clean = q_text.strip()
-        if q_clean in seen_texts:
-            return False
-
-        corr_str = str(correct).strip()
-        clean_wrongs = []
-        w_seen = set()
-        for w in wrongs:
-            w_str = str(w).strip()
-            if w_str and w_str != corr_str and w_str not in w_seen:
-                w_seen.add(w_str)
-                clean_wrongs.append(w_str)
-
-        if len(clean_wrongs) < 6:
-            return False
-
-        if not cognitive:
-            cognitive = "Knowledge" if diff == "easy" else ("Application" if diff == "medium" else "Analysis")
-
-        seen_texts.add(q_clean)
-        diff_counts[diff] += 1
-        q_id = f"PS12_P1_MOM_{len(questions)+1:04d}"
-
-        questions.append({
-            "id": q_id,
-            "topic": "Momentum and Impulse",
-            "subtopic": subtopic,
-            "paper": "paper1",
-            "difficulty": diff,
-            "question": q_clean,
-            "correct_answer": corr_str,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "tags": {
-                "grade": "12",
-                "subject": "Physical Sciences",
-                "paper": "paper1",
-                "topic": "Momentum and Impulse",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": diff
-            }
-        })
-        return True
-
-    # 1. EASY (300)
-    mom_defs = [
-        ("Linear momentum (p)",
-         "The product of an object's mass and its velocity",
-         ["Force times time", "Mass times acceleration", "Rate of change of kinetic energy", "Work divided by time", "Impulse divided by mass", "Energy per unit mass"],
-         "Linear momentum is defined as the product of mass and velocity: p = m * v."),
-
-        ("Impulse (J)",
-         "The product of the resultant/net force acting on an object and the time for which the resultant/net force acts",
-         ["Rate of change of momentum", "Change in kinetic energy", "Work done per unit time", "Force per unit mass", "Mass times velocity squared", "Total mechanical energy"],
-         "Impulse is defined as J = F_net * delta t = delta p."),
-
-        ("Isolated system (Closed system)",
-         "A system on which the resultant/net external force is zero",
-         ["An open thermodynamic system", "A system without kinetic energy", "A frictionless surface", "A system where all objects are at rest", "A vacuum chamber", "A frame of zero mass"],
-         "An isolated system experiences no net external forces, allowing momentum to be conserved."),
-
-        ("Principle of Conservation of Linear Momentum",
-         "The total linear momentum of an isolated system remains constant in both magnitude and direction",
-         ["Work-Energy Theorem", "Newton's First Law", "Law of Conservation of Mechanical Energy", "Newton's Third Law", "Coulomb's Law", "Hooke's Law"],
-         "Total initial linear momentum equals total final linear momentum in an isolated system."),
-
-        ("Elastic collision",
-         "A collision in which both total linear momentum and total kinetic energy are conserved",
-         ["Inelastic collision", "Completely inelastic collision", "Explosive interaction", "Plastic deformation", "Super-elastic event", "Frictional impact"],
-         "In an elastic collision, total kinetic energy is conserved: E_k(initial) = E_k(final)."),
-
-        ("Inelastic collision",
-         "A collision in which total linear momentum is conserved, but total kinetic energy is not conserved",
-         ["Elastic collision", "Isolated explosion", "Conservative interaction", "Perpetual collision", "Harmonic collision", "Reversible collision"],
-         "In an inelastic collision, kinetic energy is converted into heat, sound, and internal deformation energy.")
-    ]
-
-    for term, f_def, wrs, expl in mom_defs:
-        add_q("easy", "Definitions", f"What term is defined as: '{f_def}'?", term, wrs, expl)
-        add_q("easy", "Definitions", f"In classical mechanics, which concept is defined as: '{f_def}'?", term, wrs, expl)
-        add_q("easy", "Definitions", f"Identify the physical quantity or principle: '{f_def}'.", term, wrs, expl)
-
-    mom_easy_concepts = [
-        ("What is the SI unit of linear momentum?",
-         "kg·m/s (or N·s)",
-         ["N/s", "J·s", "kg·m/s²", "W·s", "N·m", "kg/m"],
-         "The SI unit of momentum is kilogram metre per second (kg·m/s), equivalent to newton second (N·s)."),
-
-        ("Which physical quantity is defined as the rate of change of momentum (delta p / delta t)?",
-         "Resultant/net force (F_net)",
-         ["Impulse", "Kinetic energy", "Work done", "Power", "Inertia", "Velocity"],
-         "Newton's Second Law in terms of momentum states that F_net = delta p / delta t."),
-
-        ("How does a vehicle's crumple zone enhance passenger safety during a severe frontal impact?",
-         "It increases collision impact time (delta t), thereby decreasing the net impact force on occupants",
-         ["It decreases collision time to stop the car faster", "It eliminates all momentum from the universe", "It converts kinetic energy into electrical charge", "It prevents the seatbelts from locking", "It increases passenger inertia"],
-         "Because F_net = delta p / delta t, extending collision duration (delta t) reduces the dangerous peak force (F_net)."),
-
-        ("Why does a wicketkeeper or fielder pull their hands backward when catching a fast-moving cricket ball?",
-         "To increase the contact time (delta t), reducing the impact force on the hands",
-         ["To increase the ball's final momentum", "To reduce the impulse delivered by the ball", "To decrease the ball's mass", "To violate Newton's Third Law", "To stop the ball instantaneously"],
-         "Drawing hands back extends the deceleration time, substantially reducing the impact force.")
-    ]
-
-    for q_c, a_c, w_c, expl_c in mom_easy_concepts:
-        add_q("easy", "Safety and Concepts", q_c, a_c, w_c, expl_c)
-
-    # Easy Calculations: p = m * v
-    while diff_counts["easy"] < targets["easy"]:
-        m_car = round(random.uniform(500, 2500), 0)
-        v_car = round(random.uniform(10, 35), 1)
-        p_val = round(m_car * v_car, 1)
-        veh = random.choice(vehicles)
-        q_p = f"A {veh} of mass {int(m_car)} kg travels due east at a velocity of {v_car} m/s. Calculate the magnitude of its linear momentum."
-        w_p = [f"{round(m_car / v_car, 1)} kg·m/s", f"{round(p_val * 2, 1)} kg·m/s", f"{round(p_val * 0.5, 1)} kg·m/s", f"{round(m_car * 9.8, 1)} kg·m/s", f"{round(p_val + 5000, 1)} kg·m/s", f"{round(v_car * 9.8, 1)} kg·m/s"]
-        add_q("easy", "Momentum Calculations", q_p, f"{p_val} kg·m/s", w_p, f"p = m * v = {int(m_car)} * {v_car} = {p_val} kg·m/s east.")
-
-    # 2. MEDIUM (500)
-    # Impulse: J = F_net * delta t = delta p = m * (v_f - v_i)
-    while diff_counts["medium"] < targets["medium"]:
-        if random.choice([True, False]):
-            # Rebound scenario (ball hits wall/bat)
-            m_ball = round(random.uniform(0.1, 0.6), 2)
-            v_i_b = round(random.uniform(15.0, 35.0), 1)
-            v_f_b = round(random.uniform(12.0, 30.0), 1)
-            # Taking rebound direction as positive => delta v = v_f_b - (-v_i_b) = v_f_b + v_i_b
-            delta_p = round(m_ball * (v_f_b + v_i_b), 2)
-            sp = random.choice(sports)
-            q_reb = f"A {m_ball} kg {sp} moving horizontally to the left at {v_i_b} m/s strikes a rigid vertical wall and rebounds to the right at {v_f_b} m/s. Calculate the magnitude of the impulse delivered to the ball."
-            w_reb = [f"{round(m_ball * abs(v_f_b - v_i_b), 2)} N·s", f"{round(delta_p * 2, 2)} N·s", f"{round(delta_p * 0.5, 2)} N·s", f"{round(m_ball * v_i_b, 2)} N·s", f"{round(delta_p + 5.0, 2)} N·s", f"{round(m_ball * 9.8, 2)} N·s"]
-            add_q("medium", "Impulse and Rebounds", q_reb, f"{delta_p} N·s", w_reb, f"Taking right as positive: J = delta p = m(v_f - v_i) = {m_ball} * ({v_f_b} - (-{v_i_b})) = {delta_p} N·s.")
+    # ---------------- EASY ----------------
+    def b_easy_momentum(r: random.Random) -> bool:
+        use_grams = r.random() < 0.4
+        if use_grams:
+            m_g = r.randint(150, 950)
+            m = m_g / 1000.0
+            v = round(r.uniform(6.0, 38.0), 1)
+            obj = r.choice(BALLS)
+            p = m * v
+            ans, wrongs = phys_numeric_distractors(
+                p, unit=r"\text{ kg}\cdot\text{m}\cdot\text{s}^{-1}", decimals=2,
+                custom_vals=[m_g * v, 0.5 * m * (v ** 2), v / m, m / v],
+            )
+            q = f"A {obj} of mass ${m_g}\\text{{ g}}$ moves in a straight line at ${v:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. Calculate the magnitude of its linear momentum."
+            exp = f"Convert mass to kg: $m = {m:.3f}\\text{{ kg}}$. $p = mv = ({m:.3f})({v:.1f}) = {p:.2f}\\text{{ kg}}\\cdot\\text{{m}}\\cdot\\text{{s}}^{{-1}}$."
         else:
-            # 1D Inelastic collision: stick together m1*v1 + m2*v2 = (m1+m2)*v_f
-            m1 = random.randint(800, 2000)
-            m2 = random.randint(600, 1800)
-            v1 = random.randint(15, 30)
-            v2 = 0 # stationary target
-            v_fin = round((m1 * v1) / (m1 + m2), 2)
-            veh1 = random.choice(vehicles)
-            veh2 = random.choice([v for v in vehicles if v != veh1])
-            q_col = f"A {m1} kg {veh1} travelling at {v1} m/s east collides with a stationary {m2} kg {veh2}. After the collision, the two vehicles lock together. Calculate their common final velocity immediately after collision."
-            w_col = [f"{round(v1 * 0.5, 2)} m/s", f"{round(v1 * (m1 / m2), 2)} m/s", f"{round(v_fin * 1.5, 2)} m/s", f"{round(v_fin * 0.5, 2)} m/s", f"{round(v_fin + 4.2, 2)} m/s", f"{v1} m/s"]
-            add_q("medium", "Inelastic Collisions", q_col, f"{v_fin} m/s", w_col, f"Total p_initial = Total p_final => ({m1} * {v1}) + 0 = ({m1} + {m2}) * v_f => v_f = {m1 * v1} / {m1 + m2} = {v_fin} m/s.")
+            m = r.randint(650, 2400)
+            v_kmh = r.choice([36, 54, 72, 90, 108, 126, 45, 63, 81, 99])
+            v = v_kmh / 3.6
+            veh = r.choice(VEHICLES)
+            p = m * v
+            ans, wrongs = phys_numeric_distractors(
+                p, unit=r"\text{ kg}\cdot\text{m}\cdot\text{s}^{-1}", decimals=1,
+                custom_vals=[m * v_kmh, m * (v_kmh * 3.6), 0.5 * m * (v ** 2), m / v],
+            )
+            q = f"A {veh} of mass ${m}\\text{{ kg}}$ travels along a straight level road at ${v_kmh}\\text{{ km}}\\cdot\\text{{h}}^{{-1}}$. Calculate the magnitude of its linear momentum."
+            exp = f"$v = \\frac{{{v_kmh}}}{{3.6}} = {v:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. $p = mv = ({m})({v:.2f}) = {p:.1f}\\text{{ kg}}\\cdot\\text{{m}}\\cdot\\text{{s}}^{{-1}}$."
+        return add_q("easy", "Linear Momentum", q, ans, wrongs, exp, "Routine Procedures")
 
-    # 3. HARD (200)
-    # Average impact force calculation: F_net = m * (v_f - v_i) / delta t
-    while diff_counts["hard"] < targets["hard"]:
-        if random.choice([True, False]):
-            m_imp = round(random.uniform(0.15, 1.2), 2)
-            v_in_f = round(random.uniform(20.0, 45.0), 1)
-            v_out_f = round(random.uniform(15.0, 40.0), 1)
-            dt = round(random.uniform(0.005, 0.030), 4) # milliseconds
-            F_impact = round(m_imp * (v_out_f + v_in_f) / dt, 1)
-            sp = random.choice(sports)
-            q_fnet = f"A {m_imp} kg {sp} travelling at {v_in_f} m/s hits a wall and rebounds in the opposite direction at {v_out_f} m/s. The contact duration is {dt} s. Calculate the magnitude of the average net force exerted on the ball by the wall."
-            w_fnet = [f"{round(m_imp * abs(v_out_f - v_in_f) / dt, 1)} N", f"{round(F_impact * 2, 1)} N", f"{round(F_impact * 0.5, 1)} N", f"{round(m_imp * 9.8, 1)} N", f"{round(F_impact + 500, 1)} N", f"{round(m_imp * (v_out_f + v_in_f), 1)} N"]
-            add_q("hard", "Impact Forces and Contact Time", q_fnet, f"{F_impact} N", w_fnet, f"F_net = delta p / delta t = {m_imp} * ({v_out_f} - (-{v_in_f})) / {dt} = {F_impact} N.")
+    def b_easy_delta_p_same_dir(r: random.Random) -> bool:
+        m = r.randint(400, 1800)
+        vi = round(r.uniform(4.0, 18.0), 1)
+        vf = round(vi + r.uniform(4.0, 18.0), 1)
+        dp = m * (vf - vi)
+        veh = r.choice(VEHICLES)
+        ans, wrongs = phys_numeric_distractors(
+            dp, unit=r"\text{ kg}\cdot\text{m}\cdot\text{s}^{-1}", decimals=1,
+            custom_vals=[m * (vf + vi), m * vf, m * vi, 0.5 * m * (vf ** 2 - vi ** 2)],
+        )
+        q = (
+            f"A {veh} of mass ${m}\\text{{ kg}}$ accelerates in a straight line from ${vi:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ to ${vf:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ in the same direction. "
+            f"Calculate the magnitude of its change in momentum."
+        )
+        exp = f"$\\Delta p = m(v_f - v_i) = ({m})({vf:.1f} - {vi:.1f}) = {dp:.1f}\\text{{ kg}}\\cdot\\text{{m}}\\cdot\\text{{s}}^{{-1}}$."
+        return add_q("easy", "Change in Momentum", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_easy_impulse_const(r: random.Random) -> bool:
+        if r.random() < 0.72:
+            f_net = r.randint(40, 850)
+            dt = round(r.uniform(0.05, 0.85), 2)
+            imp = f_net * dt
+            ans, wrongs = phys_numeric_distractors(
+                imp, unit=r"\text{ N}\cdot\text{s}", decimals=2,
+                custom_vals=[f_net / dt, dt / f_net, 0.5 * f_net * dt, f_net + dt],
+            )
+            q = (
+                f"A constant net force of ${f_net}\\text{{ N}}$ acts on an object for ${dt:.2f}\\text{{ s}}$. "
+                f"Calculate the magnitude of the impulse exerted on the object."
+            )
+            exp = f"$\\text{{Impulse}} = F_{{\\text{{net}}}}\\Delta t = ({f_net})({dt:.2f}) = {imp:.2f}\\text{{ N}}\\cdot\\text{{s}}$."
+            return add_q("easy", "Impulse Calculation", q, ans, wrongs, exp, "Routine Procedures")
+
+        feat = r.choice(["airbags", "crumple zones", "padded arresting mats", "bending knees when landing"])
+        q = (
+            f"In road and sports safety, how do {feat} reduce the risk of severe injury during an impact? "
+            f"Choose the most accurate physics explanation."
+        )
+        ans = "They increase the contact time, thereby decreasing the net force required for the same change in momentum."
+        wrongs = [
+            "They decrease the contact time, thereby increasing the impulse exerted on the person.",
+            "They reduce the total change in momentum of the person to zero before impact.",
+            "They increase the final velocity after collision to conserve kinetic energy.",
+            "They eliminate all gravitational forces acting during the collision interval.",
+            "They double the net force while halving the duration of the collision.",
+        ]
+        exp = f"From $F_{{\\text{{net}}}}\\Delta t = \\Delta p$, for a fixed $\\Delta p$, increasing contact time $\\Delta t$ decreases $F_{{\\text{{net}}}}$."
+        return add_q("easy", "Impulse Safety Principles", q, ans, wrongs, exp, "Knowledge / Comprehension")
+
+    def b_easy_inelastic_rest(r: random.Random) -> bool:
+        m1 = r.randint(2, 16)
+        m2 = r.randint(2, 16)
+        v1 = round(r.uniform(3.0, 18.0), 1)
+        vf = (m1 * v1) / (m1 + m2)
+        diag = {"type": "momentum_collision", "config": {"m1": m1, "v1": v1, "m2": m2, "v2": 0, "vf": "v_f = ?"}} if r.random() < 0.5 else None
+        ans, wrongs = phys_numeric_distractors(
+            vf, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[v1, (m2 * v1) / (m1 + m2), (m1 * v1) / m2, v1 * 0.5],
+        )
+        q = (
+            f"A ${m1}\\text{{ kg}}$ trolley moving at ${v1:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ collides with a stationary ${m2}\\text{{ kg}}$ trolley "
+            f"on a frictionless track, and the two trolleys stick together. Calculate their common speed after the collision."
+        )
+        exp = f"$m_1 v_1 = (m_1 + m_2)v_f \\implies v_f = \\frac{{({m1})({v1:.1f})}}{{{m1} + {m2}}} = {vf:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$."
+        return add_q("easy", "Inelastic Collision with Stationary Target", q, ans, wrongs, exp, "Routine Procedures", diag)
+
+    # ---------------- MEDIUM ----------------
+    def b_med_rebound_dp(r: random.Random) -> bool:
+        m_g = r.randint(120, 850)
+        m = m_g / 1000.0
+        v_in = round(r.uniform(8.0, 26.0), 1)
+        v_out = round(r.uniform(4.0, v_in - 1.0), 1)
+        dp = m * (v_in + v_out)
+        wrong_sub = m * abs(v_in - v_out)
+        obj = r.choice(BALLS)
+        ans, wrongs = phys_numeric_distractors(
+            dp, unit=r"\text{ kg}\cdot\text{m}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[wrong_sub, m * v_in, m * v_out, m_g * (v_in + v_out)],
+        )
+        q = (
+            f"A {obj} of mass ${m_g}\\text{{ g}}$ strikes a vertical wall horizontally at ${v_in:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ "
+            f"and rebounds directly back in the opposite direction at ${v_out:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"Calculate the magnitude of the change in momentum of the {obj}."
+        )
+        exp = (
+            f"Taking away from the wall as positive: $v_i = -{v_in:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$, $v_f = +{v_out:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"$\\Delta p = ({m:.3f})({v_out:.1f} - (-{v_in:.1f})) = {dp:.2f}\\text{{ kg}}\\cdot\\text{{m}}\\cdot\\text{{s}}^{{-1}}$."
+        )
+        return add_q("medium", "Vector Change in Momentum (Rebound)", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_med_net_force_rebound(r: random.Random) -> bool:
+        m = round(r.uniform(0.15, 0.75), 2)
+        v_in = round(r.uniform(10.0, 28.0), 1)
+        v_out = round(r.uniform(5.0, v_in - 1.5), 1)
+        dt = round(r.uniform(0.02, 0.12), 2)
+        f_net = m * (v_in + v_out) / dt
+        wrong_sub = m * abs(v_in - v_out) / dt
+        ans, wrongs = phys_numeric_distractors(
+            f_net, unit=r"\text{ N}", decimals=1,
+            custom_vals=[wrong_sub, m * v_in / dt, m * (v_in + v_out) * dt, m * v_out / dt],
+        )
+        q = (
+            f"A {r.choice(BALLS)} of mass ${m:.2f}\\text{{ kg}}$ hits a bat at ${v_in:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ east "
+            f"and rebounds west at ${v_out:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. If contact with the bat lasts ${dt:.2f}\\text{{ s}}$, "
+            f"calculate the magnitude of the average net force exerted on the ball."
+        )
+        exp = (
+            f"$F_{{\\text{{net}}}} = \\frac{{\\Delta p}}{{\\Delta t}} = \\frac{{{m:.2f}({v_out:.1f} + {v_in:.1f})}}{{{dt:.2f}}} = {f_net:.1f}\\text{{ N}}$."
+        )
+        return add_q("medium", "Average Force During Impact", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_med_force_time_graph(r: random.Random) -> bool:
+        fmax = r.randint(200, 1200)
+        dt = round(r.uniform(0.02, 0.25), 2)
+        m = round(r.uniform(0.4, 4.5), 1)
+        imp = 0.5 * fmax * dt
+        vf = imp / m
+        diag = {"type": "impulse_force_time", "config": {"fmax": fmax, "dt": f"{dt:.2f}", "hide_formula": True}}
+        if r.random() < 0.55:
+            ans, wrongs = phys_numeric_distractors(
+                imp, unit=r"\text{ N}\cdot\text{s}", decimals=2,
+                custom_vals=[fmax * dt, 0.5 * fmax / dt, fmax / dt, 0.25 * fmax * dt],
+            )
+            q = (
+                f"The force-time graph shows the net force acting on an object over a contact interval $\\Delta t = {dt:.2f}\\text{{ s}}$ "
+                f"with peak force $F_{{\\max}} = {fmax}\\text{{ N}}$. Calculate the impulse delivered to the object."
+            )
+            exp = f"Impulse equals the triangular area under the $F_{{\\text{{net}}}}$-$t$ graph: $J = \\frac{{1}}{{2}} F_{{\\max}}\\Delta t = \\frac{{1}}{{2}}({fmax})({dt:.2f}) = {imp:.2f}\\text{{ N}}\\cdot\\text{{s}}$."
         else:
-            # Gun/Cannon Recoil: 0 = m_gun * v_gun + m_proj * v_proj
-            m_gun = random.randint(300, 1500) # kg cannon
-            m_shell = random.randint(5, 25) # kg shell
-            v_shell = random.randint(200, 600) # m/s
-            v_recoil = round((m_shell * v_shell) / m_gun, 2)
-            q_rec = f"A cannon of mass {m_gun} kg fires a {m_shell} kg artillery shell horizontally at a muzzle speed of {v_shell} m/s. Assuming the system is isolated, calculate the recoil speed of the cannon immediately upon firing."
-            w_rec = [f"{round(v_shell * 0.5, 2)} m/s", f"{round((m_gun * v_shell) / m_shell, 2)} m/s", f"{round(v_recoil * 1.5, 2)} m/s", f"{round(v_recoil * 0.5, 2)} m/s", f"{round(v_recoil + 3.5, 2)} m/s", f"0.00 m/s"]
-            add_q("hard", "Recoil and Explosions", q_rec, f"{v_recoil} m/s", w_rec, f"p_total = 0 => m_gun * v_recoil = m_shell * v_shell => v_recoil = ({m_shell} * {v_shell}) / {m_gun} = {v_recoil} m/s.")
+            ans, wrongs = phys_numeric_distractors(
+                vf, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+                custom_vals=[(fmax * dt) / m, imp * m, (0.5 * fmax) / m, fmax / m],
+            )
+            q = (
+                f"A stationary ${m:.1f}\\text{{ kg}}$ object experiences the triangular net force pulse shown, with $F_{{\\max}} = {fmax}\\text{{ N}}$ over $\\Delta t = {dt:.2f}\\text{{ s}}$. "
+                f"Calculate the final speed of the object immediately after the pulse."
+            )
+            exp = f"Impulse $J = \\frac{{1}}{{2}}({fmax})({dt:.2f}) = {imp:.2f}\\text{{ N}}\\cdot\\text{{s}} = m v_f \\implies v_f = {vf:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$."
+        return add_q("medium", "Force-Time Graphs", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    assert diff_counts == targets, f"Mismatch: {diff_counts} vs {targets}"
-    assert len(questions) == 1000, f"Expected 1000, got {len(questions)}"
+    def b_med_head_on(r: random.Random) -> bool:
+        m1 = r.randint(3, 18)
+        m2 = r.randint(3, 18)
+        v1 = round(r.uniform(4.0, 16.0), 1)
+        v2 = round(r.uniform(2.0, 12.0), 1)
+        p_tot = m1 * v1 - m2 * v2
+        if abs(p_tot) < 1.5:
+            return False
+        vf = p_tot / (m1 + m2)
+        speed = abs(vf)
+        direction = "east" if vf > 0 else "west"
+        opp = "west" if direction == "east" else "east"
+        wrong_add = (m1 * v1 + m2 * v2) / (m1 + m2)
+        diag = {"type": "momentum_collision", "config": {"m1": m1, "v1": v1, "m2": m2, "v2": v2, "vf": "v_f = ?"}} if r.random() < 0.35 else None
+        ans, wrongs = phys_numeric_distractors(
+            speed, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            direction=direction,
+            custom_vals=[wrong_add, abs(m1 * v1 - m2 * v2) / m1, abs(v1 - v2)],
+        )
+        wrongs = [f"${speed:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ {opp}"] + wrongs[:6]
+        q = (
+            f"A ${m1}\\text{{ kg}}$ trolley moving east at ${v1:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ collides head-on with a ${m2}\\text{{ kg}}$ trolley moving west at ${v2:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"After collision they remain coupled together. Determine their combined velocity immediately after collision."
+        )
+        exp = (
+            f"Taking east as positive: $\\Sigma p_i = ({m1})({v1:.1f}) - ({m2})({v2:.1f}) = {p_tot:.2f}\\text{{ kg}}\\cdot\\text{{m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"$v_f = \\frac{{{p_tot:.2f}}}{{{m1 + m2}}} = {vf:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ ({direction})."
+        )
+        return add_q("medium", "Head-On Inelastic Collisions", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
+    def b_med_recoil(r: random.Random) -> bool:
+        m_big = r.randint(15, 85)
+        m_small = round(r.uniform(0.04, 2.5), 2)
+        v_small = round(r.uniform(12.0, 95.0), 1)
+        v_big = (m_small * v_small) / m_big
+        ans, wrongs = phys_numeric_distractors(
+            v_big, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            custom_vals=[(m_small * v_small) / (m_big + m_small), v_small * m_small, m_big / (m_small * v_small), v_big * 2.0],
+        )
+        q = (
+            f"A stationary launcher of mass ${m_big}\\text{{ kg}}$ fires a ${m_small:.2f}\\text{{ kg}}$ projectile horizontally at ${v_small:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ east. "
+            f"Calculate the magnitude of the recoil speed of the launcher."
+        )
+        exp = f"$0 = m_1 v_1 + m_2 v_2 \\implies v_{{\\text{{recoil}}}} = \\frac{{({m_small:.2f})({v_small:.1f})}}{{{m_big}}} = {v_big:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$."
+        return add_q("medium", "Recoil and Explosions", q, ans, wrongs, exp, "Routine Procedures")
 
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions ({diff_counts}).")
+    # ---------------- HARD ----------------
+    def b_hard_ke_lost(r: random.Random) -> bool:
+        m1 = r.randint(2, 14)
+        m2 = r.randint(2, 14)
+        v1 = round(r.uniform(4.0, 18.0), 1)
+        v2 = round(r.uniform(-8.0, 6.0), 1)
+        if abs(v1 - v2) < 2.0:
+            return False
+        vf = (m1 * v1 + m2 * v2) / (m1 + m2)
+        ek_i = 0.5 * m1 * (v1 ** 2) + 0.5 * m2 * (v2 ** 2)
+        ek_f = 0.5 * (m1 + m2) * (vf ** 2)
+        ke_lost = ek_i - ek_f
+        if ke_lost <= 2.0:
+            return False
+        v2_desc = "at rest" if abs(v2) < 1e-6 else (f"moving east at ${v2:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$" if v2 > 0 else f"moving west at ${abs(v2):.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$")
+        ans, wrongs = phys_numeric_distractors(
+            ke_lost, unit=r"\text{ J}", decimals=2,
+            custom_vals=[ek_i, ek_f, 0.5 * m1 * ((v1 - vf) ** 2), ke_lost * 0.5],
+        )
+        q = (
+            f"A ${m1}\\text{{ kg}}$ block moving east at ${v1:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ collides with a ${m2}\\text{{ kg}}$ block that is {v2_desc}. "
+            f"The two blocks stick together after the collision. Calculate the total kinetic energy lost during the collision."
+        )
+        exp = (
+            f"$v_f = {vf:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"$E_{{k,i}} = {ek_i:.2f}\\text{{ J}}$, $E_{{k,f}} = {ek_f:.2f}\\text{{ J}}$, so $\\Delta E_{{k,\\text{{lost}}}} = {ke_lost:.2f}\\text{{ J}}$."
+        )
+        return add_q("hard", "Kinetic Energy Loss in Collisions", q, ans, wrongs, exp, "Higher-Order Reasoning")
+
+    def b_hard_ballistic(r: random.Random) -> bool:
+        m_b = r.randint(10, 45)
+        m_kg = m_b / 1000.0
+        M = round(r.uniform(1.5, 6.0), 1)
+        v_b = r.randint(180, 480)
+        v_comb = (m_kg * v_b) / (m_kg + M)
+        h_swing = (v_comb ** 2) / (2.0 * G_ACC)
+        ans, wrongs = phys_numeric_distractors(
+            h_swing, unit=r"\text{ m}", decimals=3,
+            custom_vals=[(v_b ** 2) / (2.0 * G_ACC), ((m_kg * v_b / M) ** 2) / (2.0 * G_ACC), v_comb, h_swing * 2.0],
+        )
+        q = (
+            f"A ${m_b}\\text{{ g}}$ bullet travelling horizontally at ${v_b}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ strikes and embeds itself in a stationary ${M:.1f}\\text{{ kg}}$ wooden pendulum block. "
+            f"Calculate the maximum vertical height to which the block-bullet system swings."
+        )
+        exp = (
+            f"Conservation of momentum gives $v_{{\\text{{comb}}}} = \\frac{{({m_kg:.3f})({v_b})}}{{{m_kg + M:.3f}}} = {v_comb:.3f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"Conservation of mechanical energy gives $h = \\frac{{v_{{\\text{{comb}}}}^2}}{{2g}} = {h_swing:.3f}\\text{{ m}}$."
+        )
+        return add_q("hard", "Ballistic Pendulum", q, ans, wrongs, exp, "Higher-Order Reasoning")
+
+    def b_hard_floor_normal(r: random.Random) -> bool:
+        m_g = r.randint(180, 680)
+        m = m_g / 1000.0
+        h1 = round(r.uniform(2.0, 8.0), 1)
+        h2 = round(r.uniform(0.8, h1 - 0.5), 1)
+        dt = round(r.uniform(0.02, 0.08), 2)
+        v1 = math.sqrt(2.0 * G_ACC * h1)
+        v2 = math.sqrt(2.0 * G_ACC * h2)
+        f_net = m * (v1 + v2) / dt
+        normal_f = f_net + m * G_ACC
+        ans, wrongs = phys_numeric_distractors(
+            normal_f, unit=r"\text{ N}", decimals=1,
+            custom_vals=[f_net, abs(f_net - m * G_ACC), m * abs(v1 - v2) / dt + m * G_ACC, m * G_ACC],
+        )
+        q = (
+            f"A ${m_g}\\text{{ g}}$ ball is dropped from ${h1:.1f}\\text{{ m}}$ onto a horizontal floor and rebounds to ${h2:.1f}\\text{{ m}}$. "
+            f"If the floor is in contact with the ball for ${dt:.2f}\\text{{ s}}$, calculate the magnitude of the average normal force exerted BY THE FLOOR on the ball during contact."
+        )
+        exp = (
+            f"Impact speed $v_1 = {v1:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ down; rebound $v_2 = {v2:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ up. "
+            f"$F_{{\\text{{net}}}} = N - mg = \\frac{{{m:.3f}({v2:.2f}+{v1:.2f})}}{{{dt:.2f}}} = {f_net:.2f}\\text{{ N}}$, so $N = F_{{\\text{{net}}}} + mg = {normal_f:.1f}\\text{{ N}}$."
+        )
+        return add_q("hard", "Normal Force During Vertical Bounce", q, ans, wrongs, exp, "Higher-Order Reasoning")
+
+    def b_hard_graph_rebound_v(r: random.Random) -> bool:
+        m = round(r.uniform(0.8, 3.6), 1)
+        vi = round(r.uniform(4.0, 14.0), 1)
+        fmax = r.randint(250, 900)
+        dt = round(r.uniform(0.04, 0.16), 2)
+        imp = 0.5 * fmax * dt
+        vf = imp / m - vi
+        if abs(vf) < 0.8:
+            return False
+        speed = abs(vf)
+        diag = {"type": "impulse_force_time", "config": {"fmax": fmax, "dt": f"{dt:.2f}", "hide_formula": True}} if r.random() < 0.45 else None
+        direction = "in the opposite direction to its initial motion" if vf > 0 else "in its initial direction of motion"
+        opp = "in its initial direction of motion" if vf > 0 else "in the opposite direction to its initial motion"
+        ans, wrongs = phys_numeric_distractors(
+            speed, unit=r"\text{ m}\cdot\text{s}^{-1}", decimals=2,
+            direction=direction,
+            custom_vals=[imp / m + vi, imp / m, (fmax * dt) / m - vi],
+        )
+        wrongs = [f"${speed:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ {opp}"] + wrongs[:6]
+        q = (
+            f"A ${m:.1f}\\text{{ kg}}$ puck sliding west at ${vi:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ receives a triangular force pulse directed east "
+            f"with peak force $F_{{\\max}} = {fmax}\\text{{ N}}$ over $\\Delta t = {dt:.2f}\\text{{ s}}$. Find its final velocity."
+        )
+        exp = (
+            f"Taking east as positive: $J = +\\frac{{1}}{{2}}({fmax})({dt:.2f}) = +{imp:.2f}\\text{{ N}}\\cdot\\text{{s}}$ and $p_i = -({m:.1f})({vi:.1f})$. "
+            f"$v_f = \\frac{{J + p_i}}{{m}} = {vf:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ ({direction})."
+        )
+        return add_q("hard", "Impulse Vector Combination", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+
+    builders = {
+        "easy": [b_easy_momentum, b_easy_delta_p_same_dir, b_easy_impulse_const, b_easy_inelastic_rest],
+        "medium": [b_med_rebound_dp, b_med_net_force_rebound, b_med_force_time_graph, b_med_head_on, b_med_recoil],
+        "hard": [b_hard_ke_lost, b_hard_ballistic, b_hard_floor_normal, b_hard_graph_rebound_v],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
     return questions
 
+
 if __name__ == "__main__":
-    generate_momentum_impulse()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../paper1_momentum_impulse.json"))
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

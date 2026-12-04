@@ -159,20 +159,31 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit Grade 12 CAPS generators")
     parser.add_argument("--subject", default="mathematics", help="Subject ID or 'all'")
+    parser.add_argument("--paper", type=int, default=None, help="Optional paper number filter (e.g. 1 or 2)")
+    parser.add_argument("--topics", default=None, help="Optional comma-separated topic IDs to audit")
     parser.add_argument("--min-seed-uniq", type=float, default=85.0)
     args = parser.parse_args()
 
     cat = get_catalog(grade="12")
     subjects = cat["grades"]["12"]["subjects"]
     target_subjects = list(subjects.keys()) if args.subject == "all" else [args.subject]
+    topic_filter = {t.strip() for t in args.topics.split(",") if t.strip()} if args.topics else None
 
     all_ok = True
     for sid in target_subjects:
         if sid not in subjects:
             print(f"Unknown Grade 12 subject: {sid}")
             return 2
-        print(f"\n=== Auditing Grade 12 {sid} ({subjects[sid]['topic_count']} topics) ===")
-        for top in subjects[sid]["topics"]:
+        topics_list = list(subjects[sid]["topics"])
+        if args.paper is not None:
+            topics_list = [top for top in topics_list if top.get("paper") == args.paper]
+        if topic_filter is not None:
+            topics_list = [top for top in topics_list if top["id"] in topic_filter]
+        if not topics_list:
+            print(f"No matching topics for Grade 12 {sid} (paper={args.paper}, topics={args.topics})")
+            return 2
+        print(f"\n=== Auditing Grade 12 {sid} ({len(topics_list)} topics) ===")
+        for top in topics_list:
             if not audit_topic("12", sid, top["id"], args.min_seed_uniq):
                 all_ok = False
 

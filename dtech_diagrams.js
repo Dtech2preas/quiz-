@@ -362,6 +362,7 @@
                 const width = 360;
                 const height = 180;
                 const cy = 90;
+                const hideHints = cfg.hide_hints === true;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -377,15 +378,15 @@
                     <text x="212" y="${cy - 12}" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="middle">Source (v_s)</text>
                     <line x1="212" y1="${cy}" x2="238" y2="${cy}" stroke="${c.yellow}" stroke-width="2.5" marker-end="url(#dtech-arrow-yellow)"/>
 
-                    <!-- Listener A (Approaching side: High f, compressed lambda) -->
+                    <!-- Listener A (Approaching side) -->
                     <circle cx="310" cy="${cy}" r="8" fill="${c.green}"/>
                     <text x="310" y="${cy + 22}" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">Listener A</text>
-                    <text x="310" y="${cy + 36}" fill="${c.yellow}" font-size="10" text-anchor="middle">(Higher f_L)</text>
+                    ${hideHints ? '' : `<text x="310" y="${cy + 36}" fill="${c.yellow}" font-size="10" text-anchor="middle">(Higher f_L)</text>`}
 
-                    <!-- Listener B (Receding side: Low f, stretched lambda) -->
+                    <!-- Listener B (Receding side) -->
                     <circle cx="50" cy="${cy}" r="8" fill="${c.cyan}"/>
                     <text x="50" y="${cy + 22}" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">Listener B</text>
-                    <text x="50" y="${cy + 36}" fill="${c.muted}" font-size="10" text-anchor="middle">(Lower f_L)</text>
+                    ${hideHints ? '' : `<text x="50" y="${cy + 36}" fill="${c.muted}" font-size="10" text-anchor="middle">(Lower f_L)</text>`}
                 </svg>`;
             },
 
@@ -709,12 +710,13 @@
                 const height = 190;
                 const isRed = cfg.shift !== 'blue';
                 const shiftDx = isRed ? 22 : -22;
-                const shiftLabel = isRed ? 'Redshift (Receding Galaxy, λ increases)' : 'Blueshift (Approaching, λ decreases)';
+                const hideLabel = cfg.hide_label === true;
+                const shiftLabel = hideLabel ? 'Spectral Absorption Lines' : `Spectral Lines: ${isRed ? 'Redshift (Receding Galaxy, λ increases)' : 'Blueshift (Approaching, λ decreases)'}`;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">Spectral Lines: ${shiftLabel}</text>
+                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${shiftLabel}</text>
                     
                     <!-- Laboratory Reference Spectrum -->
                     <text x="40" y="42" fill="${c.muted}" font-size="10">Laboratory Standard (Stationary):</text>
@@ -737,7 +739,7 @@
                     
                     <text x="45" y="165" fill="#60a5fa" font-size="10">Blue (400 nm)</text>
                     <text x="315" y="165" fill="#ef4444" font-size="10" text-anchor="end">Red (700 nm)</text>
-                    <text x="180" y="180" fill="${isRed ? c.red : c.blue}" font-size="10" font-weight="bold" text-anchor="middle">${isRed ? 'Shifted towards longer wavelength (Red)' : 'Shifted towards shorter wavelength (Blue)'}</text>
+                    ${hideLabel ? '' : `<text x="180" y="180" fill="${isRed ? c.red : c.blue}" font-size="10" font-weight="bold" text-anchor="middle">${isRed ? 'Shifted towards longer wavelength (Red)' : 'Shifted towards shorter wavelength (Blue)'}</text>`}
                 </svg>`;
             },
 
@@ -887,8 +889,9 @@
                 const height = 210;
                 const emf = cfg.emf || 12;
                 const r = cfg.r || 1.5;
+                const hideHints = cfg.hide_hints === true;
                 const emfLabel = cfg.show_emf_value ? `E = ${emf}V` : 'Emf (ε)';
-                const slopeLabel = cfg.show_r_value ? `Slope = -r (${r} Ω)` : 'Slope = -r';
+                const slopeLabel = hideHints ? 'Gradient' : (cfg.show_r_value ? `Slope = -r (${r} Ω)` : 'Slope = -r');
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -909,7 +912,7 @@
                     <polygon points="140,94 200,94 200,128" fill="rgba(59, 130, 246, 0.15)" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
                     <text x="215" y="115" fill="${c.cyan}" font-size="11" font-weight="bold">${slopeLabel}</text>
 
-                    <text x="180" y="45" fill="${c.green}" font-size="11" font-weight="bold">V_load = E - Ir</text>
+                    ${hideHints ? '' : `<text x="180" y="45" fill="${c.green}" font-size="11" font-weight="bold">V_load = E - Ir</text>`}
                 </svg>`;
             },
 
@@ -923,7 +926,9 @@
                 const height = 210;
                 const metal = cfg.metal || 'Potassium';
                 const f0 = cfg.f0 || '5.5';
-                const f0Label = cfg.show_f0_value ? `f₀ (${f0})` : 'f₀ (Threshold)';
+                const hideHints = cfg.hide_hints === true;
+                const yLabel = hideHints ? 'y-intercept' : '-W₀';
+                const f0Label = hideHints ? 'x-intercept' : (cfg.show_f0_value ? `f₀ (${f0})` : 'f₀ (Threshold)');
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -936,7 +941,7 @@
                     <!-- Work function -W0 -->
                     <line x1="90" y1="140" x2="90" y2="185" stroke="${c.muted}" stroke-width="1.5" stroke-dasharray="3,3"/>
                     <circle cx="90" cy="185" r="3.5" fill="${c.red}"/>
-                    <text x="80" y="188" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="end">-W₀</text>
+                    <text x="80" y="188" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="end">${yLabel}</text>
                     <line x1="90" y1="185" x2="165" y2="140" stroke="${c.muted}" stroke-width="1.5" stroke-dasharray="3,3"/>
 
                     <!-- Threshold freq f0 -->
@@ -945,7 +950,7 @@
 
                     <!-- Line with slope h -->
                     <line x1="165" y1="140" x2="285" y2="45" stroke="${c.blue}" stroke-width="2.5"/>
-                    <text x="240" y="40" fill="${c.cyan}" font-size="11" font-weight="bold">Slope = h (Planck)</text>
+                    ${hideHints ? '' : `<text x="240" y="40" fill="${c.cyan}" font-size="11" font-weight="bold">Slope = h (Planck)</text>`}
                     <text x="240" y="55" fill="${c.muted}" font-size="10">${metal}</text>
                 </svg>`;
             },
@@ -1151,13 +1156,17 @@
             generator_motor(cfg) {
                 const c = this.getColors();
                 const isDC = cfg.motor_type === 'dc' || cfg.type_engine === 'dc' || cfg.type === 'dc';
+                const hideTitle = cfg.hide_title === true;
+                const titleText = hideTitle ? 'Electromagnetic Machine' : (isDC ? 'DC Motor / Dynamo (Split-Ring Commutator)' : 'AC Generator (Slip Rings)');
+                const ringLabel = hideTitle ? 'Component X' : (isDC ? 'Split-Ring Commutator' : 'Slip Rings');
+                const meterLabel = hideTitle ? 'M' : (isDC ? 'DC' : 'G');
                 const width = 360;
                 const height = 220;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${isDC ? 'DC Motor / Dynamo (Split-Ring Commutator)' : 'AC Generator (Slip Rings)'}</text>
+                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${titleText}</text>
 
                     <!-- North Magnetic Pole (Red) -->
                     <rect x="25" y="55" width="45" height="90" rx="4" fill="#dc2626" stroke="#ef4444" stroke-width="2"/>
@@ -1190,12 +1199,12 @@
                     <!-- Split-Ring Commutator -->
                     <path d="M 156 160 A 9 9 0 0 1 174 160" fill="none" stroke="${c.yellow}" stroke-width="4"/>
                     <path d="M 156 165 A 9 9 0 0 0 174 165" fill="none" stroke="${c.yellow}" stroke-width="4"/>
-                    <text x="220" y="166" fill="${c.yellow}" font-size="10" font-weight="bold">Split-Ring Commutator</text>
+                    <text x="220" y="166" fill="${c.yellow}" font-size="10" font-weight="bold">${ringLabel}</text>
                     ` : `
                     <!-- Slip Rings (Two Separate Rings) -->
                     <ellipse cx="165" cy="155" rx="8" ry="4" fill="none" stroke="${c.yellow}" stroke-width="3"/>
                     <ellipse cx="165" cy="165" rx="8" ry="4" fill="none" stroke="${c.yellow}" stroke-width="3"/>
-                    <text x="220" y="162" fill="${c.yellow}" font-size="10" font-weight="bold">Slip Rings</text>
+                    <text x="220" y="162" fill="${c.yellow}" font-size="10" font-weight="bold">${ringLabel}</text>
                     `}
 
                     <!-- Carbon Brushes -->
@@ -1207,7 +1216,7 @@
                     <path d="M 150 160 L 120 160 L 120 195 L 155 195" fill="none" stroke="${c.text}" stroke-width="1.8"/>
                     <path d="M 180 160 L 210 160 L 210 195 L 175 195" fill="none" stroke="${c.text}" stroke-width="1.8"/>
                     <circle cx="165" cy="195" r="11" fill="${c.bg}" stroke="${c.cyan}" stroke-width="2"/>
-                    <text x="165" y="199" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${isDC ? 'DC' : 'G'}</text>
+                    <text x="165" y="199" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${meterLabel}</text>
                 </svg>`;
             },
 
@@ -1221,6 +1230,11 @@
                 const height = 210;
                 const vmax = cfg.vmax || 311;
                 const title = cfg.title || 'AC Voltage vs Time';
+                const vmaxLabel = cfg.vmax_label || '+V_max';
+                const vminLabel = cfg.vmin_label || '-V_max';
+                const periodLabel = cfg.period_label || 'T';
+                const halfPeriodLabel = cfg.half_period_label || 'T/2';
+                const hideRms = cfg.hide_rms_formula === true;
                 const cy = 110;
 
                 return `
@@ -1237,23 +1251,25 @@
 
                     <!-- Peak Voltage Lines -->
                     <line x1="45" y1="45" x2="110" y2="45" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
-                    <text x="40" y="49" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="end">+V_max</text>
+                    <text x="40" y="49" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="end">${vmaxLabel}</text>
                     <circle cx="110" cy="45" r="3.5" fill="${c.yellow}"/>
 
                     <line x1="45" y1="175" x2="240" y2="175" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
-                    <text x="40" y="179" fill="${c.red}" font-size="10" font-weight="bold" text-anchor="end">-V_max</text>
+                    <text x="40" y="179" fill="${c.red}" font-size="10" font-weight="bold" text-anchor="end">${vminLabel}</text>
                     <circle cx="240" cy="175" r="3.5" fill="${c.red}"/>
 
                     <!-- Vrms Reference Line -->
+                    ${hideRms ? '' : `
                     <line x1="45" y1="64" x2="290" y2="64" stroke="${c.green}" stroke-width="1.2" stroke-dasharray="3,3"/>
                     <text x="295" y="67" fill="${c.green}" font-size="9" font-weight="bold">V_rms = V_max / √2</text>
+                    `}
 
                     <!-- Sine Wave Curve -->
                     <path d="M 45 ${cy} C 75 45, 80 45, 110 45 C 140 45, 145 ${cy}, 175 ${cy} C 205 ${cy}, 210 175, 240 175 C 270 175, 275 ${cy}, 305 ${cy}" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
 
                     <!-- Period T markers -->
-                    <text x="175" y="${cy + 15}" fill="${c.muted}" font-size="10" text-anchor="middle">T/2</text>
-                    <text x="305" y="${cy + 15}" fill="${c.muted}" font-size="10" text-anchor="middle">T</text>
+                    <text x="175" y="${cy + 15}" fill="${c.muted}" font-size="10" text-anchor="middle">${halfPeriodLabel}</text>
+                    <text x="305" y="${cy + 15}" fill="${c.muted}" font-size="10" text-anchor="middle">${periodLabel}</text>
                 </svg>`;
             },
 
@@ -2336,6 +2352,7 @@
                 const height = 210;
                 const fmax = cfg.fmax || 500;
                 const dt = cfg.dt || '0.04';
+                const hideFormula = cfg.hide_formula === true;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -2347,7 +2364,7 @@
 
                     <!-- Triangular Shaded Impact Zone -->
                     <polygon points="90,175 170,55 250,175" fill="rgba(59, 130, 246, 0.25)" stroke="${c.blue}" stroke-width="2.5"/>
-                    <text x="170" y="130" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">Area = Impulse (J)</text>
+                    ${hideFormula ? '' : `<text x="170" y="130" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">Area = Impulse (J)</text>`}
 
                     <!-- Fmax Marker -->
                     <line x1="55" y1="55" x2="170" y2="55" stroke="${c.yellow}" stroke-width="1.2" stroke-dasharray="3,3"/>
@@ -2358,7 +2375,7 @@
                     <line x1="250" y1="175" x2="250" y2="185" stroke="${c.muted}" stroke-width="1.5"/>
                     <text x="170" y="195" fill="${c.muted}" font-size="10" text-anchor="middle">Δt = ${dt} s</text>
 
-                    <text x="180" y="20" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Impulse: J = F_net·Δt = Δp</text>
+                    ${hideFormula ? '' : `<text x="180" y="20" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Impulse: J = F_net·Δt = Δp</text>`}
                 </svg>`;
             },
 
