@@ -20,5 +20,14 @@ crons = ["*/10 4-20 * * *"]
 binding = "API_KEYS_KV"
 id = "33acb91319444c3c831dfc7d3b224863"
 
+[durable_objects]
+bindings = [
+  { name = "RATE_LIMITER", class_name = "RateLimiterDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiterDO"]
+
 # Custom domain qapi.dtech-services.co.za is managed directly in Cloudflare Dashboard
 # so deploying via GitHub Actions only needs Workers Edit permissions (not Zone DNS Edit).

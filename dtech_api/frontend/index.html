@@ -178,13 +178,6 @@
                         <td class="mono">500</td>
                         <td class="mono">180 req/min</td>
                     </tr>
-                    <tr>
-                        <td><code>unlimited</code></td>
-                        <td>Unlimited Internal</td>
-                        <td class="mono">Unlimited (-1)</td>
-                        <td class="mono">500</td>
-                        <td class="mono">600 req/min</td>
-                    </tr>
                 </tbody>
             </table>
         </div>
@@ -193,15 +186,28 @@
     <section class="panel">
         <div class="panel-head">
             <div>
-                <h2 style="margin:0;">Live Curriculum Coverage</h2>
+                <h2 style="margin:0;">CAPS Curriculum Coverage</h2>
                 <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
-                    Loaded live from <code>GET /v1/catalog</code>. Click any topic ID to open it pre-selected in the Playground.
+                    Authenticated clients query <code>GET /v1/catalog</code> with an API key for exact topic IDs and paper metadata.
                 </p>
             </div>
-            <a href="docs.html#directory" class="btn btn-secondary btn-sm">Searchable Topic Directory &rarr;</a>
+            <a href="docs.html#directory" class="btn btn-secondary btn-sm">Topic Directory &rarr;</a>
         </div>
         <div id="catalog-grid" class="grid-2">
-            <div class="card muted">Loading live topic catalog from <code>https://qapi.dtech-services.co.za/v1/catalog</code>...</div>
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="margin:0;">Grade 11 CAPS</h3>
+                    <span class="badge ok">40 Topics</span>
+                </div>
+                <p class="muted" style="margin:0; font-size:0.86rem;">Mathematics (10), Physical Sciences (8), Life Sciences (8), Accounting (6), Mathematical Literacy (4), Technical Sciences (4).</p>
+            </div>
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="margin:0;">Grade 12 CAPS</h3>
+                    <span class="badge ok">68 Topics</span>
+                </div>
+                <p class="muted" style="margin:0; font-size:0.86rem;">Mathematics (10), Physical Sciences (15), Life Sciences (11), Accounting (8), Mathematical Literacy (6), Technical Mathematics (8), Technical Sciences (10).</p>
+            </div>
         </div>
     </section>
 
@@ -276,35 +282,12 @@ async function loadTelemetry() {
     const kpiSvgSub = document.getElementById('kpi-svg-sub');
     const kpiAuth = document.getElementById('kpi-auth');
     const kpiAuthSub = document.getElementById('kpi-auth-sub');
-    const plansTbody = document.getElementById('plans-tbody');
-    const catalogGrid = document.getElementById('catalog-grid');
 
     try {
-        const [metaRes, healthRes, catRes] = await Promise.all([
-            fetch(`${GATEWAY_BASE}/`),
-            fetch(`${GATEWAY_BASE}/health`),
-            fetch(`${GATEWAY_BASE}/v1/catalog`),
-        ]);
+        const healthRes = await fetch(`${GATEWAY_BASE}/health`);
 
-        if (metaRes.ok) {
-            const meta = await metaRes.json();
-            kpiAuth.textContent = `v${meta.gateway_version || '2.1.0'} // ${meta.auth_mode || 'api-key-v2'}`;
-            kpiAuthSub.textContent = meta.auth_required ? 'Auth Enforced on /v1/questions' : 'Open v1 mode';
-            if (meta.plans && plansTbody) {
-                plansTbody.innerHTML = Object.entries(meta.plans).map(([id, p]) => {
-                    const qText = p.monthly_quota < 0 ? 'Unlimited (-1)' : `${Number(p.monthly_quota).toLocaleString()} / month`;
-                    return `
-                        <tr>
-                            <td><code>${escapeHtml(id)}</code></td>
-                            <td>${escapeHtml(p.label)}</td>
-                            <td class="mono">${escapeHtml(qText)}</td>
-                            <td class="mono">${escapeHtml(p.max_count)}</td>
-                            <td class="mono">${escapeHtml(p.rpm)} req/min</td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-        }
+        kpiAuth.textContent = 'Strict API Key';
+        kpiAuthSub.textContent = 'Auth Enforced on /v1/*';
 
         if (healthRes.ok) {
             const h = await healthRes.json();
@@ -320,46 +303,12 @@ async function loadTelemetry() {
         } else {
             throw new Error(`Health HTTP ${healthRes.status}`);
         }
-
-        if (catRes.ok) {
-            const cat = await catRes.json();
-            const gradeKeys = Object.keys(cat.grades || {});
-            catalogGrid.innerHTML = gradeKeys.map((gKey) => {
-                const gObj = cat.grades[gKey] || {};
-                const subjects = gObj.subjects || {};
-                const subjBlocks = Object.entries(subjects).map(([sId, sObj]) => {
-                    const tags = (sObj.topics || []).map((t) =>
-                        `<a class="topic-tag" href="playground.html?grade=${encodeURIComponent(gKey)}&amp;subject=${encodeURIComponent(sId)}&amp;topic=${encodeURIComponent(t.id)}" title="${escapeHtml(t.label)}">${escapeHtml(t.id)}</a>`
-                    ).join('');
-                    return `
-                        <div style="padding:10px 0; border-top:1px solid var(--border);">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                                <strong>${escapeHtml(sObj.label)} <code style="font-size:0.75rem;">${escapeHtml(sId)}</code></strong>
-                                <span class="badge">${escapeHtml(sObj.topic_count)} topics</span>
-                            </div>
-                            <div>${tags}</div>
-                        </div>
-                    `;
-                }).join('');
-
-                return `
-                    <div class="card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                            <h3 style="margin:0;">${escapeHtml(gObj.label || 'Grade ' + gKey)}</h3>
-                            <span class="badge ok">${escapeHtml(gObj.subject_count)} Subjects</span>
-                        </div>
-                        ${subjBlocks}
-                    </div>
-                `;
-            }).join('');
-        }
     } catch (err) {
         gwPill.className = 'status-box err';
         gwPill.innerHTML = `<span class="dot"></span><span>OFFLINE / COLD START</span>`;
         kpiStatus.textContent = 'DEGRADED';
         kpiStatus.style.color = 'var(--warn)';
         kpiStatusSub.textContent = err.message;
-        catalogGrid.innerHTML = `<div class="callout warn">Could not load live catalog right now (${escapeHtml(err.message)}). See <a href="docs.html">API Reference</a> or refresh shortly.</div>`;
     }
 }
 

@@ -80,7 +80,7 @@
                     <h2 style="margin:0;">Authentication</h2>
                     <span class="badge">X-API-Key / Bearer</span>
                 </div>
-                <p>Protected endpoints (<code>/v1/questions</code> and <code>/v1/usage</code>) require a valid API key formatted as <code>dtech_live_&lt;32 hex chars&gt;</code>. Keys are hashed at rest and never stored in plaintext.</p>
+                <p>Protected endpoints (<code>/v1/catalog</code>, <code>/v1/questions</code>, and <code>/v1/usage</code>) require a valid API key formatted as <code>dtech_live_&lt;32 hex chars&gt;</code>. Keys are hashed at rest and never stored in plaintext.</p>
                 <p>Pass your key using either header:</p>
                 <div class="code-block">
                     <div class="code-head">
@@ -106,7 +106,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                     <div class="endpoint-left"><span class="method get">GET</span><code>/</code></div>
                     <span class="badge ok">PUBLIC</span>
                 </div>
-                <p>Returns gateway version (<code>2.1.0</code>), auth mode (<code>api-key-v2</code>), plan tier definitions, and endpoint list.</p>
+                <p>Returns minimal service liveness JSON (<code>{"service", "status", "docs"}</code>).</p>
 
                 <div class="endpoint-bar">
                     <div class="endpoint-left"><span class="method get">GET</span><code>/health</code> &nbsp;|&nbsp; <span class="method get">HEAD</span><code>/health</code></div>
@@ -132,13 +132,13 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
             <section id="catalog" class="doc-section">
                 <div class="doc-section-head">
                     <h2 style="margin:0;">Curriculum Catalog</h2>
-                    <span class="badge ok">PUBLIC &bull; CACHED</span>
+                    <span class="badge">X-API-Key REQUIRED</span>
                 </div>
                 <div class="endpoint-bar">
                     <div class="endpoint-left"><span class="method get">GET</span><code>/v1/catalog</code></div>
-                    <span class="badge ok">PUBLIC</span>
+                    <span class="badge">NO-STORE &bull; AUTHENTICATED</span>
                 </div>
-                <p>Lists all available grades, subjects, topic IDs, paper numbers, and generator types. Optionally filter with query parameters.</p>
+                <p>Requires a valid <code>X-API-Key</code> or <code>Authorization: Bearer</code> token. Lists all available grades, subjects, topic IDs, paper numbers, and generator types (returned with <code>Cache-Control: no-store</code>). Optionally filter with query parameters.</p>
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
@@ -247,7 +247,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                                 <td><code>count</code></td>
                                 <td class="mono">integer</td>
                                 <td class="mono">20</td>
-                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>200</code> on <code>indie</code>, <code>500</code> on <code>school</code>/<code>unlimited</code>).</td>
+                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>200</code> on <code>indie</code>, <code>500</code> on <code>school</code>).</td>
                             </tr>
                             <tr>
                                 <td><code>mode</code></td>
@@ -371,15 +371,15 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr><th>Header</th><th>Present On</th><th>Description</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><code>X-Plan</code></td><td class="mono">200, 429 quota</td><td>Resolved plan slug (<code>free</code>, <code>indie</code>, <code>school</code>, <code>unlimited</code>).</td></tr>
+                            <tr><td><code>X-Plan</code></td><td class="mono">200, 429 quota</td><td>Resolved plan slug (<code>free</code>, <code>indie</code>, <code>school</code>).</td></tr>
                             <tr><td><code>X-Quota-Period</code></td><td class="mono">200, 429 quota</td><td>Current UTC billing month, e.g. <code>2026-12</code>.</td></tr>
-                            <tr><td><code>X-Quota-Limit</code></td><td class="mono">200, 429 quota</td><td>Monthly question limit (<code>-1</code> for unlimited).</td></tr>
+                            <tr><td><code>X-Quota-Limit</code></td><td class="mono">200, 429 quota</td><td>Monthly question limit for your active plan tier.</td></tr>
                             <tr><td><code>X-Quota-Used</code></td><td class="mono">200, 429 quota</td><td>Questions consumed in the current period after this request.</td></tr>
-                            <tr><td><code>X-Quota-Remaining</code></td><td class="mono">200, 429 quota</td><td>Questions left in the current UTC month (<code>-1</code> for unlimited).</td></tr>
+                            <tr><td><code>X-Quota-Remaining</code></td><td class="mono">200, 429 quota</td><td>Questions left in the current UTC month.</td></tr>
                             <tr><td><code>X-RateLimit-Limit</code></td><td class="mono">200, 429 rpm</td><td>Maximum requests per UTC minute allowed for your tier.</td></tr>
-                            <tr><td><code>X-RateLimit-Remaining</code></td><td class="mono">200, 429 rpm</td><td>Approximate requests remaining in the current UTC minute window.</td></tr>
+                            <tr><td><code>X-RateLimit-Remaining</code></td><td class="mono">200, 429 rpm</td><td>Exact requests remaining in the current UTC minute window.</td></tr>
                             <tr><td><code>Retry-After</code></td><td class="mono">429</td><td>Seconds to wait before retrying (<code>60</code> when rate-limited).</td></tr>
-                            <tr><td><code>X-DTech-Gateway</code></td><td class="mono">All gateway</td><td>Gateway identifier (<code>dtech-v2</code>).</td></tr>
+                            <tr><td><code>X-DTech-Gateway</code></td><td class="mono">All gateway</td><td>Gateway identifier (<code>dtech-api</code>).</td></tr>
                             <tr><td><code>X-DTech-Cache</code></td><td class="mono">/v1/catalog, /v1/questions</td><td><code>HIT</code> / <code>MISS</code> on catalog, <code>BYPASS</code> on question generation.</td></tr>
                         </tbody>
                     </table>
@@ -417,7 +417,16 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
             <section id="directory" class="doc-section">
                 <div class="doc-section-head">
                     <h2 style="margin:0;">Live Topic ID Directory</h2>
-                    <span class="badge ok">LIVE CATALOG</span>
+                    <span class="badge">X-API-Key REQUIRED</span>
+                </div>
+                <div class="row" style="margin-bottom:12px;">
+                    <div class="grow">
+                        <label for="dir-api-key">API Key (required to fetch <code>/v1/catalog</code>)</label>
+                        <input id="dir-api-key" type="password" placeholder="dtech_live_..." autocomplete="off" />
+                    </div>
+                    <div style="align-self:flex-end;">
+                        <button id="dir-load-btn" type="button" class="btn btn-primary">Load Catalog</button>
+                    </div>
                 </div>
                 <div class="row" style="margin-bottom:12px;">
                     <div class="grow">
@@ -520,8 +529,16 @@ function renderDirectory() {
 
 async function loadDirectory() {
     const tbody = document.getElementById('dir-tbody');
+    const keyEl = document.getElementById('dir-api-key');
+    const key = (keyEl.value || '').trim();
+    if (!key) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">Enter your <code>X-API-Key</code> above and click Load Catalog to view live topics.</td></tr>';
+        return;
+    }
+    sessionStorage.setItem('dtech_api_key', key);
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">Loading authenticated catalog...</td></tr>';
     try {
-        const res = await fetch(`${GATEWAY_BASE}/v1/catalog`);
+        const res = await fetch(`${GATEWAY_BASE}/v1/catalog`, { headers: { 'X-API-Key': key } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const cat = await res.json();
         const rows = [];
@@ -546,6 +563,9 @@ async function loadDirectory() {
     }
 }
 
+const savedKey = sessionStorage.getItem('dtech_api_key') || '';
+if (savedKey) document.getElementById('dir-api-key').value = savedKey;
+document.getElementById('dir-load-btn').addEventListener('click', loadDirectory);
 document.getElementById('dir-search').addEventListener('input', renderDirectory);
 document.getElementById('dir-grade').addEventListener('change', renderDirectory);
 loadDirectory();

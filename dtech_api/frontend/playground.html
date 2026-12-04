@@ -478,20 +478,31 @@ async function refreshUsage() {
 
 async function connectAndLoadCatalog() {
     const base = getBaseUrl();
+    const key = getApiKey();
     healthPill.textContent = '';
     healthPill.className = 'status-box';
     healthPill.innerHTML = '<span class="dot"></span><span>CONNECTING...</span>';
     try {
-        const [healthRes, catRes] = await Promise.all([
-            fetch(`${base}/health`),
-            fetch(`${base}/v1/catalog`),
-        ]);
+        const healthRes = await fetch(`${base}/health`);
         const health = await healthRes.json();
-        const catalog = await catRes.json();
-        if (!healthRes.ok || !catRes.ok) throw new Error(catalog.error || 'Failed to load catalog');
-        catalogData = catalog;
+        if (!healthRes.ok) throw new Error('Health endpoint error');
         healthPill.className = 'status-box ok';
         healthPill.innerHTML = `<span class="dot"></span><span>ONLINE // ${escapeHtml(health.total_topics)} TOPICS // SVG ${health.svg_renderer ? 'ON' : 'OFF'}</span>`;
+
+        if (!key) {
+            catalogData = null;
+            selGrade.innerHTML = '<option value="12">Grade 12 (enter API key above)</option><option value="11">Grade 11 (enter API key above)</option>';
+            selSubject.innerHTML = '<option value="mathematics">Enter API key & click Connect</option>';
+            selTopic.innerHTML = '<option value="all">Enter API key & click Connect</option>';
+            updateSnippet();
+            refreshUsage();
+            return;
+        }
+
+        const catRes = await fetch(`${base}/v1/catalog`, { headers: { 'X-API-Key': key } });
+        const catalog = await catRes.json();
+        if (!catRes.ok) throw new Error(catalog.error || 'Failed to load catalog');
+        catalogData = catalog;
         populateGrades();
         refreshUsage();
     } catch (err) {
@@ -653,7 +664,7 @@ btnToggleKey.addEventListener('click', () => {
 
 apiKeyInput.addEventListener('change', () => {
     updateSnippet();
-    refreshUsage();
+    connectAndLoadCatalog();
 });
 
 btnConnect.addEventListener('click', connectAndLoadCatalog);

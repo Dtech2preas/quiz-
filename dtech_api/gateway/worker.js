@@ -1,35 +1,42 @@
 /**
- * D-TECH Question Generation API — Cloudflare Worker Gateway (v2 Auth, Quotas & Origin Lockdown)
- *
- * Custom Domain: https://qapi.dtech-services.co.za
- * Workers.dev:   https://sparkling-lake-f2d4.dtech2j.workers.dev
+ * D-TECH Question Generation API — Cloudflare Worker Gateway (Hardened)
  *
  * Security & Metering Architecture:
- *   1. Public endpoints: GET /, GET /health, GET /v1/catalog (edge-cached 600s).
- *   2. Protected endpoints (when API_KEYS_KV is bound or AUTH_REQUIRED=true):
- *      - GET/POST /v1/questions  (X-API-Key / Bearer token, plan max_count, RPM rate limit, monthly quota)
- *      - GET /v1/usage           (inspect remaining monthly question quota for a key)
- *   3. Admin endpoints (/v1/admin/*):
- *      - Require X-Admin-Secret matching env.ADMIN_SECRET (constant-time compare).
- *   4. Origin Lockdown:
- *      - Injects X-Gateway-Secret (env.GATEWAY_SECRET) on upstream requests to Render so direct
- *        calls bypassing qapi.dtech-services.co.za are rejected with HTTP 403.
- *
- * Required Cloudflare Dashboard Setup for v2 Strict Mode:
- *   - KV Namespace Binding: API_KEYS_KV
- *   - Secrets:              ADMIN_SECRET, GATEWAY_SECRET (must match Render GATEWAY_SECRET)
- *   - Variables:            CLOUD_RUN_URL = "https://dtech-question-api.onrender.com"
+ *   - Strict origin-allowlist CORS (never wildcard '*' with credential/API-key headers)
+ *   - Defensive HTTP security headers on every response (nosniff, DENY, no-referrer, HSTS, CSP)
+ *   - Minimal root metadata on GET / (no internal flags, tier maps, or route enumeration)
+ *   - Public health endpoint: GET/HEAD /health
+ *   - Authenticated endpoints: GET /v1/catalog, GET /v1/usage, GET/POST /v1/questions
+ *     (Authentication always executes BEFORE body parsing or parameter validation)
+ *   - Constant-time SHA-256 secret & key-hash comparisons via Web Crypto timingSafeEqual fallback
+ *   - Atomic SQLite Durable Object (RateLimiterDO) for burst-proof RPM limits, monthly quotas, and admin lockouts
  */
 
 const DEFAULT_CLOUD_RUN_URL = 'https://REPLACE_WITH_YOUR_CLOUD_RUN_URL.run.app';
 const CATALOG_CACHE_TTL_SECONDS = 600;
 const ABSOLUTE_MAX_COUNT = 500;
-const DEFAULT_ADMIN_ALLOWED_ORIGINS = ['https://quiz-api.dtech-services.co.za'];
+const MAX_POST_BODY_BYTES = 16384;
+const DEFAULT_ALLOWED_ORIGINS = ['https://quiz-api.dtech-services.co.za'];
 const ADMIN_MAX_FAILURES = 5;
-const ADMIN_LOCKOUT_SECONDS = 900; // 15 minutes
+const ADMIN_LOCKOUT_SECONDS = 900;
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
 const VALID_DIAGRAMS = new Set(['config', 'svg', 'none']);
+
+const SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+    'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'X-DTech-Gateway': 'dtech-api',
+};
+
+const NO_STORE_HEADERS = {
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
+};
 
 export const PLAN_TIERS = {
     free: {
@@ -58,58 +65,261 @@ export const PLAN_TIERS = {
     },
 };
 
-const CORS_HEADERS = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
-    'Access-Control-Expose-Headers':
-        'X-DTech-Gateway, X-DTech-Cache, X-Plan, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-RateLimit-Limit, X-RateLimit-Remaining',
-};
+/**
+ * SQLite-backed Durable Object providing strictly atomic RPM rate-limiting,
+ * monthly quota reservation/reconciliation, and per-IP admin brute-force lockouts.
+ */
+export class RateLimiterDO {
+    constructor(state, env) {
+        this.state = state;
+        this.env = env;
+        this.sql = state.storage.sql;
+        this._initialized = false;
+    }
 
-function getAllowedAdminOrigins(env) {
-    const allowed = new Set(DEFAULT_ADMIN_ALLOWED_ORIGINS);
-    const extra = env && env.ADMIN_ALLOWED_ORIGINS ? String(env.ADMIN_ALLOWED_ORIGINS) : '';
-    for (const part of extra.split(',')) {
+    _init() {
+        if (this._initialized) return;
+        this.sql.exec(`
+            CREATE TABLE IF NOT EXISTS rpm_windows (
+                minute_key TEXT PRIMARY KEY,
+                count INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS monthly_quota (
+                month_key TEXT PRIMARY KEY,
+                used INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_lockout (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                fails INTEGER NOT NULL,
+                unlock_at INTEGER NOT NULL
+            );
+        `);
+        this._initialized = true;
+    }
+
+    _getOrSeedUsage(monthKey, seedUsed = 0) {
+        const rows = this.sql
+            .exec('SELECT used FROM monthly_quota WHERE month_key = ?', monthKey)
+            .toArray();
+        if (rows.length > 0) {
+            return Number(rows[0].used || 0);
+        }
+        const initial = Math.max(0, Math.floor(Number(seedUsed || 0)));
+        this.sql.exec(
+            'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?)',
+            monthKey,
+            initial
+        );
+        return initial;
+    }
+
+    async fetch(request) {
+        this._init();
+        const url = new URL(request.url);
+        const path = url.pathname;
+
+        if (path === '/consume' && request.method === 'POST') {
+            const body = await request.json();
+            const minuteKey = String(body.minute_key || '');
+            const rpmLimit = Math.max(1, Number(body.rpm || 1));
+            const monthKey = String(body.month_key || '');
+            const monthlyQuota = Number(body.monthly_quota ?? -1);
+            const requestedCount = Math.max(0, Math.floor(Number(body.requested_count || 0)));
+            const seedUsed = Number(body.seed_used || 0);
+
+            // Synchronous SQL block: zero awaits between check and increment -> atomic per-DO turn
+            this.sql.exec('DELETE FROM rpm_windows WHERE minute_key != ?', minuteKey);
+            const rpmRows = this.sql
+                .exec('SELECT count FROM rpm_windows WHERE minute_key = ?', minuteKey)
+                .toArray();
+            const curRpm = rpmRows.length > 0 ? Number(rpmRows[0].count || 0) : 0;
+
+            if (curRpm >= rpmLimit) {
+                return Response.json({
+                    allowed: false,
+                    reason: 'rate_limited',
+                    rpm_limit: rpmLimit,
+                    rpm_remaining: 0,
+                });
+            }
+
+            const curUsed = monthKey ? this._getOrSeedUsage(monthKey, seedUsed) : 0;
+            if (requestedCount > 0 && monthlyQuota >= 0 && curUsed + requestedCount > monthlyQuota) {
+                return Response.json({
+                    allowed: false,
+                    reason: 'quota_exceeded',
+                    rpm_limit: rpmLimit,
+                    rpm_remaining: Math.max(0, rpmLimit - curRpm),
+                    used: curUsed,
+                    remaining: Math.max(0, monthlyQuota - curUsed),
+                });
+            }
+
+            const nextRpm = curRpm + 1;
+            this.sql.exec(
+                'INSERT INTO rpm_windows (minute_key, count) VALUES (?, ?) ON CONFLICT(minute_key) DO UPDATE SET count = excluded.count',
+                minuteKey,
+                nextRpm
+            );
+
+            let nextUsed = curUsed;
+            if (monthKey && requestedCount > 0) {
+                nextUsed = curUsed + requestedCount;
+                this.sql.exec(
+                    'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?) ON CONFLICT(month_key) DO UPDATE SET used = excluded.used',
+                    monthKey,
+                    nextUsed
+                );
+            }
+
+            return Response.json({
+                allowed: true,
+                rpm_limit: rpmLimit,
+                rpm_remaining: Math.max(0, rpmLimit - nextRpm),
+                used: nextUsed,
+            });
+        }
+
+        if (path === '/reconcile' && request.method === 'POST') {
+            const body = await request.json();
+            const monthKey = String(body.month_key || '');
+            const delta = Math.trunc(Number(body.delta || 0));
+            const curUsed = this._getOrSeedUsage(monthKey, 0);
+            const nextUsed = Math.max(0, curUsed + delta);
+            this.sql.exec(
+                'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?) ON CONFLICT(month_key) DO UPDATE SET used = excluded.used',
+                monthKey,
+                nextUsed
+            );
+            return Response.json({ used: nextUsed });
+        }
+
+        if (path === '/usage' && request.method === 'GET') {
+            const monthKey = String(url.searchParams.get('month_key') || '');
+            const seedUsed = Number(url.searchParams.get('seed_used') || 0);
+            const used = this._getOrSeedUsage(monthKey, seedUsed);
+            return Response.json({ used });
+        }
+
+        if (path === '/reset' && request.method === 'POST') {
+            const body = await request.json();
+            const monthKey = String(body.month_key || '');
+            if (monthKey) {
+                this.sql.exec('DELETE FROM monthly_quota WHERE month_key = ?', monthKey);
+            } else {
+                this.sql.exec('DELETE FROM monthly_quota');
+                this.sql.exec('DELETE FROM rpm_windows');
+            }
+            return Response.json({ reset: true });
+        }
+
+        if (path === '/admin-fail-check' && request.method === 'POST') {
+            const nowMs = Date.now();
+            const rows = this.sql.exec('SELECT fails, unlock_at FROM admin_lockout WHERE id = 1').toArray();
+            if (rows.length === 0) {
+                return Response.json({ locked: false, fails: 0 });
+            }
+            const row = rows[0];
+            if (Number(row.unlock_at) > nowMs) {
+                return Response.json({
+                    locked: true,
+                    fails: Number(row.fails),
+                    retry_after_seconds: Math.max(1, Math.ceil((Number(row.unlock_at) - nowMs) / 1000)),
+                });
+            }
+            this.sql.exec('DELETE FROM admin_lockout WHERE id = 1');
+            return Response.json({ locked: false, fails: 0 });
+        }
+
+        if (path === '/admin-fail-record' && request.method === 'POST') {
+            const body = await request.json();
+            const maxFails = Math.max(1, Number(body.max_failures || ADMIN_MAX_FAILURES));
+            const lockSecs = Math.max(60, Number(body.lockout_seconds || ADMIN_LOCKOUT_SECONDS));
+            const nowMs = Date.now();
+            const rows = this.sql.exec('SELECT fails, unlock_at FROM admin_lockout WHERE id = 1').toArray();
+            let fails = rows.length > 0 ? Number(rows[0].fails || 0) : 0;
+            if (rows.length > 0 && Number(rows[0].unlock_at) > 0 && Number(rows[0].unlock_at) <= nowMs) {
+                fails = 0;
+            }
+            fails += 1;
+            const unlockAt = fails >= maxFails ? nowMs + lockSecs * 1000 : 0;
+            this.sql.exec(
+                'INSERT INTO admin_lockout (id, fails, unlock_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET fails = excluded.fails, unlock_at = excluded.unlock_at',
+                fails,
+                unlockAt
+            );
+            return Response.json({
+                locked: fails >= maxFails,
+                fails,
+                retry_after_seconds: fails >= maxFails ? lockSecs : 0,
+            });
+        }
+
+        if (path === '/admin-fail-clear' && request.method === 'POST') {
+            this.sql.exec('DELETE FROM admin_lockout WHERE id = 1');
+            return Response.json({ cleared: true });
+        }
+
+        return Response.json({ error: 'unknown_do_route' }, { status: 404 });
+    }
+}
+
+function getAllowedOrigins(env, isAdmin = false) {
+    const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+    const raw = isAdmin
+        ? (env && env.ADMIN_ALLOWED_ORIGINS ? String(env.ADMIN_ALLOWED_ORIGINS) : '')
+        : (env && env.ALLOWED_ORIGINS ? String(env.ALLOWED_ORIGINS) : '');
+    for (const part of raw.split(',')) {
         const trimmed = part.trim();
-        if (trimmed) {
+        if (trimmed && trimmed !== '*') {
             allowed.add(trimmed);
         }
     }
     return allowed;
 }
 
-function evaluateAdminCors(request, env) {
+function evaluateCors(request, env, { isAdmin = false, allowAuthHeaders = false } = {}) {
     const origin = (request.headers.get('Origin') || '').trim();
-    const headers = {
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Secret',
-        'Access-Control-Expose-Headers': 'X-DTech-Gateway, Retry-After',
-        Vary: 'Origin',
-    };
+    const baseHeaders = { Vary: 'Origin' };
     if (!origin) {
-        return { allowed: true, headers };
+        return { allowed: true, headers: baseHeaders };
     }
-    const allowedSet = getAllowedAdminOrigins(env);
-    if (allowedSet.has(origin)) {
-        headers['Access-Control-Allow-Origin'] = origin;
-        return { allowed: true, headers };
+    const allowedSet = getAllowedOrigins(env, isAdmin);
+    if (!allowedSet.has(origin)) {
+        return { allowed: false, headers: baseHeaders };
     }
-    return { allowed: false, headers };
+    const headers = {
+        ...baseHeaders,
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': isAdmin ? 'GET, POST, DELETE, OPTIONS' : 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': isAdmin
+            ? 'Content-Type, X-Admin-Secret'
+            : allowAuthHeaders
+              ? 'Content-Type, Authorization, X-API-Key'
+              : 'Content-Type',
+        'Access-Control-Expose-Headers': isAdmin
+            ? 'X-DTech-Gateway, Retry-After'
+            : 'X-DTech-Gateway, X-DTech-Cache, X-Plan, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
+        'Access-Control-Max-Age': '600',
+    };
+    return { allowed: true, headers };
 }
 
-function jsonResponse(body, status = 200, extraHeaders = {}, corsHeaders = CORS_HEADERS) {
+function jsonResponse(body, status = 200, extraHeaders = {}, corsHeaders = { Vary: 'Origin' }) {
+    const cacheHeaders = status >= 400 ? NO_STORE_HEADERS : {};
     return new Response(JSON.stringify(body, null, 2), {
         status,
         headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'X-DTech-Gateway': 'dtech-v2',
+            ...SECURITY_HEADERS,
+            ...cacheHeaders,
             ...corsHeaders,
             ...extraHeaders,
         },
     });
 }
 
-function errorResponse(message, status, errorCode, extra = {}, extraHeaders = {}, corsHeaders = CORS_HEADERS) {
+function errorResponse(message, status, errorCode, extra = {}, extraHeaders = {}, corsHeaders = { Vary: 'Origin' }) {
     return jsonResponse(
         {
             error: message,
@@ -117,13 +327,13 @@ function errorResponse(message, status, errorCode, extra = {}, extraHeaders = {}
             ...extra,
         },
         status,
-        extraHeaders,
+        { ...NO_STORE_HEADERS, ...extraHeaders },
         corsHeaders
     );
 }
 
 function getUpstreamBase(env) {
-    const raw = (env && env.CLOUD_RUN_URL) ? String(env.CLOUD_RUN_URL).trim() : DEFAULT_CLOUD_RUN_URL;
+    const raw = env && env.CLOUD_RUN_URL ? String(env.CLOUD_RUN_URL).trim() : DEFAULT_CLOUD_RUN_URL;
     return raw.replace(/\/+$/, '');
 }
 
@@ -140,30 +350,39 @@ function isAuthEnabled(env) {
 }
 
 function getMonthKey(now = new Date()) {
-    return now.toISOString().slice(0, 7); // YYYY-MM (UTC)
+    return now.toISOString().slice(0, 7);
 }
 
 function getMinuteKey(now = new Date()) {
-    return now.toISOString().slice(0, 16).replace(/[-:T]/g, ''); // YYYYMMDDHHMM (UTC)
+    return now.toISOString().slice(0, 16).replace(/[-:T]/g, '');
+}
+
+async function sha256Bytes(value) {
+    const bytes = new TextEncoder().encode(String(value));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return new Uint8Array(digest);
 }
 
 async function sha256Hex(value) {
-    const bytes = new TextEncoder().encode(String(value));
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest))
+    const bytes = await sha256Bytes(value);
+    return Array.from(bytes)
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
 }
 
-function timingSafeEqual(a, b) {
+async function timingSafeEqualAsync(a, b) {
     const sa = String(a || '');
     const sb = String(b || '');
-    if (!sa || !sb || sa.length !== sb.length) {
+    if (!sa || !sb) {
         return false;
     }
+    const [hashA, hashB] = await Promise.all([sha256Bytes(sa), sha256Bytes(sb)]);
+    if (typeof crypto.subtle.timingSafeEqual === 'function') {
+        return crypto.subtle.timingSafeEqual(hashA, hashB);
+    }
     let diff = 0;
-    for (let i = 0; i < sa.length; i++) {
-        diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+    for (let i = 0; i < hashA.length; i++) {
+        diff |= hashA[i] ^ hashB[i];
     }
     return diff === 0;
 }
@@ -245,14 +464,35 @@ function resolveTierConfig(record) {
     };
 }
 
-async function authenticateApiKey(request, env) {
+function getKeyLimiterStub(env, keyHash) {
+    return env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`key:${keyHash}`));
+}
+
+async function getAuthoritativeUsage(env, keyHash, monthKey) {
+    const kvSeedRaw = env && env.API_KEYS_KV ? await env.API_KEYS_KV.get(`usage:${keyHash}:${monthKey}`) : '0';
+    const seedUsed = Number(kvSeedRaw || 0);
+    if (env && env.RATE_LIMITER) {
+        const stub = getKeyLimiterStub(env, keyHash);
+        const resp = await stub.fetch(
+            `https://do/usage?month_key=${encodeURIComponent(monthKey)}&seed_used=${encodeURIComponent(String(seedUsed))}`
+        );
+        const data = await resp.json();
+        return Number(data.used || 0);
+    }
+    return seedUsed;
+}
+
+async function authenticateApiKey(request, env, corsHeaders) {
     if (!env || !env.API_KEYS_KV) {
         return {
             ok: false,
             response: errorResponse(
                 'Authentication service is temporarily unavailable.',
                 503,
-                'auth_unavailable'
+                'auth_unavailable',
+                {},
+                {},
+                corsHeaders
             ),
         };
     }
@@ -262,9 +502,12 @@ async function authenticateApiKey(request, env) {
         return {
             ok: false,
             response: errorResponse(
-                'API key required. Pass your key via the X-API-Key header or Authorization: Bearer <key>.',
+                'API key required. Pass your key via X-API-Key or Authorization: Bearer <key>.',
                 401,
-                'missing_api_key'
+                'missing_api_key',
+                {},
+                {},
+                corsHeaders
             ),
         };
     }
@@ -274,14 +517,24 @@ async function authenticateApiKey(request, env) {
     if (!record) {
         return {
             ok: false,
-            response: errorResponse('Invalid API key.', 401, 'invalid_api_key'),
+            response: errorResponse('Invalid API key.', 401, 'invalid_api_key', {}, {}, corsHeaders),
         };
+    }
+
+    if (record.key_hash) {
+        const hashMatches = await timingSafeEqualAsync(keyHash, record.key_hash);
+        if (!hashMatches) {
+            return {
+                ok: false,
+                response: errorResponse('Invalid API key.', 401, 'invalid_api_key', {}, {}, corsHeaders),
+            };
+        }
     }
 
     if (record.active === false) {
         return {
             ok: false,
-            response: errorResponse('This API key has been suspended or revoked.', 403, 'key_revoked'),
+            response: errorResponse('This API key has been suspended or revoked.', 403, 'key_revoked', {}, {}, corsHeaders),
         };
     }
 
@@ -293,13 +546,99 @@ async function authenticateApiKey(request, env) {
                 response: errorResponse(
                     `This API key expired on ${record.expires_at}.`,
                     403,
-                    'key_expired'
+                    'key_expired',
+                    {},
+                    {},
+                    corsHeaders
                 ),
             };
         }
     }
 
     return { ok: true, keyHash, record, tier: resolveTierConfig(record) };
+}
+
+async function enforceDoRateAndQuota(env, auth, requestedCount) {
+    if (!env || !env.RATE_LIMITER) {
+        return {
+            ok: false,
+            response: errorResponse(
+                'Rate limiter service is temporarily unavailable.',
+                503,
+                'rate_limiter_unavailable',
+                {},
+                {},
+                auth.corsHeaders
+            ),
+        };
+    }
+    const now = new Date();
+    const minKey = getMinuteKey(now);
+    const monthKey = getMonthKey(now);
+    const kvSeedRaw = await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${monthKey}`);
+    const seedUsed = Number(kvSeedRaw || 0);
+
+    const stub = getKeyLimiterStub(env, auth.keyHash);
+    const doResp = await stub.fetch('https://do/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            minute_key: minKey,
+            rpm: auth.tier.rpm,
+            month_key: monthKey,
+            monthly_quota: auth.tier.monthly_quota,
+            requested_count: requestedCount,
+            seed_used: seedUsed,
+        }),
+    });
+    const res = await doResp.json();
+    if (!res.allowed) {
+        if (res.reason === 'rate_limited') {
+            return {
+                ok: false,
+                response: errorResponse(
+                    `Rate limit exceeded (${auth.tier.rpm} requests/minute for '${auth.tier.label}'). Please retry shortly.`,
+                    429,
+                    'rate_limited',
+                    { limit_per_minute: auth.tier.rpm },
+                    { 'Retry-After': '60', 'X-RateLimit-Limit': String(auth.tier.rpm), 'X-RateLimit-Remaining': '0' },
+                    auth.corsHeaders
+                ),
+            };
+        }
+        const rem = Number(res.remaining || 0);
+        const curUsed = Number(res.used || 0);
+        return {
+            ok: false,
+            response: errorResponse(
+                `Monthly quota exceeded (${curUsed}/${auth.tier.monthly_quota} questions used in ${monthKey}, ${rem} remaining).`,
+                429,
+                'quota_exceeded',
+                {
+                    period: monthKey,
+                    plan: auth.tier.plan,
+                    monthly_quota: auth.tier.monthly_quota,
+                    used: curUsed,
+                    remaining: rem,
+                },
+                {
+                    'X-Plan': auth.tier.plan,
+                    'X-Quota-Period': monthKey,
+                    'X-Quota-Limit': String(auth.tier.monthly_quota),
+                    'X-Quota-Used': String(curUsed),
+                    'X-Quota-Remaining': String(rem),
+                },
+                auth.corsHeaders
+            ),
+        };
+    }
+
+    return {
+        ok: true,
+        monthKey,
+        rpmRemaining: Number(res.rpm_remaining ?? 0),
+        reservedUsed: Number(res.used ?? 0),
+    };
 }
 
 async function listAllKeyRecords(kv) {
@@ -316,60 +655,73 @@ async function listAllKeyRecords(kv) {
 }
 
 async function handleAdminRequest(request, env, url) {
-    const adminCors = evaluateAdminCors(request, env);
+    const adminCors = evaluateCors(request, env, { isAdmin: true, allowAuthHeaders: false });
     const adminJson = (body, status = 200, extraHeaders = {}) =>
-        jsonResponse(body, status, { 'Cache-Control': 'no-store', ...extraHeaders }, adminCors.headers);
+        jsonResponse(body, status, { ...NO_STORE_HEADERS, ...extraHeaders }, adminCors.headers);
     const adminError = (message, status, errorCode, extra = {}, extraHeaders = {}) =>
-        errorResponse(message, status, errorCode, extra, { 'Cache-Control': 'no-store', ...extraHeaders }, adminCors.headers);
+        errorResponse(message, status, errorCode, extra, extraHeaders, adminCors.headers);
 
     if (!adminCors.allowed) {
         return adminError('Cross-origin admin request forbidden.', 403, 'forbidden_admin_origin');
     }
 
     if (!env || !env.ADMIN_SECRET || !env.API_KEYS_KV) {
-        return adminError(
-            'Admin service is currently unavailable.',
-            503,
-            'admin_not_configured'
-        );
+        return adminError('Admin service is currently unavailable.', 503, 'admin_not_configured');
     }
 
-    const clientIp =
-        (request.headers.get('CF-Connecting-IP') ||
-            (request.headers.get('X-Forwarded-For') || '').split(',')[0] ||
-            'unknown').trim();
-    const failKey = `admin_fail:${await sha256Hex(clientIp)}`;
-    const failCount = Number((await env.API_KEYS_KV.get(failKey)) || 0);
-    if (failCount >= ADMIN_MAX_FAILURES) {
-        return adminError(
-            'Too many failed admin authentication attempts. Please retry later.',
-            429,
-            'admin_rate_limited',
-            { retry_after_seconds: ADMIN_LOCKOUT_SECONDS },
-            { 'Retry-After': String(ADMIN_LOCKOUT_SECONDS) }
-        );
+    const clientIp = (
+        request.headers.get('CF-Connecting-IP') ||
+        (request.headers.get('X-Forwarded-For') || '').split(',')[0] ||
+        'unknown'
+    ).trim();
+    const ipHash = await sha256Hex(clientIp);
+    const ipStub = env.RATE_LIMITER
+        ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`admin_ip:${ipHash}`))
+        : null;
+
+    if (ipStub) {
+        const chk = await (await ipStub.fetch('https://do/admin-fail-check', { method: 'POST' })).json();
+        if (chk.locked) {
+            return adminError(
+                'Too many failed admin authentication attempts. Please retry later.',
+                429,
+                'admin_rate_limited',
+                { retry_after_seconds: chk.retry_after_seconds },
+                { 'Retry-After': String(chk.retry_after_seconds) }
+            );
+        }
     }
 
     const providedAdmin = request.headers.get('X-Admin-Secret') || '';
     if (!providedAdmin) {
         return adminError('Missing X-Admin-Secret header.', 401, 'missing_admin_secret');
     }
-    if (!timingSafeEqual(providedAdmin, env.ADMIN_SECRET)) {
-        const nextFails = failCount + 1;
-        await env.API_KEYS_KV.put(failKey, String(nextFails), { expirationTtl: ADMIN_LOCKOUT_SECONDS });
-        if (nextFails >= ADMIN_MAX_FAILURES) {
-            return adminError(
-                'Too many failed admin authentication attempts. Please retry later.',
-                429,
-                'admin_rate_limited',
-                { retry_after_seconds: ADMIN_LOCKOUT_SECONDS },
-                { 'Retry-After': String(ADMIN_LOCKOUT_SECONDS) }
-            );
+
+    const adminValid = await timingSafeEqualAsync(providedAdmin, env.ADMIN_SECRET);
+    if (!adminValid) {
+        if (ipStub) {
+            const rec = await (
+                await ipStub.fetch('https://do/admin-fail-record', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ max_failures: ADMIN_MAX_FAILURES, lockout_seconds: ADMIN_LOCKOUT_SECONDS }),
+                })
+            ).json();
+            if (rec.locked) {
+                return adminError(
+                    'Too many failed admin authentication attempts. Please retry later.',
+                    429,
+                    'admin_rate_limited',
+                    { retry_after_seconds: rec.retry_after_seconds },
+                    { 'Retry-After': String(rec.retry_after_seconds) }
+                );
+            }
         }
         return adminError('Invalid X-Admin-Secret.', 403, 'invalid_admin_secret');
     }
-    if (failCount > 0) {
-        await env.API_KEYS_KV.delete(failKey);
+
+    if (ipStub) {
+        await ipStub.fetch('https://do/admin-fail-clear', { method: 'POST' });
     }
 
     const path = url.pathname;
@@ -387,8 +739,7 @@ async function handleAdminRequest(request, env, url) {
                 const rec = await env.API_KEYS_KV.get(entry.name, { type: 'json' });
                 if (!rec) return null;
                 const tier = resolveTierConfig(rec);
-                const usedRaw = await env.API_KEYS_KV.get(`usage:${keyHash}:${monthKey}`);
-                const used = Number(usedRaw || 0);
+                const used = await getAuthoritativeUsage(env, keyHash, monthKey);
                 const remaining = tier.monthly_quota < 0 ? -1 : Math.max(0, tier.monthly_quota - used);
                 return {
                     key_hash: keyHash,
@@ -445,6 +796,7 @@ async function handleAdminRequest(request, env, url) {
         const apiKey = generateApiKey();
         const keyHash = await sha256Hex(apiKey);
         const record = {
+            key_hash: keyHash,
             key_prefix: `${apiKey.slice(0, 15)}...`,
             owner_name: ownerName,
             owner_email: body.owner_email ? String(body.owner_email).trim() : null,
@@ -513,11 +865,18 @@ async function handleAdminRequest(request, env, url) {
 
         if (body.reset_usage === true) {
             await env.API_KEYS_KV.delete(`usage:${keyHash}:${monthKey}`);
+            if (env.RATE_LIMITER) {
+                const stub = getKeyLimiterStub(env, keyHash);
+                await stub.fetch('https://do/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ month_key: monthKey }),
+                });
+            }
         }
 
         const tier = resolveTierConfig(existing);
-        const usedRaw = await env.API_KEYS_KV.get(`usage:${keyHash}:${monthKey}`);
-        const used = Number(usedRaw || 0);
+        const used = await getAuthoritativeUsage(env, keyHash, monthKey);
         return adminJson({
             key_hash: keyHash,
             ...existing,
@@ -540,10 +899,20 @@ async function handleAdminRequest(request, env, url) {
         if (!keyHash) {
             return adminError("'key_hash' is required.", 400, 'missing_key_hash');
         }
-        await Promise.all([
+        const ops = [
             env.API_KEYS_KV.delete(`key:${keyHash}`),
             env.API_KEYS_KV.delete(`usage:${keyHash}:${monthKey}`),
-        ]);
+        ];
+        if (env.RATE_LIMITER) {
+            ops.push(
+                getKeyLimiterStub(env, keyHash).fetch('https://do/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({}),
+                })
+            );
+        }
+        await Promise.all(ops);
         return adminJson({ deleted: true, key_hash: keyHash });
     }
 
@@ -554,93 +923,93 @@ export default {
     async fetch(request, env, ctx) {
         const url = new URL(request.url);
         const path = url.pathname;
+        const isAdminRoute = path.startsWith('/v1/admin/');
+        const isAuthApiRoute = path === '/v1/usage' || path === '/v1/catalog' || path === '/v1/questions';
 
         if (request.method === 'OPTIONS') {
-            if (path.startsWith('/v1/admin/')) {
-                const adminCors = evaluateAdminCors(request, env);
-                if (!adminCors.allowed) {
-                    return new Response(null, { status: 403, headers: adminCors.headers });
-                }
-                return new Response(null, { status: 204, headers: adminCors.headers });
+            const cors = evaluateCors(request, env, {
+                isAdmin: isAdminRoute,
+                allowAuthHeaders: isAuthApiRoute,
+            });
+            if (!cors.allowed) {
+                return new Response(null, { status: 403, headers: { ...SECURITY_HEADERS, ...NO_STORE_HEADERS, ...cors.headers } });
             }
-            return new Response(null, { status: 204, headers: CORS_HEADERS });
+            return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...cors.headers } });
+        }
+
+        if (isAdminRoute) {
+            return handleAdminRequest(request, env, url);
+        }
+
+        const cors = evaluateCors(request, env, {
+            isAdmin: false,
+            allowAuthHeaders: isAuthApiRoute,
+        });
+        if (!cors.allowed) {
+            return errorResponse('Cross-origin request forbidden.', 403, 'forbidden_origin', {}, {}, cors.headers);
         }
 
         const upstreamBase = getUpstreamBase(env);
         const authRequired = isAuthEnabled(env);
 
-        // 1. Public edge root metadata (does not wake upstream)
+        // 1. Minimal root response (no route map, tier internals, or config flags)
         if ((path === '/' || path === '') && request.method === 'GET') {
-            return jsonResponse({
-                service: 'D-TECH CAPS Question API Gateway',
-                gateway_version: '2.1.0',
-                auth_mode: authRequired ? 'api-key-v2' : 'open-v1',
-                auth_required: authRequired,
-                upstream_configured: isUpstreamConfigured(upstreamBase),
-                plans: Object.fromEntries(
-                    Object.entries(PLAN_TIERS).map(([id, p]) => [
-                        id,
-                        { label: p.label, monthly_quota: p.monthly_quota, max_count: p.max_count, rpm: p.rpm },
-                    ])
-                ),
-                endpoints: [
-                    'GET /health',
-                    'GET /v1/catalog',
-                    'GET /v1/usage (X-API-Key)',
-                    'GET /v1/questions?grade=12&subject=mathematics&topic=calculus&difficulty=hard&count=20',
-                    'POST /v1/questions',
-                ],
-            });
+            return jsonResponse(
+                {
+                    service: 'D-TECH CAPS Question API',
+                    status: 'ok',
+                    docs: 'https://quiz-api.dtech-services.co.za/docs.html',
+                },
+                200,
+                { 'Cache-Control': 'public, max-age=60' },
+                cors.headers
+            );
         }
 
-        // 2. Admin routes (handled at edge via ADMIN_SECRET + API_KEYS_KV)
-        if (path.startsWith('/v1/admin/')) {
-            return handleAdminRequest(request, env, url);
-        }
-
-        // 3. Self-service usage endpoint
+        // 2. Self-service usage inspection (authenticated, zero quota cost)
         if (path === '/v1/usage' && request.method === 'GET') {
             if (!authRequired && (!env || !env.API_KEYS_KV)) {
-                return jsonResponse({
-                    auth_required: false,
-                    mode: 'open-v1',
-                    message: 'Authentication is currently open.',
-                });
+                return jsonResponse(
+                    { auth_required: false, message: 'Authentication disabled.' },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
             }
-            const auth = await authenticateApiKey(request, env);
+            const auth = await authenticateApiKey(request, env, cors.headers);
             if (!auth.ok) {
                 return auth.response;
             }
             const monthKey = getMonthKey();
-            const usedRaw = await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${monthKey}`);
-            const used = Number(usedRaw || 0);
+            const used = await getAuthoritativeUsage(env, auth.keyHash, monthKey);
             const remaining = auth.tier.monthly_quota < 0 ? -1 : Math.max(0, auth.tier.monthly_quota - used);
-            return jsonResponse({
-                auth_required: true,
-                key_prefix: auth.record.key_prefix,
-                owner_name: auth.record.owner_name,
-                plan: auth.tier.plan,
-                plan_label: auth.tier.label,
-                active: auth.record.active !== false,
-                expires_at: auth.record.expires_at || null,
-                period: monthKey,
-                monthly_quota: auth.tier.monthly_quota,
-                used,
-                remaining,
-                max_count_per_request: auth.tier.max_count,
-                rate_limit_per_min: auth.tier.rpm,
-            });
-        }
-
-        if (!isUpstreamConfigured(upstreamBase)) {
-            return errorResponse(
-                'API upstream service is currently unavailable.',
-                503,
-                'upstream_not_configured'
+            return jsonResponse(
+                {
+                    auth_required: true,
+                    key_prefix: auth.record.key_prefix,
+                    owner_name: auth.record.owner_name,
+                    plan: auth.tier.plan,
+                    plan_label: auth.tier.label,
+                    active: auth.record.active !== false,
+                    expires_at: auth.record.expires_at || null,
+                    period: monthKey,
+                    monthly_quota: auth.tier.monthly_quota,
+                    used,
+                    remaining,
+                    max_count_per_request: auth.tier.max_count,
+                    rate_limit_per_min: auth.tier.rpm,
+                },
+                200,
+                NO_STORE_HEADERS,
+                cors.headers
             );
         }
 
-        // 4. Public /health check
+        if (!isUpstreamConfigured(upstreamBase)) {
+            return errorResponse('API upstream service is currently unavailable.', 503, 'upstream_not_configured', {}, {}, cors.headers);
+        }
+
+        // 3. Public health check
         if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
             try {
                 const upstreamResp = await fetch(`${upstreamBase}${path}`, {
@@ -648,25 +1017,46 @@ export default {
                     headers: buildUpstreamHeaders(env, false),
                 });
                 const outHeaders = new Headers(upstreamResp.headers);
-                Object.entries(CORS_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
-                outHeaders.set('X-DTech-Gateway', 'dtech-v2');
+                Object.entries(SECURITY_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
+                Object.entries(cors.headers).forEach(([k, v]) => outHeaders.set(k, v));
                 return new Response(upstreamResp.body, { status: upstreamResp.status, headers: outHeaders });
             } catch (err) {
-                return errorResponse(`Failed to reach upstream: ${err.message}`, 502, 'upstream_unreachable');
+                return errorResponse(`Failed to reach upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
             }
         }
 
-        // 5. Public edge-cached /v1/catalog (injects X-Gateway-Secret for origin lockdown)
+        // 4. Authenticated curriculum catalog (/v1/catalog) with atomic RPM protection
         if (path === '/v1/catalog' && request.method === 'GET') {
-            const cache = caches.default;
-            const cacheKey = new Request(url.toString(), { method: 'GET' });
-            const cachedResp = await cache.match(cacheKey);
-            if (cachedResp) {
-                const hitHeaders = new Headers(cachedResp.headers);
-                Object.entries(CORS_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
-                hitHeaders.set('X-DTech-Gateway', 'dtech-v2');
-                hitHeaders.set('X-DTech-Cache', 'HIT');
-                return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHeaders });
+            let auth = null;
+            let rl = null;
+            if (authRequired) {
+                auth = await authenticateApiKey(request, env, cors.headers);
+                if (!auth.ok) {
+                    return auth.response;
+                }
+                auth.corsHeaders = cors.headers;
+                rl = await enforceDoRateAndQuota(env, auth, 0);
+                if (!rl.ok) {
+                    return rl.response;
+                }
+            }
+
+            const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+            const cacheKey = new Request(`https://internal-cache.dtech/v1/catalog${url.search}`, { method: 'GET' });
+            if (cache) {
+                const cachedResp = await cache.match(cacheKey);
+                if (cachedResp) {
+                    const hitHeaders = new Headers(cachedResp.headers);
+                    Object.entries(SECURITY_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
+                    Object.entries(NO_STORE_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
+                    Object.entries(cors.headers).forEach(([k, v]) => hitHeaders.set(k, v));
+                    hitHeaders.set('X-DTech-Cache', 'HIT');
+                    if (rl) {
+                        hitHeaders.set('X-RateLimit-Limit', String(auth.tier.rpm));
+                        hitHeaders.set('X-RateLimit-Remaining', String(rl.rpmRemaining));
+                    }
+                    return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHeaders });
+                }
             }
 
             try {
@@ -675,122 +1065,116 @@ export default {
                     headers: buildUpstreamHeaders(env, false),
                 });
                 const bodyText = await upstreamResp.text();
-                const headers = {
-                    'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
-                    'Cache-Control': upstreamResp.ok ? `public, max-age=${CATALOG_CACHE_TTL_SECONDS}` : 'no-store',
-                    'X-DTech-Gateway': 'dtech-v2',
-                    'X-DTech-Cache': 'MISS',
-                    ...CORS_HEADERS,
-                };
-                const respToReturn = new Response(bodyText, { status: upstreamResp.status, headers });
-                if (upstreamResp.ok && ctx && typeof ctx.waitUntil === 'function') {
-                    ctx.waitUntil(cache.put(cacheKey, respToReturn.clone()));
+                if (cache && upstreamResp.ok) {
+                    const cacheEntry = new Response(bodyText, {
+                        status: upstreamResp.status,
+                        headers: {
+                            'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
+                            'Cache-Control': `public, max-age=${CATALOG_CACHE_TTL_SECONDS}`,
+                        },
+                    });
+                    if (ctx && typeof ctx.waitUntil === 'function') {
+                        ctx.waitUntil(cache.put(cacheKey, cacheEntry));
+                    } else {
+                        await cache.put(cacheKey, cacheEntry);
+                    }
                 }
-                return respToReturn;
+                const outHeaders = {
+                    'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
+                    'X-DTech-Cache': 'MISS',
+                    ...SECURITY_HEADERS,
+                    ...NO_STORE_HEADERS,
+                    ...cors.headers,
+                };
+                if (rl) {
+                    outHeaders['X-RateLimit-Limit'] = String(auth.tier.rpm);
+                    outHeaders['X-RateLimit-Remaining'] = String(rl.rpmRemaining);
+                }
+                return new Response(bodyText, { status: upstreamResp.status, headers: outHeaders });
             } catch (err) {
-                return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable');
+                return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
             }
         }
 
-        // 6. Strict Auth + Parameter Validation + Rate Limiting + Monthly Quotas on /v1/questions
+        // 5. Protected Question Generation (/v1/questions): Auth BEFORE body parsing & validation!
         if (path !== '/v1/questions') {
-            return errorResponse(`Unknown route '${path}'.`, 404, 'not_found');
+            return errorResponse(`Unknown route '${path}'.`, 404, 'not_found', {}, {}, cors.headers);
+        }
+
+        if (request.method !== 'GET' && request.method !== 'POST') {
+            return errorResponse(`Method ${request.method} not allowed.`, 405, 'method_not_allowed', {}, {}, cors.headers);
+        }
+
+        let auth = null;
+        if (authRequired) {
+            auth = await authenticateApiKey(request, env, cors.headers);
+            if (!auth.ok) {
+                return auth.response;
+            }
+            auth.corsHeaders = cors.headers;
         }
 
         let params;
         let forwardBody = null;
         if (request.method === 'GET') {
             params = Object.fromEntries(url.searchParams.entries());
-        } else if (request.method === 'POST') {
+        } else {
+            const lenHdr = Number(request.headers.get('Content-Length') || 0);
+            if (lenHdr > MAX_POST_BODY_BYTES) {
+                return errorResponse('Request payload too large.', 413, 'payload_too_large', {}, {}, cors.headers);
+            }
             const rawBody = await request.text();
+            if (rawBody.length > MAX_POST_BODY_BYTES) {
+                return errorResponse('Request payload too large.', 413, 'payload_too_large', {}, {}, cors.headers);
+            }
             try {
                 params = JSON.parse(rawBody || '{}');
             } catch (_) {
-                return errorResponse('Invalid JSON body.', 400, 'invalid_json');
+                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
             }
             if (!params || typeof params !== 'object' || Array.isArray(params)) {
-                return errorResponse('Request body must be a JSON object.', 400, 'invalid_body');
+                return errorResponse('Request body must be a JSON object.', 400, 'invalid_body', {}, {}, cors.headers);
             }
             forwardBody = rawBody;
-        } else {
-            return errorResponse(`Method ${request.method} not allowed.`, 405, 'method_not_allowed');
         }
 
         const paramErr = validateQuestionParams(params);
         if (paramErr) {
-            return errorResponse(paramErr, 400, 'invalid_parameters');
+            return errorResponse(paramErr, 400, 'invalid_parameters', {}, {}, cors.headers);
         }
 
         const requestedCount = params.count !== undefined && params.count !== '' ? Number(params.count) : 20;
 
-        let auth = null;
-        let monthKey = null;
-        let currentUsed = 0;
-        let rlRemaining = null;
-
-        if (authRequired) {
-            auth = await authenticateApiKey(request, env);
-            if (!auth.ok) {
-                return auth.response;
-            }
-
+        let rlState = null;
+        if (auth) {
             if (requestedCount > auth.tier.max_count) {
                 return errorResponse(
                     `Requested count (${requestedCount}) exceeds your '${auth.tier.label}' plan limit of ${auth.tier.max_count} questions per request.`,
                     400,
                     'plan_count_limit_exceeded',
-                    { plan: auth.tier.plan, max_count_per_request: auth.tier.max_count }
+                    { plan: auth.tier.plan, max_count_per_request: auth.tier.max_count },
+                    {},
+                    cors.headers
                 );
             }
-
-            const now = new Date();
-            const minKey = getMinuteKey(now);
-            const rlStorageKey = `rl:${auth.keyHash}:${minKey}`;
-            const curRpm = Number((await env.API_KEYS_KV.get(rlStorageKey)) || 0);
-            if (curRpm >= auth.tier.rpm) {
-                return errorResponse(
-                    `Rate limit exceeded (${auth.tier.rpm} requests/minute for '${auth.tier.label}'). Please retry shortly.`,
-                    429,
-                    'rate_limited',
-                    { limit_per_minute: auth.tier.rpm },
-                    { 'Retry-After': '60', 'X-RateLimit-Limit': String(auth.tier.rpm), 'X-RateLimit-Remaining': '0' }
-                );
-            }
-            rlRemaining = Math.max(0, auth.tier.rpm - (curRpm + 1));
-            const rlWrite = env.API_KEYS_KV.put(rlStorageKey, String(curRpm + 1), { expirationTtl: 120 });
-            if (ctx && typeof ctx.waitUntil === 'function') {
-                ctx.waitUntil(rlWrite);
-            } else {
-                await rlWrite;
-            }
-
-            monthKey = getMonthKey(now);
-            currentUsed = Number((await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${monthKey}`)) || 0);
-            if (auth.tier.monthly_quota >= 0 && currentUsed + requestedCount > auth.tier.monthly_quota) {
-                const rem = Math.max(0, auth.tier.monthly_quota - currentUsed);
-                return errorResponse(
-                    `Monthly quota exceeded (${currentUsed}/${auth.tier.monthly_quota} questions used in ${monthKey}, ${rem} remaining).`,
-                    429,
-                    'quota_exceeded',
-                    {
-                        period: monthKey,
-                        plan: auth.tier.plan,
-                        monthly_quota: auth.tier.monthly_quota,
-                        used: currentUsed,
-                        remaining: rem,
-                    },
-                    {
-                        'X-Plan': auth.tier.plan,
-                        'X-Quota-Period': monthKey,
-                        'X-Quota-Limit': String(auth.tier.monthly_quota),
-                        'X-Quota-Used': String(currentUsed),
-                        'X-Quota-Remaining': String(rem),
-                    }
-                );
+            rlState = await enforceDoRateAndQuota(env, auth, requestedCount);
+            if (!rlState.ok) {
+                return rlState.response;
             }
         }
 
-        // 7. Forward authenticated request with X-Gateway-Secret to origin
+        const reconcileUsage = async (delta) => {
+            if (!auth || !rlState || delta === 0) return rlState ? rlState.reservedUsed : 0;
+            const stub = getKeyLimiterStub(env, auth.keyHash);
+            const r = await stub.fetch('https://do/reconcile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ month_key: rlState.monthKey, delta }),
+            });
+            const d = await r.json();
+            return Number(d.used || 0);
+        };
+
         try {
             const upstreamResp = await fetch(`${upstreamBase}${path}${url.search}`, {
                 method: request.method,
@@ -799,8 +1183,9 @@ export default {
             });
 
             const outHeaders = new Headers(upstreamResp.headers);
-            Object.entries(CORS_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
-            outHeaders.set('X-DTech-Gateway', 'dtech-v2');
+            Object.entries(SECURITY_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
+            Object.entries(NO_STORE_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
+            Object.entries(cors.headers).forEach(([k, v]) => outHeaders.set(k, v));
             outHeaders.set('X-DTech-Cache', 'BYPASS');
 
             if (auth && upstreamResp.ok) {
@@ -812,19 +1197,30 @@ export default {
                     }
                 } catch (_) {}
 
-                const newUsed = currentUsed + billedCount;
-                const usageKey = `usage:${auth.keyHash}:${monthKey}`;
-                await env.API_KEYS_KV.put(usageKey, String(newUsed), { expirationTtl: 65 * 86400 });
+                let finalUsed = rlState.reservedUsed;
+                if (billedCount !== requestedCount) {
+                    finalUsed = await reconcileUsage(billedCount - requestedCount);
+                }
 
-                const rem = auth.tier.monthly_quota < 0 ? -1 : Math.max(0, auth.tier.monthly_quota - newUsed);
+                // Async mirror to KV for admin backup observability
+                const usageKey = `usage:${auth.keyHash}:${rlState.monthKey}`;
+                const mirror = env.API_KEYS_KV.put(usageKey, String(finalUsed), { expirationTtl: 65 * 86400 });
+                if (ctx && typeof ctx.waitUntil === 'function') {
+                    ctx.waitUntil(mirror);
+                } else {
+                    await mirror;
+                }
+
+                const rem = auth.tier.monthly_quota < 0 ? -1 : Math.max(0, auth.tier.monthly_quota - finalUsed);
                 outHeaders.set('X-Plan', auth.tier.plan);
-                outHeaders.set('X-Quota-Period', monthKey);
+                outHeaders.set('X-Quota-Period', rlState.monthKey);
                 outHeaders.set('X-Quota-Limit', String(auth.tier.monthly_quota));
-                outHeaders.set('X-Quota-Used', String(newUsed));
+                outHeaders.set('X-Quota-Used', String(finalUsed));
                 outHeaders.set('X-Quota-Remaining', String(rem));
                 outHeaders.set('X-RateLimit-Limit', String(auth.tier.rpm));
-                outHeaders.set('X-RateLimit-Remaining', String(rlRemaining ?? 0));
+                outHeaders.set('X-RateLimit-Remaining', String(rlState.rpmRemaining));
             } else if (auth) {
+                await reconcileUsage(-requestedCount);
                 outHeaders.set('X-Plan', auth.tier.plan);
             }
 
@@ -833,10 +1229,16 @@ export default {
                 headers: outHeaders,
             });
         } catch (err) {
+            if (auth && rlState) {
+                await reconcileUsage(-requestedCount);
+            }
             return errorResponse(
                 `Failed to reach question engine upstream: ${err.message}`,
                 502,
-                'upstream_unreachable'
+                'upstream_unreachable',
+                {},
+                {},
+                cors.headers
             );
         }
     },
