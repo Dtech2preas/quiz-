@@ -344,19 +344,33 @@ def run_balanced_builders(
     rng: random.Random,
     max_stall_multiplier: int = 80,
 ) -> None:
-    """Interleave per-difficulty builders evenly until targets are reached."""
+    """Execute unique-first shuffle-bag builders, then weighted shuffle-bag cycles."""
     for diff in ("easy", "medium", "hard"):
         target = targets.get(diff, 0)
         fns = list(builders.get(diff, []))
         if target <= 0 or not fns:
             continue
-        idx = 0
         stalls = 0
-        max_stalls = max(120, target * max_stall_multiplier)
+        max_stalls = max(600, target * max_stall_multiplier)
+
+        # Pass 1: hit every distinct builder once in random order before any weighted repeats.
+        unique_fns = list(dict.fromkeys(fns))
+        rng.shuffle(unique_fns)
+        for fn in unique_fns:
+            if counts.get(diff, 0) >= target or stalls >= max_stalls:
+                break
+            if fn(rng):
+                stalls = 0
+            else:
+                stalls += 1
+
+        # Pass 2+: weighted shuffle-bag cycles (reshuffled each cycle) until target fills.
+        idx = 0
+        bag = list(fns)
         while counts.get(diff, 0) < target and stalls < max_stalls:
-            if idx % len(fns) == 0:
-                rng.shuffle(fns)
-            fn = fns[idx % len(fns)]
+            if idx % len(bag) == 0:
+                rng.shuffle(bag)
+            fn = bag[idx % len(bag)]
             idx += 1
             if fn(rng):
                 stalls = 0

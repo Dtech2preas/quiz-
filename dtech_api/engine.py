@@ -16,7 +16,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from registry import GENERATORS_DIR, TopicSpec, resolve_topics
 from sanitizer import sanitize_pool
@@ -28,6 +28,8 @@ DEFAULT_COUNT = 20
 DEFAULT_SEED = 2026
 _CACHE_MAX_ENTRIES = 128
 _MAX_TOPUP_PASSES = 3
+_POOL_TTL_SECONDS = 1800.0
+_POOL_ROTATE_RATIO = 0.75
 
 DIFFICULTY_ALIASES = {
     "easy": "easy",
@@ -40,7 +42,21 @@ DIFFICULTY_ALIASES = {
 }
 
 _EXEC_LOCK = threading.Lock()
-_POOL_CACHE: "OrderedDict[Tuple[str, str, str], List[Dict[str, Any]]]" = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+
+
+class _PoolDeck:
+    """Rotating deck wrapper around a cached topic pool."""
+
+    def __init__(self, pool: List[Dict[str, Any]]) -> None:
+        self.pool: List[Dict[str, Any]] = pool
+        self.created_at: float = time.monotonic()
+        self.used_indices: Set[int] = set()
+        self.recent_templates: Dict[Tuple[str, str, str], int] = {}
+        self.total_dealt: int = 0
+
+
+_POOL_CACHE: "OrderedDict[Tuple[str, str, str], _PoolDeck]" = OrderedDict()
 
 
 class _VirtualJsonFile:
@@ -187,8 +203,68 @@ def _extract_topic_questions(
     raise RuntimeError(f"Generator '{os.path.basename(spec.script_path)}' emitted no questions")
 
 
+_FP_RAND_RE = re.compile(r"\bR\s*\d[\d\s,]*(?:\.\d+)?")
+_FP_NUM_RE = re.compile(r"\d+(?:[\s,]\d{3})*(?:\.\d+)?")
+_FP_SIGNED_RE = re.compile(r"[+\-−]\s*#")
+_FP_ORG_RE = re.compile(
+    r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+"
+    r"(?:\(Pty\)\s*Ltd|Ltd|Traders|Stores|Suppliers|Motors|Manufacturers|Wholesalers|Hardware|Furnishers|Enterprises|Boutique|Bakery|Farm|CC)\b"
+)
+_FP_NAME_RE = re.compile(
+    r"\b(?:Thabo|Nomsa|Sipho|Lerato|Bongani|Zanele|Kagiso|Annelize|Pieter|Fatima|Tshepo|Karabo|"
+    r"Mpho|Naledi|Johan|Precious|Amina|Ayanda|Bandile|Buhle|Chantal|Dlamini|Dumisani|Gugu|"
+    r"Hendrik|Imraan|Jabu|Kabelo|Khanyi|Lindiwe|Lunga|Mandla|Mbali|Musa|Nandi|Neo|Nkosi|"
+    r"Nomvula|Phumzile|Palesa|Riaan|Sandile|Sibusiso|Sizwe|Tebogo|Themba|Thandi|Vusi|Willem|Xolani|Zinhle)\b"
+)
+_FP_TOWN_RE = re.compile(
+    r"\b(?:Polokwane|Bloemfontein|Gqeberha|Pietermaritzburg|Mbombela|Kimberley|Rustenburg|"
+    r"Mahikeng|George|Stellenbosch|East London|Paarl|Mthatha|Tzaneen|Ladysmith|Upington|"
+    r"Johannesburg|Pretoria|Cape Town|Durban|Soweto|Nelspruit|Port Elizabeth|Knysna|"
+    r"Mossel Bay|Worcester|Witbank|Emalahleni|Klerksdorp|Potchefstroom|Vereeniging)\b"
+)
+_FP_MONTH_RE = re.compile(
+    r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b"
+)
+_FP_DAY_RE = re.compile(
+    r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b"
+)
+_FP_PRON_SUBJ_RE = re.compile(r"\b(?:he|she)\b", re.IGNORECASE)
+_FP_PRON_POSS_RE = re.compile(r"\b(?:his|her)\b", re.IGNORECASE)
+_FP_PRON_OBJ_RE = re.compile(r"\bhim\b", re.IGNORECASE)
+_FP_WS_RE = re.compile(r"\s+")
+
+
 def _norm_q_key(q: Dict[str, Any]) -> str:
     return re.sub(r"\s+", " ", str(q.get("question", "")).strip()).lower()
+
+
+def _get_subtopic(q: Dict[str, Any]) -> str:
+    return str(q.get("subtopic") or (q.get("tags") or {}).get("subtopic", "") or "").strip()
+
+
+def _template_fingerprint(q: Dict[str, Any]) -> Tuple[str, str, str]:
+    """Compute a structural fingerprint (difficulty, subtopic, skeleton) for template bucketing."""
+    diff = str(q.get("difficulty", "")).strip().lower()
+    sub = _get_subtopic(q).lower()
+    tid = q.get("template_id") or (q.get("tags") or {}).get("template_id")
+    if tid:
+        return (diff, sub, f"tid:{tid}")
+
+    s = str(q.get("question", ""))
+    s = _FP_RAND_RE.sub("R#", s)
+    s = _FP_NUM_RE.sub("#", s)
+    s = _FP_SIGNED_RE.sub("±#", s)
+    s = _FP_ORG_RE.sub("<ORG>", s)
+    s = _FP_NAME_RE.sub("<NAME>", s)
+    s = _FP_TOWN_RE.sub("<TOWN>", s)
+    s = _FP_MONTH_RE.sub("<MONTH>", s)
+    s = _FP_DAY_RE.sub("<DAY>", s)
+    s = _FP_PRON_SUBJ_RE.sub("they", s)
+    s = _FP_PRON_POSS_RE.sub("their", s)
+    s = _FP_PRON_OBJ_RE.sub("them", s)
+    norm = _FP_WS_RE.sub(" ", s.lower()).strip()
+    skel = (norm[:80] + "|" + norm[-40:]) if len(norm) > 120 else norm
+    return (diff, sub, skel)
 
 
 def _dedupe_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -202,36 +278,105 @@ def _dedupe_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return unique
 
 
+def _order_anti_adjacent(
+    questions: List[Dict[str, Any]], rng: random.Random
+) -> List[Dict[str, Any]]:
+    """Order questions with random starting template and zero adjacent identical templates."""
+    if len(questions) <= 1:
+        return list(questions)
+
+    buckets: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
+    for q in questions:
+        buckets.setdefault(_template_fingerprint(q), []).append(q)
+
+    for b in buckets.values():
+        rng.shuffle(b)
+
+    bucket_items = list(buckets.items())
+    interleaved: List[Dict[str, Any]] = []
+    last_fp: Optional[Tuple[str, str, str]] = None
+
+    while len(interleaved) < len(questions):
+        active = [(fp, b) for fp, b in bucket_items if b]
+        if not active:
+            break
+        rng.shuffle(active)
+        if last_fp is not None and len(active) > 1 and active[0][0] == last_fp:
+            swap_idx = rng.randrange(1, len(active))
+            active[0], active[swap_idx] = active[swap_idx], active[0]
+        for fp, b in active:
+            interleaved.append(b.pop())
+            last_fp = fp
+    return interleaved
+
+
 def _interleave_questions(
     questions: List[Dict[str, Any]], rng: random.Random
 ) -> List[Dict[str, Any]]:
     """Round-robin interleave template buckets so identical forms don't repeat back-to-back."""
-    if len(questions) <= 2:
-        return list(questions)
+    return _order_anti_adjacent(questions, rng)
 
-    buckets: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
-    for q in questions:
-        sub = str((q.get("tags") or {}).get("subtopic", ""))
-        sig = re.sub(r"\d+(?:\.\d+)?", "#", str(q.get("question", "")))[:60]
-        buckets.setdefault((sub, sig), []).append(q)
 
-    bucket_list = list(buckets.values())
-    for b in bucket_list:
+def _pick_stratified_indices(
+    items: List[Tuple[int, Dict[str, Any]]],
+    need: int,
+    rng: random.Random,
+    usage: Dict[Tuple[str, str, str], int],
+) -> List[Tuple[int, Dict[str, Any]]]:
+    """Select up to ``need`` ``(idx, q)`` pairs stratified by least-used template buckets."""
+    if need <= 0 or not items:
+        return []
+    if len(items) <= need:
+        return list(items)
+
+    buckets: Dict[Tuple[str, str, str], List[Tuple[int, Dict[str, Any]]]] = {}
+    for pair in items:
+        fp = _template_fingerprint(pair[1])
+        buckets.setdefault(fp, []).append(pair)
+
+    tiers: Dict[int, List[Tuple[str, str, str]]] = {}
+    for fp, b in buckets.items():
         rng.shuffle(b)
-    rng.shuffle(bucket_list)
+        tiers.setdefault(usage.get(fp, 0), []).append(fp)
 
-    interleaved: List[Dict[str, Any]] = []
-    idx = 0
-    while len(interleaved) < len(questions):
-        added_round = False
-        for b in bucket_list:
-            if idx < len(b):
-                interleaved.append(b[idx])
-                added_round = True
-        if not added_round:
+    ordered_fps: List[Tuple[str, str, str]] = []
+    for u in sorted(tiers):
+        fps_in_tier = tiers[u]
+        rng.shuffle(fps_in_tier)
+        ordered_fps.extend(fps_in_tier)
+
+    chosen: List[Tuple[int, Dict[str, Any]]] = []
+    first_round = True
+    while len(chosen) < need:
+        active_fps = [fp for fp in ordered_fps if buckets[fp]]
+        if not active_fps:
             break
-        idx += 1
-    return interleaved
+        if not first_round:
+            rng.shuffle(active_fps)
+        first_round = False
+        for fp in active_fps:
+            chosen.append(buckets[fp].pop())
+            if len(chosen) >= need:
+                break
+    return chosen
+
+
+def _sample_stratified(
+    questions: List[Dict[str, Any]],
+    target_count: int,
+    rng: random.Random,
+    template_usage: Optional[Dict[Tuple[str, str, str], int]] = None,
+) -> List[Dict[str, Any]]:
+    """Sample ``target_count`` questions evenly across templates with randomized order."""
+    if len(questions) <= target_count:
+        return _order_anti_adjacent(questions, rng)
+    picked = _pick_stratified_indices(
+        list(enumerate(questions)),
+        target_count,
+        rng,
+        template_usage or {},
+    )
+    return _order_anti_adjacent([q for _, q in picked], rng)
 
 
 def _run_topic_pool(
@@ -267,20 +412,14 @@ def _run_topic_pool(
     )
 
 
-def _get_pool(spec: TopicSpec, seed: Optional[int], fresh: bool) -> Tuple[List[Dict[str, Any]], bool]:
-    """Return ``(pool, from_cache)`` for a single topic."""
-    cache_key = (spec.grade, spec.subject, spec.id)
-    if not fresh and seed is None and cache_key in _POOL_CACHE:
-        _POOL_CACHE.move_to_end(cache_key)
-        return _POOL_CACHE[cache_key], True
-
-    pool = _run_topic_pool(spec, seed=seed)
-    if seed is None:
-        _POOL_CACHE[cache_key] = pool
-        _POOL_CACHE.move_to_end(cache_key)
-        while len(_POOL_CACHE) > _CACHE_MAX_ENTRIES:
-            _POOL_CACHE.popitem(last=False)
-    return pool, False
+def _matches_filter(
+    q: Dict[str, Any], difficulty: str, subtopic_needle: Optional[str]
+) -> bool:
+    if difficulty != "mixed" and str(q.get("difficulty", "")).lower() != difficulty:
+        return False
+    if subtopic_needle and subtopic_needle not in _get_subtopic(q).lower():
+        return False
+    return True
 
 
 def _filter_pool(
@@ -288,17 +427,92 @@ def _filter_pool(
     difficulty: str,
     subtopic_filter: Optional[str],
 ) -> List[Dict[str, Any]]:
-    out = pool
-    if difficulty != "mixed":
-        out = [q for q in out if str(q.get("difficulty", "")).lower() == difficulty]
-    if subtopic_filter:
-        needle = subtopic_filter.strip().lower()
-        out = [
-            q
-            for q in out
-            if needle in str((q.get("tags") or {}).get("subtopic", "")).lower()
-        ]
-    return out
+    needle = subtopic_filter.strip().lower() if subtopic_filter else None
+    if difficulty == "mixed" and not needle:
+        return list(pool)
+    return [q for q in pool if _matches_filter(q, difficulty, needle)]
+
+
+def _deal_from_deck(
+    spec: TopicSpec,
+    target_count: int,
+    difficulty: str,
+    subtopic_filter: Optional[str],
+    rng: random.Random,
+) -> Tuple[List[Dict[str, Any]], bool]:
+    """Deal a stratified, non-repeating batch from a rotating cached topic deck."""
+    cache_key = (spec.grade, spec.subject, spec.id)
+    needle = subtopic_filter.strip().lower() if subtopic_filter else None
+    now = time.monotonic()
+
+    with _CACHE_LOCK:
+        deck = _POOL_CACHE.get(cache_key)
+        needs_refresh = deck is None
+        if deck is not None:
+            if now - deck.created_at > _POOL_TTL_SECONDS:
+                needs_refresh = True
+            elif len(deck.pool) > 0 and len(deck.used_indices) >= int(len(deck.pool) * _POOL_ROTATE_RATIO):
+                needs_refresh = True
+            elif needle is None:
+                matching_count = 0
+                fresh_count = 0
+                for idx, q in enumerate(deck.pool):
+                    if _matches_filter(q, difficulty, None):
+                        matching_count += 1
+                        if idx not in deck.used_indices:
+                            fresh_count += 1
+                if matching_count >= target_count and fresh_count < target_count:
+                    needs_refresh = True
+
+    if needs_refresh:
+        new_pool = _run_topic_pool(spec, seed=None)
+        new_deck = _PoolDeck(new_pool)
+        with _CACHE_LOCK:
+            _POOL_CACHE[cache_key] = new_deck
+            _POOL_CACHE.move_to_end(cache_key)
+            while len(_POOL_CACHE) > _CACHE_MAX_ENTRIES:
+                _POOL_CACHE.popitem(last=False)
+            deck = new_deck
+        from_cache = False
+    else:
+        from_cache = True
+
+    with _CACHE_LOCK:
+        # Refresh reference under lock in case another worker replaced or evicted it cleanly.
+        deck = _POOL_CACHE.get(cache_key, deck)
+        assert deck is not None
+        if cache_key in _POOL_CACHE:
+            _POOL_CACHE.move_to_end(cache_key)
+
+        fresh_items: List[Tuple[int, Dict[str, Any]]] = []
+        used_items: List[Tuple[int, Dict[str, Any]]] = []
+        for idx, q in enumerate(deck.pool):
+            if _matches_filter(q, difficulty, needle):
+                if idx in deck.used_indices:
+                    used_items.append((idx, q))
+                else:
+                    fresh_items.append((idx, q))
+
+        picked = _pick_stratified_indices(
+            fresh_items, target_count, rng, deck.recent_templates
+        )
+        if len(picked) < target_count and used_items:
+            picked.extend(
+                _pick_stratified_indices(
+                    used_items,
+                    target_count - len(picked),
+                    rng,
+                    deck.recent_templates,
+                )
+            )
+
+        for idx, q in picked:
+            deck.used_indices.add(idx)
+            fp = _template_fingerprint(q)
+            deck.recent_templates[fp] = deck.recent_templates.get(fp, 0) + 1
+        deck.total_dealt += len(picked)
+
+    return _order_anti_adjacent([q for _, q in picked], rng), from_cache
 
 
 def _sample_single_topic(
@@ -310,44 +524,44 @@ def _sample_single_topic(
     fresh: bool,
     rng: random.Random,
 ) -> Tuple[List[Dict[str, Any]], bool]:
-    if (seed is not None or fresh) and subtopic_filter is None:
-        lazy_target = min(1000, max(target_count * 2, 40))
-        pool = _run_topic_pool(
-            spec,
-            seed=seed,
-            target_count=lazy_target,
-            target_difficulty=difficulty,
-        )
-        from_cache = False
-        filtered = _filter_pool(pool, difficulty, subtopic_filter)
-        if len(filtered) < target_count:
+    if seed is not None or fresh:
+        if subtopic_filter is None:
+            lazy_target = min(1000, max(target_count * 2, 40))
+            pool = _run_topic_pool(
+                spec,
+                seed=seed,
+                target_count=lazy_target,
+                target_difficulty=difficulty,
+            )
+            filtered = _filter_pool(pool, difficulty, subtopic_filter)
+            if len(filtered) < target_count:
+                pool = _run_topic_pool(spec, seed=seed)
+                filtered = _filter_pool(pool, difficulty, subtopic_filter)
+        else:
             pool = _run_topic_pool(spec, seed=seed)
             filtered = _filter_pool(pool, difficulty, subtopic_filter)
-    else:
-        pool, from_cache = _get_pool(spec, seed=seed, fresh=fresh)
-        filtered = _filter_pool(pool, difficulty, subtopic_filter)
+        return _sample_stratified(filtered, target_count, rng), False
 
-    # Top up with extra fresh parametric passes only if requested > 1-run filtered size.
-    if len(filtered) < target_count and seed is None and subtopic_filter is None:
-        seen_q = {str(q.get("question", "")) for q in filtered}
+    dealt, from_cache = _deal_from_deck(
+        spec, target_count, difficulty, subtopic_filter, rng
+    )
+    if len(dealt) < target_count and subtopic_filter is None:
+        seen_q = {_norm_q_key(q) for q in dealt}
         for _ in range(_MAX_TOPUP_PASSES - 1):
             extra_pool = _run_topic_pool(spec, seed=secrets.randbits(31))
             extra_filtered = _filter_pool(extra_pool, difficulty, subtopic_filter)
             added = 0
             for q in extra_filtered:
-                qt = str(q.get("question", ""))
-                if qt not in seen_q:
-                    seen_q.add(qt)
-                    filtered.append(q)
+                qk = _norm_q_key(q)
+                if qk and qk not in seen_q:
+                    seen_q.add(qk)
+                    dealt.append(q)
                     added += 1
-            if len(filtered) >= target_count or added == 0:
+            if len(dealt) >= target_count or added == 0:
                 break
+        return _sample_stratified(dealt, target_count, rng), from_cache
 
-    if len(filtered) <= target_count:
-        return _interleave_questions(filtered, rng), from_cache
-
-    chosen = rng.sample(filtered, target_count)
-    return _interleave_questions(chosen, rng), from_cache
+    return dealt, from_cache
 
 
 def _format_question(
@@ -441,63 +655,104 @@ def generate_questions(
             if want <= 0:
                 continue
             sub_seed = (seed + idx) if seed is not None else None
-            if (seed is not None or fresh) and subtopic is None:
-                lazy_target = min(1000, max(want * 2, 24))
-                pool = _run_topic_pool(
-                    sp,
-                    seed=sub_seed,
-                    target_count=lazy_target,
-                    target_difficulty=diff_key,
-                )
-                filtered = _filter_pool(pool, diff_key, subtopic)
-                if len(filtered) < want:
+            if seed is not None or fresh:
+                if subtopic is None:
+                    lazy_target = min(1000, max(want * 2, 24))
+                    pool = _run_topic_pool(
+                        sp,
+                        seed=sub_seed,
+                        target_count=lazy_target,
+                        target_difficulty=diff_key,
+                    )
+                    filtered = _filter_pool(pool, diff_key, subtopic)
+                    if len(filtered) < want:
+                        pool = _run_topic_pool(sp, seed=sub_seed)
+                        filtered = _filter_pool(pool, diff_key, subtopic)
+                else:
                     pool = _run_topic_pool(sp, seed=sub_seed)
                     filtered = _filter_pool(pool, diff_key, subtopic)
+                take = _sample_stratified(filtered, want, rng)
+                chosen_ids = {id(q) for q in take}
+                for q in take:
+                    qk = _norm_q_key(q)
+                    if qk and qk not in selected_keys:
+                        selected_raw.append(q)
+                        selected_keys.add(qk)
+                leftover_pools.extend(q for q in filtered if id(q) not in chosen_ids)
             else:
-                pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
+                take, from_cache = _deal_from_deck(sp, want, diff_key, subtopic, rng)
                 if from_cache:
                     any_cached = True
-                filtered = _filter_pool(pool, diff_key, subtopic)
-            rng.shuffle(filtered)
-            take = filtered[:want]
-            for q in take:
-                selected_raw.append(q)
-                selected_keys.add(str(q.get("question", "")))
-            if len(filtered) > want:
-                leftover_pools.extend(filtered[want:])
+                for q in take:
+                    qk = _norm_q_key(q)
+                    if qk and qk not in selected_keys:
+                        selected_raw.append(q)
+                        selected_keys.add(qk)
 
         if len(selected_raw) < count:
-            # Top up from unused topics (where want == 0) before leftovers if needed
-            for idx, sp in enumerate(topic_list):
-                if len(selected_raw) >= count:
-                    break
-                want = base_q + (1 if idx < rem else 0)
-                if want > 0:
-                    continue
-                sub_seed = (seed + idx) if seed is not None else None
-                pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
-                if from_cache:
-                    any_cached = True
-                filtered = _filter_pool(pool, diff_key, subtopic)
-                rng.shuffle(filtered)
-                for q in filtered:
-                    qt = str(q.get("question", ""))
-                    if qt not in selected_keys:
-                        selected_keys.add(qt)
-                        selected_raw.append(q)
-                        if len(selected_raw) >= count:
-                            break
-
-        if len(selected_raw) < count and leftover_pools:
-            rng.shuffle(leftover_pools)
-            for q in leftover_pools:
-                qt = str(q.get("question", ""))
-                if qt not in selected_keys:
-                    selected_keys.add(qt)
-                    selected_raw.append(q)
+            if seed is not None or fresh:
+                # Top up from unused topics (where want == 0) before leftovers if needed
+                for idx, sp in enumerate(topic_list):
                     if len(selected_raw) >= count:
                         break
-        selected_raw = _interleave_questions(_dedupe_questions(selected_raw), rng)
+                    want = base_q + (1 if idx < rem else 0)
+                    if want > 0:
+                        continue
+                    sub_seed = (seed + idx) if seed is not None else None
+                    pool = _run_topic_pool(sp, seed=sub_seed)
+                    filtered = _filter_pool(pool, diff_key, subtopic)
+                    take = _sample_stratified(filtered, count - len(selected_raw), rng)
+                    for q in take:
+                        qk = _norm_q_key(q)
+                        if qk and qk not in selected_keys:
+                            selected_keys.add(qk)
+                            selected_raw.append(q)
+                            if len(selected_raw) >= count:
+                                break
+                if len(selected_raw) < count and leftover_pools:
+                    for q in _sample_stratified(leftover_pools, len(leftover_pools), rng):
+                        qk = _norm_q_key(q)
+                        if qk and qk not in selected_keys:
+                            selected_keys.add(qk)
+                            selected_raw.append(q)
+                            if len(selected_raw) >= count:
+                                break
+            else:
+                for idx, sp in enumerate(topic_list):
+                    if len(selected_raw) >= count:
+                        break
+                    want = base_q + (1 if idx < rem else 0)
+                    if want > 0:
+                        continue
+                    take, from_cache = _deal_from_deck(
+                        sp, count - len(selected_raw), diff_key, subtopic, rng
+                    )
+                    if from_cache:
+                        any_cached = True
+                    for q in take:
+                        qk = _norm_q_key(q)
+                        if qk and qk not in selected_keys:
+                            selected_keys.add(qk)
+                            selected_raw.append(q)
+                            if len(selected_raw) >= count:
+                                break
+                if len(selected_raw) < count:
+                    for sp in topic_list:
+                        if len(selected_raw) >= count:
+                            break
+                        take, from_cache = _deal_from_deck(
+                            sp, count - len(selected_raw), diff_key, subtopic, rng
+                        )
+                        if from_cache:
+                            any_cached = True
+                        for q in take:
+                            qk = _norm_q_key(q)
+                            if qk and qk not in selected_keys:
+                                selected_keys.add(qk)
+                                selected_raw.append(q)
+                                if len(selected_raw) >= count:
+                                    break
+        selected_raw = _order_anti_adjacent(_dedupe_questions(selected_raw), rng)
 
     formatted = [_format_question(q, quiz_mode, diagrams_mode) for q in selected_raw[:count]]
 
