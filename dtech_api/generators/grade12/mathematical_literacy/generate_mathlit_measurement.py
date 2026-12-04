@@ -1,610 +1,283 @@
+"""Grade 12 Mathematical Literacy (Paper 2) — Measurement generator."""
+
+from __future__ import annotations
+
 import json
+import math
 import os
 import random
-import math
+import sys
 import time
+from pathlib import Path
 
-def build_measurement_dataset():
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _mathlit_common import (
+    SA_NAMES,
+    SA_TOWNS,
+    fmt_int,
+    fmt_rand,
+    get_target_counts,
+    make_adder,
+    ml_numeric_distractors,
+    ml_rand_distractors,
+    run_balanced_builders,
+)
+
+TOPIC_LABEL = "Measurement"
+PAPER = "Paper 2"
+PI_DBE = 3.142
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_questions = set()
-    
-    target_easy = 300
-    target_med = 500
-    target_hard = 200
+    seen = set()
     counts = {"easy": 0, "medium": 0, "hard": 0}
-    
-    def add_q(subtopic, difficulty, q_text, correct_ans, distractors, explanation):
-        if counts[difficulty] >= (target_easy if difficulty == "easy" else target_med if difficulty == "medium" else target_hard):
-            return False
-        if q_text in seen_questions:
-            return False
-            
-        c_str = str(correct_ans).strip()
-        clean_dist = []
-        seen_d = {c_str}
-        for d in distractors:
-            d_str = str(d).strip()
-            if d_str and d_str not in seen_d:
-                seen_d.add(d_str)
-                clean_dist.append(d_str)
-                
-        if len(clean_dist) < 6:
-            return False
-            
-        seen_questions.add(q_text)
-        counts[difficulty] += 1
-        q_id = f"ML12_P2_MEAS_{len(questions) + 1:04d}"
-        
-        questions.append({
-            "id": q_id,
-            "topic": "Measurement",
-            "subtopic": subtopic,
-            "paper": "paper2",
-            "difficulty": difficulty,
-            "question": q_text,
-            "correct_answer": c_str,
-            "wrong_answers_pool": clean_dist[:8],
-            "explanation": explanation
-        })
-        return True
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper=PAPER)
 
-    # -------------------------------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # -------------------------------------------------------------------------
-    conv_lengths = [
-        (450, "mm to cm", 45.0, "cm", 10.0, "/"),
-        (1250, "mm to m", 1.25, "m", 1000.0, "/"),
-        (350, "cm to m", 3.5, "m", 100.0, "/"),
-        (4.8, "m to cm", 480.0, "cm", 100.0, "*"),
-        (7200, "m to km", 7.2, "km", 1000.0, "/"),
-        (14.5, "km to m", 14500.0, "m", 1000.0, "*"),
-        (2500, "g to kg", 2.5, "kg", 1000.0, "/"),
-        (4.75, "kg to g", 4750.0, "g", 1000.0, "*"),
-        (3500, "kg to tonnes", 3.5, "tonnes", 1000.0, "/"),
-        (2.8, "tonnes to kg", 2800.0, "kg", 1000.0, "*"),
-        (1500, "mℓ to litres", 1.5, "litres", 1000.0, "/"),
-        (4.25, "litres to mℓ", 4250.0, "mℓ", 1000.0, "*"),
-        (6500, "litres to kℓ", 6.5, "kℓ", 1000.0, "/"),
-        (12.0, "kℓ to litres", 12000.0, "litres", 1000.0, "*"),
-        (3.5, "m³ to litres", 3500.0, "litres", 1000.0, "*"),
-        (8200, "litres to m³", 8.2, "m³", 1000.0, "/")
-    ]
-    for val, label, ans_val, unit_str, factor, op in conv_lengths:
-        for mult in [1, 2, 3, 4, 5, 6, 8, 10, 12]:
-            inp = round(val * mult, 2)
-            res = round(inp / factor if op == "/" else inp * factor, 2)
-            from_u = label.split()[0]
-            to_u = label.split()[2]
-            q_conv = f"Convert {inp} {from_u} into {to_u}."
-            c_conv = f"{res} {unit_str}"
-            d_conv = [
-                f"{res * 10} {unit_str}",
-                f"{res / 10} {unit_str}",
-                f"{res * 100} {unit_str}",
-                f"{res / 100} {unit_str}",
-                f"{round(res * 1.15, 2)} {unit_str}",
-                f"{round(res * 0.85, 2)} {unit_str}",
-                f"{round(inp, 2)} {unit_str}"
-            ]
-            exp_conv = f"{inp} {from_u} {'÷' if op == '/' else '×'} {factor} = {res} {unit_str}."
-            add_q("Metric Conversions & Temperature", "easy", q_conv, c_conv, d_conv, exp_conv)
+    def b_easy_conversions(r: random.Random) -> bool:
+        mode = r.choice(["temp_c_to_f", "temp_f_to_c", "miles_to_km", "m3_to_litres"])
+        if mode == "temp_c_to_f":
+            c_deg = r.randint(140, 230)
+            f_deg = round(1.8 * c_deg + 32.0, 1)
+            q = f"A South African recipe bakes at {c_deg}°C. Using the formula °F = 1.8 × °C + 32, convert this oven temperature to °F."
+            ans, wrs = ml_numeric_distractors(f_deg, unit="°F", decimals=1, custom_vals=[round(1.8 * c_deg, 1), round((c_deg - 32.0) / 1.8, 1), round(c_deg + 32.0, 1)])
+            exp = f"°F = (1.8 × {c_deg}) + 32 = {f_deg:.1f}°F."
+        elif mode == "temp_f_to_c":
+            f_deg = r.randint(300, 460)
+            c_deg = round((f_deg - 32.0) / 1.8, 1)
+            q = f"An American recipe calls for {f_deg}°F. Using °C = (°F - 32) ÷ 1.8, convert this temperature to °C (to 1 decimal place)."
+            ans, wrs = ml_numeric_distractors(c_deg, unit="°C", decimals=1, custom_vals=[round(f_deg / 1.8, 1), round(f_deg - 32.0, 1), round(1.8 * f_deg + 32.0, 1)])
+            exp = f"°C = ({f_deg} - 32) ÷ 1.8 = {c_deg:.1f}°C."
+        elif mode == "miles_to_km":
+            miles = r.randint(45, 380)
+            km = round(miles * 1.609, 1)
+            q = f"A hire car's odometer displays {miles} miles. Given 1 mile = 1.609 km, convert this distance to kilometres (to 1 d.p.)."
+            ans, wrs = ml_numeric_distractors(km, unit="km", decimals=1, custom_vals=[round(miles / 1.609, 1), round(miles * 1.5, 1), round(km * 0.5, 1)])
+            exp = f"Distance = {miles} × 1.609 = {km:.1f} km."
+        else:
+            m3 = round(r.uniform(1.8, 14.5), 2)
+            litres = round(m3 * 1000.0)
+            q = f"A household storage tank has a volume of {m3:.2f} m³. Given 1 m³ = 1 000 litres, state its capacity in litres."
+            ans, wrs = ml_numeric_distractors(litres, unit="litres", decimals=0, custom_vals=[round(m3 * 100.0), round(m3 * 10000.0), round(litres * 0.5)])
+            exp = f"Capacity = {m3:.2f} × 1 000 = {fmt_int(litres)} litres."
+        return add_q("easy", "Unit & Temperature Conversions", q, ans, wrs, exp, "Routine Procedures")
 
-    c_temps = [-15, -10, -5, 0, 10, 15, 20, 25, 30, 35, 37, 40, 100, 160, 180, 200, 220]
-    for tc in c_temps:
-        tf = round((tc * 1.8) + 32, 1)
-        q_c2f = f"A recipe specifies a baking temperature of {tc}°C. Convert this temperature to degrees Fahrenheit (°F) using the formula: °F = (°C × 1.8) + 32."
-        c_c2f = f"{tf}°F"
-        d_c2f = [
-            f"{round(tc + 32, 1)}°F",
-            f"{round(tc * 1.8, 1)}°F",
-            f"{round(tf + 18, 1)}°F",
-            f"{round(tf - 18, 1)}°F",
-            f"{round(tf * 1.10, 1)}°F",
-            f"{round(tf * 0.90, 1)}°F",
-            f"{round((tc - 32) / 1.8, 1)}°F"
-        ]
-        exp_c2f = f"°F = ({tc} × 1.8) + 32 = {tc * 1.8:.1f} + 32 = {tf}°F."
-        add_q("Metric Conversions & Temperature", "easy", q_c2f, c_c2f, d_c2f, exp_c2f)
+    def b_easy_perimeter_area(r: random.Random) -> bool:
+        l_m = round(r.uniform(4.2, 12.5), 1)
+        w_m = round(r.uniform(3.1, 8.4), 1)
+        if r.random() < 0.5:
+            area = round(l_m * w_m, 2)
+            q = f"A rectangular classroom in {r.choice(SA_TOWNS)} measures {l_m:.1f} m by {w_m:.1f} m. Calculate its floor area in m²."
+            ans, wrs = ml_numeric_distractors(area, unit="m²", decimals=2, custom_vals=[round(2 * (l_m + w_m), 2), round(l_m + w_m, 2), round(area * 0.5, 2)])
+            exp = f"Area = length × width = {l_m:.1f} × {w_m:.1f} = {area:.2f} m²."
+        else:
+            perim = round(2.0 * (l_m + w_m), 1)
+            q = f"A vegetable garden measuring {l_m:.1f} m long and {w_m:.1f} m wide needs perimeter fencing. Calculate the total perimeter in metres."
+            ans, wrs = ml_numeric_distractors(perim, unit="m", decimals=1, custom_vals=[round(l_m + w_m, 1), round(l_m * w_m, 1), round(perim * 0.5, 1)])
+            exp = f"Perimeter = 2({l_m:.1f} + {w_m:.1f}) = {perim:.1f} m."
+        return add_q("easy", "Perimeter & Area", q, ans, wrs, exp, "Routine Procedures")
 
-        q_f2c = f"A clinical thermometer imported from the USA displays a body temperature of {tf}°F. Convert this temperature to degrees Celsius (°C) using the formula: °C = (°F - 32) ÷ 1.8."
-        c_f2c = f"{tc}°C"
-        d_f2c = [
-            f"{round(tf - 32, 1)}°C",
-            f"{round(tf / 1.8, 1)}°C",
-            f"{round(tc + 5, 1)}°C",
-            f"{round(tc - 5, 1)}°C",
-            f"{round(tc * 1.15, 1)}°C",
-            f"{round(tc * 0.85, 1)}°C",
-            f"{round(tf * 1.8 + 32, 1)}°C"
-        ]
-        exp_f2c = f"°C = ({tf} - 32) ÷ 1.8 = {tf - 32:.1f} ÷ 1.8 = {tc}°C."
-        add_q("Metric Conversions & Temperature", "easy", q_f2c, c_f2c, d_f2c, exp_f2c)
+    # ── MEDIUM POOL ───────────────────────────────────────────────────────────
+    def b_med_paint_walls_and_tins(r: random.Random) -> bool:
+        name = r.choice(SA_NAMES)
+        l_m = round(r.uniform(4.0, 8.5), 1)
+        w_m = round(r.uniform(3.2, 6.0), 1)
+        h_m = round(r.uniform(2.5, 3.2), 1)
+        openings = round(r.uniform(3.2, 7.8), 1)
+        wall_area = round(2.0 * (l_m + w_m) * h_m - openings, 2)
+        spread = r.choice([7.5, 8.0, 9.0, 10.0])
+        coats = r.choice([2, 3])
+        litres_req = (wall_area * coats) / spread
+        tin_l = r.choice([5, 10])
+        tins_needed = math.ceil(litres_req / tin_l)
+        tin_price = r.randint(380, 950)
+        tot_cost = tins_needed * tin_price
 
-    # 1c. Circular Perimeter & Area (Easy)
-    for radius in [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.5]:
-        circ = round(2 * 3.142 * radius, 2)
-        area_c = round(3.142 * (radius ** 2), 2)
-        q_circ = f"A circular flowerbed in a municipal park has a radius of {radius} m. Calculate the circumference (boundary perimeter) of the flowerbed. (Use π ≈ 3.142 and round to 2 decimal places)."
-        c_circ = f"{circ} m"
-        d_circ = [
-            f"{area_c} m",
-            f"{round(3.142 * radius, 2)} m",
-            f"{round(circ * 1.15, 2)} m",
-            f"{round(circ * 0.85, 2)} m",
-            f"{round(circ + 3.0, 2)} m",
-            f"{round(circ - 3.0, 2)} m",
-            f"{round(2 * radius, 2)} m"
-        ]
-        exp_circ = f"Circumference = 2 × π × r = 2 × 3.142 × {radius} = {circ} m."
-        add_q("2D Perimeter & Area of Composite Shapes", "easy", q_circ, c_circ, d_circ, exp_circ)
+        diag = {
+            "type": "floor_plan_scale",
+            "config": {"title": f"{name}'s Room Plan", "room_a": f"{l_m:.1f}m × {w_m:.1f}m", "room_b": f"Height {h_m:.1f}m", "length_label": f"{l_m:.1f} m", "width_label": f"{w_m:.1f} m", "scale_text": "Walls"},
+        } if r.random() < 0.4 else None
 
-        q_ac = f"Calculate the surface area of the circular flowerbed having a radius of {radius} m. (Use π ≈ 3.142 and round to 2 decimal places)."
-        c_ac = f"{area_c} m²"
-        d_ac = [
-            f"{circ} m²",
-            f"{round(2 * 3.142 * radius, 2)} m²",
-            f"{round(area_c * 1.15, 2)} m²",
-            f"{round(area_c * 0.85, 2)} m²",
-            f"{round(area_c + 5.0, 2)} m²",
-            f"{round(area_c - 5.0, 2)} m²",
-            f"{round(3.142 * radius, 2)} m²"
-        ]
-        exp_ac = f"Area = π × r² = 3.142 × ({radius})² = 3.142 × {radius**2:.2f} = {area_c} m²."
-        add_q("2D Perimeter & Area of Composite Shapes", "easy", q_ac, c_ac, d_ac, exp_ac)
+        if r.random() < 0.5:
+            q = (
+                f"{name} paints the inside walls (excluding doors/windows totalling {openings:.1f} m²) of a room {l_m:.1f} m long, "
+                f"{w_m:.1f} m wide, and {h_m:.1f} m high using {coats} coats. Paint covers {spread:.1f} m² per litre and is sold only in {tin_l}-litre tins. "
+                f"How many tins of paint must {name} buy?"
+            )
+            ans, wrs = ml_numeric_distractors(
+                tins_needed, unit="tins", decimals=0,
+                custom_vals=[max(1, math.ceil(wall_area / (spread * tin_l))), max(1, math.floor(litres_req / tin_l)), tins_needed + 2, tins_needed * 2],
+            )
+            exp = f"Paintable wall area = 2({l_m:.1f}+{w_m:.1f})×{h_m:.1f} - {openings:.1f} = {wall_area:.2f} m². For {coats} coats: ({wall_area:.2f}×{coats})÷{spread:.1f} = {litres_req:.2f} L -> {tins_needed} × {tin_l}L tins."
+        else:
+            q = (
+                f"{name} needs to paint {wall_area:.1f} m² of interior wall with {coats} coats (coverage: {spread:.1f} m²/litre). "
+                f"Paint is sold in {tin_l}-litre tins at {fmt_rand(tin_price, 0)} per tin. Calculate the total cost of paint tins required."
+            )
+            ans, wrs = ml_rand_distractors(tot_cost, 0, custom_vals=[max(1, math.ceil(wall_area / (spread * tin_l))) * tin_price, (tins_needed + 1) * tin_price, round(litres_req * tin_price)])
+            exp = f"Litres needed = ({wall_area:.1f}×{coats})÷{spread:.1f} = {litres_req:.2f} L -> {tins_needed} tins × {fmt_rand(tin_price, 0)} = {ans}."
+        return add_q("medium", "Wall Surface Area & Painting Cost", q, ans, wrs, exp, "Application", diag)
 
-    # 1d. Triangular Area (Gables)
-    for b_tri in [4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]:
-        for h_tri in [1.8, 2.2, 2.5, 3.0, 3.5]:
-            a_tri = round(0.5 * b_tri * h_tri, 2)
-            q_tri = f"A triangular roof gable on a residential building has a horizontal base of {b_tri} m and a perpendicular height of {h_tri} m. Calculate the area of the triangular gable."
-            c_tri = f"{a_tri} m²"
-            d_tri = [
-                f"{round(b_tri * h_tri, 2)} m²",
-                f"{round(a_tri * 1.20, 2)} m²",
-                f"{round(a_tri * 0.80, 2)} m²",
-                f"{round(a_tri + 3.5, 2)} m²",
-                f"{round(a_tri - 3.5 if a_tri > 4 else a_tri + 1.5, 2)} m²",
-                f"{round(b_tri + h_tri, 2)} m²",
-                f"{round(a_tri * 2.0, 2)} m²"
-            ]
-            exp_tri = f"Area = ½ × base × height = 0.5 × {b_tri} × {h_tri} = {a_tri} m²."
-            add_q("2D Perimeter & Area of Composite Shapes", "easy", q_tri, c_tri, d_tri, exp_tri)
+    def b_med_cylindrical_jojo_tank(r: random.Random) -> bool:
+        town = r.choice(SA_TOWNS)
+        diam_m = round(r.uniform(1.4, 2.8), 2)
+        rad_m = diam_m / 2.0
+        h_m = round(r.uniform(1.6, 3.0), 2)
+        vol_m3 = PI_DBE * (rad_m ** 2) * h_m
+        cap_litres = round(vol_m3 * 1000.0)
+        flow_l_min = r.randint(18, 45)
+        fill_mins = round(cap_litres / flow_l_min, 1)
 
-    
-    # Speed, Distance, Time basic calculations (Easy)
-    speed_cases = [
-        (60, 2.5), (80, 1.5), (100, 3.0), (120, 2.0), (90, 4.0), (70, 3.5),
-        (110, 2.5), (85, 2.0), (95, 3.0), (65, 4.0), (105, 1.5), (75, 2.5)
-    ]
-    for spd, hrs in speed_cases:
-        for factor in [0.8, 1.0, 1.2, 1.4]:
-            s = round(spd * factor)
-            t = round(hrs, 1)
-            dist = round(s * t, 1)
-            q_spd = f"A delivery vehicle travels at a constant average speed of {s} km/h for {t} hours. Calculate the total distance travelled in kilometres (km). Use formula: Distance = Speed × Time."
-            c_spd = f"{dist} km"
-            d_spd = [
-                f"{round(s / t, 1)} km",
-                f"{round(t / s, 1)} km",
-                f"{round(dist * 1.15, 1)} km",
-                f"{round(dist * 0.85, 1)} km",
-                f"{round(dist + 25.0, 1)} km",
-                f"{round(dist - 25.0, 1)} km",
-                f"{round(s + t, 1)} km"
-            ]
-            exp_spd = f"Distance = Speed × Time = {s} km/h × {t} hours = {dist} km."
-            add_q("Metric Conversions & Temperature", "easy", q_spd, c_spd, d_spd, exp_spd)
+        diag = {
+            "type": "accounting_schedule",
+            "config": {
+                "title": f"{town}: JoJo Tank Specifications",
+                "headers": ["Parameter", "Measurement"],
+                "rows": [
+                    ["Inner Diameter", f"{diam_m:.2f} m"],
+                    ["Inner Height", f"{h_m:.2f} m"],
+                    ["Constant π", "3.142"],
+                ],
+            },
+        } if r.random() < 0.4 else None
 
-    # Everyday South African perimeter and area contexts (Easy)
-    rect_contexts = [
-        ("school soccer field", 100.0, 64.0),
-        ("netball court", 30.5, 15.25),
-        ("residential brick paving driveway", 18.0, 3.5),
-        ("rooftop solar panel array", 14.0, 6.0),
-        ("spaza shop retail floor", 8.5, 5.0),
-        ("double garage concrete floor", 6.0, 6.0),
-        ("highway billboard advertisement banner", 12.0, 3.0),
-        ("hospital clinic emergency ramp", 15.0, 2.5)
-    ]
-    for r_name, rl, rb in rect_contexts:
-        for mult in [0.8, 1.0, 1.2, 1.5]:
-            l = round(rl * mult, 1)
-            b = round(rb * mult, 1)
-            p = round(2 * (l + b), 1)
-            a = round(l * b, 1)
-            q_p = f"Calculate the boundary perimeter of a {r_name} measuring {l} m in length and {b} m in width."
-            c_p = f"{p} m"
-            d_p = [
-                f"{a} m",
-                f"{round(l + b, 1)} m",
-                f"{round(p * 1.15, 1)} m",
-                f"{round(p * 0.85, 1)} m",
-                f"{round(p + 10.0, 1)} m",
-                f"{round(p - 10.0, 1)} m",
-                f"{round(2 * l, 1)} m"
-            ]
-            exp_p = f"Perimeter = 2({l} + {b}) = {p} m."
-            add_q("2D Perimeter & Area of Composite Shapes", "easy", q_p, c_p, d_p, exp_p)
+        if r.random() < 0.6:
+            q = (
+                f"A cylindrical JoJo rainwater tank in {town} has an inner diameter of {diam_m:.2f} m and height of {h_m:.2f} m. "
+                f"Using V = π × r² × h (with π = 3.142 and 1 m³ = 1 000 L), calculate its full capacity in litres (nearest whole litre)."
+            )
+            wrong_diam = round(PI_DBE * (diam_m ** 2) * h_m * 1000.0)
+            ans, wrs = ml_numeric_distractors(cap_litres, unit="litres", decimals=0, custom_vals=[wrong_diam, round(vol_m3, 0), round(2 * PI_DBE * rad_m * h_m * 1000.0), round(cap_litres * 0.5)])
+            exp = f"Radius r = {rad_m:.3f} m. Volume = 3.142 × ({rad_m:.3f})² × {h_m:.2f} = {vol_m3:.4f} m³ = {fmt_int(cap_litres)} litres."
+        else:
+            q = (
+                f"An empty cylindrical water tank holding {fmt_int(cap_litres)} litres is filled by a municipal hose flowing at {flow_l_min} litres/minute. "
+                f"How many minutes does it take to fill the tank completely (to 1 d.p.)?"
+            )
+            ans, wrs = ml_numeric_distractors(fill_mins, unit="minutes", decimals=1, custom_vals=[round(fill_mins / 60.0, 1), round(cap_litres / (flow_l_min * 10), 1), round(fill_mins * 0.5, 1)])
+            exp = f"Time = {fmt_int(cap_litres)} ÷ {flow_l_min} = {fill_mins:.1f} minutes."
+        return add_q("medium", "Cylindrical Tank Volume & Capacity", q, ans, wrs, exp, "Application", diag)
 
-# -------------------------------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # -------------------------------------------------------------------------
-    cyl_tanks = [
-        ("standard household rainwater harvesting tank", 0.90, 2.10),
-        ("agricultural irrigation storage tank", 1.20, 2.50),
-        ("community clinic emergency water tank", 1.00, 2.20),
-        ("commercial food factory mixing vat", 0.75, 1.80),
-        ("dairy farm milk holding silo", 1.10, 2.40),
-        ("school boarding hostel water tank", 1.25, 2.80),
-        ("municipal park watering bowser", 0.85, 2.00),
-        ("poultry farm automatic drinker reservoir", 0.95, 2.30),
-        ("bakery liquid sugar storage cylinder", 0.80, 1.90),
-        ("fire station rapid response buffer tank", 1.30, 3.00)
-    ]
-    for t_desc, r_base, h_base in cyl_tanks:
-        for scale in [0.75, 0.85, 0.95, 1.05, 1.15, 1.25, 1.35, 1.45, 1.55]:
-            r = round(r_base * scale, 2)
-            h = round(h_base * scale, 2)
-            v_m3 = round(3.142 * (r ** 2) * h, 3)
-            cap_litres = int(round(v_m3 * 1000))
-            sa_curved = round(2 * 3.142 * r * h, 2)
-            sa_total = round(2 * 3.142 * (r ** 2) + sa_curved, 2)
-            
-            q_v = (f"A cylindrical JoJo water tank ({t_desc}) has a radius of {r} m and a height of {h} m. "
-                   f"Calculate the volume of the tank in cubic metres (m³). (Use π ≈ 3.142 and round to 3 decimal places).")
-            c_v = f"{v_m3} m³"
-            d_v = [
-                f"{round(3.142 * r * (h ** 2), 3)} m³",
-                f"{round(2 * 3.142 * r * h, 3)} m³",
-                f"{round(v_m3 * 1.15, 3)} m³",
-                f"{round(v_m3 * 0.85, 3)} m³",
-                f"{round(v_m3 + 0.5, 3)} m³",
-                f"{round(v_m3 - 0.5, 3)} m³",
-                f"{round(3.142 * (r ** 2), 3)} m³"
-            ]
-            exp_v = f"Volume = π × r² × h = 3.142 × ({r})² × {h} = 3.142 × {r**2:.4f} × {h} = {v_m3} m³."
-            add_q("Volume & Capacity of Tanks & Prisms", "medium", q_v, c_v, d_v, exp_v)
+    def b_med_bmi_and_tiling(r: random.Random) -> bool:
+        if r.random() < 0.5:
+            h_cm = r.randint(155, 194)
+            h_m = h_cm / 100.0
+            mass_kg = round(r.uniform(54.0, 98.0), 1)
+            bmi = round(mass_kg / (h_m ** 2), 1)
+            q = f"Using BMI = mass (kg) ÷ [height (m)]², calculate the BMI (to 1 d.p.) of an adult measuring {h_cm} cm tall and weighing {mass_kg:.1f} kg."
+            ans, wrs = ml_numeric_distractors(bmi, unit="kg/m²", decimals=1, custom_vals=[round(mass_kg / h_m, 1), round(mass_kg / (h_cm ** 2), 1), round((h_m ** 2) / mass_kg, 1), round(bmi * 0.5, 1)])
+            exp = f"Height = {h_m:.2f} m. BMI = {mass_kg:.1f} ÷ ({h_m:.2f})² = {bmi:.1f} kg/m²."
+            return add_q("medium", "Body Mass Index (BMI)", q, ans, wrs, exp, "Routine Procedures")
 
-            q_cap = (f"Using the calculated volume of {v_m3} m³ for the cylindrical water tank ({t_desc}): "
-                     f"Calculate the total capacity of the tank in litres (ℓ), knowing that 1 m³ = 1,000 ℓ.")
-            c_cap = f"{cap_litres:,} ℓ"
-            d_cap = [
-                f"{int(cap_litres / 10):,} ℓ",
-                f"{int(cap_litres * 10):,} ℓ",
-                f"{int(cap_litres * 1.15):,} ℓ",
-                f"{int(cap_litres * 0.85):,} ℓ",
-                f"{int(cap_litres + 500):,} ℓ",
-                f"{int(cap_litres - 500):,} ℓ",
-                f"{int(cap_litres / 100):,} ℓ"
-            ]
-            exp_cap = f"Capacity = Volume in m³ × 1,000 = {v_m3} × 1,000 = {cap_litres:,} ℓ."
-            add_q("Volume & Capacity of Tanks & Prisms", "medium", q_cap, c_cap, d_cap, exp_cap)
+        floor_area = round(r.uniform(18.0, 56.0), 1)
+        tile_cm = r.choice([40, 50, 60])
+        tile_m2 = (tile_cm / 100.0) ** 2
+        tiles_per_box = r.choice([6, 8, 10])
+        waste_pct = r.choice([10, 12, 15])
+        tot_area_needed = floor_area * (1.0 + waste_pct / 100.0)
+        tiles_needed = tot_area_needed / tile_m2
+        boxes = math.ceil(tiles_needed / tiles_per_box)
+        q = (
+            f"A builder tiles a {floor_area:.1f} m² kitchen floor using {tile_cm} cm × {tile_cm} cm square tiles packed {tiles_per_box} per box. "
+            f"Allowing {waste_pct}% extra tiles for cutting and breakage, how many whole boxes of tiles must be ordered?"
+        )
+        no_waste_boxes = math.ceil((floor_area / tile_m2) / tiles_per_box)
+        ans, wrs = ml_numeric_distractors(boxes, unit="boxes", decimals=0, custom_vals=[no_waste_boxes, boxes + 3, max(1, boxes - 2), boxes * 2])
+        exp = f"Area with {waste_pct}% waste = {tot_area_needed:.2f} m². One tile = {tile_m2:.2f} m² -> {tiles_needed:.1f} tiles -> {boxes} boxes."
+        return add_q("medium", "Tiling Area & Wastage", q, ans, wrs, exp, "Application")
 
-            q_sa = (f"The exterior of the closed cylindrical water tank ({t_desc}: radius = {r} m, height = {h} m) needs to be coated with UV-protective sealant. "
-                    f"Calculate the total exterior surface area of the closed cylinder. Use formula: Total SA = 2πr² + 2πrh. (Use π ≈ 3.142 and round to 2 decimal places).")
-            c_sa = f"{sa_total} m²"
-            d_sa = [
-                f"{sa_curved} m²",
-                f"{round(3.142 * (r ** 2) + sa_curved, 2)} m²",
-                f"{round(sa_total * 1.15, 2)} m²",
-                f"{round(sa_total * 0.85, 2)} m²",
-                f"{round(sa_total + 4.5, 2)} m²",
-                f"{round(sa_total - 4.5, 2)} m²",
-                f"{v_m3} m²"
-            ]
-            exp_sa = f"Total SA = 2πr² + 2πrh = 2(3.142)({r}²) + 2(3.142)({r})({h}) = {2*3.142*r**2:.2f} + {sa_curved:.2f} = {sa_total} m²."
-            add_q("Surface Area of Prisms & Cylinders", "medium", q_sa, c_sa, d_sa, exp_sa)
+    # ── HARD POOL ─────────────────────────────────────────────────────────────
+    def b_hard_packaging_orientation(r: random.Random) -> bool:
+        # Compare fitting rectangular tins/boxes inside shipping carton L x W x H
+        c_l = r.randint(48, 84)
+        c_w = r.randint(32, 54)
+        c_h = r.randint(24, 42)
+        b_l = r.randint(8, 14)
+        b_w = r.randint(6, 10)
+        b_h = r.randint(6, 10)
+        opt1 = (c_l // b_l) * (c_w // b_w) * (c_h // b_h)
+        opt2 = (c_l // b_w) * (c_w // b_l) * (c_h // b_h)
+        best = max(opt1, opt2)
+        # Ensure sensible gap vs continuous volume division mistake!
+        vol_div = (c_l * c_w * c_h) // (b_l * b_w * b_h)
+        if vol_div == best:
+            c_l += 3
+            opt1 = (c_l // b_l) * (c_w // b_w) * (c_h // b_h)
+            opt2 = (c_l // b_w) * (c_w // b_l) * (c_h // b_h)
+            best = max(opt1, opt2)
+            vol_div = (c_l * c_w * c_h) // (b_l * b_w * b_h)
+        q = (
+            f"Small rectangular cereal boxes measuring {b_l} cm × {b_w} cm × {b_h} cm high must be packed UPRIGHT (height {b_h} cm vertical) "
+            f"into a large shipping carton of inner dimensions {c_l} cm × {c_w} cm × {c_h} cm high. "
+            f"Determine the MAXIMUM number of upright cereal boxes that physically fit inside one carton."
+        )
+        ans, wrs = ml_numeric_distractors(
+            best, unit="boxes", decimals=0,
+            custom_vals=[vol_div, min(opt1, opt2) if min(opt1, opt2) != best else best - 4, best + 6, max(1, best // 2)],
+        )
+        exp = f"Upright layers = {c_h}//{b_h} = {c_h // b_h}. Orientation A: ({c_l}//{b_l})×({c_w}//{b_w})×{c_h // b_h} = {opt1}; Orientation B: ({c_l}//{b_w})×({c_w}//{b_l})×{c_h // b_h} = {opt2}. Maximum = {best} boxes (must use whole integer division, not volume division)."
+        return add_q("hard", "3D Packaging Optimisation", q, ans, wrs, exp, "Higher-Order Reasoning")
 
-            # Q4: Filling Time calculation
-            flow_rates = [20, 25, 30, 40]
-            for fr in flow_rates:
-                mins_fill = round(cap_litres / fr, 1)
-                hrs_fill = round(mins_fill / 60.0, 1)
-                q_fill = (f"The {t_desc} (capacity {cap_litres:,} ℓ) is being filled from a borehole pump at a constant rate of {fr} litres per minute. "
-                          f"Calculate the time required to fill the tank from empty to full capacity, in hours and minutes (or rounded to 1 decimal place in hours).")
-                c_fill = f"{hrs_fill} hours"
-                d_fill = [
-                    f"{round(hrs_fill * 1.25, 1)} hours",
-                    f"{round(hrs_fill * 0.75, 1)} hours",
-                    f"{round(hrs_fill + 2.5, 1)} hours",
-                    f"{round(hrs_fill - 2.5 if hrs_fill > 3 else hrs_fill + 1.2, 1)} hours",
-                    f"{round(mins_fill / 100.0, 1)} hours",
-                    f"{round(cap_litres / 1000.0, 1)} hours",
-                    f"{round(hrs_fill * 2.0, 1)} hours"
-                ]
-                exp_fill = f"Time in minutes = {cap_litres} ℓ ÷ {fr} ℓ/min = {mins_fill} minutes. Time in hours = {mins_fill} ÷ 60 = {hrs_fill} hours."
-                add_q("Volume & Capacity of Tanks & Prisms", "medium", q_fill, c_fill, d_fill, exp_fill)
+    def b_hard_concrete_slab_and_bags(r: random.Random) -> bool:
+        l_m = round(r.uniform(5.5, 14.0), 1)
+        w_m = round(r.uniform(3.2, 7.5), 1)
+        thick_cm = r.choice([10, 12, 15, 18])
+        thick_m = thick_cm / 100.0
+        vol_m3 = round(l_m * w_m * thick_m, 3)
+        bags_per_m3 = r.choice([6, 7, 8])
+        tot_bags = math.ceil(vol_m3 * bags_per_m3)
+        bag_price = r.randint(92, 128)
+        cost = tot_bags * bag_price
+        q = (
+            f"A contractor pours a rectangular concrete patio {l_m:.1f} m long, {w_m:.1f} m wide, and {thick_cm} cm thick. "
+            f"Each 1 m³ of concrete requires {bags_per_m3} bags of cement sold at {fmt_rand(bag_price, 0)} per bag (whole bags only). "
+            f"Calculate the total cement cost."
+        )
+        ans, wrs = ml_rand_distractors(
+            cost, 0,
+            custom_vals=[math.ceil(l_m * w_m * thick_cm * bags_per_m3) * bag_price, (tot_bags + 2) * bag_price, max(bag_price, (tot_bags - 2) * bag_price), round(vol_m3 * bag_price)],
+        )
+        exp = f"Thickness = {thick_m:.2f} m -> Volume = {l_m:.1f}×{w_m:.1f}×{thick_m:.2f} = {vol_m3:.3f} m³. Bags = ceil({vol_m3 * bags_per_m3:.2f}) = {tot_bags} bags -> Cost = {ans}."
+        return add_q("hard", "Concrete Slab Volume & Costing", q, ans, wrs, exp, "Higher-Order Reasoning")
 
-    # 2b. Tiling Calculations
-    tiling_rooms = [
-        ("lounge and dining area", 6.5, 4.8, 0.50, 0.50, 6, 285.00),
-        ("master bedroom and dressing area", 5.2, 4.0, 0.40, 0.40, 8, 240.00),
-        ("school science laboratory", 8.4, 6.0, 0.60, 0.60, 4, 320.00),
-        ("clinic waiting room floor", 7.2, 5.0, 0.50, 0.50, 6, 290.00),
-        ("office reception area", 5.8, 4.5, 0.45, 0.45, 7, 265.00),
-        ("community library reading room", 9.0, 6.5, 0.50, 0.50, 6, 295.00),
-        ("church vestry hall", 7.5, 5.5, 0.40, 0.40, 8, 250.00),
-        ("restaurant kitchen floor", 6.0, 4.5, 0.30, 0.30, 11, 210.00)
-    ]
-    for r_title, l_room, b_room, l_t, b_t, tiles_per_box, box_price in tiling_rooms:
-        for factor in [0.85, 0.95, 1.05, 1.15, 1.25, 1.35]:
-            lr = round(l_room * factor, 2)
-            br = round(b_room * factor, 2)
-            floor_a = round(lr * br, 2)
-            tile_a = round(l_t * b_t, 4)
-            raw_tiles = math.ceil(floor_a / tile_a)
-            tot_tiles_wastage = math.ceil(raw_tiles * 1.10)
-            boxes_needed = math.ceil(tot_tiles_wastage / tiles_per_box)
-            cost_tiles = round(boxes_needed * box_price, 2)
-            
-            q_tile1 = (f"A contractor needs to tile a {r_title} with floor dimensions of {lr} m by {br} m. "
-                       f"Each square ceramic tile measures {int(l_t*100)} cm by {int(b_t*100)} cm ({l_t} m × {b_t} m). "
-                       f"Contract regulations require adding 10% extra tiles for cutting and breakage wastage. "
-                       f"Calculate the total number of tiles that must be ordered (rounded up to the next whole tile).")
-            c_tile1 = f"{tot_tiles_wastage} tiles"
-            d_tile1 = [
-                f"{raw_tiles} tiles",
-                f"{int(raw_tiles * 1.15)} tiles",
-                f"{int(raw_tiles * 1.05)} tiles",
-                f"{tot_tiles_wastage + 15} tiles",
-                f"{tot_tiles_wastage - 15} tiles",
-                f"{boxes_needed} tiles",
-                f"{int(floor_a)} tiles"
-            ]
-            exp_tile1 = (f"Floor Area = {lr} m × {br} m = {floor_a} m². Tile Area = {l_t} m × {b_t} m = {tile_a} m². "
-                         f"Raw tiles needed = {floor_a} ÷ {tile_a} = {floor_a / tile_a:.2f} ≈ {raw_tiles} tiles. "
-                         f"Adding 10% wastage = {raw_tiles} × 1.10 = {raw_tiles * 1.10:.2f} ≈ {tot_tiles_wastage} tiles.")
-            add_q("Tiling Calculations & 10% Wastage", "medium", q_tile1, c_tile1, d_tile1, exp_tile1)
+    def b_hard_external_cylinder_paint(r: random.Random) -> bool:
+        rad_m = round(r.uniform(0.75, 1.45), 2)
+        h_m = round(r.uniform(1.8, 3.2), 2)
+        # Closed outside + top lid painted (base sits on stand, not painted): SA = 2πrh + πr²
+        sa = round(2.0 * PI_DBE * rad_m * h_m + PI_DBE * (rad_m ** 2), 2)
+        q = (
+            f"A farmer paints the outside curved wall AND flat top lid of a closed cylindrical silo (standing flat on concrete, bottom unexposed) "
+            f"with radius {rad_m:.2f} m and height {h_m:.2f} m. Using SA = 2πrh + πr² (with π = 3.142), calculate the external surface area to paint (to 2 d.p.)."
+        )
+        ans, wrs = ml_numeric_distractors(
+            sa, unit="m²", decimals=2,
+            custom_vals=[
+                round(2.0 * PI_DBE * rad_m * h_m + 2.0 * PI_DBE * (rad_m ** 2), 2),
+                round(2.0 * PI_DBE * rad_m * h_m, 2),
+                round(PI_DBE * (rad_m ** 2) * h_m, 2),
+                round(sa * 0.5, 2),
+            ],
+        )
+        exp = f"Curved wall = 2(3.142)({rad_m:.2f})({h_m:.2f}) = {2 * PI_DBE * rad_m * h_m:.2f} m²; Top lid = 3.142({rad_m:.2f})² = {PI_DBE * rad_m**2:.2f} m². Total = {sa:.2f} m²."
+        return add_q("hard", "Cylindrical External Surface Area", q, ans, wrs, exp, "Analysis")
 
-            q_tile2 = (f"Continuing with the {r_title} tiling project (requiring {tot_tiles_wastage} tiles): "
-                       f"Tiles are only sold in full boxes of {tiles_per_box} tiles at R{box_price:,.2f} per box. "
-                       f"Calculate the total cost to purchase the required boxes of tiles.")
-            c_tile2 = f"R{cost_tiles:,.2f}"
-            d_tile2 = [
-                f"R{round((tot_tiles_wastage / tiles_per_box) * box_price, 2):,.2f}",
-                f"R{round(cost_tiles * 1.15, 2):,.2f}",
-                f"R{round(cost_tiles * 0.85, 2):,.2f}",
-                f"R{round(cost_tiles + box_price, 2):,.2f}",
-                f"R{round(cost_tiles - box_price, 2):,.2f}",
-                f"R{round(tot_tiles_wastage * box_price, 2):,.2f}",
-                f"R{round(boxes_needed * 100, 2):,.2f}"
-            ]
-            exp_tile2 = (f"Boxes needed = {tot_tiles_wastage} ÷ {tiles_per_box} = {tot_tiles_wastage / tiles_per_box:.2f} ≈ {boxes_needed} full boxes. "
-                         f"Total cost = {boxes_needed} boxes × R{box_price:,.2f} = R{cost_tiles:,.2f}.")
-            add_q("Tiling Calculations & 10% Wastage", "medium", q_tile2, c_tile2, d_tile2, exp_tile2)
-
-    # 2c. Painting Calculations
-    paint_rooms = [
-        ("bedroom", 4.5, 3.5, 2.7, 1, 0.9, 2.0, 1, 1.5, 1.2, 8.0, 5, 480.00),
-        ("classroom", 8.0, 6.0, 3.0, 1, 1.0, 2.1, 3, 1.8, 1.5, 9.0, 5, 520.00),
-        ("clinic consulting room", 5.0, 4.0, 2.8, 1, 0.9, 2.1, 2, 1.2, 1.2, 8.5, 5, 495.00),
-        ("community library study room", 7.0, 5.0, 3.0, 1, 1.0, 2.1, 2, 2.0, 1.5, 8.0, 5, 510.00),
-        ("police charge office", 6.5, 4.5, 2.9, 1, 1.0, 2.1, 2, 1.6, 1.2, 8.0, 5, 490.00),
-        ("staff meeting boardroom", 7.5, 5.5, 3.0, 1, 1.2, 2.1, 3, 2.0, 1.4, 9.0, 5, 530.00)
-    ]
-    for r_title, l_r, b_r, h_r, nd, dw, dh, nw, ww, wh, spread, can_sz, can_pr in paint_rooms:
-        for scale in [0.85, 0.95, 1.05, 1.15, 1.25]:
-            l = round(l_r * scale, 2)
-            b = round(b_r * scale, 2)
-            h = round(h_r, 2)
-            gross_wall = round(2 * (l * h) + 2 * (b * h), 2)
-            door_a = round(nd * dw * dh, 2)
-            win_a = round(nw * ww * wh, 2)
-            net_wall = round(gross_wall - door_a - win_a, 2)
-            two_coats_a = round(net_wall * 2, 2)
-            litres_req = round(two_coats_a / spread, 2)
-            cans_needed = math.ceil(litres_req / can_sz)
-            cost_paint = round(cans_needed * can_pr, 2)
-            
-            q_pnt1 = (f"A painter prepares to paint the 4 interior walls of a {r_title} ({l} m long, {b} m wide, {h} m high). "
-                      f"The room contains {nd} door ({dw} m × {dh} m) and {nw} window(s) ({ww} m × {wh} m) that will NOT be painted. "
-                      f"Calculate the net wall surface area (in m²) that will be painted.")
-            c_pnt1 = f"{net_wall} m²"
-            d_pnt1 = [
-                f"{gross_wall} m²",
-                f"{two_coats_a} m²",
-                f"{round(gross_wall - door_a, 2)} m²",
-                f"{round(net_wall * 1.15, 2)} m²",
-                f"{round(net_wall * 0.85, 2)} m²",
-                f"{round(net_wall + 6.0, 2)} m²",
-                f"{round(net_wall - 6.0, 2)} m²"
-            ]
-            exp_pnt1 = (f"Gross Wall Area = 2({l} × {h}) + 2({b} × {h}) = {2*l*h:.2f} + {2*b*h:.2f} = {gross_wall} m². "
-                        f"Deductions: Doors = {door_a} m², Windows = {win_a} m² (Total = {door_a + win_a:.2f} m²). "
-                        f"Net Area = {gross_wall} - {door_a + win_a:.2f} = {net_wall} m².")
-            add_q("Painting Calculations & Spread Rates", "medium", q_pnt1, c_pnt1, d_pnt1, exp_pnt1)
-
-            q_pnt2 = (f"Continuing with the {r_title} (Net wall area = {net_wall} m²): "
-                      f"Two coats of paint are required. The paint has a spread rate of {spread} m² per litre and is sold in {can_sz}-litre cans at R{can_pr:,.2f} per can. "
-                      f"Calculate the total cost to buy the required cans of paint.")
-            c_pnt2 = f"R{cost_paint:,.2f}"
-            d_pnt2 = [
-                f"R{round((litres_req / can_sz) * can_pr, 2):,.2f}",
-                f"R{round(cost_paint * 1.20, 2):,.2f}",
-                f"R{round(cost_paint * 0.80, 2):,.2f}",
-                f"R{round(cost_paint + can_pr, 2):,.2f}",
-                f"R{round(cost_paint - can_pr, 2):,.2f}",
-                f"R{round(litres_req * can_pr, 2):,.2f}",
-                f"R{round(cans_needed * 100, 2):,.2f}"
-            ]
-            exp_pnt2 = (f"Total painting area for 2 coats = {net_wall} m² × 2 = {two_coats_a} m². "
-                        f"Litres needed = {two_coats_a} ÷ {spread} = {litres_req} litres. "
-                        f"Number of {can_sz}L cans = {litres_req} ÷ {can_sz} = {litres_req / can_sz:.2f} ≈ {cans_needed} cans. "
-                        f"Total Cost = {cans_needed} × R{can_pr:,.2f} = R{cost_paint:,.2f}.")
-            add_q("Painting Calculations & Spread Rates", "medium", q_pnt2, c_pnt2, d_pnt2, exp_pnt2)
-
-    # -------------------------------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # -------------------------------------------------------------------------
-    # 3a. Packaging Optimization
-    pack_items = [
-        ("soap bar boxes", 10, 6, 4, "master shipping carton", 60, 40, 30),
-        ("cereal boxes", 20, 8, 28, "retail distribution crate", 80, 60, 56),
-        ("shoe boxes", 30, 20, 12, "freight container pallet", 120, 100, 120),
-        ("canned soup trays", 40, 30, 15, "standard warehouse pallet", 120, 100, 150),
-        ("tissue box packs", 24, 12, 10, "export shipping carton", 72, 48, 50),
-        ("pharmaceutical medicine packs", 12, 8, 5, "insulated cooler box", 48, 40, 35),
-        ("fruit punnets", 18, 12, 8, "ventilated transport crate", 54, 36, 40)
-    ]
-    for item_name, il, iw, ih, cont_name, cl, cw, ch in pack_items:
-        for scale in [0.9, 1.0, 1.1, 1.2, 1.4, 1.6, 1.8]:
-            L = int(cl * scale)
-            W = int(cw * scale)
-            H = int(ch * scale)
-            
-            n1 = (L // il) * (W // iw) * (H // ih)
-            n2 = (L // iw) * (W // il) * (H // ih)
-            best_n = max(n1, n2)
-            
-            vol_item = il * iw * ih
-            vol_cont = L * W * H
-            used_vol = best_n * vol_item
-            wasted_vol = vol_cont - used_vol
-            pct_wasted = round((wasted_vol / vol_cont) * 100.0, 1)
-            
-            q_pack = (f"A packaging engineer needs to pack rectangular {item_name} (dimensions: {il} cm × {iw} cm × {ih} cm) into a {cont_name} (internal dimensions: {L} cm × {W} cm × {H} cm). "
-                      f"The boxes must all be packed in the same upright orientation (height along height). "
-                      f"Calculate the MAXIMUM number of {item_name} that can fit into the {cont_name}.")
-            c_pack = f"{best_n} boxes"
-            d_pack = [
-                f"{min(n1, n2)} boxes",
-                f"{int(vol_cont // vol_item)} boxes",
-                f"{best_n + 8} boxes",
-                f"{best_n - 8 if best_n > 10 else best_n + 4} boxes",
-                f"{int(best_n * 1.15)} boxes",
-                f"{int(best_n * 0.85)} boxes",
-                f"{int(vol_cont / vol_item * 0.90)} boxes"
-            ]
-            exp_pack = (f"Orientation 1 (Lengthwise): ({L} ÷ {il}) × ({W} ÷ {iw}) × ({H} ÷ {ih}) = {L // il} × {W // iw} × {H // ih} = {n1} boxes. "
-                        f"Orientation 2 (Widthwise): ({L} ÷ {iw}) × ({W} ÷ {il}) × ({H} ÷ {ih}) = {L // iw} × {W // il} × {H // ih} = {n2} boxes. "
-                        f"Maximum boxes packed = {best_n} boxes. (Note: Theoretical volume allows {vol_cont // vol_item}, but physical dimensions restrict it to {best_n}).")
-            add_q("Packaging & Dimension Optimization", "hard", q_pack, c_pack, d_pack, exp_pack)
-
-            q_wvol = (f"Using the packaging details for the {item_name} packed into the {cont_name} (maximum {best_n} boxes fitted): "
-                      f"Calculate the percentage of empty/wasted space remaining inside the {cont_name}. (Round to 1 decimal place).")
-            c_wvol = f"{pct_wasted}%"
-            d_wvol = [
-                f"{round(100 - pct_wasted, 1)}%",
-                f"{round(pct_wasted * 1.15, 1)}%",
-                f"{round(pct_wasted * 0.85, 1)}%",
-                f"{round(pct_wasted + 5.5, 1)}%",
-                f"{round(pct_wasted - 5.5 if pct_wasted > 6 else pct_wasted + 2.5, 1)}%",
-                f"{round(wasted_vol / 1000.0, 1)}%",
-                f"{round(used_vol / 1000.0, 1)}%"
-            ]
-            exp_wvol = (f"Container Volume = {L} × {W} × {H} = {vol_cont:,} cm³. "
-                        f"Used Volume = {best_n} × ({il} × {iw} × {ih}) = {best_n} × {vol_item:,} = {used_vol:,} cm³. "
-                        f"Wasted Space = {vol_cont:,} - {used_vol:,} = {wasted_vol:,} cm³. "
-                        f"Percentage Wasted = ({wasted_vol:,} ÷ {vol_cont:,}) × 100% = {pct_wasted}%.")
-            add_q("Packaging & Dimension Optimization", "hard", q_wvol, c_wvol, d_wvol, exp_wvol)
-
-    # 3b. Body Mass Index (BMI) & Clinical Growth Evaluation
-    bmi_profiles = [
-        ("Kagiso", 1.78, 62.0),
-        ("Lindiwe", 1.62, 74.5),
-        ("Bongani", 1.85, 108.0),
-        ("Fatima", 1.55, 41.0),
-        ("Sipho", 1.72, 88.0),
-        ("Nomsa", 1.68, 60.0),
-        ("Devan", 1.80, 84.0),
-        ("Precious", 1.60, 50.0),
-        ("Tshepo", 1.75, 95.0),
-        ("Zanele", 1.65, 52.0)
-    ]
-    for name, h_m, m_kg in bmi_profiles:
-        for offset in [-8.0, -5.0, -2.0, 0.0, 3.0, 6.0, 9.0, 12.0]:
-            mass = round(m_kg + offset, 1)
-            bmi_val = round(mass / (h_m ** 2), 1)
-            category = "Underweight (< 18.5)" if bmi_val < 18.5 else "Normal weight (18.5 - 24.9)" if bmi_val <= 24.9 else "Overweight (25.0 - 29.9)" if bmi_val <= 29.9 else "Obese (≥ 30.0)"
-            
-            q_bmi = (f"{name} has a height of {h_m} m and a body mass of {mass} kg. "
-                     f"Calculate {name}'s Body Mass Index (BMI) using the formula: BMI = mass (kg) ÷ [height (m)]² (rounded to 1 decimal place), "
-                     f"and identify the correct WHO health category.")
-            c_bmi = f"{bmi_val} ({category.split('(')[0].strip()})"
-            d_bmi = [
-                f"{round(mass / h_m, 1)} (Overweight)",
-                f"{round(bmi_val * 1.15, 1)} (Obese)",
-                f"{round(bmi_val * 0.85, 1)} (Normal weight)",
-                f"{round(bmi_val + 4.0, 1)} (Overweight)",
-                f"{round(bmi_val - 4.0, 1)} (Underweight)",
-                f"{round(mass / (h_m * 2), 1)} (Underweight)",
-                f"{round(bmi_val + 2.0, 1)} (Obese)"
-            ]
-            exp_bmi = f"BMI = {mass} ÷ ({h_m})² = {mass} ÷ {h_m**2:.4f} = {bmi_val}. Category: {category}."
-            add_q("Body Mass Index (BMI) & Growth Monitoring", "hard", q_bmi, c_bmi, d_bmi, exp_bmi)
-
-    # 3c. Sloping Swimming Pool Volume
-    pool_scenarios = [
-        ("community municipal pool", 25.0, 12.0, 1.0, 2.2),
-        ("residential backyard swimming pool", 10.0, 4.5, 1.1, 1.9),
-        ("hotel resort recreational pool", 18.0, 8.0, 1.2, 2.4),
-        ("school swimming team training pool", 20.0, 10.0, 1.0, 2.0),
-        ("fitness centre hydrotherapy pool", 12.0, 6.0, 0.9, 1.6)
-    ]
-    for p_title, L_p, W_p, d1, d2 in pool_scenarios:
-        for scale in [0.75, 0.9, 1.0, 1.15, 1.3, 1.5]:
-            l = round(L_p * scale, 1)
-            w = round(W_p * scale, 1)
-            avg_d = round((d1 + d2) / 2.0, 2)
-            vol_p = round(l * w * avg_d, 2)
-            
-            q_pool = (f"A {p_title} is {l} m long and {w} m wide. The bottom slopes steadily from a shallow end depth of {d1} m to a deep end depth of {d2} m. "
-                      f"Calculate the volume of the pool in cubic metres (m³) using the trapezoidal volume formula: V = length × width × [(shallow depth + deep depth) ÷ 2].")
-            c_pool = f"{vol_p} m³"
-            d_pool = [
-                f"{round(l * w * d2, 2)} m³",
-                f"{round(l * w * d1, 2)} m³",
-                f"{round(vol_p * 1.15, 2)} m³",
-                f"{round(vol_p * 0.85, 2)} m³",
-                f"{round(vol_p + 25.0, 2)} m³",
-                f"{round(vol_p - 25.0, 2)} m³",
-                f"{round(l * w * (d1 + d2), 2)} m³"
-            ]
-            exp_pool = f"Average Depth = ({d1} + {d2}) ÷ 2 = {avg_d} m. Volume = {l} m × {w} m × {avg_d} m = {vol_p} m³."
-            add_q("Volume & Capacity of Tanks & Prisms", "hard", q_pool, c_pool, d_pool, exp_pool)
-
-    # 3d. Rainwater Harvesting Catchment & Savings (Hard)
-    rain_scenarios = [
-        ("suburban pitched corrugated roof", 180, 65, 0.85), # roof_area_m2, rainfall_mm, runoff_coeff
-        ("school assembly hall roof", 450, 80, 0.85),
-        ("agricultural packing shed roof", 600, 55, 0.80),
-        ("community clinic clinic roof", 240, 75, 0.85)
-    ]
-    for r_desc, roof_a, rain_mm, coeff in rain_scenarios:
-        for factor in [0.8, 1.0, 1.2, 1.5]:
-            r_area = round(roof_a * factor, 1)
-            r_mm = round(rain_mm * factor, 1)
-            # Harvested Litres = Roof Area (m2) * Rainfall (mm) * Runoff coefficient
-            harvested_l = round(r_area * r_mm * coeff, 1)
-            m3_val = round(harvested_l / 1000.0, 2)
-            
-            q_rain = (f"A rainwater harvesting calculation is carried out for a {r_desc} with a catchment area of {r_area} m². "
-                      f"During a storm event, {r_mm} mm of rainfall is recorded. The roof material has a runoff efficiency coefficient of {coeff}. "
-                      f"Calculate the total volume of rainwater harvested into storage tanks, in litres (ℓ). Use formula: Litres = Area (m²) × Rainfall (mm) × Runoff coefficient.")
-            c_rain = f"{harvested_l:,.1f} ℓ"
-            d_rain = [
-                f"{round(r_area * r_mm, 1):,.1f} ℓ",
-                f"{m3_val:,.1f} ℓ",
-                f"{round(harvested_l * 1.15, 1):,.1f} ℓ",
-                f"{round(harvested_l * 0.85, 1):,.1f} ℓ",
-                f"{round(harvested_l + 1200, 1):,.1f} ℓ",
-                f"{round(harvested_l - 1200, 1):,.1f} ℓ",
-                f"{round(harvested_l / 10.0, 1):,.1f} ℓ"
-            ]
-            exp_rain = f"Harvested Litres = {r_area} m² × {r_mm} mm × {coeff} = {harvested_l:,.1f} ℓ."
-            add_q("Volume & Capacity of Tanks & Prisms", "hard", q_rain, c_rain, d_rain, exp_rain)
-
-    print(f"Generated Measurement: Easy={counts['easy']}, Medium={counts['medium']}, Hard={counts['hard']}, Total={len(questions)}")
+    builders = {
+        "easy": [b_easy_conversions, b_easy_conversions, b_easy_perimeter_area, b_easy_perimeter_area],
+        "medium": [b_med_paint_walls_and_tins, b_med_paint_walls_and_tins, b_med_cylindrical_jojo_tank, b_med_cylindrical_jojo_tank, b_med_bmi_and_tiling],
+        "hard": [b_hard_packaging_orientation, b_hard_concrete_slab_and_bags, b_hard_external_cylinder_paint],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
     return questions
 
-def run():
-    t0 = time.time()
-    out_dir = "/data/data/com.termux/files/home/quiz-/dataset/grade12/mathematical_literacy"
-    out_file = os.path.join(out_dir, "paper2_mathlit12_measurement.json")
-    dataset = build_measurement_dataset()
-    with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(dataset, f, indent=2, ensure_ascii=False)
-    print(f"Saved {len(dataset)} questions to {out_file} in {time.time()-t0:.2f}s")
 
 if __name__ == "__main__":
-    run()
+    t0 = time.time()
+    qs = generate_questions()
+    out_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/mathematical_literacy/paper2_mathlit12_measurement.json"))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {out_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")
