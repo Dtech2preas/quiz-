@@ -5,14 +5,22 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import select
 import shutil
 import subprocess
 import threading
+import time
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRIDGE_JS = os.path.join(_HERE, "render_svg.js")
+_RENDER_TIMEOUT_SECONDS = 12.0
+_SVG_CACHE_MAX = 512
+
+_SVG_CACHE_LOCK = threading.Lock()
+_SVG_CACHE: "OrderedDict[str, str]" = OrderedDict()
 
 
 def is_available() -> bool:
@@ -35,12 +43,22 @@ class _SvgDaemon:
             ["node", _BRIDGE_JS, "--server"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
             bufsize=1,
         )
         return self._proc
+
+    @staticmethod
+    def _readline_with_timeout(proc: subprocess.Popen[str], timeout: float) -> Optional[str]:
+        if proc.stdout is None:
+            return None
+        if hasattr(select, "select"):
+            ready, _, _ = select.select([proc.stdout], [], [], timeout)
+            if not ready:
+                return None
+        return proc.stdout.readline()
 
     def close(self) -> None:
         proc = self._proc
@@ -65,7 +83,7 @@ class _SvgDaemon:
                 try:
                     proc.stdin.write(payload + "\n")
                     proc.stdin.flush()
-                    line = proc.stdout.readline()
+                    line = self._readline_with_timeout(proc, _RENDER_TIMEOUT_SECONDS)
                     if not line:
                         self.close()
                         continue
@@ -82,13 +100,7 @@ _DAEMON = _SvgDaemon()
 atexit.register(_DAEMON.close)
 
 
-def render_diagrams_batch(
-    configs: List[Optional[Dict[str, Any]]],
-) -> List[Optional[str]]:
-    """Render all diagram configs via warm Node daemon (with one-shot fallback)."""
-    if not configs or not is_available():
-        return [None] * len(configs)
-
+def _render_uncached(configs: List[Optional[Dict[str, Any]]]) -> List[Optional[str]]:
     warm_result = _DAEMON.render(configs)
     if warm_result is not None:
         return warm_result
@@ -99,7 +111,8 @@ def render_diagrams_batch(
             ["node", _BRIDGE_JS],
             input=payload,
             text=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             timeout=15,
             check=False,
         )
@@ -112,3 +125,45 @@ def render_diagrams_batch(
         pass
 
     return [None] * len(configs)
+
+
+def render_diagrams_batch(
+    configs: List[Optional[Dict[str, Any]]],
+) -> List[Optional[str]]:
+    """Render all diagram configs via LRU cache + warm Node daemon (with one-shot fallback)."""
+    if not configs or not is_available():
+        return [None] * len(configs)
+
+    results: List[Optional[str]] = [None] * len(configs)
+    missing_positions: List[int] = []
+    missing_keys: List[str] = []
+    missing_configs: List[Dict[str, Any]] = []
+
+    with _SVG_CACHE_LOCK:
+        for i, cfg in enumerate(configs):
+            if not isinstance(cfg, dict):
+                continue
+            cache_key = json.dumps(cfg, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            cached = _SVG_CACHE.get(cache_key)
+            if cached is not None:
+                _SVG_CACHE.move_to_end(cache_key)
+                results[i] = cached
+            else:
+                missing_positions.append(i)
+                missing_keys.append(cache_key)
+                missing_configs.append(cfg)
+
+    if not missing_configs:
+        return results
+
+    rendered = _render_uncached(missing_configs)
+    with _SVG_CACHE_LOCK:
+        for pos, cache_key, svg in zip(missing_positions, missing_keys, rendered):
+            results[pos] = svg
+            if isinstance(svg, str) and svg:
+                _SVG_CACHE[cache_key] = svg
+                _SVG_CACHE.move_to_end(cache_key)
+                while len(_SVG_CACHE) > _SVG_CACHE_MAX:
+                    _SVG_CACHE.popitem(last=False)
+
+    return results

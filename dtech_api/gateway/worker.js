@@ -16,6 +16,9 @@ const DEFAULT_CLOUD_RUN_URL = 'https://REPLACE_WITH_YOUR_CLOUD_RUN_URL.run.app';
 const CATALOG_CACHE_TTL_SECONDS = 600;
 const ABSOLUTE_MAX_COUNT = 500;
 const MAX_POST_BODY_BYTES = 16384;
+const UPSTREAM_HEALTH_TIMEOUT_MS = 8000;
+const UPSTREAM_CATALOG_TIMEOUT_MS = 12000;
+const UPSTREAM_QUESTIONS_TIMEOUT_MS = 28000;
 const DEFAULT_ALLOWED_ORIGINS = ['https://quiz-api.dtech-services.co.za'];
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECONDS = 900;
@@ -438,15 +441,35 @@ function validateQuestionParams(params) {
     return null;
 }
 
-function buildUpstreamHeaders(env, hasJsonBody = false) {
+function buildUpstreamHeaders(env, hasJsonBody = false, requestId = '') {
     const headers = new Headers({ Accept: 'application/json' });
     if (hasJsonBody) {
         headers.set('Content-Type', 'application/json');
+    }
+    if (requestId) {
+        headers.set('X-Request-Id', requestId);
     }
     if (env && env.GATEWAY_SECRET) {
         headers.set('X-Gateway-Secret', String(env.GATEWAY_SECRET).trim());
     }
     return headers;
+}
+
+async function fetchWithTimeout(resource, options = {}, timeoutMs = UPSTREAM_QUESTIONS_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(resource, { ...options, signal: controller.signal });
+    } catch (err) {
+        if ((err && err.name === 'AbortError') || controller.signal.aborted) {
+            const timeoutErr = new Error('Upstream request timed out');
+            timeoutErr.isTimeout = true;
+            throw timeoutErr;
+        }
+        throw err;
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 function resolveTierConfig(record) {
@@ -919,9 +942,8 @@ async function handleAdminRequest(request, env, url) {
     return adminError(`Unknown admin route '${path}'.`, 404, 'not_found');
 }
 
-export default {
-    async fetch(request, env, ctx) {
-        const url = new URL(request.url);
+async function handleFetch(request, env, ctx, reqId) {
+    const url = new URL(request.url);
         const path = url.pathname;
         const isAdminRoute = path.startsWith('/v1/admin/');
         const isAuthApiRoute = path === '/v1/usage' || path === '/v1/catalog' || path === '/v1/questions';
@@ -1012,15 +1034,22 @@ export default {
         // 3. Public health check
         if (path === '/health' && (request.method === 'GET' || request.method === 'HEAD')) {
             try {
-                const upstreamResp = await fetch(`${upstreamBase}${path}`, {
-                    method: request.method,
-                    headers: buildUpstreamHeaders(env, false),
-                });
+                const upstreamResp = await fetchWithTimeout(
+                    `${upstreamBase}${path}`,
+                    {
+                        method: request.method,
+                        headers: buildUpstreamHeaders(env, false, reqId),
+                    },
+                    UPSTREAM_HEALTH_TIMEOUT_MS
+                );
                 const outHeaders = new Headers(upstreamResp.headers);
                 Object.entries(SECURITY_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
                 Object.entries(cors.headers).forEach(([k, v]) => outHeaders.set(k, v));
                 return new Response(upstreamResp.body, { status: upstreamResp.status, headers: outHeaders });
             } catch (err) {
+                if (err && err.isTimeout) {
+                    return errorResponse('Upstream health check timed out.', 504, 'gateway_timeout', {}, {}, cors.headers);
+                }
                 return errorResponse(`Failed to reach upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
             }
         }
@@ -1060,10 +1089,14 @@ export default {
             }
 
             try {
-                const upstreamResp = await fetch(`${upstreamBase}${path}${url.search}`, {
-                    method: 'GET',
-                    headers: buildUpstreamHeaders(env, false),
-                });
+                const upstreamResp = await fetchWithTimeout(
+                    `${upstreamBase}${path}${url.search}`,
+                    {
+                        method: 'GET',
+                        headers: buildUpstreamHeaders(env, false, reqId),
+                    },
+                    UPSTREAM_CATALOG_TIMEOUT_MS
+                );
                 const bodyText = await upstreamResp.text();
                 if (cache && upstreamResp.ok) {
                     const cacheEntry = new Response(bodyText, {
@@ -1092,6 +1125,9 @@ export default {
                 }
                 return new Response(bodyText, { status: upstreamResp.status, headers: outHeaders });
             } catch (err) {
+                if (err && err.isTimeout) {
+                    return errorResponse('Catalog upstream timed out.', 504, 'gateway_timeout', {}, {}, cors.headers);
+                }
                 return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
             }
         }
@@ -1176,11 +1212,15 @@ export default {
         };
 
         try {
-            const upstreamResp = await fetch(`${upstreamBase}${path}${url.search}`, {
-                method: request.method,
-                headers: buildUpstreamHeaders(env, forwardBody !== null),
-                body: forwardBody,
-            });
+            const upstreamResp = await fetchWithTimeout(
+                `${upstreamBase}${path}${url.search}`,
+                {
+                    method: request.method,
+                    headers: buildUpstreamHeaders(env, forwardBody !== null, reqId),
+                    body: forwardBody,
+                },
+                UPSTREAM_QUESTIONS_TIMEOUT_MS
+            );
 
             const outHeaders = new Headers(upstreamResp.headers);
             Object.entries(SECURITY_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
@@ -1232,6 +1272,16 @@ export default {
             if (auth && rlState) {
                 await reconcileUsage(-requestedCount);
             }
+            if (err && err.isTimeout) {
+                return errorResponse(
+                    'Question engine timed out while generating questions. Your quota was not charged.',
+                    504,
+                    'gateway_timeout',
+                    {},
+                    {},
+                    cors.headers
+                );
+            }
             return errorResponse(
                 `Failed to reach question engine upstream: ${err.message}`,
                 502,
@@ -1241,6 +1291,26 @@ export default {
                 cors.headers
             );
         }
+}
+
+export default {
+    async fetch(request, env, ctx) {
+        const incomingRid = (request.headers.get('X-Request-Id') || '').trim();
+        const reqId = /^[A-Za-z0-9._-]{1,64}$/.test(incomingRid)
+            ? incomingRid
+            : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`);
+        const resp = await handleFetch(request, env, ctx, reqId);
+        const outHeaders = new Headers(resp.headers);
+        if (!outHeaders.has('X-Request-Id')) {
+            outHeaders.set('X-Request-Id', reqId);
+        }
+        return new Response(resp.body, {
+            status: resp.status,
+            statusText: resp.statusText,
+            headers: outHeaders,
+        });
     },
 
     async scheduled(event, env, ctx) {
@@ -1249,10 +1319,14 @@ export default {
             return;
         }
         ctx.waitUntil(
-            fetch(`${upstreamBase}/health`, {
-                method: 'GET',
-                headers: { Accept: 'application/json', 'User-Agent': 'DTech-KeepWarm-Cron/1.0' },
-            }).catch(() => {})
+            fetchWithTimeout(
+                `${upstreamBase}/health`,
+                {
+                    method: 'GET',
+                    headers: { Accept: 'application/json', 'User-Agent': 'DTech-KeepWarm-Cron/1.0' },
+                },
+                UPSTREAM_HEALTH_TIMEOUT_MS
+            ).catch(() => {})
         );
     },
 };

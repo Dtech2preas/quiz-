@@ -30,6 +30,8 @@ _CACHE_MAX_ENTRIES = 128
 _MAX_TOPUP_PASSES = 3
 _POOL_TTL_SECONDS = 1800.0
 _POOL_ROTATE_RATIO = 0.75
+_POOL_PREFETCH_RATIO = 0.60
+_POOL_PREFETCH_TTL_SECONDS = 1500.0
 
 DIFFICULTY_ALIASES = {
     "easy": "easy",
@@ -43,6 +45,7 @@ DIFFICULTY_ALIASES = {
 
 _EXEC_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
+_REFRESHING_KEYS: Set[Tuple[str, str, str]] = set()
 
 
 class _PoolDeck:
@@ -433,6 +436,33 @@ def _filter_pool(
     return [q for q in pool if _matches_filter(q, difficulty, needle)]
 
 
+def _spawn_background_refresh(
+    spec: TopicSpec, cache_key: Tuple[str, str, str]
+) -> None:
+    """Refresh a nearing-exhaustion pool off-thread so live requests stay <10ms."""
+
+    def _refresh_worker() -> None:
+        try:
+            fresh_pool = _run_topic_pool(spec, seed=None)
+            fresh_deck = _PoolDeck(fresh_pool)
+            with _CACHE_LOCK:
+                _POOL_CACHE[cache_key] = fresh_deck
+                _POOL_CACHE.move_to_end(cache_key)
+                while len(_POOL_CACHE) > _CACHE_MAX_ENTRIES:
+                    _POOL_CACHE.popitem(last=False)
+        except Exception:
+            pass
+        finally:
+            with _CACHE_LOCK:
+                _REFRESHING_KEYS.discard(cache_key)
+
+    threading.Thread(
+        target=_refresh_worker,
+        name=f"pool-refresh-{spec.id}",
+        daemon=True,
+    ).start()
+
+
 def _deal_from_deck(
     spec: TopicSpec,
     target_count: int,
@@ -477,6 +507,7 @@ def _deal_from_deck(
     else:
         from_cache = True
 
+    should_prefetch = False
     with _CACHE_LOCK:
         # Refresh reference under lock in case another worker replaced or evicted it cleanly.
         deck = _POOL_CACHE.get(cache_key, deck)
@@ -511,6 +542,16 @@ def _deal_from_deck(
             fp = _template_fingerprint(q)
             deck.recent_templates[fp] = deck.recent_templates.get(fp, 0) + 1
         deck.total_dealt += len(picked)
+
+        if cache_key not in _REFRESHING_KEYS and len(deck.pool) > 0:
+            near_exhaustion = len(deck.used_indices) >= int(len(deck.pool) * _POOL_PREFETCH_RATIO)
+            near_ttl = (now - deck.created_at) >= _POOL_PREFETCH_TTL_SECONDS
+            if near_exhaustion or near_ttl:
+                _REFRESHING_KEYS.add(cache_key)
+                should_prefetch = True
+
+    if should_prefetch:
+        _spawn_background_refresh(spec, cache_key)
 
     return _order_anti_adjacent([q for _, q in picked], rng), from_cache
 
