@@ -1,432 +1,325 @@
+"""CAPS Grade 12 Technical Mathematics — Paper 1: Financial Mathematics (Depreciation, Nominal/Effective Rates, Timelines)."""
+
+from __future__ import annotations
+
 import json
+import math
 import os
 import random
-import math
-import time
+import sys
+from typing import Any, Dict, List
 
-def build_finance_dataset():
-    questions = []
-    seen_questions = set()
-    
-    target_easy = 300
-    target_med = 500
-    target_hard = 200
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from _techmath_common import (  # noqa: E402
+    fmt_num,
+    fmt_rand,
+    get_target_counts,
+    make_adder,
+    numeric_distractors,
+    rand_distractors,
+    run_balanced_builders,
+)
+
+
+def generate() -> List[Dict[str, Any]]:
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
+    questions: List[Dict[str, Any]] = []
+    seen_texts: set = set()
     counts = {"easy": 0, "medium": 0, "hard": 0}
-    
-    def add_q(subtopic, difficulty, q_text, correct_ans, distractors, explanation):
-        if counts[difficulty] >= (target_easy if difficulty == "easy" else target_med if difficulty == "medium" else target_hard):
-            return False
-        if q_text in seen_questions:
-            return False
-            
-        c_str = str(correct_ans).strip()
-        clean_dist = []
-        seen_d = {c_str}
-        for d in distractors:
-            d_str = str(d).strip()
-            if d_str and d_str not in seen_d:
-                seen_d.add(d_str)
-                clean_dist.append(d_str)
-                
-        if len(clean_dist) < 6:
-            return False
-            
-        seen_questions.add(q_text)
-        counts[difficulty] += 1
-        q_id = f"TM12_P1_FIN_{len(questions) + 1:04d}"
-        
-        cog_level = "Knowledge" if difficulty == "easy" else "Routine Procedures" if difficulty == "medium" else "Complex Procedures"
-        
-        questions.append({
-            "id": q_id,
-            "topic": "Financial Mathematics",
-            "subtopic": subtopic,
-            "paper": "paper1",
-            "difficulty": difficulty,
-            "question": q_text,
-            "correct_answer": c_str,
-            "wrong_answers_pool": clean_dist[:8],
-            "explanation": explanation,
-            "tags": {
-                "grade": "12",
-                "subject": "Technical Mathematics",
-                "topic": "Financial Mathematics",
-                "subtopic": subtopic,
-                "cognitive_level": cog_level,
-                "difficulty": difficulty
-            }
-        })
-        return True
 
-    # -------------------------------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # -------------------------------------------------------------------------
-    # 1a. Simple Interest A = P(1 + in)
-    p_vals = [2000, 3500, 5000, 7500, 10000, 12000, 15000, 18000, 20000, 25000, 30000, 40000, 50000]
-    r_vals = [4.5, 5.0, 6.0, 7.5, 8.0, 8.5, 9.0, 10.0, 11.5, 12.0]
-    n_vals = [2, 3, 4, 5, 6, 7, 8]
-    for P in p_vals:
-        for r in r_vals:
-            for n in n_vals:
-                i = r / 100
-                A = round(P * (1 + i * n), 2)
-                interest = round(A - P, 2)
-                
-                q_si = (f"A technical workshop deposits R{P:,} into a savings account earning {r}% per annum simple interest. "
-                        f"Calculate the total accumulated amount after {n} years.")
-                c_si = f"R{A:,.2f}"
-                d_si = [
-                    f"R{P * (1 + i)**n:,.2f}",
-                    f"R{P + (P * i):,.2f}",
-                    f"R{A + 500:,.2f}",
-                    f"R{A - 500:,.2f}",
-                    f"R{P * 2:,.2f}",
-                    f"R{interest:,.2f}",
-                    f"R{A * 1.1:,.2f}"
-                ]
-                exp_si = (f"Use the simple interest formula: $A = P(1 + in) = {P}(1 + {i} \\times {n}) "
-                          f"= {P}(1 + {round(i*n, 4)}) = \\text{{R}}{A:,.2f}$.")
-                add_q("Simple Interest & Depreciation", "easy", q_si, c_si, d_si, exp_si)
+    add_q = make_adder(
+        questions, seen_texts, counts, targets, "Financial Mathematics", "Paper 1"
+    )
 
-                # 1b. Straight-line Depreciation A = P(1 - in)
-                if i * n < 1:
-                    A_dep = round(P * (1 - i * n), 2)
-                    q_sld = (f"A piece of industrial equipment with an initial cost of R{P:,} depreciates at a rate of {r}% per annum "
-                             f"on a straight-line basis. Determine its book value after {n} years.")
-                    c_sld = f"R{A_dep:,.2f}"
-                    d_sld = [
-                        f"R{P * (1 - i)**n:,.2f}",
-                        f"R{P - (P * i):,.2f}",
-                        f"R{A_dep + 400:,.2f}",
-                        f"R{A_dep - 400:,.2f}",
-                        f"R{P * i * n:,.2f}",
-                        f"R{P * 0.5:,.2f}",
-                        f"R{A_dep * 0.9:,.2f}"
-                    ]
-                    exp_sld = (f"Use the straight-line depreciation formula: $A = P(1 - in) = {P}(1 - {i} \\times {n}) "
-                               f"= {P}(1 - {round(i*n, 4)}) = \\text{{R}}{A_dep:,.2f}$.")
-                    add_q("Simple Interest & Depreciation", "easy", q_sld, c_sld, d_sld, exp_sld)
+    # ---------------- EASY ----------------
+    def b_easy_compound_growth(r: random.Random) -> bool:
+        p = r.randrange(8000, 95000, 500)
+        rate = round(r.uniform(5.5, 13.5), 1)
+        years = r.randint(3, 12)
+        ans = round(p * ((1 + rate / 100.0) ** years), 2)
+        simple = round(p * (1 + (rate / 100.0) * years), 2)
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[simple, p * ((1 + rate / 100.0) ** (years - 1)), ans - p])
+        return add_q(
+            "easy",
+            "Compound Growth",
+            f"An engineering firm invests {fmt_rand(p, 0)} at {fmt_num(rate, 1)}% p.a. compounded annually for {years} years. Calculate the final accumulated amount.",
+            corr,
+            wrongs,
+            f"$A = P(1+i)^n = {fmt_rand(p, 0)}(1 + {rate/100:.3f})^{{{years}}} = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # -------------------------------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # -------------------------------------------------------------------------
-    # 2a. Nominal to Effective Interest Rate: (1 + i_eff) = (1 + i_nom / m)^m
-    comp_types = [
-        ("monthly", 12),
-        ("quarterly", 4),
-        ("semi-annually", 2),
-        ("daily", 365)
-    ]
-    for r_nom in [6.5, 7.25, 8.0, 8.5, 9.0, 9.75, 10.25, 11.0, 11.5, 12.0, 12.5, 13.25, 14.0]:
-        for comp_name, m in comp_types:
-            i_nom = r_nom / 100
-            i_eff = (1 + i_nom / m)**m - 1
-            r_eff = round(i_eff * 100, 2)
-            
-            q_eff = (f"Convert an annual nominal interest rate of {r_nom}% per annum compounded {comp_name} "
-                     f"to the equivalent effective annual interest rate. (Round to 2 decimal places).")
-            c_eff = f"{r_eff}%"
-            d_eff = [
-                f"{r_nom}%",
-                f"{round(r_eff + 0.5, 2)}%",
-                f"{round(r_eff - 0.5, 2)}%",
-                f"{round(r_nom + (r_nom / m), 2)}%",
-                f"{round(r_eff * 1.1, 2)}%",
-                f"{round(r_eff * 0.9, 2)}%",
-                f"{round(r_nom * 1.05, 2)}%"
-            ]
-            exp_eff = (f"Use the formula: $1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{i_{{\\text{{nom}}}}}}{{m}}\\right)^m$\n"
-                       f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{i_nom}}}{{{m}}}\\right)^{{{m}}} = \\left({round(1 + i_nom/m, 6)}\\right)^{{{m}}} "
-                       f"= {round(1 + i_eff, 6)}$\n"
-                       f"$i_{{\\text{{eff}}}} = {round(i_eff, 4)} \\implies {r_eff}\\%$.")
-            add_q("Nominal and Effective Interest Rates", "medium", q_eff, c_eff, d_eff, exp_eff)
+    def b_easy_straight_line_dep(r: random.Random) -> bool:
+        p = r.randrange(45000, 480000, 2500)
+        rate = r.randint(10, 22)
+        years = r.randint(2, int(min(6, 85 // rate)))
+        ans = round(p * (1 - (rate / 100.0) * years), 2)
+        red = round(p * ((1 - rate / 100.0) ** years), 2)
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[red, p - ans, p * (1 - (rate / 100.0) * (years + 1))])
+        return add_q(
+            "easy",
+            "Straight-Line Depreciation",
+            f"A CNC lathe bought for {fmt_rand(p, 0)} depreciates on the straight-line basis at {rate}% p.a. Calculate its book value after {years} years.",
+            corr,
+            wrongs,
+            f"$A = P(1 - in) = {fmt_rand(p, 0)}(1 - {rate/100:.2f} \\times {years}) = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # 2b. Reducing-Balance Depreciation A = P(1 - i)^n
-    p_rb_list = [15000, 25000, 45000, 60000, 85000, 120000, 180000, 250000, 320000, 450000, 600000]
-    rate_rb_list = [8, 10, 12, 14, 15, 16, 18, 20]
-    years_rb = [3, 4, 5, 6, 7]
-    for P_rb in p_rb_list:
-        for r_rb in rate_rb_list:
-            for n_rb in years_rb:
-                i_rb = r_rb / 100
-                A_rb = round(P_rb * ((1 - i_rb) ** n_rb), 2)
-                
-                q_rb = (f"A CNC milling machine is purchased for R{P_rb:,}. It depreciates at a rate of {r_rb}% per annum "
-                        f"on the reducing-balance method. Calculate its salvage (scrap) value after {n_rb} years.")
-                c_rb = f"R{A_rb:,.2f}"
-                d_rb = [
-                    f"R{P_rb * (1 - i_rb * n_rb):,.2f}",
-                    f"R{P_rb * ((1 + i_rb) ** n_rb):,.2f}",
-                    f"R{round(A_rb * 1.15, 2):,.2f}",
-                    f"R{round(A_rb * 0.85, 2):,.2f}",
-                    f"R{P_rb * (1 - i_rb):,.2f}",
-                    f"R{round(P_rb - A_rb, 2):,.2f}",
-                    f"R{round(A_rb + 1200, 2):,.2f}"
-                ]
-                exp_rb = (f"Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n"
-                          f"$A = {P_rb}(1 - {i_rb})^{{{n_rb}}} = {P_rb}({round(1 - i_rb, 4)})^{{{n_rb}}} = \\text{{R}}{A_rb:,.2f}$.")
-                add_q("Compound Interest & Depreciation", "medium", q_rb, c_rb, d_rb, exp_rb)
+    def b_easy_reducing_dep(r: random.Random) -> bool:
+        p = r.randrange(35000, 380000, 2500)
+        rate = round(r.uniform(8.0, 24.0), 1)
+        years = r.randint(2, 7)
+        ans = round(p * ((1 - rate / 100.0) ** years), 2)
+        sl = max(0.0, round(p * (1 - (rate / 100.0) * years), 2))
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[sl, p - ans, round(p * ((1 + rate / 100.0) ** years), 2)])
+        return add_q(
+            "easy",
+            "Reducing-Balance Depreciation",
+            f"Workshop diagnostic equipment costs {fmt_rand(p, 0)} and depreciates on the reducing-balance method at {fmt_num(rate, 1)}% p.a. Find its value after {years} years.",
+            corr,
+            wrongs,
+            f"$A = P(1 - i)^n = {fmt_rand(p, 0)}(1 - {rate/100:.3f})^{{{years}}} = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # 2c. Compound Interest with Compounding Periods
-    for P_c in [10000, 20000, 35000, 50000, 75000, 100000]:
-        for r_c in [7.5, 9.0, 10.5, 12.0]:
-            for n_c in [3, 4, 5]:
-                for comp_name, m_c in [("monthly", 12), ("quarterly", 4), ("semi-annually", 2)]:
-                    i_per = (r_c / 100) / m_c
-                    tot_periods = n_c * m_c
-                    A_c = round(P_c * ((1 + i_per) ** tot_periods), 2)
-                    
-                    q_comp = (f"An engineering firm invests R{P_c:,} at {r_c}% per annum compounded {comp_name}. "
-                              f"Calculate the accumulated future value of the investment after {n_c} years.")
-                    c_comp = f"R{A_c:,.2f}"
-                    d_comp = [
-                        f"R{P_c * (1 + (r_c/100)*n_c):,.2f}",
-                        f"R{P_c * (1 + (r_c/100))**n_c:,.2f}",
-                        f"R{round(A_c * 1.08, 2):,.2f}",
-                        f"R{round(A_c * 0.92, 2):,.2f}",
-                        f"R{round(A_c + 2500, 2):,.2f}",
-                        f"R{round(A_c - 2500, 2):,.2f}",
-                        f"R{P_c * 2:,.2f}"
-                    ]
-                    exp_comp = (f"Use compound formula: $A = P\\left(1 + \\frac{{i}}{{m}}\\right)^{{n \\times m}}$\n"
-                                f"$A = {P_c}\\left(1 + \\frac{{{r_c/100}}}{{{m_c}}}\\right)^{{{n_c} \\times {m_c}}} "
-                                f"= {P_c}({round(1 + i_per, 6)})^{{{tot_periods}}} = \\text{{R}}{A_c:,.2f}$.")
-                    add_q("Compound Interest & Depreciation", "medium", q_comp, c_comp, d_comp, exp_comp)
+    def b_easy_compounded_period(r: random.Random) -> bool:
+        p = r.randrange(12000, 120000, 1000)
+        rate = round(r.uniform(6.0, 12.0), 1)
+        years = r.randint(2, 8)
+        m, lbl = r.choice([(4, "quarterly"), (12, "monthly"), (2, "semi-annually")])
+        ans = round(p * ((1 + (rate / 100.0) / m) ** (years * m)), 2)
+        annual_only = round(p * ((1 + rate / 100.0) ** years), 2)
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[annual_only, p * ((1 + (rate / 100.0) / m) ** years), ans - p])
+        return add_q(
+            "easy",
+            "Nominal Compounding",
+            f"Calculate the final value of {fmt_rand(p, 0)} invested for {years} years at {fmt_num(rate, 1)}% p.a. compounded {lbl}.",
+            corr,
+            wrongs,
+            f"$A = {fmt_rand(p, 0)}\\left(1 + \\frac{{{rate/100:.3f}}}{{{m}}}\\right)^{{{years*m}}} = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # -------------------------------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # -------------------------------------------------------------------------
-    # 3a. Multi-Stage Timeline Investments (Deposit + Withdrawal)
-    timeline_cases = [
-        (50000, 8.5, 6, 20000, 3, "withdrawal"),
-        (40000, 9.0, 5, 15000, 2, "withdrawal"),
-        (60000, 10.0, 7, 25000, 4, "withdrawal"),
-        (30000, 8.0, 6, 12000, 3, "withdrawal"),
-        (75000, 9.5, 8, 30000, 5, "withdrawal"),
-        (45000, 10.5, 5, 18000, 2, "withdrawal"),
-        (50000, 9.0, 6, 20000, 3, "deposit"),
-        (35000, 8.5, 5, 15000, 2, "deposit"),
-        (65000, 10.0, 7, 25000, 4, "deposit"),
-        (40000, 9.5, 6, 15000, 3, "deposit"),
-        (80000, 8.0, 8, 35000, 4, "deposit"),
-        (55000, 11.0, 5, 20000, 2, "deposit")
-    ]
-    for P_init, r_t, tot_yrs, flow_amt, flow_yr, flow_type in timeline_cases:
-        for comp_name, m_t in [("monthly", 12), ("quarterly", 4)]:
-            i_p = (r_t / 100) / m_t
-            # FV of P_init for tot_yrs
-            fv_init = P_init * ((1 + i_p) ** (tot_yrs * m_t))
-            # FV of flow_amt from flow_yr to tot_yrs
-            rem_yrs = tot_yrs - flow_yr
-            fv_flow = flow_amt * ((1 + i_p) ** (rem_yrs * m_t))
-            
-            if flow_type == "withdrawal":
-                A_net = round(fv_init - fv_flow, 2)
-                action_str = f"withdraws R{flow_amt:,} from the account"
-                sign_str = "-"
-            else:
-                A_net = round(fv_init + fv_flow, 2)
-                action_str = f"makes an additional deposit of R{flow_amt:,}"
-                sign_str = "+"
-                
-            q_tl = (f"A contractor opens a savings account with an initial deposit of R{P_init:,} at an interest rate of {r_t}% "
-                    f"per annum compounded {comp_name}. At the end of year {flow_yr}, the contractor {action_str}. "
-                    f"Calculate the total balance in the account at the end of {tot_yrs} years.")
-            c_tl = f"R{A_net:,.2f}"
-            d_tl = [
-                f"R{round(fv_init, 2):,.2f}",
-                f"R{round(fv_init + (fv_flow if flow_type == 'withdrawal' else -fv_flow), 2):,.2f}",
-                f"R{round(A_net * 1.1, 2):,.2f}",
-                f"R{round(A_net * 0.9, 2):,.2f}",
-                f"R{round((P_init + (flow_amt if flow_type == 'deposit' else -flow_amt)) * ((1 + i_p)**(tot_yrs * m_t)), 2):,.2f}",
-                f"R{round(A_net + 5000, 2):,.2f}",
-                f"R{round(A_net - 5000, 2):,.2f}"
-            ]
-            exp_tl = (f"Use the timeline method:\n"
-                      f"1. Accumulate initial principal for {tot_yrs} years: $\\text{{FV}}_1 = {P_init}\\left(1 + \\frac{{{r_t/100}}}{{{m_t}}}\\right)^{{{tot_yrs * m_t}}} = \\text{{R}}{fv_init:,.2f}$.\n"
-                      f"2. Accumulate the year {flow_yr} flow for remaining {rem_yrs} years: $\\text{{FV}}_2 = {flow_amt}\\left(1 + \\frac{{{r_t/100}}}{{{m_t}}}\\right)^{{{rem_yrs * m_t}}} = \\text{{R}}{fv_flow:,.2f}$.\n"
-                      f"3. Net balance = $\\text{{FV}}_1 {sign_str} \\text{{FV}}_2 = \\text{{R}}{A_net:,.2f}$.")
-            add_q("Multi-stage Timelines", "hard", q_tl, c_tl, d_tl, exp_tl)
+    # ---------------- MEDIUM ----------------
+    def b_med_effective_rate(r: random.Random) -> bool:
+        nom = round(r.uniform(6.0, 15.0), 1)
+        m, lbl = r.choice([(12, "monthly"), (4, "quarterly"), (2, "semi-annually")])
+        eff = round((((1 + (nom / 100.0) / m) ** m) - 1.0) * 100.0, 2)
+        corr, wrongs = numeric_distractors(
+            eff,
+            decimals=2,
+            unit="%",
+            custom_vals=[nom, round(nom / m, 2), round(eff + 0.45, 2), round(eff - 0.35, 2)],
+            allow_negative=False,
+        )
+        return add_q(
+            "medium",
+            "Effective & Nominal Rates",
+            f"Determine the effective annual interest rate equivalent to a nominal rate of {fmt_num(nom, 1)}% p.a. compounded {lbl} (correct to 2 d.p.).",
+            corr,
+            wrongs,
+            f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{nom/100:.3f}}}{{{m}}}\\right)^{{{m}}} \\implies i_{{\\text{{eff}}}} = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # 3b. Interest Rate Fluctuations on an Investment
-    rate_chg_cases = [
-        (60000, 8.0, 3, 10.0, 4),
-        (50000, 7.5, 2, 9.5, 3),
-        (80000, 9.0, 4, 11.0, 3),
-        (40000, 8.5, 3, 10.5, 3),
-        (70000, 9.0, 2, 11.5, 4),
-        (100000, 8.0, 3, 10.0, 3),
-        (90000, 7.0, 4, 9.0, 4),
-        (45000, 8.5, 2, 10.5, 5)
-    ]
-    for P_rc, r1_c, n1_c, r2_c, n2_c in rate_chg_cases:
-        for comp_name, m_rc in [("monthly", 12), ("quarterly", 4)]:
-            i1 = (r1_c / 100) / m_rc
-            i2 = (r2_c / 100) / m_rc
-            A_mid = P_rc * ((1 + i1) ** (n1_c * m_rc))
-            A_final = round(A_mid * ((1 + i2) ** (n2_c * m_rc)), 2)
-            tot_n = n1_c + n2_c
-            
-            q_rc = (f"A manufacturing company invests R{P_rc:,} for {tot_n} years. For the first {n1_c} years, "
-                    f"the interest rate is {r1_c}% per annum compounded {comp_name}. The interest rate then changes to "
-                    f"{r2_c}% per annum compounded {comp_name} for the remaining {n2_c} years. "
-                    f"Calculate the accumulated balance at the end of the {tot_n}-year investment period.")
-            c_rc = f"R{A_final:,.2f}"
-            d_rc = [
-                f"R{round(P_rc * ((1 + (r1_c/100)/m_rc)**(tot_n * m_rc)), 2):,.2f}",
-                f"R{round(P_rc * ((1 + (r2_c/100)/m_rc)**(tot_n * m_rc)), 2):,.2f}",
-                f"R{round(A_final * 1.08, 2):,.2f}",
-                f"R{round(A_final * 0.92, 2):,.2f}",
-                f"R{round(A_mid, 2):,.2f}",
-                f"R{round(A_final + 8000, 2):,.2f}",
-                f"R{round(A_final - 8000, 2):,.2f}"
-            ]
-            exp_rc = (f"Use the multi-period compound formula:\n"
-                      f"$A = P\\left(1 + \\frac{{i_1}}{{m}}\\right)^{{n_1 \\times m}} \\times \\left(1 + \\frac{{i_2}}{{m}}\\right)^{{n_2 \\times m}}$\n"
-                      f"$A = {P_rc}\\left(1 + \\frac{{{r1_c/100}}}{{{m_rc}}}\\right)^{{{n1_c * m_rc}}} \\times \\left(1 + \\frac{{{r2_c/100}}}{{{m_rc}}}\\right)^{{{n2_c * m_rc}}} = \\text{{R}}{A_final:,.2f}$.")
-            add_q("Multi-stage Timelines", "hard", q_rc, c_rc, d_rc, exp_rc)
+    def b_med_nominal_from_effective(r: random.Random) -> bool:
+        eff = round(r.uniform(7.5, 16.5), 2)
+        m, lbl = r.choice([(12, "monthly"), (4, "quarterly"), (2, "semi-annually")])
+        nom = round(m * (((1 + eff / 100.0) ** (1.0 / m)) - 1.0) * 100.0, 2)
+        corr, wrongs = numeric_distractors(
+            nom,
+            decimals=2,
+            unit="%",
+            custom_vals=[eff, round(eff / m, 2), round(nom + 0.4, 2), round(nom - 0.4, 2)],
+            allow_negative=False,
+        )
+        return add_q(
+            "medium",
+            "Effective & Nominal Rates",
+            f"An account yields an effective annual interest rate of {fmt_num(eff, 2)}% p.a. Calculate the equivalent nominal annual rate compounded {lbl} (to 2 d.p.).",
+            corr,
+            wrongs,
+            f"$i^{{({m})}} = {m}\\left[(1 + {eff/100:.4f})^{{1/{m}}} - 1\\right] = {corr}$.",
+            "Complex Procedures",
+        )
 
-    # 3c. Solving for Time n or Depreciation Rate i using Logarithms
-    for P_log in [50000, 80000, 120000, 200000, 300000]:
-        for rate_log in [10, 12, 15, 18, 20]:
-            # Halving time (half-life of asset under reducing-balance depreciation)
-            i_l = rate_log / 100
-            # A = P * (1 - i)^n => 0.5 = (1 - i)^n => n = log(0.5) / log(1 - i)
-            n_exact = math.log(0.5) / math.log(1 - i_l)
-            n_rounded = round(n_exact, 2)
-            
-            q_log = (f"A factory machine depreciates at a rate of {rate_log}% per annum on the reducing-balance method. "
-                     f"How many years will it take for the machine's book value to reduce to exactly half (50%) of its original cost price? "
-                     f"(Round to 2 decimal places).")
-            c_log = f"{n_rounded} years"
-            d_log = [
-                f"{round(100 / rate_log, 2)} years",
-                f"{round(n_rounded + 1.2, 2)} years",
-                f"{round(n_rounded - 1.2 if n_rounded > 2 else n_rounded + 2.5, 2)} years",
-                f"{round(n_rounded * 1.5, 2)} years",
-                f"{round(n_rounded * 0.7, 2)} years",
-                f"{rate_log} years",
-                f"{round(50 / rate_log, 2)} years"
-            ]
-            exp_log = (f"Set $A = 0.5P$ in the reducing-balance equation: $0.5P = P(1 - {i_l})^n \\implies 0.5 = ({round(1 - i_l, 4)})^n$.\n"
-                       f"Take logarithms on both sides: $n = \\frac{{\\log(0.5)}}{{\\log({round(1 - i_l, 4)})}} = {n_rounded}\\text{{ years}}$.")
-            add_q("Compound Interest & Depreciation", "hard", q_log, c_log, d_log, exp_log)
+    def b_med_find_dep_rate(r: random.Random) -> bool:
+        p = r.randrange(90000, 450000, 5000)
+        rate_true = round(r.uniform(9.0, 24.0), 1)
+        years = r.randint(3, 6)
+        a_val = round(p * ((1 - rate_true / 100.0) ** years), 2)
+        rate_calc = round((1 - (a_val / p) ** (1.0 / years)) * 100.0, 1)
+        sl_rate = round(((1 - a_val / p) / years) * 100.0, 1)
+        corr, wrongs = numeric_distractors(
+            rate_calc,
+            decimals=1,
+            unit="%",
+            custom_vals=[sl_rate, round(rate_calc + 2.5, 1), round(max(1.0, rate_calc - 2.5), 1), round(100.0 - rate_calc, 1)],
+            allow_negative=False,
+        )
+        return add_q(
+            "medium",
+            "Depreciation Rate",
+            f"A generator bought for {fmt_rand(p, 0)} has a book value of {fmt_rand(a_val, 2)} after {years} years on the reducing-balance method. Calculate the annual depreciation rate (to 1 d.p.).",
+            corr,
+            wrongs,
+            f"$i = 1 - \\sqrt[{years}]{{{fmt_rand(a_val, 2)}/{fmt_rand(p, 0)}}} = {corr}$ p.a.",
+            "Complex Procedures",
+        )
 
-    # 3d. Sinking Fund & Equipment Replacement Deficit
-    rep_cases = [
-        (250000, 6.5, 14.0, 5),
-        (350000, 7.0, 15.0, 4),
-        (500000, 6.0, 16.0, 5),
-        (400000, 7.5, 18.0, 4),
-        (600000, 5.5, 12.0, 6),
-        (300000, 8.0, 15.0, 5),
-        (750000, 6.5, 16.0, 5),
-        (450000, 7.0, 14.0, 4),
-        (800000, 6.0, 15.0, 6),
-        (550000, 7.5, 18.0, 5),
-        (900000, 5.5, 13.0, 5),
-        (650000, 6.5, 16.0, 4)
-    ]
-    for C_0, r_inf, r_dep, n_rep in rep_cases:
-        i_inf = r_inf / 100
-        i_dep = r_dep / 100
-        cost_new = round(C_0 * ((1 + i_inf) ** n_rep), 2)
-        scrap_val = round(C_0 * ((1 - i_dep) ** n_rep), 2)
-        deficit = round(cost_new - scrap_val, 2)
-        
-        q_rep = (f"A manufacturing company buys a hydraulic press for R{C_0:,}. The machine will be replaced in {n_rep} years. "
-                 f"The price of a new machine increases by {r_inf}% per annum compound inflation, while the current machine "
-                 f"depreciates at {r_dep}% per annum on the reducing-balance method. Calculate the net sinking fund deficit "
-                 f"(the difference between the cost of the new machine and the scrap value of the old machine).")
-        c_rep = f"R{deficit:,.2f}"
-        d_rep = [
-            f"R{cost_new:,.2f}",
-            f"R{scrap_val:,.2f}",
-            f"R{cost_new + scrap_val:,.2f}",
-            f"R{round(deficit * 1.1, 2):,.2f}",
-            f"R{round(deficit * 0.9, 2):,.2f}",
-            f"R{round(C_0 * (1 + i_inf * n_rep) - C_0 * (1 - i_dep * n_rep), 2):,.2f}",
-            f"R{round(deficit + 20000, 2):,.2f}"
-        ]
-        exp_rep = (f"Step 1: Future replacement cost of new machine: $C_{{{n_rep}}} = {C_0}(1 + {i_inf})^{{{n_rep}}} = \\text{{R}}{cost_new:,.2f}$.\n"
-                   f"Step 2: Scrap value of existing machine: $S_{{{n_rep}}} = {C_0}(1 - {i_dep})^{{{n_rep}}} = \\text{{R}}{scrap_val:,.2f}$.\n"
-                   f"Step 3: Sinking fund deficit = $C_{{{n_rep}}} - S_{{{n_rep}}} = {cost_new:,.2f} - {scrap_val:,.2f} = \\text{{R}}{deficit:,.2f}$.")
-        add_q("Multi-stage Timelines", "hard", q_rep, c_rep, d_rep, exp_rep)
+    def b_med_timeline_rate_change(r: random.Random) -> bool:
+        p = r.randrange(15000, 95000, 1000)
+        r1 = round(r.uniform(6.0, 9.5), 1)
+        r2 = round(r.uniform(9.0, 12.5), 1)
+        y1 = r.randint(2, 4)
+        y2 = r.randint(2, 5)
+        ans = round(p * ((1 + (r1 / 100.0) / 12) ** (y1 * 12)) * ((1 + (r2 / 100.0) / 4) ** (y2 * 4)), 2)
+        wrong1 = round(p * ((1 + r1 / 100.0) ** y1) * ((1 + r2 / 100.0) ** y2), 2)
+        wrong2 = round(p * ((1 + (r1 / 100.0) / 4) ** (y1 * 4)) * ((1 + (r2 / 100.0) / 12) ** (y2 * 12)), 2)
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[wrong1, wrong2])
+        diag = {
+            "type": "accounting_schedule",
+            "config": {
+                "title": "Investment Rate Schedule",
+                "headers": ["Period", "Rate (p.a.)", "Compounding"],
+                "rows": [
+                    [f"Years 0 - {y1}", f"{fmt_num(r1, 1)}%", "Monthly"],
+                    [f"Years {y1} - {y1 + y2}", f"{fmt_num(r2, 1)}%", "Quarterly"],
+                ],
+            },
+        }
+        return add_q(
+            "medium",
+            "Financial Timelines",
+            f"An engineer invests {fmt_rand(p, 0)} for {y1 + y2} years. For the first {y1} years, interest is {fmt_num(r1, 1)}% p.a. compounded monthly; for the next {y2} years it changes to {fmt_num(r2, 1)}% p.a. compounded quarterly. Calculate the final balance.",
+            corr,
+            wrongs,
+            f"$A = {fmt_rand(p, 0)}\\left(1 + \\frac{{{r1/100:.3f}}}{{12}}\\right)^{{{y1*12}}}\\left(1 + \\frac{{{r2/100:.3f}}}{{4}}\\right)^{{{y2*4}}} = {corr}$.",
+            "Complex Procedures",
+            diagram=diag,
+        )
 
-    # 3e. Solving for Reducing-Balance Depreciation Rate i
-    dep_rate_cases = [
-        (120000, 52000, 5),
-        (180000, 75000, 5),
-        (250000, 95000, 6),
-        (300000, 110000, 6),
-        (400000, 140000, 5),
-        (150000, 60000, 4),
-        (220000, 85000, 5),
-        (350000, 125000, 6),
-        (500000, 160000, 6),
-        (280000, 105000, 5),
-        (450000, 155000, 5),
-        (320000, 115000, 5)
-    ]
-    for P_dr, A_dr, n_dr in dep_rate_cases:
-        ratio = A_dr / P_dr
-        i_exact = 1 - (ratio ** (1 / n_dr))
-        r_exact = round(i_exact * 100, 2)
-        
-        q_dr = (f"An industrial generator costing R{P_dr:,} has a book value of R{A_dr:,} after {n_dr} years. "
-                f"Calculate the annual rate of depreciation on the reducing-balance method. (Round to 2 decimal places).")
-        c_dr = f"{r_exact}%"
-        d_dr = [
-            f"{round(r_exact + 1.5, 2)}%",
-            f"{round(r_exact - 1.5, 2)}%",
-            f"{round(((P_dr - A_dr) / (P_dr * n_dr)) * 100, 2)}%",
-            f"{round(r_exact * 1.15, 2)}%",
-            f"{round(r_exact * 0.85, 2)}%",
-            f"{round((1 - ratio) * 100, 2)}%",
-            f"{round(r_exact + 3.0, 2)}%"
-        ]
-        exp_dr = (f"Use the reducing-balance formula: $A = P(1 - i)^n \\implies \\frac{{{A_dr}}}{{{P_dr}}} = (1 - i)^{{{n_dr}}}$.\n"
-                  f"$1 - i = \\left(\\frac{{{A_dr}}}{{{P_dr}}}\\right)^{{1/{n_dr}}} = ({round(ratio, 4)})^{{1/{n_dr}}} = {round(1 - i_exact, 4)}$.\n"
-                  f"$i = 1 - {round(1 - i_exact, 4)} = {round(i_exact, 4)} \\implies {r_exact}\\%$.")
-        add_q("Compound Interest & Depreciation", "hard", q_dr, c_dr, d_dr, exp_dr)
+    # ---------------- HARD ----------------
+    def b_hard_solve_n_logs(r: random.Random) -> bool:
+        p = r.randrange(15000, 75000, 1000)
+        mult = round(r.uniform(1.5, 2.8), 2)
+        a_val = round(p * mult, 2)
+        rate = round(r.uniform(6.5, 11.5), 1)
+        m, lbl = r.choice([(12, "monthly"), (4, "quarterly")])
+        i_per = (rate / 100.0) / m
+        n_periods = math.log(a_val / p) / math.log(1 + i_per)
+        years = round(n_periods / m, 2)
+        corr, wrongs = numeric_distractors(
+            years,
+            decimals=2,
+            unit="years",
+            custom_vals=[round(n_periods, 2), round(math.log(a_val / p) / math.log(1 + rate / 100.0), 2), round(years + 1.5, 2), round(max(0.5, years - 1.5), 2)],
+            allow_negative=False,
+        )
+        return add_q(
+            "hard",
+            "Solving for Time Using Logs",
+            f"How many years will it take for {fmt_rand(p, 0)} to grow to {fmt_rand(a_val, 2)} if interest is {fmt_num(rate, 1)}% p.a. compounded {lbl} (answer to 2 d.p.)?",
+            corr,
+            wrongs,
+            f"Using $n = \\frac{{\\ln(A/P)}}{{\\ln(1+i)}} = {fmt_num(n_periods, 2)}$ periods; dividing by {m} gives ${corr}$.",
+            "Complex Procedures",
+        )
 
-    # 3f. Present Value: Calculating Required Initial Investment P
-    for A_pv in [100000, 150000, 200000, 250000, 300000, 400000, 500000]:
-        for r_pv in [8.0, 9.0, 10.0, 11.0, 12.0]:
-            for n_pv in [3, 4, 5]:
-                for comp_name, m_pv in [("monthly", 12), ("quarterly", 4)]:
-                    i_pv = (r_pv / 100) / m_pv
-                    tot_m = n_pv * m_pv
-                    P_req = round(A_pv / ((1 + i_pv) ** tot_m), 2)
-                    
-                    q_pv = (f"How much money must an engineering technician invest now into an account paying {r_pv}% per annum "
-                            f"compounded {comp_name} to accumulate a total of R{A_pv:,} in {n_pv} years' time?")
-                    c_pv = f"R{P_req:,.2f}"
-                    d_pv = [
-                        f"R{round(A_pv * ((1 + i_pv)**tot_m), 2):,.2f}",
-                        f"R{round(A_pv / (1 + (r_pv/100)*n_pv), 2):,.2f}",
-                        f"R{round(P_req * 1.1, 2):,.2f}",
-                        f"R{round(P_req * 0.9, 2):,.2f}",
-                        f"R{round(P_req + 4000, 2):,.2f}",
-                        f"R{round(P_req - 4000, 2):,.2f}",
-                        f"R{A_pv / 2:,.2f}"
-                    ]
-                    exp_pv = (f"Rearrange compound formula for principal $P$: $P = \\frac{{A}}{{\\left(1 + \\frac{{i}}{{m}}\\right)^{{n \\times m}}}}$\n"
-                              f"$P = \\frac{{{A_pv}}}{{\\left(1 + \\frac{{{r_pv/100}}}{{{m_pv}}}\\right)^{{{tot_m}}}}} "
-                              f"= \\frac{{{A_pv}}}{{{round((1 + i_pv)**tot_m, 6)}}} = \\text{{R}}{P_req:,.2f}$.")
-                    add_q("Compound Interest & Depreciation", "hard", q_pv, c_pv, d_pv, exp_pv)
+    def b_hard_timeline_deposit_withdrawal(r: random.Random) -> bool:
+        p0 = r.randrange(20000, 60000, 2000)
+        dep = r.randrange(8000, 25000, 1000)
+        wd = r.randrange(4000, 15000, 1000)
+        rate = round(r.uniform(7.0, 10.5), 1)
+        i_m = (rate / 100.0) / 12.0
+        # t=0: p0, t=2: +dep, t=4: -wd, end at t=6 (total 72 months)
+        bal = p0 * ((1 + i_m) ** 72) + dep * ((1 + i_m) ** 48) - wd * ((1 + i_m) ** 24)
+        ans = round(bal, 2)
+        wrong_add = round(p0 * ((1 + i_m) ** 72) + dep * ((1 + i_m) ** 48) + wd * ((1 + i_m) ** 24), 2)
+        wrong_simple = round((p0 + dep - wd) * ((1 + i_m) ** 72), 2)
+        corr, wrongs = rand_distractors(ans, 2, custom_vals=[wrong_add, wrong_simple])
+        diag = {
+            "type": "accounting_schedule",
+            "config": {
+                "title": f"Account Cash Flows ({fmt_num(rate, 1)}% p.a. Monthly)",
+                "headers": ["Time", "Transaction"],
+                "rows": [
+                    ["t = 0", f"Deposit {fmt_rand(p0, 0)}"],
+                    ["t = 2 yrs", f"Deposit {fmt_rand(dep, 0)}"],
+                    ["t = 4 yrs", f"Withdraw {fmt_rand(wd, 0)}"],
+                ],
+            },
+        }
+        return add_q(
+            "hard",
+            "Financial Timelines",
+            f"A technician opens a savings account with {fmt_rand(p0, 0)}. Exactly 2 years later she deposits {fmt_rand(dep, 0)}, and 4 years after opening she withdraws {fmt_rand(wd, 0)}. Interest is {fmt_num(rate, 1)}% p.a. compounded monthly throughout. Calculate the balance at the end of year 6.",
+            corr,
+            wrongs,
+            f"Compound each cash flow forward to $t=6$: $P_0(1+i)^{{72}} + D(1+i)^{{48}} - W(1+i)^{{24}} = {corr}$.",
+            "Problem Solving",
+            diagram=diag,
+        )
 
-    print(f"Generated Tech Math Finance: Easy={counts['easy']}, Medium={counts['medium']}, Hard={counts['hard']}, Total={len(questions)}")
+    def b_hard_replacement_sinking_calc(r: random.Random) -> bool:
+        cost_now = r.randrange(120000, 400000, 10000)
+        infl = round(r.uniform(4.5, 8.5), 1)
+        dep_rate = round(r.uniform(12.0, 20.0), 1)
+        yrs = r.randint(4, 7)
+        new_cost = cost_now * ((1 + infl / 100.0) ** yrs)
+        scrap = cost_now * ((1 - dep_rate / 100.0) ** yrs)
+        net_needed = round(new_cost - scrap, 2)
+        corr, wrongs = rand_distractors(
+            net_needed,
+            2,
+            custom_vals=[round(new_cost, 2), round(new_cost + scrap, 2), round(cost_now - scrap, 2)],
+        )
+        return add_q(
+            "hard",
+            "Replacement Cost (Sinking Fund Base)",
+            f"A milling machine costs {fmt_rand(cost_now, 0)} today. It depreciates at {fmt_num(dep_rate, 1)}% p.a. (reducing balance), while the price of a new machine rises by {fmt_num(infl, 1)}% p.a. Calculate the net additional cash required to replace it in {yrs} years after trading in the old machine.",
+            corr,
+            wrongs,
+            f"Replacement cost $= {fmt_rand(new_cost, 2)}$, trade-in scrap $= {fmt_rand(scrap, 2)}$, net shortfall $= {corr}$.",
+            "Problem Solving",
+        )
+
+    builders = {
+        "easy": [
+            b_easy_compound_growth,
+            b_easy_straight_line_dep,
+            b_easy_reducing_dep,
+            b_easy_compounded_period,
+        ],
+        "medium": [
+            b_med_effective_rate,
+            b_med_nominal_from_effective,
+            b_med_find_dep_rate,
+            b_med_timeline_rate_change,
+        ],
+        "hard": [
+            b_hard_solve_n_logs,
+            b_hard_timeline_deposit_withdrawal,
+            b_hard_replacement_sinking_calc,
+        ],
+    }
+
+    run_balanced_builders(builders, targets, counts, rng)
     return questions
 
-def run():
-    t0 = time.time()
-    out_dir = "/data/data/com.termux/files/home/quiz-/dataset/grade12/technical_mathematics"
-    out_file = os.path.join(out_dir, "paper1_tech_finance.json")
-    dataset = build_finance_dataset()
+
+def main() -> None:
+    qs = generate()
+    out_file = os.path.join(_HERE, "paper1_tech_finance.json")
     with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(dataset, f, indent=2, ensure_ascii=False)
-    print(f"Saved {len(dataset)} questions to {out_file} in {time.time()-t0:.2f}s")
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    print(f"Generated {len(qs)} Technical Math Finance questions -> {out_file}")
+
 
 if __name__ == "__main__":
-    run()
+    main()

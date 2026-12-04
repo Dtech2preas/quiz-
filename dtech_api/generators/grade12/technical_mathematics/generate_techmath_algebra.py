@@ -1,552 +1,649 @@
+"""CAPS Grade 12 Technical Mathematics — Paper 1: Algebra, Complex Numbers, Binary/Hex, Exponents & Logs."""
+
+from __future__ import annotations
+
 import json
+import math
 import os
 import random
-import math
-import time
+import sys
+from typing import Any, Dict, List
 
-def build_algebra_dataset():
-    questions = []
-    seen_questions = set()
-    
-    target_easy = 300
-    target_med = 500
-    target_hard = 200
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from _techmath_common import (  # noqa: E402
+    expr_distractors,
+    fmt_complex,
+    fmt_lin,
+    fmt_num,
+    fmt_quad,
+    get_target_counts,
+    make_adder,
+    numeric_distractors,
+    run_balanced_builders,
+    unique_distractors,
+)
+
+
+def generate() -> List[Dict[str, Any]]:
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
+    questions: List[Dict[str, Any]] = []
+    seen_texts: set = set()
     counts = {"easy": 0, "medium": 0, "hard": 0}
-    
-    def add_q(subtopic, difficulty, q_text, correct_ans, distractors, explanation):
-        if counts[difficulty] >= (target_easy if difficulty == "easy" else target_med if difficulty == "medium" else target_hard):
-            return False
-        if q_text in seen_questions:
-            return False
-            
-        c_str = str(correct_ans).strip()
-        clean_dist = []
-        seen_d = {c_str}
-        for d in distractors:
-            d_str = str(d).strip()
-            if d_str and d_str not in seen_d:
-                seen_d.add(d_str)
-                clean_dist.append(d_str)
-                
-        if len(clean_dist) < 6:
-            return False
-            
-        seen_questions.add(q_text)
-        counts[difficulty] += 1
-        q_id = f"TM12_P1_ALG_{len(questions) + 1:04d}"
-        
-        cog_level = "Knowledge" if difficulty == "easy" else "Routine Procedures" if difficulty == "medium" else "Complex Procedures"
-        
-        questions.append({
-            "id": q_id,
-            "topic": "Algebra, Equations & Inequalities",
-            "subtopic": subtopic,
-            "paper": "paper1",
-            "difficulty": difficulty,
-            "question": q_text,
-            "correct_answer": c_str,
-            "wrong_answers_pool": clean_dist[:8],
-            "explanation": explanation,
-            "tags": {
-                "grade": "12",
-                "subject": "Technical Mathematics",
-                "topic": "Algebra, Equations & Inequalities",
-                "subtopic": subtopic,
-                "cognitive_level": cog_level,
-                "difficulty": difficulty
-            }
-        })
-        return True
 
-    # -------------------------------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # -------------------------------------------------------------------------
-    # 1a. Modulus and Conjugate of Complex Numbers
-    pyth_triples = [
-        (3, 4, 5), (5, 12, 13), (6, 8, 10), (8, 15, 17), (7, 24, 25),
-        (9, 12, 15), (10, 24, 26), (12, 16, 20), (15, 20, 25), (20, 21, 29),
-        (12, 35, 37), (9, 40, 41), (16, 30, 34), (20, 48, 52), (18, 24, 30)
-    ]
-    for a, b, r in pyth_triples:
-        for sgn_a, sgn_b in [(1, 1), (1, -1), (-1, 1), (-1, -1)]:
-            re_p = a * sgn_a
-            im_p = b * sgn_b
-            z_str = f"{re_p} + {im_p}i" if im_p >= 0 else f"{re_p} - {abs(im_p)}i"
-            conj_str = f"{re_p} - {im_p}i" if im_p >= 0 else f"{re_p} + {abs(im_p)}i"
-            
-            q_mod = f"Calculate the modulus (magnitude) $|z|$ of the complex number $z = {z_str}$."
-            c_mod = str(r)
-            d_mod = [
-                str(r + 2), str(r - 2 if r > 3 else r + 4), str(re_p + im_p),
-                str(abs(re_p) + abs(im_p)), str(r ** 2), str(round(math.sqrt(r), 2)),
-                str(r + 1)
-            ]
-            exp_mod = f"Modulus $|z| = \\sqrt{{a^2 + b^2}} = \\sqrt{{({re_p})^2 + ({im_p})^2}} = \\sqrt{{{re_p**2} + {im_p**2}}} = \\sqrt{{{r**2}}} = {r}."
-            add_q("Complex Numbers (Rectangular & Polar Form)", "easy", q_mod, c_mod, d_mod, exp_mod)
+    add_q = make_adder(
+        questions, seen_texts, counts, targets, "Algebra", "Paper 1"
+    )
 
-            q_conj = f"State the complex conjugate $\\bar{{z}}$ of the complex number $z = {z_str}$."
-            c_conj = conj_str
-            d_conj = [
-                z_str,
-                f"{-re_p} + {im_p}i" if im_p >= 0 else f"{-re_p} - {abs(im_p)}i",
-                f"{-re_p} - {im_p}i" if im_p >= 0 else f"{-re_p} + {abs(im_p)}i",
-                f"{im_p} + {re_p}i",
-                f"{-im_p} + {re_p}i",
-                str(re_p),
-                f"{im_p}i"
-            ]
-            exp_conj = f"The conjugate $\\bar{{z}}$ of $z = a + bi$ is obtained by changing the sign of the imaginary component: $\\bar{{z}} = {conj_str}."
-            add_q("Complex Numbers (Rectangular & Polar Form)", "easy", q_conj, c_conj, d_conj, exp_conj)
+    # ---------------- EASY ----------------
+    def b_easy_power_i(r: random.Random) -> bool:
+        n = r.randint(5, 450)
+        rem = n % 4
+        mapping = {0: "1", 1: "i", 2: "-1", 3: "-i"}
+        ans = mapping[rem]
+        wrongs = unique_distractors(ans, ["1", "i", "-1", "-i", "0", "2i", "-2i"])
+        return add_q(
+            "easy",
+            "Complex Numbers",
+            f"Simplify $i^{{{n}}}$ where $i = \\sqrt{{-1}}$.",
+            ans,
+            wrongs,
+            f"Divide the exponent by 4: {n} = 4 × {n // 4} + {rem}. Since $i^4 = 1$, $i^{{{n}}} = i^{{{rem}}} = {ans}$.",
+            "Knowledge",
+        )
 
-    # 1b. Complex Number Addition and Subtraction
-    for a1 in [-7, -5, -3, -1, 2, 4, 6, 8, 9, 11]:
-        for b1 in [-6, -4, -2, 3, 5, 7, 8, 10]:
-            for a2 in [-6, -4, 2, 5, 7, 10]:
-                b2 = -3 if b1 > 0 else 4
-                z1_str = f"({a1} + {b1}i)" if b1 >= 0 else f"({a1} - {abs(b1)}i)"
-                z2_str = f"({a2} + {b2}i)" if b2 >= 0 else f"({a2} - {abs(b2)}i)"
-                
-                sum_re = a1 + a2
-                sum_im = b1 + b2
-                sum_str = f"{sum_re} + {sum_im}i" if sum_im >= 0 else f"{sum_re} - {abs(sum_im)}i"
-                
-                q_sum = f"Simplify the complex number expression: ${z1_str} + {z2_str}$."
-                c_sum = sum_str
-                d_sum = [
-                    f"{sum_re + 1} + {sum_im}i",
-                    f"{sum_re - 1} + {sum_im}i",
-                    f"{sum_re} + {sum_im + 2}i",
-                    f"{sum_re} - {sum_im}i",
-                    f"{a1 - a2} + {b1 - b2}i",
-                    f"{sum_re * 2} + {sum_im}i",
-                    f"{sum_re} + 0i"
-                ]
-                exp_sum = f"Add real parts: {a1} + ({a2}) = {sum_re}. Add imaginary parts: {b1}i + ({b2}i) = {sum_im}i. Result = ${sum_str}$."
-                add_q("Complex Numbers (Rectangular & Polar Form)", "easy", q_sum, c_sum, d_sum, exp_sum)
-
-    # 1c. Binary Conversions
-    for dec in range(5, 95):
-        bin_str = bin(dec)[2:]
-        q_dec2bin = f"Convert the decimal integer ${dec}_{{10}}$ into binary base 2."
-        c_dec2bin = f"{bin_str}_2"
-        d_dec2bin = [
-            f"{bin(dec + 1)[2:]}_2",
-            f"{bin(dec - 1)[2:]}_2",
-            f"{bin_str}0_2",
-            f"1{bin_str}_2",
-            f"{bin(dec + 2)[2:]}_2",
-            f"{bin(dec - 2 if dec > 3 else dec + 4)[2:]}_2",
-            f"{bin_str[::-1]}_2"
+    def b_easy_complex_add_sub(r: random.Random) -> bool:
+        a1, b1 = r.randint(-12, 12), r.choice([i for i in range(-10, 11) if i != 0])
+        a2, b2 = r.randint(-12, 12), r.choice([i for i in range(-10, 11) if i != 0])
+        op = r.choice(["+", "-"])
+        if op == "+":
+            ra, ib = a1 + a2, b1 + b2
+        else:
+            ra, ib = a1 - a2, b1 - b2
+        ans = fmt_complex(ra, ib, decimals=0)
+        cands = [
+            fmt_complex(ra, -ib, decimals=0),
+            fmt_complex(a1 + a2 if op == "-" else a1 - a2, ib, decimals=0),
+            fmt_complex(ra, b1 + b2 if op == "-" else b1 - b2, decimals=0),
+            fmt_complex(ra + 2, ib, decimals=0),
+            fmt_complex(ra, ib + 2, decimals=0),
+            fmt_complex(-ra, ib, decimals=0),
+            fmt_complex(ra - 1, ib + 1, decimals=0),
         ]
-        exp_dec2bin = f"Successive division of {dec} by 2 gives remainders: ${bin_str}_2$."
-        add_q("Binary & Hexadecimal Number Systems", "easy", q_dec2bin, c_dec2bin, d_dec2bin, exp_dec2bin)
+        corr, wrongs = expr_distractors(ans, cands)
+        z1s, z2s = fmt_complex(a1, b1, 0), fmt_complex(a2, b2, 0)
+        return add_q(
+            "easy",
+            "Complex Numbers",
+            f"Given $z_1 = {z1s}$ and $z_2 = {z2s}$, calculate $z_1 {op} z_2$ in the form $a + bi$.",
+            corr,
+            wrongs,
+            f"Combine real and imaginary parts separately: ({a1} {op} {a2}) + ({b1} {op} {b2})i = {corr}.",
+            "Routine Procedures",
+        )
 
-        q_bin2dec = f"Convert the binary number ${bin_str}_2$ into decimal base 10."
-        c_bin2dec = str(dec)
-        d_bin2dec = [
-            str(dec + 1), str(dec - 1), str(dec * 2),
-            str(dec + 2), str(dec - 2 if dec > 3 else dec + 4), str(dec + 4),
-            str(int(bin_str))
+    def b_easy_conjugate_modulus(r: random.Random) -> bool:
+        a = r.choice([i for i in range(-15, 16) if i != 0])
+        b = r.choice([i for i in range(-15, 16) if i != 0])
+        z_str = fmt_complex(a, b, 0)
+        if r.random() < 0.5:
+            ans = fmt_complex(a, -b, 0)
+            cands = [
+                fmt_complex(-a, b, 0),
+                fmt_complex(-a, -b, 0),
+                fmt_complex(b, a, 0),
+                fmt_complex(b, -a, 0),
+                fmt_complex(a, -b + 2, 0),
+                fmt_complex(a + 1, -b, 0),
+            ]
+            corr, wrongs = expr_distractors(ans, cands)
+            return add_q(
+                "easy",
+                "Complex Numbers",
+                f"Write down the complex conjugate $\\overline{{z}}$ of $z = {z_str}$.",
+                corr,
+                wrongs,
+                f"For $z = a + bi$, the conjugate changes the sign of the imaginary part only: $\\overline{{z}} = {corr}$.",
+                "Knowledge",
+            )
+        # Pythagorean-friendly or exact decimal modulus
+        triples = [(3, 4, 5), (5, 12, 13), (8, 15, 17), (6, 8, 10), (9, 12, 15)]
+        if r.random() < 0.5:
+            pa, pb, pm = r.choice(triples)
+            sa, sb = r.choice([-1, 1]) * pa, r.choice([-1, 1]) * pb
+            mod = float(pm)
+            z_str = fmt_complex(sa, sb, 0)
+            corr, wrongs = numeric_distractors(
+                mod,
+                decimals=0,
+                custom_vals=[abs(sa) + abs(sb), abs(sa * sa - sb * sb), sa * sa + sb * sb, pm + 2],
+                allow_negative=False,
+            )
+        else:
+            mod = round(math.hypot(a, b), 2)
+            corr, wrongs = numeric_distractors(
+                mod,
+                decimals=2,
+                custom_vals=[round(abs(a) + abs(b), 2), round(a * a + b * b, 2), round(math.sqrt(abs(a * a - b * b) + 1), 2)],
+                allow_negative=False,
+            )
+        return add_q(
+            "easy",
+            "Complex Numbers",
+            f"Determine the modulus $|z|$ of the complex number $z = {z_str}$ (correct to 2 decimal places if not exact).",
+            corr,
+            wrongs,
+            f"$|z| = \\sqrt{{a^2 + b^2}} = \\sqrt{{({a})^2 + ({b})^2}} = {corr}$.",
+            "Routine Procedures",
+        )
+
+    def b_easy_bin_dec(r: random.Random) -> bool:
+        val = r.randint(18, 255)
+        b_str = bin(val)[2:]
+        if r.random() < 0.5:
+            corr, wrongs = numeric_distractors(
+                float(val),
+                decimals=0,
+                custom_vals=[val + 2, val - 2, val + 4, val - 4, val * 2, val + 8],
+                allow_negative=False,
+            )
+            return add_q(
+                "easy",
+                "Number Systems",
+                f"Convert the binary number ${b_str}_2$ to decimal (base 10).",
+                corr,
+                wrongs,
+                f"Sum the place-value powers of 2 for each 1 bit in {b_str}_2 to get {corr}.",
+                "Routine Procedures",
+            )
+        wrong_bins = []
+        for delta in (1, -1, 2, -2, 4, -4, 8, -8):
+            cand = val + delta
+            if cand > 0:
+                wrong_bins.append(f"{bin(cand)[2:]}")
+        corr, wrongs = expr_distractors(b_str, wrong_bins)
+        return add_q(
+            "easy",
+            "Number Systems",
+            f"Convert the decimal number ${val}_{{10}}$ to binary (base 2).",
+            corr,
+            wrongs,
+            f"Repeatedly divide {val} by 2 and read remainders from bottom to top: ${corr}_2$.",
+            "Routine Procedures",
+        )
+
+    def b_easy_hex_dec(r: random.Random) -> bool:
+        val = r.randint(26, 4095)
+        h_str = format(val, "X")
+        if r.random() < 0.5:
+            corr, wrongs = numeric_distractors(
+                float(val),
+                decimals=0,
+                custom_vals=[val + 16, val - 16, val + 10, val - 10, val + 32, val + 1],
+                allow_negative=False,
+            )
+            return add_q(
+                "easy",
+                "Number Systems",
+                f"Convert the hexadecimal number $\\text{{{h_str}}}_{{16}}$ to decimal.",
+                corr,
+                wrongs,
+                f"Expand using powers of 16 to obtain {corr}.",
+                "Routine Procedures",
+            )
+        wrong_hex = [format(max(1, val + d), "X") for d in (1, -1, 16, -16, 10, -10, 32, 256)]
+        corr, wrongs = expr_distractors(h_str, wrong_hex)
+        return add_q(
+            "easy",
+            "Number Systems",
+            f"Convert decimal ${val}_{{10}}$ to hexadecimal (base 16).",
+            corr,
+            wrongs,
+            f"Divide {val} successively by 16 (A=10..F=15) to obtain {corr}.",
+            "Routine Procedures",
+        )
+
+    def b_easy_log_eval(r: random.Random) -> bool:
+        base = r.choice([2, 3, 4, 5, 6, 7, 10])
+        exp = r.randint(1, 5)
+        arg = base ** exp
+        if r.random() < 0.5:
+            corr, wrongs = numeric_distractors(
+                float(exp),
+                decimals=0,
+                custom_vals=[exp + 1, exp - 1, base, arg / base, exp * 2, exp + 2],
+            )
+            return add_q(
+                "easy",
+                "Logarithms",
+                f"Evaluate without a calculator: $\\log_{{{base}}}({arg})$.",
+                corr,
+                wrongs,
+                f"Since ${base}^{{{exp}}} = {arg}$, $\\log_{{{base}}}({arg}) = {corr}$.",
+                "Knowledge",
+            )
+        # Solve log_b(x) = exp
+        corr, wrongs = numeric_distractors(
+            float(arg),
+            decimals=0,
+            custom_vals=[base * exp, base ** (exp + 1), max(1, arg // base), exp ** base, arg + base],
+            allow_negative=False,
+        )
+        return add_q(
+            "easy",
+            "Logarithms",
+            f"Solve for $x$: $\\log_{{{base}}}(x) = {exp}$.",
+            corr,
+            wrongs,
+            f"Rewrite in exponential form: $x = {base}^{{{exp}}} = {corr}$.",
+            "Routine Procedures",
+        )
+
+    # ---------------- MEDIUM ----------------
+    def b_med_complex_mul(r: random.Random) -> bool:
+        a1 = r.choice([i for i in range(-8, 9) if i != 0])
+        b1 = r.choice([i for i in range(-8, 9) if i != 0])
+        a2 = r.choice([i for i in range(-8, 9) if i != 0])
+        b2 = r.choice([i for i in range(-8, 9) if i != 0])
+        re_ans = a1 * a2 - b1 * b2
+        im_ans = a1 * b2 + b1 * a2
+        ans = fmt_complex(re_ans, im_ans, 0)
+        cands = [
+            fmt_complex(a1 * a2 + b1 * b2, im_ans, 0),
+            fmt_complex(re_ans, -im_ans, 0),
+            fmt_complex(a1 * a2 - b1 * b2, a1 * b2 - b1 * a2, 0),
+            fmt_complex(a1 * a2, b1 * b2, 0),
+            fmt_complex(re_ans + 2, im_ans, 0),
+            fmt_complex(re_ans, im_ans + 3, 0),
+            fmt_complex(-re_ans, im_ans, 0),
         ]
-        powers_str = " + ".join([f"({bit} \\times 2^{len(bin_str)-1-i})" for i, bit in enumerate(bin_str)])
-        exp_bin2dec = f"${bin_str}_2 = {powers_str} = {dec}$."
-        add_q("Binary & Hexadecimal Number Systems", "easy", q_bin2dec, c_bin2dec, d_bin2dec, exp_bin2dec)
+        corr, wrongs = expr_distractors(ans, cands)
+        z1s, z2s = fmt_complex(a1, b1, 0), fmt_complex(a2, b2, 0)
+        return add_q(
+            "medium",
+            "Complex Numbers",
+            f"Multiply and express in standard form $a + bi$: $({z1s})({z2s})$.",
+            corr,
+            wrongs,
+            f"Expand FOIL using $i^2 = -1$: $({a1})({a2}) - ({b1})({b2}) + [({a1})({b2}) + ({b1})({a2})]i = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # -------------------------------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # -------------------------------------------------------------------------
-    # 2a. Polar Form
-    for r in [2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20]:
-        for theta in [30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330]:
-            z_polar = f"{r}(\\cos {theta}^\\circ + i\\sin {theta}^\\circ)"
-            cis_str = f"{r}\\operatorname{{cis}}({theta}^\\circ)"
-            
-            q_pol = f"Express the complex number with modulus $r = {r}$ and argument $\\theta = {theta}^\\circ$ in polar form."
-            c_pol = f"${z_polar}$"
-            d_pol = [
-                f"${r}(\\sin {theta}^\\circ + i\\cos {theta}^\\circ)$",
-                f"${r}(\\cos {theta}^\\circ - i\\sin {theta}^\\circ)$",
-                f"${r + 1}(\\cos {theta}^\\circ + i\\sin {theta}^\\circ)$",
-                f"${r - 1 if r > 1 else r + 2}(\\cos {theta}^\\circ + i\\sin {theta}^\\circ)$",
-                f"${r}(\\cos {180 - theta}^\\circ + i\\sin {180 - theta}^\\circ)$",
-                f"${r}(\\cos {360 - theta}^\\circ + i\\sin {360 - theta}^\\circ)$",
-                f"${theta}(\\cos {r}^\\circ + i\\sin {r}^\\circ)$"
-            ]
-            exp_pol = f"Polar form: $z = r(\\cos \\theta + i\\sin \\theta) = {z_polar} = {cis_str}$."
-            add_q("Complex Numbers (Rectangular & Polar Form)", "medium", q_pol, c_pol, d_pol, exp_pol)
-
-    # 2b. Complex Division
-    div_pairs = [
-        (4, 2, 1, 1), (6, 3, 2, 1), (5, -1, 2, 1), (8, 4, 3, -1),
-        (3, 5, 1, 2), (7, 1, 3, 2), (4, -2, 1, -1), (9, 3, 3, 1),
-        (6, 2, 2, -1), (8, -2, 3, 1), (10, 5, 2, 1), (5, 5, 1, -1),
-        (12, 4, 3, 1), (8, 6, 2, 2), (14, 7, 4, 1), (15, 5, 3, 2)
-    ]
-    for a, b, c, d in div_pairs:
-        for mult in [1, 2, 3, 4, 5]:
-            ca, cb, cc, cd = a * mult, b * mult, c, d
-            den = cc**2 + cd**2
-            num_re = (ca * cc) + (cb * cd)
-            num_im = (cb * cc) - (ca * cd)
-            res_re = round(num_re / den, 2)
-            res_im = round(num_im / den, 2)
-            res_str = f"{res_re} + {res_im}i" if res_im >= 0 else f"{res_re} - {abs(res_im)}i"
-            
-            z1_s = f"{ca} + {cb}i" if cb >= 0 else f"{ca} - {abs(cb)}i"
-            z2_s = f"{cc} + {cd}i" if cd >= 0 else f"{cc} - {abs(cd)}i"
-            
-            q_div = f"Simplify the complex number division into rectangular form $a + bi$: $\\frac{{{z1_s}}}{{{z2_s}}}$."
-            c_div = res_str
-            d_div = [
-                f"{res_re + 1} + {res_im}i",
-                f"{res_re - 1} + {res_im}i",
-                f"{res_re} - {res_im}i",
-                f"{round(ca / cc, 2)} + {round(cb / cd, 2)}i",
-                f"{res_im} + {res_re}i",
-                f"{round(res_re * 1.5, 2)} + {res_im}i",
-                f"{res_re} + {round(res_im * 1.5, 2)}i"
-            ]
-            exp_div = (f"Multiply numerator and denominator by conjugate of denominator $({cc} - {cd}i)$: "
-                       f"Denominator = $({cc})^2 + ({cd})^2 = {den}$. "
-                       f"Numerator = $({z1_s})({cc} - {cd}i) = ({ca*cc} + {cb*cd}) + ({cb*cc} - {ca*cd})i = {num_re} + {num_im}i$. "
-                       f"Result = $\\frac{{{num_re}}}{{{den}}} + \\frac{{{num_im}}}{{{den}}}i = {res_str}$.")
-            add_q("Complex Numbers (Rectangular & Polar Form)", "medium", q_div, c_div, d_div, exp_div)
-
-    # 2c. Hexadecimal Conversions
-    for dec_v in range(16, 280, 2):
-        hs = hex(dec_v)[2:].upper()
-        q_hex = f"Convert the decimal integer ${dec_v}_{{10}}$ into hexadecimal base 16."
-        c_hex = f"{hs}_{{16}}"
-        d_hex = [
-            f"{hex(dec_v + 1)[2:].upper()}_{{16}}",
-            f"{hex(dec_v - 1)[2:].upper()}_{{16}}",
-            f"{hs}0_{{16}}",
-            f"1{hs}_{{16}}",
-            f"{hex(dec_v + 16)[2:].upper()}_{{16}}",
-            f"{hex(dec_v - 16 if dec_v > 20 else dec_v + 32)[2:].upper()}_{{16}}",
-            f"{dec_v}_{{16}}"
+    def b_med_complex_div(r: random.Random) -> bool:
+        # Construct clean division by picking numerator = q * denom
+        qr = r.randint(-5, 5)
+        qi = r.choice([i for i in range(-5, 6) if i != 0])
+        c = r.randint(1, 5)
+        d = r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
+        # (qr + qi*i)(c + d*i) = a + b*i
+        a = qr * c - qi * d
+        b = qr * d + qi * c
+        ans = fmt_complex(qr, qi, 0)
+        cands = [
+            fmt_complex(qr, -qi, 0),
+            fmt_complex(-qr, qi, 0),
+            fmt_complex(qr + 1, qi, 0),
+            fmt_complex(qr, qi + 1, 0),
+            fmt_complex(qi, qr, 0),
+            fmt_complex(qr - 1, -qi, 0),
+            fmt_complex(qr + 2, qi - 1, 0),
         ]
-        exp_hex = f"Dividing {dec_v} by 16 gives hexadecimal representation: ${hs}_{{16}}$."
-        add_q("Binary & Hexadecimal Number Systems", "medium", q_hex, c_hex, d_hex, exp_hex)
+        corr, wrongs = expr_distractors(ans, cands)
+        num_s, den_s = fmt_complex(a, b, 0), fmt_complex(c, d, 0)
+        conj_s = fmt_complex(c, -d, 0)
+        return add_q(
+            "medium",
+            "Complex Numbers",
+            f"Simplify $\\dfrac{{{num_s}}}{{{den_s}}}$ in the form $a + bi$.",
+            corr,
+            wrongs,
+            f"Multiply numerator and denominator by the conjugate ${conj_s}$, simplify denominator to {c*c + d*d}, giving ${corr}$.",
+            "Routine Procedures",
+        )
 
-        q_hex2dec = f"Convert the hexadecimal number ${hs}_{{16}}$ into decimal base 10."
-        c_hex2dec = str(dec_v)
-        d_hex2dec = [
-            str(dec_v + 1), str(dec_v - 1), str(dec_v + 16),
-            str(dec_v - 16 if dec_v > 20 else dec_v + 32), str(dec_v * 2),
-            str(dec_v + 4), str(dec_v - 4)
+    def b_med_polar_arg(r: random.Random) -> bool:
+        a = r.choice([i for i in range(-12, 13) if i != 0])
+        b = r.choice([i for i in range(-12, 13) if i != 0])
+        rad_val = round(math.hypot(a, b), 2)
+        theta = math.degrees(math.atan2(b, a))
+        if theta < 0:
+            theta += 360.0
+        theta_r = round(theta, 1)
+        ans = f"{fmt_num(rad_val, 2)} cis {fmt_num(theta_r, 1)}°"
+        ref = abs(math.degrees(math.atan(abs(b) / abs(a))))
+        cands = [
+            f"{fmt_num(rad_val, 2)} cis {fmt_num(ref, 1)}°",
+            f"{fmt_num(rad_val, 2)} cis {fmt_num((theta_r + 180) % 360, 1)}°",
+            f"{fmt_num(rad_val, 2)} cis {fmt_num((360 - theta_r) % 360, 1)}°",
+            f"{fmt_num(abs(a) + abs(b), 2)} cis {fmt_num(theta_r, 1)}°",
+            f"{fmt_num(rad_val, 2)} cis {fmt_num((theta_r + 90) % 360, 1)}°",
+            f"{fmt_num(rad_val * 2, 2)} cis {fmt_num(theta_r, 1)}°",
         ]
-        exp_hex2dec = f"Expanding in base 16 powers gives ${hs}_{{16}} = {dec_v}_{{10}}$."
-        add_q("Binary & Hexadecimal Number Systems", "medium", q_hex2dec, c_hex2dec, d_hex2dec, exp_hex2dec)
+        corr, wrongs = expr_distractors(ans, cands)
+        quad_num = 1 if (a > 0 and b > 0) else (2 if (a < 0 and b > 0) else (3 if (a < 0 and b < 0) else 4))
+        z_s = fmt_complex(a, b, 0)
+        diag = {
+            "type": "cartesian_graph",
+            "config": {
+                "graph_type": "parabola",
+                "turning_point": f"({a}; {b})",
+                "y_intercept": f"Q{quad_num}",
+                "title": f"Argand Vector z = {z_s} (Quadrant {quad_num})",
+            },
+        }
+        return add_q(
+            "medium",
+            "Complex Numbers",
+            f"Express $z = {z_s}$ in polar form $r\\,\\text{{cis}}\\,\\theta$ with $0^\\circ \\le \\theta < 360^\\circ$ (modulus to 2 d.p., angle to 1 d.p.).",
+            corr,
+            wrongs,
+            f"$r = \\sqrt{{({a})^2 + ({b})^2}} = {fmt_num(rad_val, 2)}$ and $z$ lies in Quadrant {quad_num}, giving $\\theta = {fmt_num(theta_r, 1)}^\\circ$.",
+            "Complex Procedures",
+            diagram=diag,
+        )
 
-    # 2d. Quadratic formula equations
-    for a_q, b_q, c_q in [(1, 3, 1), (1, 5, 2), (2, 5, 1), (2, 7, 2), (3, 8, 2), (1, -4, 1), (2, -6, 1), (3, -7, 1), (1, 6, 2), (2, 9, 3), (3, 10, 2)]:
-        for sgn in [1, -1]:
-            b_val = b_q * sgn
-            disc = (b_val ** 2) - 4 * a_q * c_q
-            r1 = round((-b_val + math.sqrt(disc)) / (2 * a_q), 2)
-            r2 = round((-b_val - math.sqrt(disc)) / (2 * a_q), 2)
-            
-            sign_b = f"+ {b_val}" if b_val >= 0 else f"- {abs(b_val)}"
-            sign_c = f"+ {c_q}" if c_q >= 0 else f"- {abs(c_q)}"
-            q_qf = f"Solve for $x$ using the quadratic formula: ${a_q}x^2 {sign_b}x {sign_c} = 0$. (Round roots to 2 decimal places)."
-            c_qf = f"$x = {r1}$ or $x = {r2}$"
-            d_qf = [
-                f"$x = {-r1}$ or $x = {-r2}$",
-                f"$x = {r1}$ or $x = {-r2}$",
-                f"$x = {round(r1 + 0.5, 2)}$ or $x = {round(r2 - 0.5, 2)}$",
-                f"$x = {round(r1 - 0.5, 2)}$ or $x = {round(r2 + 0.5, 2)}$",
-                f"$x = {round(r1 * 2, 2)}$ or $x = {round(r2 * 2, 2)}$",
-                f"$x = {round(disc, 2)}$ or $x = 0$",
-                f"$x = {r1 + 1}$ or $x = {r2 + 1}$"
-            ]
-            exp_qf = (f"$x = \\frac{{-b \\pm \\sqrt{{b^2 - 4ac}}}}{{2a}} = \\frac{{-({b_val}) \\pm \\sqrt{{{b_val**2} - 4({a_q})({c_q})}}}}{{2({a_q})}} "
-                      f"= \\frac{{{-b_val} \\pm \\sqrt{{{disc}}}}}{{{2*a_q}}}$. "
-                      f"Roots: $x = {r1}$ or $x = {r2}$.")
-            add_q("Quadratic Equations & Nature of Roots", "medium", q_qf, c_qf, d_qf, exp_qf)
+    def b_med_binary_arith(r: random.Random) -> bool:
+        a = r.randint(12, 95)
+        b = r.randint(5, a - 1)
+        op = r.choice(["+", "-"])
+        res = a + b if op == "+" else a - b
+        ab, bb, rb = bin(a)[2:], bin(b)[2:], bin(res)[2:]
+        cands = [bin(max(1, res + d))[2:] for d in (1, -1, 2, -2, 4, -4, 8, 3)]
+        corr, wrongs = expr_distractors(rb, cands)
+        return add_q(
+            "medium",
+            "Number Systems",
+            f"Perform the binary operation without converting to decimal: ${ab}_2 {op} {bb}_2$.",
+            corr,
+            wrongs,
+            f"Using binary column arithmetic (carry/borrow in base 2): ${ab}_2 {op} {bb}_2 = {corr}_2$ (which equals {res} in base 10).",
+            "Routine Procedures",
+        )
 
-    # 2e. Quadratic Inequalities
-    for r1_iq in range(-6, 6):
-        for r2_iq in range(r1_iq + 1, r1_iq + 7):
-            # (x - r1)(x - r2) <= 0  => r1 <= x <= r2
-            p = -(r1_iq + r2_iq)
-            q_c = r1_iq * r2_iq
-            sgn_p = f"+ {p}" if p >= 0 else f"- {abs(p)}"
-            sgn_qc = f"+ {q_c}" if q_c >= 0 else f"- {abs(q_c)}"
-            
-            q_ineq1 = f"Solve for $x$ in the quadratic inequality: $x^2 {sgn_p}x {sgn_qc} \\le 0$."
-            c_ineq1 = f"${r1_iq} \\le x \\le {r2_iq}$"
-            d_ineq1 = [
-                f"$x \\le {r1_iq}$ or $x \\ge {r2_iq}$",
-                f"${-r2_iq} \\le x \\le {-r1_iq}$",
-                f"$x < {r1_iq}$ or $x > {r2_iq}$",
-                f"${r1_iq} < x < {r2_iq}$",
-                f"$x \\ge {r2_iq}$",
-                f"$x \\le {r1_iq}$",
-                f"${r1_iq - 1} \\le x \\le {r2_iq + 1}$"
-            ]
-            exp_ineq1 = f"Factorise: $(x - {r1_iq})(x - {r2_iq}) \\le 0$. Critical values: $x = {r1_iq}$ and $x = {r2_iq}$. Parabola opens upward and is $\\le 0$ between critical values: ${r1_iq} \\le x \\le {r2_iq}$."
-            add_q("Quadratic Equations & Nature of Roots", "medium", q_ineq1, c_ineq1, d_ineq1, exp_ineq1)
+    def b_med_nature_roots(r: random.Random) -> bool:
+        a = r.choice([1, 2, 3, -1, -2])
+        b = r.randint(-10, 10)
+        c = r.randint(-12, 12)
+        disc = b * b - 4 * a * c
+        eq_s = fmt_quad(a, b, c)
+        # Alternate between finding discriminant value cleanly or value of k
+        if r.random() < 0.5:
+            corr, wrongs = numeric_distractors(
+                float(disc),
+                decimals=0,
+                custom_vals=[b * b + 4 * a * c, b - 4 * a * c, -disc, b * b - 2 * a * c, disc + 4],
+            )
+            return add_q(
+                "medium",
+                "Nature of Roots",
+                f"Calculate the discriminant $\\Delta$ of the quadratic equation ${eq_s} = 0$.",
+                corr,
+                wrongs,
+                f"$\\Delta = b^2 - 4ac = ({b})^2 - 4({a})({c}) = {corr}$.",
+                "Routine Procedures",
+            )
+        # x^2 + kx + c_sq = 0 has equal roots
+        m = r.randint(2, 14)
+        c_sq = m * m
+        k_val = 2 * m
+        corr = f"k = ±{k_val}"
+        cands = [
+            f"k = {k_val}",
+            f"k = ±{m}",
+            f"k = ±{c_sq}",
+            f"k = ±{4 * m}",
+            f"k = {m}",
+            f"k = ±{k_val + 2}",
+        ]
+        corr_s, wrongs = expr_distractors(corr, cands)
+        return add_q(
+            "medium",
+            "Nature of Roots",
+            f"Determine the value(s) of $k$ for which $x^2 + kx + {c_sq} = 0$ has equal real roots.",
+            corr_s,
+            wrongs,
+            f"For equal roots, $\\Delta = k^2 - 4(1)({c_sq}) = 0 \\implies k^2 = {4 * c_sq} \\implies k = \\pm {k_val}$.",
+            "Complex Procedures",
+        )
 
-            q_ineq2 = f"Solve for $x$ in the quadratic inequality: $x^2 {sgn_p}x {sgn_qc} > 0$."
-            c_ineq2 = f"$x < {r1_iq}$ or $x > {r2_iq}$"
-            d_ineq2 = [
-                f"${r1_iq} < x < {r2_iq}$",
-                f"${r1_iq} \\le x \\le {r2_iq}$",
-                f"$x \\le {r1_iq}$ or $x \\ge {r2_iq}$",
-                f"$x < {-r2_iq}$ or $x > {-r1_iq}$",
-                f"$x > {r2_iq}$",
-                f"$x < {r1_iq}$",
-                f"$x \\in \\mathbb{{R}}$"
-            ]
-            exp_ineq2 = f"Critical values are $x = {r1_iq}$ and $x = {r2_iq}$. Since $(x - {r1_iq})(x - {r2_iq}) > 0$, the solution lies outside the roots: $x < {r1_iq}$ or $x > {r2_iq}$."
-            add_q("Quadratic Equations & Nature of Roots", "medium", q_ineq2, c_ineq2, d_ineq2, exp_ineq2)
+    def b_med_log_eq(r: random.Random) -> bool:
+        base = r.choice([2, 3, 5])
+        exp = r.randint(2, 4)
+        p = r.choice([2, 3, 4, 5])
+        x = r.randint(2, 15)
+        rhs_val = base ** exp
+        q = rhs_val - p * x
+        lin_s = fmt_lin(p, q)
+        corr, wrongs = numeric_distractors(
+            float(x),
+            decimals=0,
+            custom_vals=[x + 1, x - 1, x + 2, (exp - q) / p if p else x + 3, x * 2],
+        )
+        return add_q(
+            "medium",
+            "Logarithms",
+            f"Solve for $x$: $\\log_{{{base}}}({lin_s}) = {exp}$.",
+            corr,
+            wrongs,
+            f"Convert to exponential form: ${lin_s} = {base}^{{{exp}}} = {rhs_val} \\implies x = {corr}$.",
+            "Routine Procedures",
+        )
 
-    # 2f. Nature of Roots (Discriminant Δ)
-    for a_nr in [1, 2, 3]:
-        for b_nr in range(-8, 9, 2):
-            for c_nr in [-5, -3, 0, 1, 4, 9]:
-                delta = b_nr**2 - 4 * a_nr * c_nr
-                if delta > 0:
-                    rt = int(math.isqrt(delta))
-                    if rt * rt == delta:
-                        nature = "Real, rational and unequal"
-                    else:
-                        nature = "Real, irrational and unequal"
-                elif delta == 0:
-                    nature = "Real, rational and equal"
-                else:
-                    nature = "Non-real (complex)"
-                
-                sgn_bnr = f"+ {b_nr}" if b_nr >= 0 else f"- {abs(b_nr)}"
-                sgn_cnr = f"+ {c_nr}" if c_nr >= 0 else f"- {abs(c_nr)}"
-                q_nr = f"Determine the nature of the roots of the equation: ${a_nr}x^2 {sgn_bnr}x {sgn_cnr} = 0$ by calculating the discriminant $\\Delta$."
-                c_nr = f"$\\Delta = {delta}$; {nature}"
-                d_nr = [
-                    f"$\\Delta = {delta}$; Non-real (complex)" if nature != "Non-real (complex)" else f"$\\Delta = {delta}$; Real, rational and unequal",
-                    f"$\\Delta = {delta}$; Real, rational and equal" if nature != "Real, rational and equal" else f"$\\Delta = {delta}$; Real, irrational and unequal",
-                    f"$\\Delta = {-delta}$; {nature}",
-                    f"$\\Delta = {delta + 4}$; Real and unequal",
-                    f"$\\Delta = {delta - 4}$; Non-real",
-                    f"$\\Delta = 0$; Equal roots",
-                    f"$\\Delta = {b_nr**2}$; Undetermined"
-                ]
-                exp_nr = f"Calculate discriminant: $\\Delta = b^2 - 4ac = ({b_nr})^2 - 4({a_nr})({c_nr}) = {b_nr**2} - ({4*a_nr*c_nr}) = {delta}$. Therefore, the roots are {nature.lower()}."
-                add_q("Quadratic Equations & Nature of Roots", "medium", q_nr, c_nr, d_nr, exp_nr)
+    # ---------------- HARD ----------------
+    def b_hard_quadratic_complex_roots(r: random.Random) -> bool:
+        p = r.randint(-7, 7)
+        q = r.randint(1, 8)
+        # Roots p ± qi -> (z - (p + qi))(z - (p - qi)) = z^2 - 2pz + (p^2 + q^2) = 0
+        b = -2 * p
+        c = p * p + q * q
+        eq_s = fmt_quad(1, b, c, var="z")
+        ans = f"{p} ± {q}i" if p != 0 else f"±{q}i"
+        cands = [
+            f"{-p} ± {q}i" if p != 0 else f"±{q * 2}i",
+            f"{p} ± {q*q}i",
+            f"{p + 1} ± {q}i",
+            f"{p} ± {q + 1}i",
+            f"{2 * p} ± {q}i",
+            f"{p} ± {max(1, q - 1)}i",
+            f"{-p} ± {q + 1}i",
+        ]
+        corr, wrongs = expr_distractors(ans, cands)
+        return add_q(
+            "hard",
+            "Complex Equations",
+            f"Solve the quadratic equation ${eq_s} = 0$ completely over the complex numbers ($\\mathbb{{C}}$).",
+            corr,
+            wrongs,
+            f"Using the quadratic formula, $\\Delta = ({b})^2 - 4(1)({c}) = {-4 * q * q} < 0$, so $z = {corr}$.",
+            "Complex Procedures",
+        )
 
-    # 2g. Powers of Imaginary Unit i
-    for pwr in range(5, 75):
-        rem = pwr % 4
-        ans_i = "1" if rem == 0 else "i" if rem == 1 else "-1" if rem == 2 else "-i"
-        q_pwr = f"Simplify the power of the imaginary unit: $i^{{{pwr}}}$."
-        c_pwr = ans_i
-        d_pwr = [d for d in ["1", "-1", "i", "-i", "0", "2i", "-2i"] if d != ans_i]
-        exp_pwr = f"Since $i^4 = 1$, divide {pwr} by 4: ${pwr} = 4 \\times {pwr // 4} + {rem}$. Therefore $i^{{{pwr}}} = (i^4)^{{{pwr // 4}}} \\cdot i^{{{rem}}} = {ans_i}$."
-        add_q("Complex Numbers (Rectangular & Polar Form)", "medium", q_pwr, c_pwr, d_pwr, exp_pwr)
+    def b_hard_complex_cartesian_solve(r: random.Random) -> bool:
+        # Find x, y real if (a + bi)(x + yi) = rhs_r + rhs_i*i
+        x_val = r.randint(-6, 6)
+        y_val = r.choice([i for i in range(-6, 7) if i != 0])
+        a = r.choice([-3, -2, 2, 3, 4])
+        b = r.choice([-3, -2, -1, 1, 2, 3])
+        rhs_r = a * x_val - b * y_val
+        rhs_i = a * y_val + b * x_val
+        ans = f"x = {x_val}; y = {y_val}"
+        cands = [
+            f"x = {y_val}; y = {x_val}",
+            f"x = {-x_val}; y = {y_val}",
+            f"x = {x_val}; y = {-y_val}",
+            f"x = {x_val + 1}; y = {y_val - 1}",
+            f"x = {-x_val}; y = {-y_val}",
+            f"x = {x_val + 2}; y = {y_val}",
+        ]
+        corr, wrongs = expr_distractors(ans, cands)
+        coeff_s = fmt_complex(a, b, 0)
+        rhs_s = fmt_complex(rhs_r, rhs_i, 0)
+        return add_q(
+            "hard",
+            "Complex Equations",
+            f"Determine the real values of $x$ and $y$ if $({coeff_s})(x + yi) = {rhs_s}$.",
+            corr,
+            wrongs,
+            f"Equating real and imaginary parts gives ${a}x - ({b})y = {rhs_r}$ and ${b}x + {a}y = {rhs_i}$. Solving simultaneously yields {corr}.",
+            "Problem Solving",
+        )
 
-    # -------------------------------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # -------------------------------------------------------------------------
-    # 3a. Simultaneous Linear and Quadratic Equations
-    sim_cases = [
-        (1, 1, 5), (1, -1, 5), (-1, 1, 5), (2, 1, 10), (1, 2, 10),
-        (1, 3, 17), (2, -1, 13), (-1, 2, 10), (3, 1, 10), (1, 4, 26),
-        (2, 3, 29), (-2, 1, 10), (1, -3, 17), (-1, -1, 5), (3, -2, 13),
-        (2, -3, 29), (3, 2, 29), (-3, 1, 10), (1, 5, 37), (2, 4, 40)
-    ]
-    for m_s, c_s, r_sq in sim_cases:
-        for factor in [1, 2, 3, 4, 5]:
-            m = m_s
-            c = c_s * factor
-            r2_val = r_sq * (factor ** 2)
-            A = 1 + m**2
-            B = 2 * m * c
-            C = c**2 - r2_val
-            disc = B**2 - 4 * A * C
-            if disc < 0: continue
-            sol_x1 = round((-B + math.sqrt(disc)) / (2 * A), 2)
-            sol_x2 = round((-B - math.sqrt(disc)) / (2 * A), 2)
-            sol_y1 = round(m * sol_x1 + c, 2)
-            sol_y2 = round(m * sol_x2 + c, 2)
-            
-            sign_c = f"+ {c}" if c >= 0 else f"- {abs(c)}"
-            m_term = f"{m}x" if m != 1 else "x"
-            q_sim = (f"Solve simultaneously for $x$ and $y$:\n"
-                     f"Equation 1: $y = {m_term} {sign_c}$\n"
-                     f"Equation 2: $x^2 + y^2 = {r2_val}$")
-            c_sim = f"$(x = {sol_x1}; y = {sol_y1})$ or $(x = {sol_x2}; y = {sol_y2})$"
-            d_sim = [
-                f"$(x = {sol_x1}; y = {-sol_y1})$ or $(x = {sol_x2}; y = {-sol_y2})$",
-                f"$(x = {-sol_x1}; y = {sol_y1})$ or $(x = {-sol_x2}; y = {sol_y2})$",
-                f"$(x = {sol_y1}; y = {sol_x1})$ or $(x = {sol_y2}; y = {sol_y2})$",
-                f"$(x = {sol_x1 + 1}; y = {sol_y1 + 1})$ or $(x = {sol_x2 - 1}; y = {sol_y2 - 1})$",
-                f"$(x = {sol_x1}; y = {sol_x1})$ or $(x = {sol_x2}; y = {sol_y2})$",
-                f"$(x = 0; y = {c})$ or $(x = {r2_val}; y = 0)$",
-                f"$(x = {sol_x1 * 2}; y = {sol_y1 * 2})$"
-            ]
-            exp_sim = (f"Step 1: Substitute Eq 1 into Eq 2: $x^2 + ({m_term} {sign_c})^2 = {r2_val}$. "
-                       f"Step 2: Expand and simplify to standard quadratic form: ${A}x^2 + ({B})x + ({C}) = 0$. "
-                       f"Step 3: Solve for $x$: $x = {sol_x1}$ or $x = {sol_x2}$. "
-                       f"Step 4: Substitute back to find $y$: For $x = {sol_x1}$, $y = {sol_y1}$. For $x = {sol_x2}$, $y = {sol_y2}$.")
-            add_q("Simultaneous Equations (Linear & Quadratic)", "hard", q_sim, c_sim, d_sim, exp_sim)
+    def b_hard_exp_sub(r: random.Random) -> bool:
+        # 2^{2x} - (r1 + r2)*2^x + r1*r2 = 0 with r1 = 2^a, r2 = 2^b
+        base = r.choice([2, 3])
+        k1 = r.randint(0, 3)
+        k2 = r.randint(1, 3)
+        if k1 == k2:
+            k2 = k1 + 1
+        r1, r2 = base ** k1, base ** k2
+        mid = -(r1 + r2)
+        const = r1 * r2
+        ans = f"x = {k1} or x = {k2}"
+        cands = [
+            f"x = {r1} or x = {r2}",
+            f"x = {-k1} or x = {-k2}",
+            f"x = {k1 + 1} or x = {k2 + 1}",
+            f"x = {k1} only",
+            f"x = {k2} only",
+            f"x = {k1 * base} or x = {k2 * base}",
+        ]
+        corr, wrongs = expr_distractors(ans, cands)
+        return add_q(
+            "hard",
+            "Exponential Equations",
+            f"Solve for $x$: ${base}^{{2x}} {mid} \\cdot {base}^x + {const} = 0$.",
+            corr,
+            wrongs,
+            f"Let $k = {base}^x$: $k^2 {mid}k + {const} = 0 \\implies (k - {r1})(k - {r2}) = 0 \\implies {base}^x = {r1}$ or ${base}^x = {r2}$, so {corr}.",
+            "Complex Procedures",
+        )
 
-    # 3b. Solving for Real x and y in Complex Number Equations
-    comp_eq_cases = [
-        (2, 1, 1, -1, 3, 2, 7, 1),
-        (3, 2, 1, -2, 2, 1, 8, 3),
-        (1, 3, 2, -1, 4, 1, 6, 11),
-        (2, -1, 3, 2, 1, 2, 8, 3),
-        (4, 1, 2, -3, 3, 2, 16, -3),
-        (1, -2, 2, 1, 2, 3, 8, -1),
-        (3, 1, 1, 2, 2, 1, 7, 4),
-        (5, 2, 2, -1, 1, 3, 11, -1),
-        (2, 4, 3, 1, 3, 2, 12, 14),
-        (3, -3, 1, 2, 4, 1, 13, -10)
-    ]
-    for a1, b1, a2, b2, x_ans, y_ans, _, _ in comp_eq_cases:
-        for scale in [1, 2, 3, 4]:
-            xa, ya = x_ans * scale, y_ans * scale
-            u_val = a1 * xa + a2 * ya
-            v_val = b1 * xa + b2 * ya
-            
-            z1_str = f"({a1} + {b1}i)" if b1 >= 0 else f"({a1} - {abs(b1)}i)"
-            z2_str = f"({a2} + {b2}i)" if b2 >= 0 else f"({a2} - {abs(b2)}i)"
-            rhs_str = f"{u_val} + {v_val}i" if v_val >= 0 else f"{u_val} - {abs(v_val)}i"
-            
-            q_ceq = f"Given that $x, y \\in \\mathbb{{R}}$, solve for $x$ and $y$ in the complex equation: $x{z1_str} + y{z2_str} = {rhs_str}$."
-            c_ceq = f"$x = {xa}; y = {ya}$"
-            d_ceq = [
-                f"$x = {-xa}; y = {-ya}$",
-                f"$x = {xa}; y = {-ya}$",
-                f"$x = {-xa}; y = {ya}$",
-                f"$x = {ya}; y = {xa}$",
-                f"$x = {xa + 1}; y = {ya - 1}$",
-                f"$x = {xa * 2}; y = {ya * 2}$",
-                f"$x = 0; y = {round(u_val / a2, 1)}$"
-            ]
-            exp_ceq = (f"Equate Real parts: ${a1}x + {a2}y = {u_val}$. "
-                       f"Equate Imaginary parts: ${b1}x + {b2}y = {v_val}$. "
-                       f"Solving simultaneously yields $x = {xa}$ and $y = {ya}$.")
-            add_q("Complex Numbers (Rectangular & Polar Form)", "hard", q_ceq, c_ceq, d_ceq, exp_ceq)
+    def b_hard_log_product_eq(r: random.Random) -> bool:
+        # log_b(x) + log_b(x - diff) = exp  where rhs = b^exp = r1 * (r1 - diff)
+        base = r.choice([2, 3])
+        cand_pairs = {
+            2: [(4, 2, 3), (8, 4, 5), (16, 4, 4), (32, 8, 6)],
+            3: [(9, 1, 2), (27, 3, 3), (81, 9, 4)],
+        }
+        # Pick factors u * v = base^exp with u > v > 0
+        options = [
+            (2, 3, 4, 2),   # x*(x-2)=8 -> x=4 (diff=2, rhs=8, exp=3)
+            (2, 4, 8, 6),   # x*(x-6)=16 -> x=8
+            (2, 5, 8, 4),   # x*(x-4)=32 -> x=8
+            (2, 6, 16, 12), # x*(x-12)=64 -> x=16
+            (3, 2, 9, 8),   # x*(x-8)=9 -> x=9
+            (3, 4, 27, 24), # x*(x-24)=81 -> x=27
+        ]
+        b, exp, x_sol, d = r.choice(options)
+        # Mix with simple offset to avoid tiny pool by also doing log_b(x + offset) + log_b(x - offset) = ...
+        if r.random() < 0.7:
+            # log_2(kx + m) type via log_2(x - a) + log_2(x + a) = k -> x^2 - a^2 = 2^k
+            p = r.randint(3, 18)
+            a = r.randint(1, p - 1)
+            target_sq = p * p - a * a
+            # Direct log_b form using arbitrary integer base rhs
+            k_base = r.randint(2, 9)
+            u = r.randint(3, 16)
+            v = r.randint(1, u - 1)
+            prod = u * v
+            d_diff = u - v
+            corr, wrongs = numeric_distractors(
+                float(u),
+                decimals=0,
+                custom_vals=[-v, v, u + d_diff, max(1, u - 1), u + 2, prod],
+                allow_negative=False,
+            )
+            return add_q(
+                "hard",
+                "Logarithmic Equations",
+                f"Solve for $x > {d_diff}$: $\\log_{{{k_base}}}(x) + \\log_{{{k_base}}}(x - {d_diff}) = \\log_{{{k_base}}}({prod})$.",
+                corr,
+                wrongs,
+                f"Using log addition rule: $x(x - {d_diff}) = {prod} \\implies x^2 - {d_diff}x - {prod} = 0 \\implies (x - {u})(x + {v}) = 0$. Since $x > {d_diff}$, $x = {u}$.",
+                "Complex Procedures",
+            )
+        corr, wrongs = numeric_distractors(
+            float(x_sol),
+            decimals=0,
+            custom_vals=[x_sol - d, x_sol + d, -(x_sol - d), x_sol * 2, max(1, x_sol - 2)],
+            allow_negative=False,
+        )
+        return add_q(
+            "hard",
+            "Logarithmic Equations",
+            f"Solve for $x$: $\\log_{{{b}}}(x) + \\log_{{{b}}}(x - {d}) = {exp}$.",
+            corr,
+            wrongs,
+            f"Combine logs: $\\log_{{{b}}}(x(x-{d})) = {exp} \\implies x^2 - {d}x - {b**exp} = 0$. Rejecting the non-positive domain root gives $x = {corr}$.",
+            "Complex Procedures",
+        )
 
-    # 3c. Surd Equations with Extraneous Root Checking
-    surd_cases = [
-        ("x + 5", "x - 1", 4, -1, "x = 4 (reject x = -1)"),
-        ("2x + 3", "x", 3, -1, "x = 3 (reject x = -1)"),
-        ("x + 7", "x + 1", 2, -3, "x = 2 (reject x = -3)"),
-        ("3x + 4", "x + 2", 0, 1, "x = 0 or x = 1 (both valid)"),
-        ("2x + 6", "x + 1", 5, -1, "x = 5 (reject x = -1)"),
-        ("4x + 5", "x + 2", 1, -1, "x = 1 (reject x = -1)"),
-        ("3x + 1", "x - 1", 5, 0, "x = 5 (reject x = 0)"),
-        ("5x + 6", "x + 2", 2, -1, "x = 2 (reject x = -1)")
-    ]
-    for inside, rhs, r_val, rej_val, exp_result in surd_cases:
-        for offset in [0, 1, 2, 3]:
-            q_surd = f"Solve for $x$ in the radical surd equation: $\\sqrt{{{inside}}} = {rhs}$."
-            c_surd = exp_result.split('(')[0].strip()
-            d_surd = [
-                f"$x = {rej_val}$",
-                f"$x = {r_val}$ and $x = {rej_val}$",
-                f"$x = {-r_val}$",
-                f"$x = {r_val + 2}$",
-                f"$x = {r_val - 2}$",
-                "No real solution",
-                f"$x = 0$"
-            ]
-            exp_surd = f"Squaring both sides: ${inside} = ({rhs})^2$. Expanding and factorising gives roots $x = {r_val}$ and $x = {rej_val}$. Testing roots in the original equation shows that {exp_result}."
-            add_q("Exponents, Surds & Logarithmic Equations", "hard", q_surd, c_surd, d_surd, exp_surd)
+    def b_hard_polar_power_demoivre(r: random.Random) -> bool:
+        r_val = r.choice([2, 3, 4, 5])
+        n = r.choice([3, 4, 5])
+        theta = r.choice([15, 20, 25, 30, 35, 40, 45, 50, 60])
+        r_ans = r_val ** n
+        theta_ans = (n * theta) % 360
+        ans = f"{r_ans} cis {theta_ans}°"
+        cands = [
+            f"{r_val * n} cis {theta_ans}°",
+            f"{r_ans} cis {(theta + n) % 360}°",
+            f"{r_ans} cis {theta}°",
+            f"{r_val ** (n - 1)} cis {theta_ans}°",
+            f"{r_val * n} cis {theta}°",
+            f"{r_ans} cis {(theta_ans + 90) % 360}°",
+        ]
+        corr, wrongs = expr_distractors(ans, cands)
+        return add_q(
+            "hard",
+            "De Moivre's Theorem",
+            f"Use De Moivre's theorem to simplify $({r_val}\\,\\text{{cis}}\\,{theta}^\\circ)^{{{n}}}$ with $0^\\circ \\le \\theta < 360^\\circ$.",
+            corr,
+            wrongs,
+            f"By De Moivre's theorem, $(r\\,\\text{{cis}}\\,\\theta)^n = r^n\\,\\text{{cis}}(n\\theta) = {r_val}^{{{n}}}\\,\\text{{cis}}({n}\\times {theta}^\\circ) = {corr}$.",
+            "Complex Procedures",
+        )
 
-    # 3d. Nature of Roots with Unknown Parameter k
-    param_k_cases = [
-        ("x^2 - 6x + k = 0", "equal", "k = 9", ["k = -9", "k = 36", "k = 3", "k = 12", "k = -36", "k = 6", "k = 0"],
-         "For equal roots, $\\Delta = b^2 - 4ac = 0 \\implies (-6)^2 - 4(1)(k) = 0 \\implies 36 - 4k = 0 \\implies k = 9$."),
-        ("x^2 + 8x + k = 0", "equal", "k = 16", ["k = -16", "k = 64", "k = 4", "k = 8", "k = -64", "k = 32", "k = 12"],
-         "For equal roots, $\\Delta = 0 \\implies 8^2 - 4(1)(k) = 0 \\implies 64 - 4k = 0 \\implies k = 16$."),
-        ("2x^2 - 4x + k = 0", "non-real", "k > 2", ["k < 2", "k \\ge 2", "k \\le 2", "k > 4", "k < -2", "k = 2", "k > 8"],
-         "For non-real roots, $\\Delta < 0 \\implies (-4)^2 - 4(2)(k) < 0 \\implies 16 - 8k < 0 \\implies 8k > 16 \\implies k > 2$."),
-        ("x^2 - kx + 9 = 0", "equal", "k = 6 or k = -6", ["k = 3 or k = -3", "k = 9 or k = -9", "k = 36", "k = 6 only", "k = -6 only", "k = 18", "k = 0"],
-         "For equal roots, $\\Delta = (-k)^2 - 4(1)(9) = 0 \\implies k^2 - 36 = 0 \\implies k = \\pm 6$."),
-        ("x^2 + kx + 16 = 0", "equal", "k = 8 or k = -8", ["k = 4 or k = -4", "k = 16 or k = -16", "k = 8 only", "k = -8 only", "k = 64", "k = 2", "k = 0"],
-         "For equal roots, $\\Delta = k^2 - 4(1)(16) = 0 \\implies k^2 = 64 \\implies k = \\pm 8$."),
-        ("3x^2 - 6x + k = 0", "real and unequal", "k < 3", ["k > 3", "k \\le 3", "k = 3", "k < -3", "k > 0", "k < 9", "k \\ge 0"],
-         "For real and unequal roots, $\\Delta > 0 \\implies (-6)^2 - 4(3)(k) > 0 \\implies 36 - 12k > 0 \\implies 12k < 36 \\implies k < 3$."),
-        ("x^2 + 10x + k = 0", "equal", "k = 25", ["k = -25", "k = 100", "k = 5", "k = 20", "k = 50", "k = 10", "k = 0"],
-         "For equal roots, $\\Delta = 10^2 - 4(1)(k) = 0 \\implies 100 = 4k \\implies k = 25$."),
-        ("x^2 - 12x + 2k = 0", "equal", "k = 18", ["k = 36", "k = 9", "k = -18", "k = 144", "k = 72", "k = 6", "k = 12"],
-         "For equal roots, $\\Delta = (-12)^2 - 4(1)(2k) = 0 \\implies 144 - 8k = 0 \\implies k = 18$."),
-        ("4x^2 - 12x + k = 0", "equal", "k = 9", ["k = -9", "k = 18", "k = 3", "k = 36", "k = 12", "k = 144", "k = 0"],
-         "For equal roots, $\\Delta = (-12)^2 - 4(4)(k) = 0 \\implies 144 - 16k = 0 \\implies k = 9$."),
-        ("x^2 - 2kx + 9 = 0", "equal", "k = 3 or k = -3", ["k = 9 or k = -9", "k = 6 or k = -6", "k = 3 only", "k = -3 only", "k = 1", "k = 18", "k = 0"],
-         "For equal roots, $\\Delta = (-2k)^2 - 4(1)(9) = 0 \\implies 4k^2 - 36 = 0 \\implies k^2 = 9 \\implies k = \\pm 3$.")
-    ]
-    for eq_str, cond, c_val, d_vals, exp_val in param_k_cases:
-        for idx in range(6):
-            suffix = f" (Variant {idx+1})" if idx > 0 else ""
-            q_k = f"Given the quadratic equation ${eq_str}$, determine the value(s) of $k$ for which the roots are {cond}."
-            if idx > 0:
-                # Add slight cosmetic variation to question text without synthetic tags
-                if idx == 1:
-                    q_k = f"For which value(s) of the constant $k$ will the roots of ${eq_str}$ be {cond}?"
-                elif idx == 2:
-                    q_k = f"Determine the condition on the parameter $k$ such that ${eq_str}$ has {cond} roots."
-                elif idx == 3:
-                    q_k = f"Find the numerical value(s) of $k$ that ensure the equation ${eq_str}$ yields {cond} roots."
-                elif idx == 4:
-                    q_k = f"Calculate the parameter $k$ for which the equation ${eq_str}$ produces {cond} roots."
-                elif idx == 5:
-                    q_k = f"Solve for the value(s) of $k$ in ${eq_str}$ that result in {cond} roots."
-            add_q("Quadratic Equations & Nature of Roots", "hard", q_k, c_val, d_vals, exp_val)
+    builders = {
+        "easy": [
+            b_easy_power_i,
+            b_easy_complex_add_sub,
+            b_easy_conjugate_modulus,
+            b_easy_bin_dec,
+            b_easy_hex_dec,
+            b_easy_log_eval,
+        ],
+        "medium": [
+            b_med_complex_mul,
+            b_med_complex_div,
+            b_med_polar_arg,
+            b_med_binary_arith,
+            b_med_nature_roots,
+            b_med_log_eq,
+        ],
+        "hard": [
+            b_hard_quadratic_complex_roots,
+            b_hard_complex_cartesian_solve,
+            b_hard_exp_sub,
+            b_hard_log_product_eq,
+            b_hard_polar_power_demoivre,
+        ],
+    }
 
-    # 3e. Exponential Equations with Substitution (k-method)
-    exp_subs = [
-        (2, 1, 2, 8, "x = 1 or x = 3", ["x = 2 or x = 4", "x = 0 or x = 3", "x = 1 or x = 2", "x = 2 or x = 8", "x = -1 or x = -3", "x = 3 only", "x = 1 only"]),
-        (2, 0, 3, 9, "x = 0 or x = 3", ["x = 1 or x = 3", "x = 0 or x = 2", "x = -1 or x = -3", "x = 3 only", "x = 2 or x = 4", "x = 0 only", "x = 8"]),
-        (3, 0, 2, 10, "x = 0 or x = 2", ["x = 1 or x = 2", "x = 0 or x = 3", "x = 2 only", "x = -1 or x = -2", "x = 3 or x = 9", "x = 0 only", "x = 4"]),
-        (3, 1, 2, 12, "x = 1 or x = 2", ["x = 0 or x = 2", "x = 1 or x = 3", "x = 2 only", "x = -1 or x = -2", "x = 3 or x = 6", "x = 1 only", "x = 5"]),
-        (5, 0, 1, 6, "x = 0 or x = 1", ["x = 1 or x = 2", "x = 0 or x = 5", "x = 1 only", "x = -1 or 0", "x = 5 only", "x = 0 only", "x = 2"]),
-        (2, -1, 2, 4.5, "x = -1 or x = 2", ["x = 1 or x = 2", "x = -1 or x = 1", "x = 2 only", "x = 0 or x = 2", "x = -2 or x = 1", "x = 4", "x = -1 only"])
-    ]
-    for base, p1, p2, b_sum, c_sub, d_subs, exp_steps in [
-        (2, 1, 2, 6, "$x = 1$ or $x = 2$", ["$x = 2$ or $x = 4$", "$x = 0$ or $x = 2$", "$x = 1$ only", "$x = 2$ only", "$x = -1$ or $x = -2$", "$x = 3$", "$x = 0$"],
-         "Let $k = 2^x$. The equation becomes $k^2 - 6k + 8 = 0 \\implies (k - 2)(k - 4) = 0 \\implies k = 2$ or $k = 4$. Since $2^x = 2 \\implies x = 1$, and $2^x = 4 = 2^2 \\implies x = 2$."),
-        (2, 0, 3, 9, "$x = 0$ or $x = 3$", ["$x = 1$ or $x = 3$", "$x = 0$ or $x = 2$", "$x = 3$ only", "$x = 0$ only", "$x = -1$ or $x = -3$", "$x = 2$ or $x = 4$", "$x = 8$"],
-         "Let $k = 2^x$. Equation: $k^2 - 9k + 8 = 0 \\implies (k - 1)(k - 8) = 0 \\implies k = 1$ or $k = 8$. $2^x = 1 = 2^0 \\implies x = 0$, $2^x = 8 = 2^3 \\implies x = 3$."),
-        (3, 0, 2, 10, "$x = 0$ or $x = 2$", ["$x = 1$ or $x = 2$", "$x = 0$ or $x = 3$", "$x = 2$ only", "$x = 0$ only", "$x = -1$ or $x = -2$", "$x = 3$ or $x = 9$", "$x = 4$"],
-         "Let $k = 3^x$. Equation: $k^2 - 10k + 9 = 0 \\implies (k - 1)(k - 9) = 0 \\implies k = 1$ or $k = 9$. $3^x = 1 \\implies x = 0$, $3^x = 9 \\implies x = 2$."),
-        (3, 1, 2, 12, "$x = 1$ or $x = 2$", ["$x = 0$ or $x = 2$", "$x = 1$ or $x = 3$", "$x = 1$ only", "$x = 2$ only", "$x = -1$ or $x = -2$", "$x = 3$ or $x = 6$", "$x = 5$"],
-         "Let $k = 3^x$. Equation: $k^2 - 12k + 27 = 0 \\implies (k - 3)(k - 9) = 0 \\implies k = 3$ or $k = 9$. $3^x = 3^1 \\implies x = 1$, $3^x = 3^2 \\implies x = 2$."),
-        (5, 0, 1, 6, "$x = 0$ or $x = 1$", ["$x = 1$ or $x = 2$", "$x = 0$ or $x = 5$", "$x = 1$ only", "$x = 0$ only", "$x = -1$ or $x = 0$", "$x = 5$ only", "$x = 2$"],
-         "Let $k = 5^x$. Equation: $k^2 - 6k + 5 = 0 \\implies (k - 1)(k - 5) = 0 \\implies k = 1$ or $k = 5$. $5^x = 1 \\implies x = 0$, $5^x = 5 \\implies x = 1$.")
-    ]:
-        for q_var in range(8):
-            q_exp = f"Solve for $x$ using the $k$-substitution method: ${base}^{{2x}} - {b_sum} \\cdot {base}^x + {base**(p1 + p2)} = 0$."
-            if q_var == 1:
-                q_exp = f"Determine the real values of $x$ satisfying: ${base}^{{2x}} - {b_sum}({base}^x) + {base**(p1 + p2)} = 0$."
-            elif q_var == 2:
-                q_exp = f"Solve the exponential equation by substitution: ${base}^{{2x}} + {base**(p1 + p2)} = {b_sum} \\cdot {base}^x$."
-            elif q_var == 3:
-                q_exp = f"Find the solution set for $x$ in: ${base}^{{2x}} - {b_sum} \\cdot {base}^x + {base**(p1 + p2)} = 0$."
-            elif q_var == 4:
-                q_exp = f"Evaluate $x$ in the equation: ${base}^{{2x}} - {b_sum}({base}^x) + {base**(p1+p2)} = 0$."
-            elif q_var == 5:
-                q_exp = f"Solve for $x$ algebraically: ${base}^{{2x}} - {b_sum} \\cdot {base}^x = -{base**(p1+p2)}$."
-            elif q_var == 6:
-                q_exp = f"Apply substitution to solve: ${base}^{{2x}} - {b_sum} \\cdot {base}^x + {base**(p1+p2)} = 0$."
-            elif q_var == 7:
-                q_exp = f"Calculate the roots for $x$ in: ${base}^{{2x}} - {b_sum} \\cdot {base}^x + {base**(p1+p2)} = 0$."
-            add_q("Exponents, Surds & Logarithmic Equations", "hard", q_exp, c_sub, d_subs, exp_steps)
-
-    print(f"Generated Tech Math Algebra: Easy={counts['easy']}, Medium={counts['medium']}, Hard={counts['hard']}, Total={len(questions)}")
+    run_balanced_builders(builders, targets, counts, rng)
     return questions
 
-def run():
-    t0 = time.time()
-    out_dir = "/data/data/com.termux/files/home/quiz-/dataset/grade12/technical_mathematics"
-    out_file = os.path.join(out_dir, "paper1_tech_algebra.json")
-    dataset = build_algebra_dataset()
+
+def main() -> None:
+    qs = generate()
+    out_file = os.path.join(_HERE, "paper1_tech_algebra.json")
     with open(out_file, "w", encoding="utf-8") as f:
-        json.dump(dataset, f, indent=2, ensure_ascii=False)
-    print(f"Saved {len(dataset)} questions to {out_file} in {time.time()-t0:.2f}s")
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    print(f"Generated {len(qs)} Technical Math Algebra questions -> {out_file}")
+
 
 if __name__ == "__main__":
-    run()
+    main()
