@@ -53,10 +53,11 @@ def generate_math_algebra():
             ans,
             [
                 f"$x = {-hi}$ or $x = {-lo}$",
-                f"$x = {lo}$ or $x = {-hi}$",
-                f"$x = {-lo}$ or $x = {hi}$",
+                f"$x = {lo}$ or $x = {-hi}$" if lo != -hi else f"$x = {lo + 2}$ or $x = {hi + 2}$",
+                f"$x = {-lo}$ or $x = {hi}$" if -lo != hi else f"$x = {lo - 2}$ or $x = {hi - 2}$",
                 f"$x = {lo}$ only",
                 f"$x = {lo + 1}$ or $x = {hi - 1}$",
+                f"$x = {lo - 1}$ or $x = {hi + 1}$",
             ],
         )
         return add_q(
@@ -80,9 +81,10 @@ def generate_math_algebra():
             ans,
             [
                 f"$x = {-hi}$ or $x = {-lo}$",
-                f"$x = {lo}$ or $x = {-hi}$",
-                f"$x = {-lo}$ or $x = {hi}$",
+                f"$x = {lo}$ or $x = {-hi}$" if lo != -hi else f"$x = {lo + 2}$ or $x = {hi + 2}$",
+                f"$x = {-lo}$ or $x = {hi}$" if -lo != hi else f"$x = {lo - 2}$ or $x = {hi - 2}$",
                 f"$x = {lo - 1}$ or $x = {hi + 1}$",
+                f"$x = {lo + 1}$ or $x = {hi - 1}$",
                 f"$x = {b}$ or $x = {c}$",
             ],
         )
@@ -96,9 +98,9 @@ def generate_math_algebra():
 
     def easy_exponent_simple(r):
         b = r.choice([2, 3, 5, 7])
-        m = r.randint(1, 5)
-        x_val = r.randint(-5, 6)
-        k = r.randint(-6, 6)
+        m = r.randint(1, 7)
+        x_val = r.randint(-7, 8)
+        k = r.randint(-9, 9)
         exp_val = m * x_val + k
         if abs(exp_val) > 6:
             return False
@@ -130,17 +132,23 @@ def generate_math_algebra():
         )
 
     def easy_log_solve_x(r):
-        b = r.choice([2, 3, 4, 5, 6, 7, 9])
-        k = r.choice([2, 3, 4])
-        if b > 5 and k > 3:
+        b = r.choice([2, 3, 4, 5, 6, 7, 8, 9, 10])
+        k = r.choice([-3, -2, -1, 1, 2, 3, 4, 5])
+        if b > 5 and abs(k) > 3:
             return False
-        x_val = b ** k
-        ans, wrongs = numeric_distractors(x_val, decimals=0, allow_negative=False)
+        if k >= 0:
+            x_val = b ** k
+            ans, wrongs = numeric_distractors(x_val, decimals=0, allow_negative=False)
+            ex = f"$x = {b}^{{{k}}} = {x_val}$."
+        else:
+            den = b ** abs(k)
+            ans = f"${fmt_frac(1, den)}$"
+            wrongs = unique_distractors(ans, [f"${-den}$", f"${den}$", f"${fmt_frac(1, den + 1)}$", f"${fmt_frac(-1, den)}$", f"${fmt_frac(1, max(2, den - 1))}$", f"${fmt_frac(k, b)}$"])
+            ex = f"$x = {b}^{{{k}}} = {fmt_frac(1, den)}$."
         return add_q(
             "easy", "Logarithms",
             f"Solve for $x$: $\\log_{{{b}}}(x) = {k}$",
-            ans, wrongs,
-            f"$x = {b}^{{{k}}} = {x_val}$.",
+            ans, wrongs, ex,
             "Knowledge",
         )
 
@@ -157,6 +165,8 @@ def generate_math_algebra():
             ans,
             [
                 f"${ans_coeff - 1}\\sqrt{{{s}}}$",
+                f"${ans_coeff + 2}\\sqrt{{{s}}}$",
+                f"${max(1, ans_coeff - 2)}\\sqrt{{{s}}}$",
                 f"${ans_coeff + k}\\sqrt{{{s}}}$",
                 f"${k + c2}\\sqrt{{{s}}}$",
                 f"$\\sqrt{{{c1 * rad1 + rad2}}}$",
@@ -352,7 +362,8 @@ def generate_math_algebra():
                 "Real and equal roots",
                 "Real, rational and unequal roots",
                 "Real, irrational and unequal roots",
-                "Undefined roots",
+                "Real and negative roots only",
+                "Complex conjugate and equal roots",
             ],
         )
         return add_q(
@@ -364,9 +375,9 @@ def generate_math_algebra():
         )
 
     def med_completing_square(r):
-        a = r.choice([1, 2, -1, -2])
-        p = r.randint(-6, 6)
-        q = r.randint(-12, 12)
+        a = r.choice([1, 2, 3, -1, -2, -3])
+        p = r.randint(-9, 9)
+        q = r.randint(-18, 18)
         if p == 0:
             return False
         # a(x - p)^2 + q = ax^2 - 2ap x + a p^2 + q
@@ -470,7 +481,8 @@ def generate_math_algebra():
                 f"$x = {lo}$ only",
                 f"$x = {hi}$ only",
                 f"$x = {-hi}$ or $x = {-lo}$",
-                f"$x = {int(min(k1, k2))}$ or $x = {int(max(k1, k2))}$" if e2 >= 0 else f"$x = {lo - 1}$ or $x = {hi + 1}$",
+                f"$x = {lo + 2}$ or $x = {hi + 2}$",
+                f"$x = {lo - 1}$ or $x = {hi + 1}$",
                 f"$x = {lo + 1}$ or $x = {hi - 1}$",
             ],
         )

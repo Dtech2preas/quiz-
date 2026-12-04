@@ -75,12 +75,12 @@ def generate_math_statistics():
             )
         # Skewness comparing Q2 - Q1 vs Q3 - Q2
         if (q3 - med) > (med - q1):
-            ans = "Positively skewed (skewed to the right)"
-            wrongs = ["Negatively skewed (skewed to the left)", "Symmetrical", "Bimodal", "Uniformly distributed"]
+            ans = "Positively skewed"
+            wrongs = ["Negatively skewed", "Symmetrical", "Bimodal", "Trimodal", "Uniformly distributed"]
             exp_t = f"Since $Q_3 - Q_2 = {q3 - med} > Q_2 - Q_1 = {med - q1}$, the right whisker/box is longer, so the distribution is positively skewed."
         else:
-            ans = "Negatively skewed (skewed to the left)"
-            wrongs = ["Positively skewed (skewed to the right)", "Symmetrical", "Bimodal", "Uniformly distributed"]
+            ans = "Negatively skewed"
+            wrongs = ["Positively skewed", "Symmetrical", "Bimodal", "Trimodal", "Uniformly distributed"]
             exp_t = f"Since $Q_2 - Q_1 = {med - q1} > Q_3 - Q_2 = {q3 - med}$, the left tail is longer, so the distribution is negatively skewed."
         return add_q(
             "easy", "Skewness",
@@ -104,6 +104,7 @@ def generate_math_statistics():
                 "Weak positive correlation",
                 "Strong negative correlation",
                 "Weak negative correlation",
+                "Perfect positive correlation",
                 "No correlation",
             ],
         )

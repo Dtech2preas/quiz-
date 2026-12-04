@@ -81,7 +81,7 @@ def make_adder(
             if len(clean_wrongs) >= 7:
                 break
 
-        if len(clean_wrongs) < 4:
+        if len(clean_wrongs) < 5:
             return False
 
         seen_texts.add(clean_q)

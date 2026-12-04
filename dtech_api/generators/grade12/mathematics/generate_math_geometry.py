@@ -285,6 +285,8 @@ def generate_math_geometry():
                 f"${fmt_frac(m, n)}$",
                 f"${fmt_frac(p + m, q + n)}$",
                 f"${fmt_frac(p * n, q * m)}$",
+                f"${fmt_frac(p * m, q * n + 1)}$",
+                f"${fmt_frac(p * m + 1, q * n)}$",
             ],
         )
         return add_q(

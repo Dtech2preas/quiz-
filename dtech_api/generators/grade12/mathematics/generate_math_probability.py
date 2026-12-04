@@ -192,13 +192,15 @@ def generate_math_probability():
         if not make_indep and abs(p_int - p_prod) < 0.03:
             return False
         if r.random() < 0.5:
-            ans = "Independent" if make_indep else "Not independent (dependent)"
+            ans = "Independent" if make_indep else "Not independent"
             wrongs = unique_distractors(
                 ans,
                 [
-                    "Not independent (dependent)" if make_indep else "Independent",
+                    "Not independent" if make_indep else "Independent",
                     "Mutually exclusive",
                     "Complementary",
+                    "Conditionally certain",
+                    "Exhaustive only",
                     "Cannot be determined",
                 ],
             )

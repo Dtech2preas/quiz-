@@ -66,6 +66,8 @@ def generate_math_functions():
                 f"$x = {-p}$ and $y = {-q}$",
                 f"$x = {q}$ and $y = {-p}$",
                 f"$x = {p}$ and $y = {-q}$",
+                f"$x = {-p + 1}$ and $y = {q}$",
+                f"$x = {-p}$ and $y = {q + 1}$",
                 f"$x = 0$ and $y = {q}$",
             ],
         )
@@ -127,6 +129,8 @@ def generate_math_functions():
                 f"$f^{{-1}}(x) = {fmt_lin(m, -c)}$",
                 f"$f^{{-1}}(x) = \\frac{{{fmt_lin(1, -c)}}}{{{-m}}}$",
                 f"$f^{{-1}}(x) = {fmt_lin(-m, c)}$",
+                f"$f^{{-1}}(x) = \\frac{{{fmt_lin(1, c)}}}{{{-m}}}$",
+                f"$f^{{-1}}(x) = {fmt_lin(m, c)}$",
             ],
         )
         return add_q(
@@ -179,8 +183,10 @@ def generate_math_functions():
                 f"$y = {fmt_lin(sign_g, q - sign_g * p)}$",
                 f"$y = {fmt_lin(sign_g, -c_val)}$",
                 f"$y = {fmt_lin(sign_g, c_val + 2)}$",
-                f"$y = {fmt_lin(-sign_g, q + (-sign_g) * (-p))}$",
                 f"$y = {fmt_lin(sign_g, c_val - 2)}$",
+                f"$y = {fmt_lin(sign_g, c_val + 4)}$",
+                f"$y = {fmt_lin(-sign_g, q + (-sign_g) * (-p))}$",
+                f"$y = {fmt_lin(-sign_g, c_val)}$",
             ],
         )
         grad_word = "positive" if sign_g > 0 else "negative"
@@ -261,6 +267,8 @@ def generate_math_functions():
                 f"$g(x) = {coeff}{fmt_shift('x', new_p)}^2 {'+' if q - dy >= 0 else '-'} {abs(q - dy)}$",
                 f"$g(x) = {coeff}{fmt_shift('x', p + dx)}^2 {'+' if q - dy >= 0 else '-'} {abs(q - dy)}$",
                 f"$g(x) = {coeff}{fmt_shift('x', new_p)}^2 {'+' if q >= 0 else '-'} {abs(q)}$",
+                f"$g(x) = {coeff}{fmt_shift('x', new_p + 1)}^2 {'+' if new_q >= 0 else '-'} {abs(new_q)}$",
+                f"$g(x) = {coeff}{fmt_shift('x', new_p)}^2 {'+' if new_q + 2 >= 0 else '-'} {abs(new_q + 2)}$",
             ],
         )
         return add_q(
@@ -290,6 +298,8 @@ def generate_math_functions():
                 f"$f(x) = {fmt_quad(-a, b, c)}$",
                 f"$f(x) = {fmt_quad(a, -b, c)}$",
                 f"$f(x) = {fmt_quad(a, b, c + a)}$",
+                f"$f(x) = {fmt_quad(a, b, c - 2)}$",
+                f"$f(x) = {fmt_quad(a, b + 2, c)}$",
                 f"$f(x) = {fmt_quad(a + (1 if a > 0 else -1), -2 * (a + 1) * h, (a + 1) * h * h + k)}$",
             ],
         )
@@ -342,6 +352,8 @@ def generate_math_functions():
                     f"$x \\ge {bound}$",
                     f"$0 \\le x \\le {bound}$",
                     f"$0 < x < {bound}$",
+                    f"$x > {bound}$",
+                    f"$0 < x \\le {bound * b}$",
                 ],
             )
             q_txt = f"Given $f(x) = \\log_{{{b}}}(x)$, solve for $x$ where $f(x) \\le {exp_k}$."
@@ -357,6 +369,8 @@ def generate_math_functions():
                     f"$x \\le {bound}$",
                     f"$0 < x \\le \\frac{{1}}{{{bound}}}$",
                     f"$x \\ge \\frac{{1}}{{{bound}}}$",
+                    f"$0 < x < {bound}$",
+                    f"$x > {bound}$",
                 ],
             )
             q_txt = f"Given $f(x) = \\log_{{\\frac{{1}}{{{b}}}}}(x)$, determine the values of $x$ for which $f(x) \\ge -{exp_k}$."
@@ -385,6 +399,8 @@ def generate_math_functions():
                 f"${r1} \\le x \\le {r2}$",
                 f"$x \\ge {r2}$",
                 f"$x \\le {x_int_g}$ or $x \\ge {r2}$",
+                f"${r1} < x < {x_int_g}$ or $x > {r2}$",
+                f"$x \\le {r1}$ or $x \\ge {r2}$",
             ],
         )
         b = -(r1 + r2)
@@ -414,7 +430,9 @@ def generate_math_functions():
                 f"$f(x) = \\frac{{{a}}}{{{fmt_shift('x', h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
                 f"$f(x) = \\frac{{{-a}}}{{{fmt_shift('x', -h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
                 f"$f(x) = \\frac{{{a}}}{{{fmt_shift('x', -h)}}} {'+' if -k > 0 else '-'} {abs(k)}$",
-                f"$f(x) = \\frac{{{py}}}{{{fmt_shift('x', -h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
+                f"$f(x) = \\frac{{{a + 2}}}{{{fmt_shift('x', -h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
+                f"$f(x) = \\frac{{{a - 2 if a != 2 else 5}}}{{{fmt_shift('x', -h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
+                f"$f(x) = \\frac{{{py if py != a else a + 1}}}{{{fmt_shift('x', -h)}}} {'+' if k > 0 else '-'} {abs(k)}$",
             ],
         )
         return add_q(

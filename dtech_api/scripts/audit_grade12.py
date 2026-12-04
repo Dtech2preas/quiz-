@@ -44,7 +44,7 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
     diffs = {d: sum(1 for q in p1 if q.get("difficulty") == d) for d in ("easy", "medium", "hard")}
 
     # Sanitizer & spoiler checks on full pool
-    collisions = dup_wrongs = under_4 = hint_notes = debug_tags = sign_glitches = dup_prompts = diag_spoilers = 0
+    collisions = dup_wrongs = under_5 = hint_notes = debug_tags = sign_glitches = dup_prompts = diag_spoilers = 0
     seen_q = set()
     for q in p1:
         qt = str(q.get("question", ""))
@@ -59,8 +59,8 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
         ca = str(q.get("correct_answer", ""))
         ca_c = canonical_choice_key(ca)
         wrongs = q.get("wrong_answers_pool") or []
-        if len(wrongs) < 4:
-            under_4 += 1
+        if len(wrongs) < 5:
+            under_5 += 1
         seen_w = set()
         for w in wrongs:
             wc = canonical_choice_key(str(w))
@@ -132,7 +132,7 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
         and seed_uniq >= min_seed_uniq
         and collisions == 0
         and dup_wrongs == 0
-        and under_4 == 0
+        and under_5 == 0
         and hint_notes == 0
         and debug_tags == 0
         and sign_glitches == 0
@@ -149,7 +149,7 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
     )
     if not ok:
         print(
-            f"   details: coll={collisions} dupW={dup_wrongs} under4={under_4} hints={hint_notes} "
+            f"   details: coll={collisions} dupW={dup_wrongs} under5={under_5} hints={hint_notes} "
             f"dbg={debug_tags} sign={sign_glitches} dupP={dup_prompts} spoil={diag_spoilers} "
             f"svgFail={svg_failures} lazyN={len(lazy_qs)}"
         )

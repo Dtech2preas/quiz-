@@ -26,8 +26,8 @@ def generate_math_calculus():
 
     # ---------------- EASY ----------------
     def easy_limit_factor(r):
-        a = r.choice([i for i in range(-8, 9) if i != 0])
-        k = r.choice([1, 2, 3])
+        a = r.choice([i for i in range(-18, 19) if i != 0])
+        k = r.choice([1, 2, 3, 4, 5])
         # lim_{x -> a} (k*x^2 - k*a^2)/(x - a) = 2*k*a
         val = 2 * k * a
         ans, wrongs = numeric_distractors(val, decimals=0)
@@ -66,10 +66,10 @@ def generate_math_calculus():
         )
 
     def easy_grad_at_point(r):
-        a = r.choice([1, 2, 3, -1, -2])
-        b = r.randint(-6, 6)
-        c = r.randint(-6, 6)
-        x0 = r.randint(-4, 5)
+        a = r.choice([-3, -2, -1, 1, 2, 3, 4])
+        b = r.randint(-9, 9)
+        c = r.randint(-9, 9)
+        x0 = r.randint(-6, 7)
         grad = 3 * a * x0 * x0 + 2 * b * x0 + c
         ans, wrongs = numeric_distractors(grad, decimals=0)
         return add_q(
@@ -81,10 +81,10 @@ def generate_math_calculus():
         )
 
     def easy_avg_gradient_h(r):
-        a = r.choice([1, 2, 3])
-        b = r.randint(-4, 5)
-        x1 = r.randint(-3, 2)
-        x2 = x1 + r.randint(2, 4)
+        a = r.choice([-3, -2, -1, 1, 2, 3, 4])
+        b = r.randint(-8, 8)
+        x1 = r.randint(-6, 4)
+        x2 = x1 + r.randint(2, 6)
         y1 = a * x1 * x1 + b * x1
         y2 = a * x2 * x2 + b * x2
         avg = fmt_frac(y2 - y1, x2 - x1)
@@ -119,6 +119,7 @@ def generate_math_calculus():
                 f"$f'(x) = {fmt_lin(a, b)}$",
                 f"$f'(x) = {fmt_lin(2 * a, -b)}$",
                 f"$f'(x) = {fmt_lin(2 * a, c if c != b else b + 2)}$",
+                f"$f'(x) = {fmt_lin(2 * a, b + 3)}$",
                 f"$f'(x) = {fmt_lin(2 * a, 0)}$",
                 f"$f'(x) = {fmt_quad(a, b, 0)}$",
             ],
@@ -147,6 +148,8 @@ def generate_math_calculus():
                     f"${fmt_quad(3 * a, 2 * b, c)}$",
                     f"${fmt_lin(2 * a, -b)}$",
                     f"${fmt_lin(2 * a, c)}$",
+                    f"${fmt_lin(2 * a, b + 2)}$",
+                    f"${fmt_lin(3 * a, b)}$",
                 ],
             )
             return add_q(
@@ -171,6 +174,8 @@ def generate_math_calculus():
                 f"${fmt_lin(A, B)}$",
                 f"${fmt_lin(2 * A, -B)}$",
                 f"${fmt_lin(2 * A, B + 2)}$",
+                f"${fmt_lin(2 * A, B - 2)}$",
+                f"${fmt_lin(A, B + 1)}$",
             ],
         )
         return add_q(
@@ -199,6 +204,8 @@ def generate_math_calculus():
                 f"$y = {fmt_lin(m_tan, -c_tan)}$",
                 f"$y = {fmt_lin(-m_tan, y0 + m_tan * x0)}$",
                 f"$y = {fmt_lin(m_tan, y0)}$",
+                f"$y = {fmt_lin(m_tan, c_tan + 3)}$",
+                f"$y = {fmt_lin(m_tan, c_tan - 3)}$",
                 f"$y = {fmt_lin(m_tan + 1, y0 - (m_tan + 1) * x0)}$",
             ],
         )
@@ -227,6 +234,8 @@ def generate_math_calculus():
             [
                 f"$x = {-hi}$ and $x = {-lo}$",
                 f"$x = {lo}$ and $x = {-hi}$",
+                f"$x = {-lo}$ and $x = {hi}$",
+                f"$x = {lo + 2}$ and $x = {hi + 2}$",
                 f"$x = {r.choice([1, -1]) * (lo + hi) // 2}$",
                 f"$x = {lo - 1}$ and $x = {hi + 1}$",
             ],
@@ -256,6 +265,8 @@ def generate_math_calculus():
                     f"$({x_inf}; {-y_inf})$",
                     f"$({2 * x_inf}; {y_inf})$",
                     f"$({x_inf + 1}; {y_inf})$",
+                    f"$({x_inf}; {y_inf + 3})$",
+                    f"$({x_inf - 1}; {y_inf})$",
                 ],
             )
             return add_q(
@@ -268,7 +279,7 @@ def generate_math_calculus():
             )
         conc = "concave up" if a > 0 else "concave down"
         ans = f"$x > {x_inf}$"
-        wrongs = unique_distractors(ans, [f"$x < {x_inf}$", f"$x > {-x_inf}$", f"$x \\le {x_inf}$", f"$x \\ge {x_inf + 1}$"])
+        wrongs = unique_distractors(ans, [f"$x < {x_inf}$", f"$x > {-x_inf}$", f"$x < {-x_inf}$", f"$x \\le {x_inf}$", f"$x \\ge {x_inf + 1}$", f"$x > {x_inf + 2}$"])
         return add_q(
             "medium", "Points of Inflection",
             f"Determine the values of $x$ for which $f(x) = {fmt_cubic(a, b, c, d)}$ is {conc}.",
@@ -300,6 +311,8 @@ def generate_math_calculus():
                 f"${lo_y} \\le k \\le {hi_y}$",
                 f"${r1} < k < {r2}$",
                 f"$k > {hi_y}$",
+                f"$k < {lo_y}$",
+                f"${lo_y - 2} < k < {hi_y + 2}$",
             ],
         )
         return add_q(
@@ -313,11 +326,11 @@ def generate_math_calculus():
 
     def hard_find_cubic_coeffs(r):
         # Given f(x) = x^3 + bx^2 + cx + d passes through (0; d) and has turning points at x1 and x2 -> find b, c
-        x1 = r.randint(-4, 1)
-        x2 = x1 + r.choice([2, 4, 6])
+        x1 = r.randint(-6, 3)
+        x2 = x1 + r.choice([2, 4, 6, 8])
         b = -(3 * (x1 + x2)) // 2
         c = 3 * x1 * x2
-        d = r.choice([-6, -4, -2, 2, 4, 6])
+        d = r.choice([i for i in range(-18, 19) if i != 0])
         if b == 0 or c == 0:
             return False
         ans = f"$b = {b}$ and $c = {c}$"
@@ -328,6 +341,8 @@ def generate_math_calculus():
                 f"$b = {b}$ and $c = {-c}$",
                 f"$b = {-(x1 + x2)}$ and $c = {x1 * x2}$",
                 f"$b = {2 * b}$ and $c = {c}$",
+                f"$b = {b + 3}$ and $c = {c}$",
+                f"$b = {b}$ and $c = {c + 3}$",
             ],
         )
         return add_q(
@@ -408,7 +423,7 @@ def generate_math_calculus():
     }
     # Add the open-box optimization builder directly (avoiding the typo branch above)
     def hard_open_box(r):
-        k = r.randint(2, 9)
+        k = r.randint(2, 18)
         S = 6 * k
         x_opt = k
         max_v = x_opt * ((S - 2 * x_opt) ** 2)

@@ -38,13 +38,14 @@ def generate_math_trigonometry():
         if r.random() < 0.55:
             expr, simp, wrongs = r.choice(forms)
             k = r.randint(2, 12)
-            ans = f"${k}{simp}$"
-            full_wrongs = [f"${k}{w}$" for w in wrongs]
+            fmt_term = lambda s: f"-{k}{s[1:]}" if s.startswith("-") else f"{k}{s}"
+            ans = f"${fmt_term(simp)}$"
+            full_wrongs = [f"${fmt_term(w)}$" for w in wrongs] + [f"${fmt_term('-' + simp if not simp.startswith('-') else simp[1:])}$", f"${simp}$"]
             return add_q(
                 "easy", "Reduction Formulas",
                 f"Simplify to a single term: ${k}{expr}$",
                 ans, unique_distractors(ans, full_wrongs),
-                f"Applying the quadrant reduction rule gives ${k}{simp}$.",
+                f"Applying the quadrant reduction rule gives {ans}.",
                 "Knowledge",
             )
         # Quotient / product reduction -> constant integer!
@@ -110,8 +111,10 @@ def generate_math_trigonometry():
             [
                 f"$[{-abs(amp)}; {abs(amp)}]$",
                 f"$[{lo - 1}; {hi + 1}]$",
-                f"$[0; {hi}]$",
+                f"$[{lo - 2}; {hi}]$",
                 f"$[{lo}; {hi + 2}]$",
+                f"$[{lo + 1}; {hi - 1}]$" if lo + 1 < hi - 1 else f"$[{lo}; {hi + 4}]$",
+                f"$[{-hi}; {-lo}]$",
             ],
         )
         q_tail = f" {'+' if q_shift > 0 else '-'} {abs(q_shift)}" if q_shift != 0 else ""
@@ -166,6 +169,8 @@ def generate_math_trigonometry():
                     f"${fmt_frac(2 * a * b, den)}$",
                     f"${fmt_frac(-2 * a * b, den)}$",
                     f"${fmt_frac(b * b + a * a - a, den)}$",
+                    f"${fmt_frac(cos2_num + 2, den)}$",
+                    f"${fmt_frac(cos2_num - 2, den)}$",
                 ],
             )
             return add_q(
@@ -184,7 +189,9 @@ def generate_math_trigonometry():
                 f"${fmt_frac(-sin2_num, den)}$",
                 f"${fmt_frac(b * b - a * a, den)}$",
                 f"${fmt_frac(a * b, den)}$",
+                f"${fmt_frac(-a * b, den)}$",
                 f"${fmt_frac(sin2_sign * 2 * a, b)}$",
+                f"${fmt_frac(sin2_num + 1, den)}$",
             ],
         )
         return add_q(
@@ -261,6 +268,8 @@ def generate_math_trigonometry():
                 f"$x = {180 - s1:.2f}^\\circ$ or $x = {360 - s1:.2f}^\\circ$",
                 f"$x = {ref:.2f}^\\circ$ or $x = {360 - ref:.2f}^\\circ$",
                 f"$x = {s1 + 10:.2f}^\\circ$ or $x = {s2 + 10:.2f}^\\circ$",
+                f"$x = {s1 + 5:.2f}^\\circ$ or $x = {s2 + 5:.2f}^\\circ$",
+                f"$x = {s2:.2f}^\\circ$ only",
             ],
         )
         return add_q(
@@ -347,6 +356,8 @@ def generate_math_trigonometry():
                     f"$x = {x1_s}^\\circ + k\\cdot {180 // k_mul}^\\circ$ or $x = {x2_s}^\\circ + k\\cdot {180 // k_mul}^\\circ$",
                     f"$x = {round((r1 + 60) / k_mul, 1)}^\\circ + k\\cdot {per}^\\circ$ or $x = {round((r2 + 60) / k_mul, 1)}^\\circ + k\\cdot {per}^\\circ$",
                     f"$x = {-int(round(x1))}^\\circ + k\\cdot {per}^\\circ$ or $x = {-int(round(x2))}^\\circ + k\\cdot {per}^\\circ$",
+                    f"$x = {round(x1 + 15, 1)}^\\circ + k\\cdot {per}^\\circ$ or $x = {round(x2 + 15, 1)}^\\circ + k\\cdot {per}^\\circ$",
+                    f"$x = {x2_s}^\\circ + k\\cdot {per}^\\circ$ only",
                 ],
             )
             inner = f"{'' if k_mul == 1 else k_mul}x {'+' if shift > 0 else '-'} {abs(shift)}^\\circ"
@@ -408,6 +419,8 @@ def generate_math_trigonometry():
                     f"$x \\in \\{{{lo}^\\circ\\}}$",
                     f"$x \\in \\{{{hi}^\\circ\\}}$",
                     f"$x \\in \\{{90^\\circ; 270^\\circ\\}}$",
+                    f"$x \\in \\{{{(lo + 45) % 360}^\\circ; {(hi + 45) % 360}^\\circ\\}}$",
+                    f"$x \\in \\{{0^\\circ; 180^\\circ\\}}$",
                 ],
             )
             return add_q(
@@ -427,8 +440,10 @@ def generate_math_trigonometry():
             [
                 f"$x \\in \\{{{90 + shift}^\\circ; {270 + shift}^\\circ\\}}$",
                 f"$x \\in \\{{{x1}^\\circ\\}}$",
+                f"$x \\in \\{{{x2}^\\circ\\}}$",
                 f"$x \\in \\{{0^\\circ; 180^\\circ\\}}$",
                 f"$x \\in \\{{{360 - shift}^\\circ; {180 - shift}^\\circ\\}}$",
+                f"$x \\in \\{{90^\\circ; 270^\\circ\\}}$",
             ],
         )
         return add_q(

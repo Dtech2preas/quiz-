@@ -217,6 +217,8 @@ def generate_math_finance():
                 f"{(i_nom / m):.2f}% p.a." if m > 1 else f"{((A / P - 1) / yrs) * 100:.2f}% p.a.",
                 f"{i_nom + 1.15:.2f}% p.a.",
                 f"{max(0.5, i_nom - 1.15):.2f}% p.a.",
+                f"{i_nom + 2.25:.2f}% p.a.",
+                f"{max(0.25, i_nom - 2.25):.2f}% p.a.",
                 f"{((A / P - 1) / yrs) * 100:.2f}% p.a.",
             ],
         )

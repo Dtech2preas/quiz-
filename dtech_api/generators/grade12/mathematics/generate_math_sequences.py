@@ -80,6 +80,8 @@ def generate_math_sequences():
                 [
                     fmt_lin(d, a, var="n"),
                     fmt_lin(d, a + d, var="n"),
+                    fmt_lin(d, a - 2 * d, var="n"),
+                    fmt_lin(d + 1, a - d, var="n"),
                     fmt_lin(-d, a + d, var="n"),
                     fmt_lin(a, d, var="n"),
                 ],
@@ -108,6 +110,8 @@ def generate_math_sequences():
                 f"${fmt_frac(-num, den)}$",
                 f"${fmt_frac(num + 1, den)}$",
                 f"${fmt_frac(num, den + 1)}$",
+                f"${fmt_frac(num, den + 2)}$",
+                f"${fmt_frac(-num, den + 1)}$",
                 f"${t2_num}$",
             ],
         )

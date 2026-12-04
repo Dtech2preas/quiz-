@@ -15,6 +15,23 @@ from _math_common import (
 )
 
 
+def _fmt_line_frac(m_num: int, m_den: int, c_num: int, c_den: int) -> str:
+    """Format y = m*x + c cleanly without '1x' or '-1x' or '+ 0'."""
+    m_s = fmt_frac(m_num, m_den)
+    if m_s == "1":
+        mx = "x"
+    elif m_s == "-1":
+        mx = "-x"
+    else:
+        mx = f"{m_s}x"
+    if c_num == 0:
+        return f"$y = {mx}$"
+    c_s = fmt_frac(c_num, c_den)
+    if c_s.startswith("-"):
+        return f"$y = {mx} - {c_s[1:]}$"
+    return f"$y = {mx} + {c_s}$"
+
+
 def generate_math_analytical():
     targets = get_target_counts(300, 500, 200)
     questions = []
@@ -92,10 +109,12 @@ def generate_math_analytical():
         wrongs = unique_distractors(
             ans,
             [
-                f"${fmt_frac(dy, dx)}$",
+                f"${fmt_frac(-dx, dy)}$",
                 f"${fmt_frac(dx, dy)}$",
                 f"${fmt_frac(-dy, dx)}$",
                 f"${fmt_frac(-dx, dy + 1)}$" if dy != -1 else "$0$",
+                f"${fmt_frac(dx, dy + 1)}$" if dy != -1 else "$2$",
+                f"${fmt_frac(-dx - 1, dy)}$",
             ],
         )
         return add_q(
@@ -120,7 +139,9 @@ def generate_math_analytical():
                 f"Centre $({-a}; {-b})$, $r = {rad}$",
                 f"Centre $({a}; {b})$, $r = {rad * rad}$",
                 f"Centre $({-a}; {b})$, $r = {rad}$",
+                f"Centre $({a}; {-b})$, $r = {rad}$",
                 f"Centre $({b}; {a})$, $r = {rad}$",
+                f"Centre $({a}; {b})$, $r = {rad + 2}$",
             ],
         )
         return add_q(
@@ -180,7 +201,7 @@ def generate_math_analytical():
         ans = f"$({a}; {b})$"
         wrongs = unique_distractors(
             ans,
-            [f"$({-a}; {-b})$", f"$({D}; {E})$", f"$({-a}; {b})$", f"$({b}; {a})$"],
+            [f"$({-a}; {-b})$", f"$({D}; {E})$", f"$({-a}; {b})$", f"$({a}; {-b})$", f"$({b}; {a})$", f"$({a + 1}; {b})$"],
         )
         return add_q(
             "medium", "Circle Equation",
@@ -200,26 +221,23 @@ def generate_math_analytical():
         # Radius slope = dy/dx -> Tangent slope = -dx/dy
         m_num, m_den = -dx, dy
         c_num = py * m_den - m_num * px
-        m_s = fmt_frac(m_num, m_den)
-        alt_c1 = fmt_frac(c_num + m_den, m_den)
-        alt_c2 = fmt_frac(c_num - m_den, m_den)
-        ans = f"$y = {m_s}x {'+' if (c_num * m_den) >= 0 else '-'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {m_s}x$"
+        ans = _fmt_line_frac(m_num, m_den, c_num, m_den)
         wrongs = unique_distractors(
             ans,
             [
-                f"$y = {fmt_frac(dy, dx)}x {'+' if (py * dx - dy * px) * dx >= 0 else '-'} {fmt_frac(abs(py * dx - dy * px), abs(dx))}$",
-                f"$y = {fmt_frac(-m_num, m_den)}x {'+' if (c_num * m_den) >= 0 else '-'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {fmt_frac(-m_num, m_den)}x$",
-                f"$y = {m_s}x {'-' if (c_num * m_den) >= 0 else '+'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {m_s}x + 1$",
-                f"$y = {m_s}x {'+' if py >= 0 else '-'} {abs(py)}$" if py != 0 else f"$y = {m_s}x + 2$",
-                f"$y = {m_s}x + {alt_c1}$" if not alt_c1.startswith("-") else f"$y = {m_s}x - {alt_c1[1:]}$",
-                f"$y = {m_s}x + {alt_c2}$" if not alt_c2.startswith("-") else f"$y = {m_s}x - {alt_c2[1:]}$",
+                _fmt_line_frac(dy, dx, py * dx - dy * px, dx),
+                _fmt_line_frac(-m_num, m_den, c_num, m_den),
+                _fmt_line_frac(m_num, m_den, -c_num if c_num != 0 else m_den, m_den),
+                _fmt_line_frac(m_num, m_den, py if py != 0 else 2, 1),
+                _fmt_line_frac(m_num, m_den, c_num + m_den, m_den),
+                _fmt_line_frac(m_num, m_den, c_num - m_den, m_den),
             ],
         )
         return add_q(
             "medium", "Tangents to Circles",
             f"Determine the equation of the tangent at $P({px}; {py})$ to the circle with centre $M({a}; {b})$.",
             ans, wrongs,
-            f"Radius gradient $m_{{MP}} = {fmt_frac(dy, dx)}$, so tangent gradient $m_t = {m_s}$. Substituting $P({px}; {py})$ gives {ans}.",
+            f"Radius gradient $m_{{MP}} = {fmt_frac(dy, dx)}$, so tangent gradient $m_t = {fmt_frac(m_num, m_den)}$. Substituting $P({px}; {py})$ gives {ans}.",
             "Routine Procedures",
             diagram={"type": "analytical_geometry", "config": {"shape": "circle", "p1": f"P({px}; {py})"}},
         )
@@ -250,19 +268,16 @@ def generate_math_analytical():
         my = (y1 + y2) // 2
         m_num, m_den = -dx, dy
         c_num = my * m_den - m_num * mx
-        m_s = fmt_frac(m_num, m_den)
-        alt_c1 = fmt_frac(c_num + 2 * m_den, m_den)
-        alt_c2 = fmt_frac(c_num - 2 * m_den, m_den)
-        ans = f"$y = {m_s}x {'+' if c_num * m_den >= 0 else '-'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {m_s}x$"
+        ans = _fmt_line_frac(m_num, m_den, c_num, m_den)
         wrongs = unique_distractors(
             ans,
             [
-                f"$y = {fmt_frac(dy, dx)}x {'+' if (my * dx - dy * mx) * dx >= 0 else '-'} {fmt_frac(abs(my * dx - dy * mx), abs(dx))}$" if (my * dx - dy * mx) != 0 else f"$y = {fmt_frac(dy, dx)}x$",
-                f"$y = {fmt_frac(-m_num, m_den)}x {'+' if c_num * m_den >= 0 else '-'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {fmt_frac(-m_num, m_den)}x$",
-                f"$y = {m_s}x {'+' if my >= 0 else '-'} {abs(my)}$" if my != 0 else f"$y = {m_s}x + 1$",
-                f"$y = {m_s}x {'-' if c_num * m_den >= 0 else '+'} {fmt_frac(abs(c_num), abs(m_den))}$" if c_num != 0 else f"$y = {m_s}x - 2$",
-                f"$y = {m_s}x + {alt_c1}$" if not alt_c1.startswith("-") else f"$y = {m_s}x - {alt_c1[1:]}$",
-                f"$y = {m_s}x + {alt_c2}$" if not alt_c2.startswith("-") else f"$y = {m_s}x - {alt_c2[1:]}$",
+                _fmt_line_frac(dy, dx, my * dx - dy * mx, dx),
+                _fmt_line_frac(-m_num, m_den, c_num, m_den),
+                _fmt_line_frac(m_num, m_den, my if my != 0 else 1, 1),
+                _fmt_line_frac(m_num, m_den, -c_num if c_num != 0 else -2 * m_den, m_den),
+                _fmt_line_frac(m_num, m_den, c_num + 2 * m_den, m_den),
+                _fmt_line_frac(m_num, m_den, c_num - 2 * m_den, m_den),
             ],
         )
         return add_q(
@@ -336,6 +351,8 @@ def generate_math_analytical():
                 f"$D({bx + cx - ax}; {by + cy - ay})$",
                 f"$D({dx + 1}; {dy})$",
                 f"$D({dx}; {dy - 2})$",
+                f"$D({dx - 1}; {dy + 1})$",
+                f"$D({dy}; {dx})$",
             ],
         )
         return add_q(
@@ -367,6 +384,8 @@ def generate_math_analytical():
                 f"{abs(a1 + a2) % 180:.2f}°",
                 f"{min(89.0, acute + 12.5):.2f}°",
                 f"{max(1.0, acute - 12.5):.2f}°",
+                f"{min(89.0, acute + 6.25):.2f}°",
+                f"{max(1.0, acute - 6.25):.2f}°",
             ],
         )
         return add_q(
