@@ -424,8 +424,9 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                         <label for="dir-api-key">API Key (required to fetch <code>/v1/catalog</code>)</label>
                         <input id="dir-api-key" type="password" placeholder="dtech_live_..." autocomplete="off" />
                     </div>
-                    <div style="align-self:flex-end;">
+                    <div style="align-self:flex-end; display:flex; gap:8px;">
                         <button id="dir-load-btn" type="button" class="btn btn-primary">Load Catalog</button>
+                        <button id="dir-clear-btn" type="button" class="btn btn-secondary">Clear Key</button>
                     </div>
                 </div>
                 <div class="row" style="margin-bottom:12px;">
@@ -563,9 +564,17 @@ async function loadDirectory() {
     }
 }
 
+localStorage.removeItem('dtech_api_playground_key');
 const savedKey = sessionStorage.getItem('dtech_api_key') || '';
 if (savedKey) document.getElementById('dir-api-key').value = savedKey;
 document.getElementById('dir-load-btn').addEventListener('click', loadDirectory);
+document.getElementById('dir-clear-btn').addEventListener('click', () => {
+    sessionStorage.removeItem('dtech_api_key');
+    localStorage.removeItem('dtech_api_playground_key');
+    document.getElementById('dir-api-key').value = '';
+    allTopicRows = [];
+    loadDirectory();
+});
 document.getElementById('dir-search').addEventListener('input', renderDirectory);
 document.getElementById('dir-grade').addEventListener('change', renderDirectory);
 loadDirectory();

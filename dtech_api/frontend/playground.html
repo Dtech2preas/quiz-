@@ -47,7 +47,7 @@
     <section class="panel">
         <div class="panel-head">
             <h2 style="margin:0;">1. Environment &amp; Authentication</h2>
-            <span class="muted mono" style="font-size:0.78rem;">API key saved in browser localStorage</span>
+            <span class="muted mono" style="font-size:0.78rem;">API key stored in sessionStorage only (clears on tab close)</span>
         </div>
         <div class="row">
             <div style="flex:0 1 310px;">
@@ -61,6 +61,7 @@
                 <div style="display:flex; gap:6px;">
                     <input id="api-key" class="mono" type="password" placeholder="dtech_live_..." />
                     <button id="btn-toggle-key" type="button" class="secondary">Show</button>
+                    <button id="btn-clear-key" type="button" class="secondary">Clear Key</button>
                 </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -213,6 +214,7 @@
 <script>
 const apiKeyInput = document.getElementById('api-key');
 const btnToggleKey = document.getElementById('btn-toggle-key');
+const btnClearKey = document.getElementById('btn-clear-key');
 const quotaBar = document.getElementById('quota-bar');
 const quotaTrack = document.getElementById('quota-track');
 const quotaFill = document.getElementById('quota-fill');
@@ -241,6 +243,7 @@ const headersTbody = document.getElementById('headers-tbody');
 const snippetPre = document.getElementById('snippet-pre');
 
 const API_BASE = 'https://qapi.dtech-services.co.za';
+const ALLOWED_GATEWAY_RE = /^https:\/\/([a-z0-9-]+\.)?dtech-services\.co\.za$/i;
 
 const urlQuery = new URLSearchParams(window.location.search);
 let prefillGrade = urlQuery.get('grade');
@@ -251,21 +254,71 @@ let activeSnippetLang = 'curl';
 let catalogData = null;
 let lastResponse = null;
 
-const savedKey = localStorage.getItem('dtech_api_playground_key');
+// Migrate/purge any legacy persisted localStorage key
+localStorage.removeItem('dtech_api_playground_key');
+const savedKey = sessionStorage.getItem('dtech_api_key');
 if (savedKey) apiKeyInput.value = savedKey;
 
 function getApiKey() {
     const val = apiKeyInput.value.trim();
+    localStorage.removeItem('dtech_api_playground_key');
     if (val) {
-        localStorage.setItem('dtech_api_playground_key', val);
+        sessionStorage.setItem('dtech_api_key', val);
     } else {
-        localStorage.removeItem('dtech_api_playground_key');
+        sessionStorage.removeItem('dtech_api_key');
     }
     return val;
 }
 
 function getBaseUrl() {
+    if (!ALLOWED_GATEWAY_RE.test(API_BASE)) {
+        throw new Error('Blocked untrusted gateway origin');
+    }
     return API_BASE;
+}
+
+const SAFE_SVG_TAGS = new Set([
+    'svg', 'g', 'defs', 'marker', 'path', 'line', 'rect', 'circle', 'ellipse',
+    'polygon', 'polyline', 'text', 'tspan', 'title', 'desc',
+    'lineargradient', 'radialgradient', 'stop', 'clippath', 'use',
+]);
+
+function sanitizeSvg(rawSvg) {
+    if (!rawSvg || typeof rawSvg !== 'string') return '';
+    try {
+        const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+        const root = doc && doc.documentElement;
+        if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+            return '';
+        }
+        const scrubNode = (el) => {
+            const tag = el.nodeName.toLowerCase();
+            if (!SAFE_SVG_TAGS.has(tag)) {
+                el.remove();
+                return;
+            }
+            for (const attr of Array.from(el.attributes)) {
+                const name = attr.name.toLowerCase();
+                const val = String(attr.value || '').trim();
+                if (name.startsWith('on')) {
+                    el.removeAttribute(attr.name);
+                } else if (name === 'href' || name === 'xlink:href') {
+                    if (!/^#[a-zA-Z0-9_-]+$/.test(val)) {
+                        el.removeAttribute(attr.name);
+                    }
+                } else if (/javascript:|data:\s*text\/html|vbscript:/i.test(val)) {
+                    el.removeAttribute(attr.name);
+                }
+            }
+            for (const child of Array.from(el.children)) {
+                scrubNode(child);
+            }
+        };
+        scrubNode(root);
+        return root.parentNode ? new XMLSerializer().serializeToString(root) : '';
+    } catch (_) {
+        return '';
+    }
 }
 
 function escapeHtml(str) {
@@ -614,7 +667,7 @@ function renderQuestions(questions) {
                     ${tags.cognitive_level ? `<span class="badge">${escapeHtml(tags.cognitive_level)}</span>` : ''}
                 </div>
                 <p class="q-text">${escapeHtml(q.question)}</p>
-                ${q.diagram_svg ? `<div class="svg-box">${q.diagram_svg}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
+                ${q.diagram_svg ? `<div class="svg-box">${sanitizeSvg(q.diagram_svg)}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
                 <div class="ans-box">
                     <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br/>
                     <strong>Explanation:</strong> ${escapeHtml(q.explanation || '')}
@@ -660,6 +713,14 @@ btnToggleKey.addEventListener('click', () => {
     const hidden = apiKeyInput.type === 'password';
     apiKeyInput.type = hidden ? 'text' : 'password';
     btnToggleKey.textContent = hidden ? 'Hide' : 'Show';
+});
+
+btnClearKey.addEventListener('click', () => {
+    sessionStorage.removeItem('dtech_api_key');
+    localStorage.removeItem('dtech_api_playground_key');
+    apiKeyInput.value = '';
+    updateSnippet();
+    connectAndLoadCatalog();
 });
 
 apiKeyInput.addEventListener('change', () => {

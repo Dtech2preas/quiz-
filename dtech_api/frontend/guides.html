@@ -422,7 +422,7 @@ function mountQuestion(container, q) {
 
   if (q.diagram_svg) {
     const diagWrap = document.createElement("div");
-    diagWrap.innerHTML = q.diagram_svg; // SVG rendered by engine
+    diagWrap.innerHTML = sanitizeSvg(q.diagram_svg); // strip &lt;script&gt;, &lt;foreignObject&gt;, and on* attributes before DOM injection
     container.appendChild(diagWrap);
   }
 
