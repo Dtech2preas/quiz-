@@ -3514,6 +3514,168 @@
                     <text x="64" y="38" fill="${c.muted}" font-size="9">Population Size (N)</text>
                     `}
                 </svg>`;
+            },
+
+            /**
+             * 70. CUBIC GRAPH (Grade 12 Calculus)
+             * Config: { a_sign: 1|-1, show_coords: false, show_inflection: true, title: 'Cubic Function f(x)' }
+             */
+            cubic_graph(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const cx = 140;
+                const cy = 110;
+                const pos = Number(cfg.a_sign || 1) >= 0;
+                const title = cfg.title || 'Cubic Function f(x)';
+                const aLbl = cfg.label_a || 'A';
+                const bLbl = cfg.label_b || 'B';
+                const curvePath = pos
+                    ? 'M 48 182 C 85 182, 95 55, 125 55 C 155 55, 175 162, 210 162 C 245 162, 260 40, 290 36'
+                    : 'M 48 38 C 85 38, 95 162, 125 162 C 155 162, 175 55, 210 55 C 245 55, 260 175, 290 182';
+                const ay = pos ? 55 : 162;
+                const by = pos ? 162 : 55;
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="22" y1="${cy}" x2="318" y2="${cy}" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="${cx}" y1="196" x2="${cx}" y2="26" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <text x="314" y="${cy - 8}" fill="${c.text}" font-size="11" font-weight="bold">x</text>
+                    <text x="${cx + 8}" y="34" fill="${c.text}" font-size="11" font-weight="bold">y</text>
+
+                    <path d="${curvePath}" fill="none" stroke="${c.blue}" stroke-width="2.6"/>
+
+                    <circle cx="125" cy="${ay}" r="4" fill="${c.yellow}"/>
+                    <text x="125" y="${pos ? ay - 9 : ay + 15}" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${aLbl}</text>
+
+                    <circle cx="210" cy="${by}" r="4" fill="${c.green}"/>
+                    <text x="210" y="${pos ? by + 15 : by - 9}" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">${bLbl}</text>
+
+                    ${cfg.show_inflection ? `
+                    <circle cx="168" cy="108" r="3.5" fill="${c.cyan}"/>
+                    <text x="176" y="106" fill="${c.cyan}" font-size="9" font-weight="bold">${cfg.inflection_label || 'I'}</text>
+                    ` : ''}
+                </svg>`;
+            },
+
+            /**
+             * 71. VENN DIAGRAM (Two-Event Sample Space, Probability)
+             * Config: { label_a: 'A', label_b: 'B', only_a: '0.25', both: 'x', only_b: '0.3', neither: 'y', title: 'Sample Space S' }
+             */
+            venn_diagram(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const title = cfg.title || 'Sample Space S';
+                const la = cfg.label_a || 'A';
+                const lb = cfg.label_b || 'B';
+                const onlyA = cfg.only_a !== undefined ? cfg.only_a : 'a';
+                const both = cfg.both !== undefined ? cfg.both : 'x';
+                const onlyB = cfg.only_b !== undefined ? cfg.only_b : 'b';
+                const neither = cfg.neither !== undefined ? cfg.neither : 'c';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <rect x="28" y="30" width="284" height="162" fill="rgba(15, 23, 42, 0.55)" stroke="${c.border}" stroke-width="2"/>
+                    <text x="40" y="48" fill="${c.muted}" font-size="11" font-weight="bold">S</text>
+
+                    <circle cx="132" cy="112" r="56" fill="rgba(59, 130, 246, 0.16)" stroke="${c.blue}" stroke-width="2.2"/>
+                    <circle cx="208" cy="112" r="56" fill="rgba(16, 185, 129, 0.16)" stroke="${c.green}" stroke-width="2.2"/>
+
+                    <text x="86" y="54" fill="${c.blue}" font-size="11" font-weight="bold">${la}</text>
+                    <text x="254" y="54" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="end">${lb}</text>
+
+                    <text x="104" y="116" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${onlyA}</text>
+                    <text x="170" y="116" fill="${c.yellow}" font-size="12" font-weight="bold" text-anchor="middle">${both}</text>
+                    <text x="236" y="116" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${onlyB}</text>
+                    <text x="292" y="180" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="end">${neither}</text>
+                </svg>`;
+            },
+
+            /**
+             * 72. SCATTER PLOT & REGRESSION LINE (Statistics & Bivariate Data)
+             * Config: { r_type: 'strong_pos'|'weak_pos'|'strong_neg'|'weak_neg'|'none', show_line: true, title: 'Scatter Plot' }
+             */
+            scatter_regression(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 210;
+                const title = cfg.title || 'Scatter Plot & Line of Best Fit';
+                const rType = cfg.r_type || 'strong_pos';
+                const showLine = cfg.show_line !== false;
+                const xLbl = cfg.x_label || 'x';
+                const yLbl = cfg.y_label || 'y';
+
+                const pointSets = {
+                    strong_pos: [[75,160],[100,145],[125,134],[150,118],[180,104],[205,90],[235,74],[265,58]],
+                    weak_pos: [[75,155],[105,120],[130,152],[160,108],[185,132],[215,82],[240,108],[270,62]],
+                    strong_neg: [[75,58],[105,74],[130,88],[160,104],[185,118],[215,134],[245,148],[270,162]],
+                    weak_neg: [[75,65],[105,98],[135,72],[160,122],[190,95],[220,142],[245,118],[270,155]],
+                    none: [[75,70],[95,150],[125,90],[155,145],[185,65],[215,152],[245,88],[275,130]],
+                };
+                const pts = pointSets[rType] || pointSets.strong_pos;
+                const isNeg = rType === 'strong_neg' || rType === 'weak_neg';
+                const dots = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.8" fill="${c.blue}"/>`).join('');
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="45" y1="178" x2="315" y2="178" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="55" y1="188" x2="55" y2="28" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <text x="310" y="194" fill="${c.muted}" font-size="10" font-weight="bold" text-anchor="end">${xLbl}</text>
+                    <text x="64" y="36" fill="${c.muted}" font-size="10" font-weight="bold">${yLbl}</text>
+                    ${showLine && rType !== 'none' ? `
+                    <line x1="68" y1="${isNeg ? 54 : 165}" x2="282" y2="${isNeg ? 165 : 54}" stroke="${c.yellow}" stroke-width="2" stroke-dasharray="5,4"/>
+                    ` : ''}
+                    ${dots}
+                </svg>`;
+            },
+
+            /**
+             * 73. PROPORTIONALITY TRIANGLE (Euclidean Geometry: DE || BC)
+             * Config: { ad: '4', db: '6', ae: '6', ec: 'x', title: 'Triangle ABC with DE || BC' }
+             */
+            proportionality_triangle(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 220;
+                const title = cfg.title || 'Triangle ABC with DE || BC';
+                const ad = cfg.ad !== undefined ? cfg.ad : 'AD';
+                const db = cfg.db !== undefined ? cfg.db : 'DB';
+                const ae = cfg.ae !== undefined ? cfg.ae : 'AE';
+                const ec = cfg.ec !== undefined ? cfg.ec : 'EC';
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <text x="170" y="18" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+
+                    <!-- Triangle ABC -->
+                    <polygon points="170,40 68,186 272,186" fill="rgba(59, 130, 246, 0.1)" stroke="${c.blue}" stroke-width="2.2"/>
+                    <!-- Parallel Segment DE -->
+                    <line x1="125" y1="104" x2="215" y2="104" stroke="${c.yellow}" stroke-width="2.2"/>
+                    <!-- Parallel tick marks on DE and BC -->
+                    <polyline points="166,100 174,104 166,108" fill="none" stroke="${c.yellow}" stroke-width="1.8"/>
+                    <polyline points="166,182 174,186 166,190" fill="none" stroke="${c.yellow}" stroke-width="1.8"/>
+
+                    <!-- Vertex labels -->
+                    <text x="170" y="33" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">A</text>
+                    <text x="56" y="192" fill="${c.text}" font-size="11" font-weight="bold">B</text>
+                    <text x="278" y="192" fill="${c.text}" font-size="11" font-weight="bold">C</text>
+                    <text x="112" y="106" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="end">D</text>
+                    <text x="228" y="106" fill="${c.yellow}" font-size="11" font-weight="bold">E</text>
+
+                    <!-- Segment labels -->
+                    <text x="136" y="72" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="end">${ad}</text>
+                    <text x="86" y="148" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="end">${db}</text>
+                    <text x="204" y="72" fill="${c.cyan}" font-size="10" font-weight="bold">${ae}</text>
+                    <text x="254" y="148" fill="${c.cyan}" font-size="10" font-weight="bold">${ec}</text>
+                </svg>`;
             }
 
 

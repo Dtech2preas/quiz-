@@ -1,372 +1,326 @@
 import json
-import random
-import os
-import time
 import math
+import os
+import random
+
+from _math_common import (
+    get_target_counts,
+    make_adder,
+    numeric_distractors,
+    run_balanced_builders,
+    unique_distractors,
+)
+
 
 def generate_math_geometry():
-    print("Generating Grade 12 Mathematics: Euclidean Geometry (Circles & Similarity)...")
-    t0 = time.time()
-
+    targets = get_target_counts(300, 500, 200)
     questions = []
     seen_texts = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen_texts, counts, targets, "Euclidean Geometry", "Paper 2")
+    rng = random.Random(random.getrandbits(64))
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
-
-        seen_texts.add(q_text)
-        q_id = f"MATH_P2_GEOM_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Euclidean Geometry",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Mathematics",
-                "topic": "Euclidean Geometry",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
-
-    def get_w_ints(val, count=8):
-        w = set()
-        for delta in [-1, 1, -2, 2, -5, 5, -10, 10, -15, 15]:
-            if val + delta > 0 and val + delta != val:
-                w.add(str(val + delta))
-        cand_list = list(w)
-        while len(cand_list) < count:
-            extra = val + random.randint(3, 40) * random.choice([1, -1])
-            if extra > 0 and extra != val and str(extra) not in cand_list:
-                cand_list.append(str(extra))
-        return cand_list[:count]
-
-    def get_w_angles(deg, count=8):
-        w = set()
-        for delta in [180 - deg, deg // 2, 2 * deg if 2 * deg < 180 else deg - 20, 90 - deg if deg < 90 else deg - 90, deg + 10, deg - 10, deg + 20, deg - 20]:
-            if 0 < delta < 180 and delta != deg:
-                w.add(f"{delta}°")
-        cand_list = list(w)
-        while len(cand_list) < count:
-            cand = random.randint(15, 165)
-            s_cand = f"{cand}°"
-            if cand != deg and s_cand not in cand_list:
-                cand_list.append(s_cand)
-        return cand_list[:count]
-
-    def get_w_floats(val, decimals=2, count=8):
-        w = set()
-        for delta in [-0.5, 0.5, -0.2, 0.2, -1.0, 1.0, -0.25, 0.25]:
-            cand = round(val + delta, decimals)
-            if cand > 0 and cand != val:
-                w.add(f"{cand:.{decimals}f}")
-        cand_list = list(w)
-        while len(cand_list) < count:
-            extra = round(val + random.uniform(-4.0, 4.0), decimals)
-            s_cand = f"{extra:.{decimals}f}"
-            if extra > 0 and extra != val and s_cand not in cand_list:
-                cand_list.append(s_cand)
-        return cand_list[:count]
-
-    # ====================================================
-    # EASY QUESTIONS (Target: 300)
-    # ====================================================
-    easy_count = 0
-
-    # 1. Angle at centre is twice angle at circumference (60)
-    while easy_count < 60:
-        circumf_ang = random.randint(25, 80)
-        centre_ang = 2 * circumf_ang
-        mode = random.choice(["find_centre", "find_circumf"])
-        if mode == "find_centre":
-            q = f"In a circle with centre $O$, chord $AB$ subtends an angle of $\\hat{{C}} = {circumf_ang}^\\circ$ at the circumference. Calculate the size of the angle subtended at the centre, $A\\hat{{O}}B$."
-            ans = f"{centre_ang}°"
-            wrongs = get_w_angles(centre_ang)
-            exp = f"Theorem: The angle subtended by an arc at the centre is twice the angle subtended at the circumference. $A\\hat{{O}}B = 2 \\times \\hat{{C}} = 2 \\times {circumf_ang}^\\circ = {ans}$."
-        else:
-            q = f"In a circle with centre $O$, chord $AB$ subtends an angle of $A\\hat{{O}}B = {centre_ang}^\\circ$ at the centre. Determine the size of the angle $\\hat{{C}}$ subtended by $AB$ at the circumference."
-            ans = f"{circumf_ang}°"
-            wrongs = get_w_angles(circumf_ang)
-            exp = f"Theorem: $\\hat{{C}} = \\frac{{1}}{{2}} A\\hat{{O}}B = \\frac{{{centre_ang}^\\circ}}{{2}} = {ans}$."
-            
-        if add_q("easy", "Angle at Centre", q, ans, wrongs, exp, "Routine Procedures"):
-            easy_count += 1
-
-    # 2. Angle in a semi-circle (60)
-    while easy_count < 120:
-        ang_A = random.randint(18, 72)
-        ang_B = 90 - ang_A
-        diameter_names = ["AB", "PQ", "KL", "XY", "CD"]
-        d_name = random.choice(diameter_names)
-        other_pt = "C" if d_name != "CD" else "E"
-        q = f"In a circle with diameter ${d_name}$, point ${other_pt}$ lies on the circumference. If $\\angle {d_name[0]}{other_pt}{d_name[1]} = 90^\\circ$ and $\\angle {other_pt}{d_name[0]}{d_name[1]} = {ang_A}^\\circ$, calculate the size of $\\angle {other_pt}{d_name[1]}{d_name[0]}$."
-        ans = f"{ang_B}°"
-        wrongs = get_w_angles(ang_B)
-        exp = f"Angle in a semi-circle is $90^\\circ$ ($\\angle {d_name[0]}{other_pt}{d_name[1]} = 90^\\circ$). The sum of angles in $\\triangle {d_name[0]}{other_pt}{d_name[1]}$ is $180^\\circ \\implies 90^\\circ - {ang_A}^\\circ = {ans}$."
-        if add_q("easy", "Angle in Semi-circle", q, ans, wrongs, exp, "Routine Procedures"):
-            easy_count += 1
-
-    # 3. Opposite angles of a cyclic quad (60)
-    quad_letters = [("A", "B", "C", "D"), ("P", "Q", "R", "S"), ("K", "L", "M", "N"), ("W", "X", "Y", "Z")]
-    while easy_count < 180:
-        p1, p2, p3, p4 = random.choice(quad_letters)
-        ang1 = random.randint(45, 135)
-        ang_opp = 180 - ang1
-        q = f"${p1}{p2}{p3}{p4}$ is a cyclic quadrilateral. If $\\hat{{{p1}}} = {ang1}^\\circ$, calculate the size of the opposite interior angle $\\hat{{{p3}}}$."
-        ans = f"{ang_opp}°"
-        wrongs = get_w_angles(ang_opp)
-        exp = f"Theorem: The opposite angles of a cyclic quadrilateral are supplementary. $\\hat{{{p1}}} + \\hat{{{p3}}} = 180^\\circ \\implies \\hat{{{p3}}} = 180^\\circ - {ang1}^\\circ = {ans}$."
-        if add_q("easy", "Cyclic Quadrilateral", q, ans, wrongs, exp, "Routine Procedures"):
-            easy_count += 1
-
-    # 4. Exterior angle of a cyclic quad (60)
-    while easy_count < 240:
-        p1, p2, p3, p4 = random.choice(quad_letters)
-        ang_val = random.randint(55, 125)
-        q = f"${p1}{p2}{p3}{p4}$ is a cyclic quadrilateral with side ${p1}{p2}$ produced to $E$. If the exterior angle $\\angle {p4}{p1}E = {ang_val}^\\circ$, determine the size of the interior opposite angle $\\hat{{{p3}}}$."
-        ans = f"{ang_val}°"
-        wrongs = get_w_angles(ang_val)
-        exp = f"Theorem: The exterior angle of a cyclic quadrilateral equals the interior opposite angle. $\\hat{{{p3}}} = \\angle {p4}{p1}E = {ans}$."
-        if add_q("easy", "Cyclic Quadrilateral", q, ans, wrongs, exp, "Routine Procedures"):
-            easy_count += 1
-
-    # 5. Tangent perpendicular to radius at point of contact (60)
-    while easy_count < 300:
-        pt = random.choice(["T", "P", "A", "B"])
-        ang_offset = random.randint(15, 65)
-        ang_rem = 90 - ang_offset
-        q = f"In a circle with centre $O$, line $ST$ is a tangent to the circle at point ${pt}$, and $O{pt}$ is a radius. If a chord ${pt}Q$ is drawn such that $\\angle O{pt}Q = {ang_offset}^\\circ$, calculate the size of the angle between the tangent $S{pt}$ and the chord ${pt}Q$ ($\\angle S{pt}Q$)."
-        ans = f"{ang_rem}°"
-        wrongs = get_w_angles(ang_rem)
-        exp = f"Theorem: A tangent to a circle is perpendicular to the radius at the point of contact ($O{pt} \\perp S{pt} \\implies \\angle O{pt}S = 90^\\circ$). Therefore $\\angle S{pt}Q = 90^\\circ - {ang_offset}^\\circ = {ans}$."
-        if add_q("easy", "Tangents", q, ans, wrongs, exp, "Routine Procedures"):
-            easy_count += 1
-
-    print(f"Easy questions created: {easy_count}")
-
-    # ====================================================
-    # MEDIUM QUESTIONS (Target: 500)
-    # ====================================================
-    medium_count = 0
-
-    # 1. Tan-Chord Theorem calculations (125)
-    tangent_lines = [
-        ("PQ", "A", "B", "C"),
-        ("ST", "K", "L", "M"),
-        ("MN", "X", "Y", "Z"),
-        ("DE", "P", "Q", "R"),
-        ("XY", "E", "F", "G"),
-        ("AB", "C", "D", "E")
+    POINT_SETS = [
+        ("A", "B", "C", "D"),
+        ("P", "Q", "R", "S"),
+        ("K", "L", "M", "N"),
+        ("E", "F", "G", "H"),
+        ("D", "E", "F", "G"),
+        ("W", "X", "Y", "Z"),
     ]
-    while medium_count < 125:
-        t_line, pt, ch, opp = random.choice(tangent_lines)
-        subtended_ang = random.randint(25, 85)
-        q = f"Line ${t_line}$ is tangent to a circle at point ${pt}$. Chord ${pt}{ch}$ is drawn. Point ${opp}$ lies on the major arc such that $\\angle {pt}{opp}{ch} = {subtended_ang}^\\circ$. Determine the size of the angle between the tangent ${t_line}$ and chord ${pt}{ch}$ ($\\angle {t_line[1]}{pt}{ch}$)."
-        ans = f"{subtended_ang}°"
-        wrongs = get_w_angles(subtended_ang)
-        exp = f"Theorem (Tan-Chord Theorem): The angle between a tangent to a circle and a chord drawn through the point of contact is equal to the angle in the alternate segment. Thus $\\angle {t_line[1]}{pt}{ch} = \\angle {pt}{opp}{ch} = {ans}$."
-        if add_q("medium", "Tan-Chord Theorem", q, ans, wrongs, exp, "Routine Procedures"):
-            medium_count += 1
 
-    # 2. Proportionality Theorem in Triangles (line parallel to one side) (125)
-    while medium_count < 250:
-        mult = random.choice([2, 3, 4, 5])
-        db = random.randint(3, 15)
-        ad = mult * db
-        ec = random.randint(3, 15)
-        ae = mult * ec
-        
-        mode = random.choice(["find_ae", "find_ec", "find_ad", "find_db"])
-        if mode == "find_ae":
-            q = f"In $\\triangle ABC$, line segment $DE$ is drawn parallel to base $BC$, with $D$ on $AB$ and $E$ on $AC$. If $AD = {ad}$ cm, $DB = {db}$ cm, and $EC = {ec}$ cm, calculate the length of $AE$."
-            ans = f"{ae} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(ae)]
-            exp = f"Theorem (Proportionality theorem, $DE \\parallel BC$): $\\frac{{AE}}{{EC}} = \\frac{{AD}}{{DB}} \\implies \\frac{{AE}}{{{ec}}} = \\frac{{{ad}}}{{{db}}} = {mult} \\implies AE = {mult} \\times {ec} = {ans}$."
-        elif mode == "find_ec":
-            q = f"In $\\triangle ABC$, $DE \\parallel BC$. If $AD = {ad}$ cm, $DB = {db}$ cm, and $AE = {ae}$ cm, calculate the length of $EC$."
-            ans = f"{ec} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(ec)]
-            exp = f"Theorem ($DE \\parallel BC$): $\\frac{{AE}}{{EC}} = \\frac{{AD}}{{DB}} \\implies \\frac{{{ae}}}{{EC}} = \\frac{{{ad}}}{{{db}}} = {mult} \\implies EC = \\frac{{{ae}}}{{{mult}}} = {ans}$."
-        elif mode == "find_ad":
-            q = f"In $\\triangle ABC$, $DE \\parallel BC$. If $DB = {db}$ cm, $AE = {ae}$ cm, and $EC = {ec}$ cm, calculate the length of $AD$."
-            ans = f"{ad} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(ad)]
-            exp = f"Theorem ($DE \\parallel BC$): $\\frac{{AD}}{{DB}} = \\frac{{AE}}{{EC}} \\implies \\frac{{AD}}{{{db}}} = \\frac{{{ae}}}{{{ec}}} = {mult} \\implies AD = {mult} \\times {db} = {ans}$."
-        else:
-            q = f"In $\\triangle ABC$, $DE \\parallel BC$. If $AD = {ad}$ cm, $AE = {ae}$ cm, and $EC = {ec}$ cm, calculate the length of $DB$."
-            ans = f"{db} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(db)]
-            exp = f"Theorem ($DE \\parallel BC$): $\\frac{{AD}}{{DB}} = \\frac{{AE}}{{EC}} \\implies \\frac{{{ad}}}{{DB}} = \\frac{{{ae}}}{{{ec}}} = {mult} \\implies DB = \\frac{{{ad}}}{{{mult}}} = {ans}$."
-            
-        if add_q("medium", "Proportionality Theorem", q, ans, wrongs, exp, "Routine Procedures"):
-            medium_count += 1
+    # ---------------- EASY ----------------
+    def easy_angle_at_centre(r):
+        p1, p2, p3, _ = r.choice(POINT_SETS)
+        circ = r.randint(18, 82) + r.choice([0.0, 0.5])
+        centre = 2 * circ
+        circ_s = str(int(circ)) if circ == int(circ) else f"{circ:.1f}"
+        cen_s = str(int(centre)) if centre == int(centre) else f"{centre:.1f}"
+        if r.random() < 0.5:
+            ans, wrongs = numeric_distractors(centre, decimals=None, unit="°", allow_negative=False)
+            return add_q(
+                "easy", "Angle at Centre",
+                f"In a circle with centre $O$, points ${p1}$, ${p2}$, and ${p3}$ lie on the circumference. If inscribed angle $\\hat{{{p3}}} = {circ_s}^\\circ$, calculate $A\\hat{{O}}B$ (angle at centre $O$ subtended by the same arc ${p1}{p2}$).".replace("A\\hat{O}B", f"{p1}\\hat{{O}}{p2}"),
+                ans, wrongs,
+                f"Angle at centre $= 2 \\times$ angle at circumference $= 2({circ_s}^\\circ) = {cen_s}^\\circ$.",
+                "Knowledge",
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre"}},
+            )
+        ans, wrongs = numeric_distractors(circ, decimals=None, unit="°", allow_negative=False)
+        return add_q(
+            "easy", "Angle at Centre",
+            f"In circle centre $O$, central angle ${p1}\\hat{{O}}{p2} = {cen_s}^\\circ$. Calculate angle ${p1}\\hat{{{p3}}}{p2}$ subtended at the circumference on the same arc.",
+            ans, wrongs,
+            f"Angle at circumference $= \\frac{{1}}{{2}}$ angle at centre $= \\frac{{{cen_s}^\\circ}}{{2}} = {circ_s}^\\circ$.",
+            "Knowledge",
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre"}},
+        )
 
-    # 3. Angles in the same segment with algebra (125)
-    while medium_count < 375:
-        x_val = random.randint(5, 30)
-        a_coef = random.randint(3, 6)
-        c_coef = random.randint(1, a_coef - 1)
-        b_const = random.randint(5, 35)
-        d_const = (a_coef - c_coef) * x_val + b_const
-        angle_size = a_coef * x_val + b_const
-        if angle_size >= 90: continue
-        
-        mode = random.choice(["solve_x", "solve_angle"])
-        if mode == "solve_x":
-            q = f"Points $A, B, C,$ and $D$ lie on the circumference of a circle. Subtended by the same chord $AB$, $\\angle ADB = ({a_coef}x + {b_const})^\\circ$ and $\\angle ACB = ({c_coef}x + {d_const})^\\circ$. Determine the value of $x$."
-            ans = str(x_val)
-            wrongs = get_w_ints(x_val)
-            exp = f"Angles in the same segment are equal: ${a_coef}x + {b_const} = {c_coef}x + {d_const} \\implies {a_coef - c_coef}x = {d_const - b_const} \\implies x = {ans}$."
-        else:
-            q = f"Points $A, B, C,$ and $D$ lie in order on a circle. $\\angle ADB = ({a_coef}x + {b_const})^\\circ$ and $\\angle ACB = ({c_coef}x + {d_const})^\\circ$. Determine the actual size of $\\angle ADB$."
-            ans = f"{angle_size}°"
-            wrongs = get_w_angles(angle_size)
-            exp = f"Equating angles in the same segment: ${a_coef}x + {b_const} = {c_coef}x + {d_const} \\implies x = {x_val}$. Thus $\\angle ADB = {a_coef}({x_val}) + {b_const} = {ans}$."
-            
-        if add_q("medium", "Angles in Same Segment", q, ans, wrongs, exp, "Routine Procedures"):
-            medium_count += 1
+    def easy_cyclic_quad(r):
+        p1, p2, p3, p4 = r.choice(POINT_SETS)
+        ext_pt = "T" if "T" not in (p1, p2, p3, p4) else "V"
+        ang_a = r.randint(48, 134) + r.choice([0.0, 0.5])
+        ang_c = 180.0 - ang_a
+        a_s = str(int(ang_a)) if ang_a == int(ang_a) else f"{ang_a:.1f}"
+        c_s = str(int(ang_c)) if ang_c == int(ang_c) else f"{ang_c:.1f}"
+        if r.random() < 0.5:
+            ans, wrongs = numeric_distractors(ang_c, decimals=None, unit="°", allow_negative=False)
+            return add_q(
+                "easy", "Cyclic Quadrilateral",
+                f"${p1}{p2}{p3}{p4}$ is a cyclic quadrilateral with $\\hat{{{p1}}} = {a_s}^\\circ$. Calculate the size of opposite interior angle $\\hat{{{p3}}}$.",
+                ans, wrongs,
+                f"Opposite angles of a cyclic quadrilateral are supplementary: $\\hat{{{p3}}} = 180^\\circ - {a_s}^\\circ = {c_s}^\\circ$.",
+                "Knowledge",
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad"}},
+            )
+        ans, wrongs = numeric_distractors(ang_a, decimals=None, unit="°", allow_negative=False)
+        return add_q(
+            "easy", "Cyclic Quadrilateral",
+            f"Side ${p2}{p3}$ of cyclic quadrilateral ${p1}{p2}{p3}{p4}$ is produced to ${ext_pt}$. If interior angle $\\hat{{{p1}}} = {a_s}^\\circ$, determine exterior angle ${p4}\\hat{{{p3}}}{ext_pt}$.",
+            ans, wrongs,
+            f"The exterior angle of a cyclic quadrilateral equals the interior opposite angle: ${p4}\\hat{{{p3}}}{ext_pt} = \\hat{{{p1}}} = {a_s}^\\circ$.",
+            "Knowledge",
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad"}},
+        )
 
-    # 4. Line from centre perpendicular to chord (Pythagoras) (125)
-    while medium_count < 500:
-        half_ch = random.randint(4, 24)
-        dist_c = random.randint(3, 20)
-        rad_val = round((dist_c**2 + half_ch**2)**0.5, 2)
-        rad_str = str(int(rad_val)) if float(rad_val).is_integer() else f"{rad_val:.2f}"
-        chord_len = 2 * half_ch
-        mode = random.choice(["find_radius", "find_chord", "find_dist"])
-        if mode == "find_radius":
-            q = f"In a circle with centre $O$, a chord of length ${chord_len}$ cm is at a perpendicular distance of ${dist_c}$ cm from the centre. Calculate the radius of the circle (correct to 2 decimal places)."
-            ans = f"{rad_str} cm"
-            wrongs = [f"{w} cm" for w in get_w_floats(rad_val, 2)]
-            exp = f"The perpendicular from centre bisects the chord: half-chord $= \\frac{{{chord_len}}}{{2}} = {half_ch}$ cm. By Pythagoras: $r^2 = {dist_c}^2 + {half_ch}^2 = {dist_c**2 + half_ch**2} \\implies r \\approx {ans}$."
-        elif mode == "find_chord":
-            q = f"A circle has a radius of ${rad_str}$ cm. A chord is drawn at a perpendicular distance of ${dist_c}$ cm from the centre. What is the total length of the chord?"
-            ans = f"{chord_len} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(chord_len)]
-            exp = f"Half-chord length $= \\sqrt{{r^2 - d^2}} = \\sqrt{{{rad_val}^2 - {dist_c}^2}} = {half_ch}$ cm. Total chord length $= 2 \\times {half_ch} = {ans}$."
-        else:
-            q = f"In a circle of radius ${rad_str}$ cm, a chord of length ${chord_len}$ cm is drawn. Determine the perpendicular distance from the centre of the circle to the chord."
-            ans = f"{dist_c} cm"
-            wrongs = [f"{w} cm" for w in get_w_ints(dist_c)]
-            exp = f"Half-chord $= {half_ch}$ cm. By Pythagoras, distance $= \\sqrt{{r^2 - (\\text{{half-chord}})^2}} = {ans}$."
-            
-        if add_q("medium", "Chord and Radius", q, ans, wrongs, exp, "Routine Procedures"):
-            medium_count += 1
+    def easy_semi_circle_or_same_seg(r):
+        p1, p2, p3, p4 = r.choice(POINT_SETS)
+        if r.random() < 0.5:
+            ang = r.randint(15, 75) + r.choice([0.0, 0.5])
+            other = 90.0 - ang
+            ang_s = str(int(ang)) if ang == int(ang) else f"{ang:.1f}"
+            oth_s = str(int(other)) if other == int(other) else f"{other:.1f}"
+            ans, wrongs = numeric_distractors(other, decimals=None, unit="°", allow_negative=False)
+            return add_q(
+                "easy", "Angle in Semi-circle",
+                f"${p1}{p2}$ is a diameter of circle centre $O$, and ${p3}$ lies on the circumference. If ${p3}\\hat{{{p1}}}{p2} = {ang_s}^\\circ$, calculate ${p1}\\hat{{{p2}}}{p3}$.",
+                ans, wrongs,
+                f"$\\hat{{{p3}}} = 90^\\circ$ (angle in semi-circle), so $\\hat{{{p2}}} = 90^\\circ - {ang_s}^\\circ = {oth_s}^\\circ$.",
+                "Knowledge",
+            )
+        ang = r.randint(18, 82) + r.choice([0.0, 0.5])
+        ang_s = str(int(ang)) if ang == int(ang) else f"{ang:.1f}"
+        ans, wrongs = numeric_distractors(ang, decimals=None, unit="°", allow_negative=False)
+        return add_q(
+            "easy", "Angles in Same Segment",
+            f"Points ${p1}, {p2}, {p3}, {p4}$ lie on a circle. Chord ${p1}{p2}$ subtends ${p1}\\hat{{{p3}}}{p2} = {ang_s}^\\circ$ and ${p1}\\hat{{{p4}}}{p2}$ in the same segment. Determine ${p1}\\hat{{{p4}}}{p2}$.",
+            ans, wrongs,
+            f"Angles in the same segment subtended by chord ${p1}{p2}$ are equal, giving ${ang_s}^\\circ$.",
+            "Knowledge",
+        )
 
-    print(f"Medium questions created: {medium_count}")
+    # ---------------- MEDIUM ----------------
+    def med_tan_chord(r):
+        p1, p2, p3, _ = r.choice(POINT_SETS)
+        tan_pt = "T" if "T" not in (p1, p2, p3) else "V"
+        ang = r.randint(24, 84) + r.choice([0.0, 0.5])
+        ang_s = str(int(ang)) if ang == int(ang) else f"{ang:.1f}"
+        if r.random() < 0.5:
+            ans, wrongs = numeric_distractors(ang, decimals=None, unit="°", allow_negative=False)
+            return add_q(
+                "medium", "Tan-Chord Theorem",
+                f"${tan_pt}{p1}$ is a tangent to circle ${p1}{p2}{p3}$ at ${p1}$. Chord ${p1}{p2}$ makes angle ${tan_pt}\\hat{{{p1}}}{p2} = {ang_s}^\\circ$ with the tangent. Calculate angle ${p1}\\hat{{{p3}}}{p2}$ subtended by ${p1}{p2}$ in the alternate segment.",
+                ans, wrongs,
+                f"By the Tan-Chord Theorem, ${p1}\\hat{{{p3}}}{p2} = {tan_pt}\\hat{{{p1}}}{p2} = {ang_s}^\\circ$.",
+                "Routine Procedures",
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord"}},
+            )
+        b_ang = r.randint(28, 98) + r.choice([0.0, 0.5])
+        if ang + b_ang >= 168:
+            return False
+        bac = 180.0 - (ang + b_ang)
+        b_s = str(int(b_ang)) if b_ang == int(b_ang) else f"{b_ang:.1f}"
+        bac_s = str(int(bac)) if bac == int(bac) else f"{bac:.1f}"
+        ans, wrongs = numeric_distractors(bac, decimals=None, unit="°", allow_negative=False)
+        return add_q(
+            "medium", "Tan-Chord Theorem",
+            f"Tangent ${tan_pt}{p1}$ touches circle ${p1}{p2}{p3}$ at ${p1}$. If ${tan_pt}\\hat{{{p1}}}{p2} = {ang_s}^\\circ$ and ${p1}\\hat{{{p2}}}{p3} = {b_s}^\\circ$, calculate ${p2}\\hat{{{p1}}}{p3}$.",
+            ans, wrongs,
+            f"By Tan-Chord Theorem, ${p1}\\hat{{{p3}}}{p2} = {ang_s}^\\circ$. By angle sum of $\\triangle {p1}{p2}{p3}$, ${p2}\\hat{{{p1}}}{p3} = 180^\\circ - {ang_s}^\\circ - {b_s}^\\circ = {bac_s}^\\circ$.",
+            "Routine Procedures",
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord"}},
+        )
 
-    # ====================================================
-    # HARD QUESTIONS (Target: 200)
-    # ====================================================
-    hard_count = 0
+    def med_chord_bisect_pythagoras(r):
+        p1, p2, _, _ = r.choice(POINT_SETS)
+        rad = r.randint(8, 45)
+        perp_d = r.randint(3, rad - 2)
+        half_c = math.sqrt(rad * rad - perp_d * perp_d)
+        chord = 2.0 * half_c
+        ans, wrongs = numeric_distractors(chord, decimals=2, unit=" cm", allow_negative=False)
+        return add_q(
+            "medium", "Chord and Radius",
+            f"A circle with centre $O$ has radius ${rad}\\text{{ cm}}$. Chord ${p1}{p2}$ lies at a perpendicular distance of ${perp_d}\\text{{ cm}}$ from $O$. Calculate the length of chord ${p1}{p2}$ (correct to TWO decimal places).",
+            ans, wrongs,
+            f"Half-chord $= \\sqrt{{{rad}^2 - {perp_d}^2}} = {half_c:.3f}\\text{{ cm}}$, so ${p1}{p2} = 2 \\times {half_c:.3f} = {chord:.2f}\\text{{ cm}}$.",
+            "Routine Procedures",
+        )
 
-    # 1. Similar Triangles and Ratio of Sides (50)
-    while hard_count < 50:
-        scale = random.choice([1.5, 2.0, 2.5, 3.0, 4.0])
-        ab = random.randint(4, 12)
-        bc = random.randint(5, 14)
-        de = round(ab * scale, 1)
-        ef = round(bc * scale, 1)
-        de_str = str(int(de)) if float(de).is_integer() else f"{de:.1f}"
-        ef_str = str(int(ef)) if float(ef).is_integer() else f"{ef:.1f}"
-        
-        q = f"Given that $\\triangle ABC \\,\\|\\|\\, \\triangle DEF$. If $AB = {ab}$ cm, $BC = {bc}$ cm, and $DE = {de_str}$ cm, calculate the length of side $EF$."
-        ans = f"{ef_str} cm"
-        wrongs = [f"{w} cm" for w in get_w_floats(ef, 1)]
-        exp = f"Since $\\triangle ABC \\,\\|\\|\\, \\triangle DEF$, corresponding sides are in proportion: $\\frac{{EF}}{{BC}} = \\frac{{DE}}{{AB}} \\implies \\frac{{EF}}{{{bc}}} = \\frac{{{de_str}}}{{{ab}}} = {scale} \\implies EF = {scale} \\times {bc} = {ans}$."
-        if add_q("hard", "Similarity", q, ans, wrongs, exp, "Complex Procedures"):
-            hard_count += 1
+    def med_proportionality_theorem(r):
+        ad = r.randint(3, 28)
+        db = r.randint(3, 28)
+        ae = r.randint(4, 34)
+        ec = (db * ae) / ad
+        ans, wrongs = numeric_distractors(ec, decimals=2 if ec != int(ec) else 0, allow_negative=False)
+        return add_q(
+            "medium", "Proportionality Theorem",
+            f"In $\\triangle ABC$, $DE \\parallel BC$ with $D$ on $AB$ and $E$ on $AC$. Given $AD = {ad}$, $DB = {db}$, and $AE = {ae}$, calculate the length of $EC$ ($x$, to TWO decimal places where applicable).",
+            ans, wrongs,
+            f"Since $DE \\parallel BC$, $\\frac{{{ad}}}{{{db}}} = \\frac{{{ae}}}{{x}} \\implies x = {ans}$.",
+            "Routine Procedures",
+            diagram={"type": "proportionality_triangle", "config": {"ad": str(ad), "db": str(db), "ae": str(ae), "ec": "x"}},
+        )
 
-    # 2. Geometric Mean / Altitude to Hypotenuse in Right Triangle (50)
-    trig_names = [
-        ("ABC", "B", "AC", "BD", "AD", "DC"),
-        ("PQR", "Q", "PR", "QS", "PS", "SR"),
-        ("KLM", "L", "KM", "LN", "KN", "NM"),
-        ("XYZ", "Y", "XZ", "YW", "XW", "WZ"),
-        ("DEF", "E", "DF", "EG", "DG", "GF")
-    ]
-    while hard_count < 100:
-        t_name, right_ang, hyp, alt, seg1, seg2 = random.choice(trig_names)
-        ad_v = random.randint(2, 25)
-        dc_v = random.randint(2, 25)
-        bd_val = round((ad_v * dc_v)**0.5, 2)
-        bd_str = str(int(bd_val)) if float(bd_val).is_integer() else f"{bd_val:.2f}"
-        q = f"In $\\triangle {t_name}$, right-angled at $\\hat{{{right_ang}}}$, altitude ${alt}$ is drawn perpendicular to hypotenuse ${hyp}$. If ${seg1} = {ad_v}$ cm and ${seg2} = {dc_v}$ cm, calculate the length of altitude ${alt}$."
-        ans = f"{bd_str} cm"
-        wrongs = [f"{w} cm" for w in get_w_floats(bd_val, 2)]
-        exp = f"By the geometric mean theorem for right-angled triangles: ${alt}^2 = {seg1} \\times {seg2} = {ad_v} \\times {dc_v} = {ad_v * dc_v} \\implies {alt} = \\sqrt{{{ad_v * dc_v}}} \\approx {ans}$."
-        if add_q("hard", "Similarity", q, ans, wrongs, exp, "Problem Solving"):
-            hard_count += 1
+    def med_similarity_sides(r):
+        s1 = round(r.randint(6, 36) / 2.0, 1)
+        s2 = round(r.randint(6, 36) / 2.0, 1)
+        if s1 == s2:
+            s2 += 1.5
+        ratio = r.choice([1.2, 1.5, 1.8, 2.0, 2.4, 2.5, 3.0, 3.5])
+        p_s1 = round(s1 * ratio, 2)
+        p_s2 = round(s2 * ratio, 2)
+        s1_s = str(int(s1)) if s1 == int(s1) else f"{s1:.1f}"
+        s2_s = str(int(s2)) if s2 == int(s2) else f"{s2:.1f}"
+        p1_s = str(int(p_s1)) if p_s1 == int(p_s1) else f"{p_s1:.2f}".rstrip("0").rstrip(".")
+        ans_v = int(p_s2) if p_s2 == int(p_s2) else round(p_s2, 2)
+        ans, wrongs = numeric_distractors(ans_v, decimals=None, unit=" cm", allow_negative=False)
+        return add_q(
+            "medium", "Similarity",
+            f"$\\triangle ABC \\;|||\\; \\triangle PQR$. If $AB = {s1_s}\\text{{ cm}}$, $BC = {s2_s}\\text{{ cm}}$, and $PQ = {p1_s}\\text{{ cm}}$, calculate the length of $QR$.",
+            ans, wrongs,
+            f"From similarity, $\\frac{{QR}}{{BC}} = \\frac{{PQ}}{{AB}} \\implies QR = {s2_s} \\times \\frac{{{p1_s}}}{{{s1_s}}} = {ans_v}\\text{{ cm}}$.",
+            "Routine Procedures",
+        )
 
-    # 3. Two tangents from common external point (50)
-    ext_pts = [("P", "A", "B"), ("Q", "C", "D"), ("T", "X", "Y"), ("S", "K", "L"), ("R", "M", "N"), ("W", "E", "F")]
-    while hard_count < 150:
-        p, a, b = random.choice(ext_pts)
-        angle_p = random.randint(25, 85)
-        base_ang = (180 - angle_p) / 2
-        base_str = str(int(base_ang)) if float(base_ang).is_integer() else f"{base_ang:.1f}"
-        q = f"Tangents ${p}{a}$ and ${p}{b}$ are drawn from an external point ${p}$ to touch a circle at ${a}$ and ${b}$. If $\\angle {a}{p}{b} = {angle_p}^\\circ$, calculate the size of $\\angle {p}{a}{b}$."
-        ans = f"{base_str}°"
-        wrongs = get_w_angles(int(base_ang))
-        exp = f"Theorem: Tangents drawn from a common external point are equal in length (${p}{a} = {p}{b}$). Thus $\\triangle {p}{a}{b}$ is isosceles with $\\angle {p}{a}{b} = \\angle {p}{b}{a} = \\frac{{180^\\circ - {angle_p}^\\circ}}{{2}} = {ans}$."
-        if add_q("hard", "Tangents", q, ans, wrongs, exp, "Complex Procedures"):
-            hard_count += 1
+    # ---------------- HARD ----------------
+    def hard_combined_circle_chasing(r):
+        p1, p2, p3, p4 = r.choice(POINT_SETS)
+        mode = r.choice(["two_tangents", "diam_tan", "isosceles_centre"])
+        if mode == "two_tangents":
+            theta = r.randint(22, 94) * 2
+            # Wait keep theta in 24..110 even so pab integer!
+            theta = r.randint(12, 55) * 2
+            pab = (180 - theta) // 2
+            ans, wrongs = numeric_distractors(pab, decimals=0, unit="°", allow_negative=False)
+            return add_q(
+                "hard", "Tangents & Tan-Chord",
+                f"Two tangents $T{p1}$ and $T{p2}$ from external point $T$ touch circle ${p1}{p2}{p3}$ (centre $O$) at ${p1}$ and ${p2}$. If ${p1}\\hat{{T}}{p2} = {theta}^\\circ$ and ${p3}$ lies on major arc ${p1}{p2}$, calculate ${p1}\\hat{{{p3}}}{p2}$.",
+                ans, wrongs,
+                f"$T{p1} = T{p2} \\implies T\\hat{{{p1}}}{p2} = \\frac{{180^\\circ - {theta}^\\circ}}{{2}} = {pab}^\\circ$. By the Tan-Chord Theorem, ${p1}\\hat{{{p3}}}{p2} = {pab}^\\circ$.",
+                "Problem Solving",
+            )
+        if mode == "diam_tan":
+            x_ang = r.randint(14, 76) + r.choice([0.0, 0.5])
+            tda = 90.0 - x_ang
+            x_s = str(int(x_ang)) if x_ang == int(x_ang) else f"{x_ang:.1f}"
+            tda_s = str(int(tda)) if tda == int(tda) else f"{tda:.1f}"
+            ans, wrongs = numeric_distractors(tda, decimals=None, unit="°", allow_negative=False)
+            return add_q(
+                "hard", "Cyclic Quad & Tan-Chord",
+                f"${p1}{p2}$ is a diameter of circle ${p1}{p2}{p4}$. Tangent $T{p4}$ touches the circle at ${p4}$. If ${p4}\\hat{{{p1}}}{p2} = {x_s}^\\circ$, calculate acute angle $T\\hat{{{p4}}}{p1}$ between the tangent and chord ${p4}{p1}$.",
+                ans, wrongs,
+                f"$\\hat{{{p4}}} = 90^\\circ$ (semi-circle), so ${p1}\\hat{{{p2}}}{p4} = 90^\\circ - {x_s}^\\circ = {tda_s}^\\circ$. By Tan-Chord Theorem, $T\\hat{{{p4}}}{p1} = {tda_s}^\\circ$.",
+                "Complex Procedures",
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord"}},
+            )
+        # Cyclic quad + angle at centre: in circle centre O, cyclic quad ABCD has angle BAD = x_ang -> obtuse BOD = 2*x_ang (or reflex) -> BCD = 180 - x_ang -> compute O_1 = 2*(180 - BCD)
+        bod = r.randint(25, 78) * 2
+        bcd = 180 - (bod // 2)
+        ans, wrongs = numeric_distractors(bcd, decimals=0, unit="°", allow_negative=False)
+        return add_q(
+            "hard", "Cyclic Quad & Angle at Centre",
+            f"Cyclic quadrilateral ${p1}{p2}{p3}{p4}$ is inscribed in a circle with centre $O$. If central angle ${p2}\\hat{{O}}{p4} = {bod}^\\circ$ subtends minor arc ${p2}{p4}$ (on the same side as ${p1}$'s opposite arc), and ${p1}$ lies on major arc ${p2}{p4}$, calculate $\\hat{{{p3}}}$.",
+            ans, wrongs,
+            f"$\\hat{{{p1}}} = \\frac{{1}}{{2}}{p2}\\hat{{O}}{p4} = {bod // 2}^\\circ$ (angle at centre). Opposite cyclic angle $\\hat{{{p3}}} = 180^\\circ - {bod // 2}^\\circ = {bcd}^\\circ$.",
+            "Complex Procedures",
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad"}},
+        )
 
-    # 4. Proving a quadrilateral is cyclic (Converse Theorems) (50)
-    quad_names = ["ABCD", "PQRS", "KLMN", "WXYZ", "EFGH"]
-    while hard_count < 200:
-        q_name = random.choice(quad_names)
-        ang_a = random.randint(45, 135)
-        is_cyclic = random.choice([True, False])
-        if is_cyclic:
-            ang_c = 180 - ang_a
-            ans = "Yes, because opposite angles are supplementary (sum to 180°)"
-            exp = f"In quad ${q_name}$, opposite angles sum to $\\hat{{{q_name[0]}}} + \\hat{{{q_name[2]}}} = {ang_a}^\\circ + {ang_c}^\\circ = 180^\\circ$. By the converse of opposite angles of a cyclic quad, ${q_name}$ is cyclic."
-        else:
-            diff = random.choice([-15, -10, -5, 5, 10, 15])
-            ang_c = 180 - ang_a + diff
-            ans = "No, because opposite angles are not supplementary"
-            exp = f"$\\hat{{{q_name[0]}}} + \\hat{{{q_name[2]}}} = {ang_a}^\\circ + {ang_c}^\\circ = {ang_a + ang_c}^\\circ \\neq 180^\\circ$. Therefore ${q_name}$ is not cyclic."
+    def hard_algebraic_proportionality(r):
+        x_ans = r.randint(3, 24)
+        d = r.randint(2, 16)
+        g = math.gcd(x_ans, x_ans + d)
+        mult = r.randint(1, 5)
+        ae = (x_ans // g) * mult
+        ec = ((x_ans + d) // g) * mult
+        ans, wrongs = numeric_distractors(x_ans, decimals=0, allow_negative=False)
+        return add_q(
+            "hard", "Proportionality Theorem",
+            f"In $\\triangle ABC$, $DE \\parallel BC$. Given $AD = x$, $DB = x + {d}$, $AE = {ae}$, and $EC = {ec}$, solve for $x$.",
+            ans, wrongs,
+            f"$\\frac{{x}}{{x + {d}}} = \\frac{{{ae}}}{{{ec}}} \\implies {ec}x = {ae}(x + {d}) \\implies {ec - ae}x = {ae * d} \\implies x = {x_ans}$.",
+            "Complex Procedures",
+            diagram={"type": "proportionality_triangle", "config": {"ad": "x", "db": f"x + {d}", "ae": str(ae), "ec": str(ec)}},
+        )
 
-        q = f"In quadrilateral ${q_name}$, $\\hat{{{q_name[0]}}} = {ang_a}^\\circ$ and the opposite angle $\\hat{{{q_name[2]}}} = {ang_c}^\\circ$. Is ${q_name}$ a cyclic quadrilateral?"
-        wrongs = [
-            "Yes, because opposite angles are supplementary (sum to 180°)" if not is_cyclic else "No, because opposite angles are not supplementary",
-            "Yes, because adjacent angles are complementary",
-            "No, because opposite angles are equal",
-            "Cannot be determined without circle radius",
-            "Yes, by the tan-chord theorem",
-            "No, because exterior angle is undefined",
-            "Yes, because all four sides are equal"
-        ]
-        if add_q("hard", "Cyclic Quad Proofs", q, ans, wrongs, exp, "Problem Solving"):
-            hard_count += 1
+    def hard_triangle_area_ratio(r):
+        # In triangle ABC, DE || BC with AD/AB = p/q -> Area(ADE) / Area(ABC) = (p/q)^2, or Area(ADE) / Area(BCED) = p^2 / (q^2 - p^2)
+        p = r.randint(1, 5)
+        q = p + r.randint(1, 4)
+        if math.gcd(p, q) != 1:
+            return False
+        area_ade = p * p * r.randint(2, 5)
+        # ratio_mode
+        if r.random() < 0.5:
+            area_abc = (area_ade * q * q) // (p * p)
+            area_trap = area_abc - area_ade
+            ans, wrongs = numeric_distractors(area_trap, decimals=0, unit=" cm^2", allow_negative=False)
+            return add_q(
+                "hard", "Proportionality & Areas",
+                f"In $\\triangle ABC$, $DE \\parallel BC$ with $AD : AB = {p} : {q}$. If $\\text{{Area}}(\\triangle ADE) = {area_ade}\\text{{ cm}}^2$, calculate $\\text{{Area}}(\\text{{quadrilateral }} DBCE)$.",
+                ans, wrongs,
+                f"Since $\\triangle ADE \\;|||\\; \\triangle ABC$, $\\frac{{\\text{{Area}}(\\triangle ADE)}}{{\\text{{Area}}(\\triangle ABC)}} = \\left(\\frac{{{p}}}{{{q}}}\\right)^2 = \\frac{{{p*p}}}{{{q*q}}}$, so $\\text{{Area}}(\\triangle ABC) = {area_abc}\\text{{ cm}}^2$ and $\\text{{Area}}(DBCE) = {area_abc} - {area_ade} = {area_trap}\\text{{ cm}}^2$.",
+                "Problem Solving",
+                diagram={"type": "proportionality_triangle", "config": {"ad": str(p), "db": str(q - p), "ae": "AE", "ec": "EC", "title": "Ratio of Areas in Similar Triangles"}},
+            )
+        # Same height: AD/AB = p/q and AE/AC = m/n -> Area(ADE)/Area(ABC) = (p*m)/(q*n)
+        m = r.randint(1, 4)
+        n = m + r.randint(1, 3)
+        from _math_common import fmt_frac
+        ans = f"${fmt_frac(p * m, q * n)}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"${fmt_frac(p, q)}$",
+                f"${fmt_frac(m, n)}$",
+                f"${fmt_frac(p + m, q + n)}$",
+                f"${fmt_frac(p * n, q * m)}$",
+            ],
+        )
+        return add_q(
+            "hard", "Proportionality & Areas",
+            f"In $\\triangle ABC$, $D$ lies on $AB$ such that $\\frac{{AD}}{{AB}} = \\frac{{{p}}}{{{q}}}$, and $E$ lies on $AC$ such that $\\frac{{AE}}{{AC}} = \\frac{{{m}}}{{{n}}}$. Determine the ratio $\\frac{{\\text{{Area}}(\\triangle ADE)}}{{\\text{{Area}}(\\triangle ABC)}}$ in simplest form.",
+            ans, wrongs,
+            f"Both triangles share $\\hat{{A}}$, so $\\frac{{\\text{{Area}}(\\triangle ADE)}}{{\\text{{Area}}(\\triangle ABC)}} = \\frac{{\\frac{{1}}{{2}}AD \\cdot AE \\sin A}}{{\\frac{{1}}{{2}}AB \\cdot AC \\sin A}} = \\frac{{{p}}}{{{q}}} \\times \\frac{{{m}}}{{{n}}} = {fmt_frac(p * m, q * n)}$.",
+            "Problem Solving",
+        )
 
-    print(f"Final Counts: {{'easy': {easy_count}, 'medium': {medium_count}, 'hard': {hard_count}}}")
-    out_dir = "dataset/grade12/mathematics"
-    os.makedirs(out_dir, exist_ok=True)
-    out_file = os.path.join(out_dir, "paper2_geometry.json")
+    def hard_similarity_product_relation(r):
+        bd = r.randint(3, 18)
+        dc = r.randint(4, 28)
+        bc = bd + dc
+        ab = math.sqrt(bd * bc)
+        ans, wrongs = numeric_distractors(ab, decimals=2 if ab != int(ab) else 0, unit=" cm", allow_negative=False)
+        return add_q(
+            "hard", "Similarity",
+            f"In circle geometry, $\\triangle ABD \\;|||\\; \\triangle CBA$ so that $AB^2 = BD \\cdot BC$, where points $B, D, C$ lie on a straight line. If $BD = {bd}\\text{{ cm}}$ and $DC = {dc}\\text{{ cm}}$, calculate the length of $AB$ (correct to TWO decimal places where applicable).",
+            ans, wrongs,
+            f"$BC = {bd} + {dc} = {bc}\\text{{ cm}}$. From similarity, $AB = \\sqrt{{{bd} \\times {bc}}} = {ans}$.",
+            "Problem Solving",
+        )
+
+    builders = {
+        "easy": [easy_angle_at_centre, easy_cyclic_quad, easy_semi_circle_or_same_seg],
+        "medium": [med_tan_chord, med_chord_bisect_pythagoras, med_proportionality_theorem, med_similarity_sides],
+        "hard": [hard_combined_circle_chasing, hard_algebraic_proportionality, hard_triangle_area_ratio, hard_similarity_product_relation],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+
+    os.makedirs("dataset/grade12/mathematics", exist_ok=True)
+    out_file = "dataset/grade12/mathematics/paper2_geometry.json"
     with open(out_file, "w", encoding="utf-8") as f:
         json.dump(questions, f, indent=2, ensure_ascii=False)
 
-    t1 = time.time()
-    print(f"SUCCESS: {out_file} generated in {t1-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
     generate_math_geometry()

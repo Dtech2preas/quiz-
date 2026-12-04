@@ -1,355 +1,613 @@
 import json
-import random
-import os
-import time
 import math
+import os
+import random
+
+from _math_common import (
+    fmt_frac,
+    fmt_lin,
+    fmt_quad,
+    get_target_counts,
+    make_adder,
+    numeric_distractors,
+    run_balanced_builders,
+    unique_distractors,
+)
+
 
 def generate_math_algebra():
-    print("Generating Grade 12 Mathematics: Algebra, Equations & Inequalities...")
-    t0 = time.time()
-
+    targets = get_target_counts(300, 500, 200)
     questions = []
     seen_texts = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen_texts, counts, targets, "Algebra, Equations & Inequalities", "Paper 1")
+    rng = random.Random(random.getrandbits(64))
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
+    # ---------------- EASY ----------------
+    def easy_linear(r):
+        a = r.choice([-7, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8, 9])
+        b = r.randint(-28, 28)
+        x = r.randint(-18, 18)
+        c = a * x + b
+        ans = str(x)
+        wrongs = unique_distractors(ans, [str(-x), str(x + 1), str(x - 1), str(x + 2), str(-x + 2), "0"])
+        return add_q(
+            "easy", "Linear Equations",
+            f"Solve for $x$: ${fmt_lin(a, b)} = {c}$",
+            ans, wrongs,
+            f"${a}x = {c - b} \\implies x = {x}$.",
+            "Knowledge",
+        )
+
+    def easy_quad_factored(r):
+        r1 = r.randint(-14, 14)
+        r2 = r.randint(-14, 14)
+        if r1 == r2:
             return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
+        lo, hi = sorted([r1, r2])
+        a1 = r.choice([1, 2, 3, 4, 5])
+        term1 = fmt_lin(a1, -a1 * r1) if a1 != 1 else fmt_lin(1, -r1)
+        term2 = fmt_lin(1, -r2)
+        ans = f"$x = {lo}$ or $x = {hi}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {-hi}$ or $x = {-lo}$",
+                f"$x = {lo}$ or $x = {-hi}$",
+                f"$x = {-lo}$ or $x = {hi}$",
+                f"$x = {lo}$ only",
+                f"$x = {lo + 1}$ or $x = {hi - 1}$",
+            ],
+        )
+        return add_q(
+            "easy", "Quadratic Equations",
+            f"Solve for $x$: $({term1})({term2}) = 0$",
+            ans, wrongs,
+            f"Either ${term1} = 0$ giving $x = {r1}$, or ${term2} = 0$ giving $x = {r2}$.",
+            "Knowledge",
+        )
+
+    def easy_quad_monic(r):
+        r1 = r.randint(-14, 14)
+        r2 = r.randint(-14, 14)
+        if r1 == r2 or r1 == 0 or r2 == 0:
             return False
+        b = -(r1 + r2)
+        c = r1 * r2
+        lo, hi = sorted([r1, r2])
+        ans = f"$x = {lo}$ or $x = {hi}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {-hi}$ or $x = {-lo}$",
+                f"$x = {lo}$ or $x = {-hi}$",
+                f"$x = {-lo}$ or $x = {hi}$",
+                f"$x = {lo - 1}$ or $x = {hi + 1}$",
+                f"$x = {b}$ or $x = {c}$",
+            ],
+        )
+        return add_q(
+            "easy", "Quadratic Equations",
+            f"Solve for $x$ by factorisation: ${fmt_quad(1, b, c)} = 0$",
+            ans, wrongs,
+            f"Factorising gives $(x {'-' if lo >= 0 else '+'} {abs(lo)})(x {'-' if hi >= 0 else '+'} {abs(hi)}) = 0$, so $x = {lo}$ or $x = {hi}$.",
+            "Routine Procedures",
+        )
 
-        seen_texts.add(q_text)
-        q_id = f"MATH_P1_ALG_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Algebra, Equations and Inequalities",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Mathematics",
-                "topic": "Algebra",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
+    def easy_exponent_simple(r):
+        b = r.choice([2, 3, 5, 7])
+        m = r.randint(1, 5)
+        x_val = r.randint(-5, 6)
+        k = r.randint(-6, 6)
+        exp_val = m * x_val + k
+        if abs(exp_val) > 6:
+            return False
+        rhs = b ** exp_val if exp_val >= 0 else f"\\frac{{1}}{{{b ** abs(exp_val)}}}"
+        ans = str(x_val)
+        wrongs = unique_distractors(ans, [str(-x_val), str(x_val + 1), str(x_val - 1), str(exp_val), str(x_val + 2)])
+        return add_q(
+            "easy", "Exponential Equations",
+            f"Solve for $x$: ${b}^{{{fmt_lin(m, k)}}} = {rhs}$",
+            ans, wrongs,
+            f"Rewrite the right side as ${b}^{{{exp_val}}}$. Equating exponents: ${fmt_lin(m, k)} = {exp_val} \\implies x = {x_val}$.",
+            "Knowledge",
+        )
 
-    # Helper for wrong ints
-    def get_w_ints(val, count=8):
-        w = set()
-        for delta in [-1, 1, -2, 2, -3, 3, -val if val != 0 else 5, val + 5, val - 4]:
-            cand = val + delta
-            if cand != val:
-                w.add(str(cand))
-        cand_list = list(w)
-        while len(cand_list) < count:
-            extra = val + random.randint(10, 50) * random.choice([1, -1])
-            if extra != val and str(extra) not in cand_list:
-                cand_list.append(str(extra))
-        return cand_list[:count]
+    def easy_log_eval(r):
+        b = r.choice([2, 3, 4, 5, 6, 7, 8, 9, 10])
+        k = r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
+        if b > 5 and abs(k) > 3:
+            return False
+        arg = b ** k if k >= 0 else f"\\frac{{1}}{{{b ** abs(k)}}}"
+        ans = str(k)
+        wrongs = unique_distractors(ans, [str(-k), str(k + 1), str(k - 1), str(b), f"\\frac{{1}}{{{max(2, abs(k))}}}"])
+        return add_q(
+            "easy", "Logarithms",
+            f"Determine the exact value of $\\log_{{{b}}}\\left({arg}\\right)$ without a calculator.",
+            ans, wrongs,
+            f"Since ${b}^{{{k}}} = {arg}$, we have $\\log_{{{b}}}({arg}) = {k}$.",
+            "Knowledge",
+        )
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    # A. Linear Equations
-    for a in [2, 3, 4, 5, 6, 7]:
-        for ans in range(-8, 9):
-            if ans == 0: continue
-            b = random.randint(-15, 15)
-            rhs = a * ans + b
-            q = f"Solve for $x$: ${a}x {'+' if b>=0 else '-'} {abs(b)} = {rhs}$"
-            add_q("easy", "Linear Equations", q, str(ans), get_w_ints(ans), f"${a}x = {rhs - b} \\implies x = {ans}$.")
-            if len([q for q in questions if q['difficulty'] == 'easy']) >= 80: break
-        if len([q for q in questions if q['difficulty'] == 'easy']) >= 80: break
+    def easy_log_solve_x(r):
+        b = r.choice([2, 3, 4, 5, 6, 7, 9])
+        k = r.choice([2, 3, 4])
+        if b > 5 and k > 3:
+            return False
+        x_val = b ** k
+        ans, wrongs = numeric_distractors(x_val, decimals=0, allow_negative=False)
+        return add_q(
+            "easy", "Logarithms",
+            f"Solve for $x$: $\\log_{{{b}}}(x) = {k}$",
+            ans, wrongs,
+            f"$x = {b}^{{{k}}} = {x_val}$.",
+            "Knowledge",
+        )
 
-    # B. Monic Quadratics with integer roots
-    for r1 in [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]:
-        for r2 in [-4, -3, -2, -1, 1, 2, 3, 4]:
-            if r1 >= r2: continue
-            b_val = -(r1 + r2)
-            c_val = r1 * r2
-            sign_b = '+' if b_val >= 0 else '-'
-            sign_c = '+' if c_val >= 0 else '-'
-            q = f"Solve for $x$: $x^2 {sign_b} {abs(b_val)}x {sign_c} {abs(c_val)} = 0$"
-            ans_str = f"x = {r1} or x = {r2}"
-            wrongs = [
-                f"x = {-r1} or x = {-r2}",
-                f"x = {r1} or x = {-r2}",
-                f"x = {-r1} or x = {r2}",
-                f"x = {r1 + 1} or x = {r2 - 1}",
-                f"x = {r1 - 1} or x = {r2 + 1}",
-                f"x = {r1 * 2} or x = {r2}",
-                f"x = {r1} or x = {r2 * 2}"
-            ]
-            add_q("easy", "Quadratic Equations", q, ans_str, wrongs, f"$(x - ({r1}))(x - ({r2})) = 0 \\implies x = {r1}$ or $x = {r2}$.")
-            if len([q for q in questions if q['difficulty'] == 'easy']) >= 160: break
-        if len([q for q in questions if q['difficulty'] == 'easy']) >= 160: break
+    def easy_surd_simplify(r):
+        k = r.randint(2, 7)
+        s = r.choice([2, 3, 5, 6, 7])
+        c1 = r.randint(1, 5)
+        c2 = r.randint(1, 5)
+        rad1 = (k * k) * s
+        rad2 = (c2 * c2) * s
+        ans_coeff = c1 * k + c2
+        ans = f"${ans_coeff}\\sqrt{{{s}}}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"${ans_coeff - 1}\\sqrt{{{s}}}$",
+                f"${ans_coeff + k}\\sqrt{{{s}}}$",
+                f"${k + c2}\\sqrt{{{s}}}$",
+                f"$\\sqrt{{{c1 * rad1 + rad2}}}$",
+                f"${ans_coeff}\\sqrt{{{2 * s}}}$",
+            ],
+        )
+        prefix = "" if c1 == 1 else str(c1)
+        return add_q(
+            "easy", "Surds",
+            f"Simplify completely without a calculator: ${prefix}\\sqrt{{{rad1}}} + \\sqrt{{{rad2}}}$",
+            ans, wrongs,
+            f"${prefix}\\sqrt{{{rad1}}} = {c1 * k}\\sqrt{{{s}}}$ and $\\sqrt{{{rad2}}} = {c2}\\sqrt{{{s}}}$, summing to ${ans_coeff}\\sqrt{{{s}}}$.",
+            "Knowledge",
+        )
 
-    # C. Exponent Laws & Surd Simplifications
-    surd_examples = [
-        (12, "2\\sqrt{3}", ["3\\sqrt{2}", "4\\sqrt{3}", "2\\sqrt{6}", "6\\sqrt{2}", "\\sqrt{6}", "3\\sqrt{3}"]),
-        (18, "3\\sqrt{2}", ["2\\sqrt{3}", "9\\sqrt{2}", "3\\sqrt{6}", "2\\sqrt{6}", "6\\sqrt{3}", "4\\sqrt{2}"]),
-        (24, "2\\sqrt{6}", ["4\\sqrt{6}", "6\\sqrt{2}", "3\\sqrt{2}", "2\\sqrt{3}", "\\sqrt{12}", "3\\sqrt{6}"]),
-        (27, "3\\sqrt{3}", ["9\\sqrt{3}", "3\\sqrt{2}", "2\\sqrt{3}", "6\\sqrt{3}", "\\sqrt{9}", "4\\sqrt{3}"]),
-        (32, "4\\sqrt{2}", ["2\\sqrt{4}", "8\\sqrt{2}", "2\\sqrt{8}", "16\\sqrt{2}", "4\\sqrt{4}", "3\\sqrt{2}"]),
-        (48, "4\\sqrt{3}", ["3\\sqrt{4}", "2\\sqrt{12}", "6\\sqrt{2}", "16\\sqrt{3}", "8\\sqrt{3}", "4\\sqrt{6}"]),
-        (50, "5\\sqrt{2}", ["2\\sqrt{5}", "25\\sqrt{2}", "5\\sqrt{5}", "10\\sqrt{2}", "2\\sqrt{10}", "4\\sqrt{5}"]),
-        (72, "6\\sqrt{2}", ["2\\sqrt{6}", "3\\sqrt{8}", "9\\sqrt{2}", "36\\sqrt{2}", "4\\sqrt{3}", "8\\sqrt{2}"]),
-        (75, "5\\sqrt{3}", ["3\\sqrt{5}", "25\\sqrt{3}", "5\\sqrt{5}", "15\\sqrt{3}", "3\\sqrt{15}", "2\\sqrt{15}"]),
-        (98, "7\\sqrt{2}", ["2\\sqrt{7}", "49\\sqrt{2}", "7\\sqrt{7}", "14\\sqrt{2}", "4\\sqrt{7}", "3\\sqrt{7}"])
-    ]
-    for n, s_ans, wrongs in surd_examples:
-        q = f"Simplify completely without using a calculator: $\\sqrt{{{n}}}$"
-        add_q("easy", "Surds", q, s_ans, wrongs, f"By factoring out the largest perfect square factor, $\\sqrt{{{n}}} = {s_ans}$.")
+    def easy_linear_ineq(r):
+        a = r.choice([-5, -4, -3, -2, 2, 3, 4, 5])
+        x_bound = r.randint(-8, 8)
+        b = r.randint(-12, 12)
+        c = a * x_bound + b
+        ineq = r.choice(["<", ">", "\\le", "\\ge"])
+        flip = {"<": ">", ">": "<", "\\le": "\\ge", "\\ge": "\\le"}
+        final_ineq = flip[ineq] if a < 0 else ineq
+        wrong_ineq = flip[final_ineq]
+        ans = f"$x {final_ineq} {x_bound}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x {wrong_ineq} {x_bound}$",
+                f"$x {final_ineq} {-x_bound}$",
+                f"$x {wrong_ineq} {-x_bound}$",
+                f"$x {final_ineq} {x_bound + 1}$",
+                f"$x {final_ineq} {x_bound - 1}$",
+            ],
+        )
+        return add_q(
+            "easy", "Linear Inequalities",
+            f"Solve for $x$: ${fmt_lin(a, b)} {ineq} {c}$",
+            ans, wrongs,
+            f"Subtract ${b}$ and divide by ${a}${' (reversing the inequality sign)' if a < 0 else ''} to obtain $x {final_ineq} {x_bound}$.",
+            "Routine Procedures",
+        )
 
-    # D. Log definitions & Nature of Roots rules
-    core_rules = [
-        ("What is the value of $\\log_{5}(125)$?", "3", ["5", "25", "1", "0", "15", "2", "125"], "$\\log_5(125) = \\log_5(5^3) = 3$."),
-        ("What is the value of $\\log_{2}(64)$?", "6", ["8", "32", "4", "2", "16", "12", "64"], "$\\log_2(64) = \\log_2(2^6) = 6$."),
-        ("What is the value of $\\log_{3}(81)$?", "4", ["3", "9", "27", "1", "12", "6", "81"], "$\\log_3(81) = \\log_3(3^4) = 4$."),
-        ("What is the value of $\\log_{10}(1000)$?", "3", ["100", "10", "1", "0", "30", "4", "1000"], "$\\log_{10}(1000) = 3$."),
-        ("What is the value of $\\log_{b}(1)$ for any valid base $b > 0, b \\ne 1$?", "0", ["1", "b", "-1", "\\infty", "undefined", "b^2"], "Any base raised to the power of 0 equals 1, so $\\log_b(1) = 0$."),
-        ("For a quadratic equation $ax^2 + bx + c = 0$, what formula gives the discriminant $\\Delta$?", "\\Delta = b^2 - 4ac", ["\\Delta = b^2 + 4ac", "\\Delta = \\sqrt{b^2 - 4ac}", "\\Delta = -b \\pm \\sqrt{b^2 - 4ac}", "\\Delta = \\frac{b^2}{4ac}", "\\Delta = 2a - 4bc", "\\Delta = b - 4ac"], "The discriminant is $\\Delta = b^2 - 4ac$."),
-        ("If the discriminant of a quadratic equation is negative ($\\Delta < 0$), what is the nature of its roots?", "Non-real (imaginary) roots", ["Real, rational, and unequal roots", "Real, irrational, and unequal roots", "Real and equal roots", "Zero roots", "Undefined roots", "Rational and equal roots"], "A negative discriminant means taking the square root of a negative number, yielding non-real roots."),
-        ("If the discriminant of a quadratic equation is zero ($\\Delta = 0$), what is the nature of the roots?", "Real, rational, and equal roots", ["Non-real roots", "Real, irrational, and unequal roots", "Non-zero unequal roots", "Infinite roots", "No solution"], "When $\\Delta = 0$, $x = \\frac{-b \\pm 0}{2a}$, yielding one repeated real rational root.")
-    ]
-    for q, ans, wrongs, expl in core_rules:
-        add_q("easy", "Algebra Fundamentals", q, ans, wrongs, expl)
+    # ---------------- MEDIUM ----------------
+    def med_quad_formula_2dp(r):
+        a = r.choice([1, 2, 3, 4])
+        b = r.choice([i for i in range(-11, 12) if i != 0])
+        c = r.choice([i for i in range(-9, 10) if i != 0])
+        disc = b * b - 4 * a * c
+        if disc <= 0 or math.isqrt(disc) ** 2 == disc:
+            return False
+        x1 = (-b - math.sqrt(disc)) / (2 * a)
+        x2 = (-b + math.sqrt(disc)) / (2 * a)
+        ans = f"$x = {x1:.2f}$ or $x = {x2:.2f}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {-x2:.2f}$ or $x = {-x1:.2f}$",
+                f"$x = {x1 + 0.5:.2f}$ or $x = {x2 - 0.5:.2f}$",
+                f"$x = {(-b - math.sqrt(disc)) / a:.2f}$ or $x = {(-b + math.sqrt(disc)) / a:.2f}$",
+                f"$x = {x1 - 1:.2f}$ or $x = {x2 + 1:.2f}$",
+                "No real roots",
+            ],
+        )
+        return add_q(
+            "medium", "Quadratic Equations",
+            f"Solve for $x$ correct to TWO decimal places: ${fmt_quad(a, b, c)} = 0$",
+            ans, wrongs,
+            f"Using $x = \\frac{{-b \\pm \\sqrt{{b^2 - 4ac}}}}{{2a}}$ with $\\Delta = {disc}$ gives $x = {x1:.2f}$ or $x = {x2:.2f}$.",
+            "Routine Procedures",
+        )
 
-    # Top up easy to 300 using wide distinct logarithms & quadratic roots (zero counter tags)
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        if random.random() < 0.65:
-            base = random.choice([2, 3, 4, 5, 6, 7, 8, 9, 10])
-            p = random.choice([1, 2, 3, 4, 5, 6])
-            mult = random.choice([1, 2, 3, 4, 5])
-            val = base ** p
-            ans_e = mult * p
-            q = (f"Evaluate without a calculator: $\\log_{{{base}}}({val})$." if mult == 1
-                 else f"Evaluate without a calculator: ${mult}\\log_{{{base}}}({val})$.")
-            add_q("easy", "Logarithms", q, str(ans_e), get_w_ints(ans_e),
-                  f"$\\log_{{{base}}}({val}) = {p}$, so value $= {ans_e}$.")
+    def med_quad_ineq(r):
+        r1 = r.randint(-8, 4)
+        r2 = r1 + r.randint(2, 8)
+        lead = r.choice([1, 2])
+        b = -lead * (r1 + r2)
+        c = lead * r1 * r2
+        sign_mode = r.choice(["\\le", "<", "\\ge", ">"])
+        if sign_mode in ("\\le", "<"):
+            ans = f"${r1} {sign_mode} x {sign_mode} {r2}$"
+            bad_out = f"$x {sign_mode} {r1}$ or $x {'>' if sign_mode == '<' else '\\ge'} {r2}$"
+            strict_alt = "<" if sign_mode == "\\le" else "\\le"
+            wrongs = unique_distractors(
+                ans,
+                [
+                    bad_out,
+                    f"${-r2} {sign_mode} x {sign_mode} {-r1}$",
+                    f"${r1} {strict_alt} x {strict_alt} {r2}$",
+                    f"$x {'>' if sign_mode == '<' else '\\ge'} {r2}$",
+                    f"$x {sign_mode} {r1}$",
+                ],
+            )
+            explain = f"Critical values $x = {r1}$ and $x = {r2}$. Since the parabola opens upwards, the expression is $\\le 0$ between the roots."
         else:
-            r1 = random.randint(-9, 6)
-            r2 = random.randint(r1 + 1, 10)
-            b_val = -(r1 + r2)
-            c_val = r1 * r2
-            b_p = f" {'+' if b_val >= 0 else '-'} {abs(b_val)}x" if b_val != 0 else ""
-            c_p = f" {'+' if c_val >= 0 else '-'} {abs(c_val)}" if c_val != 0 else ""
-            q = f"Find the positive or larger root of $x^2{b_p}{c_p} = 0$."
-            add_q("easy", "Quadratic Equations", q, str(r2), get_w_ints(r2),
-                  f"Factorising gives $(x - {r1})(x - {r2}) = 0$, larger root is $x = {r2}$.")
+            op_lo = "<" if sign_mode == ">" else "\\le"
+            op_sw = "\\le" if sign_mode == ">" else "<"
+            ans = f"$x {op_lo} {r1}$ or $x {sign_mode} {r2}$"
+            wrongs = unique_distractors(
+                ans,
+                [
+                    f"${r1} {op_lo} x {op_lo} {r2}$",
+                    f"$x {op_lo} {-r2}$ or $x {sign_mode} {-r1}$",
+                    f"$x {op_sw} {r1}$ or $x {'>' if sign_mode == '\\ge' else '\\ge'} {r2}$",
+                    f"$x {sign_mode} {r2}$",
+                    f"$x {op_lo} {r1}$",
+                ],
+            )
+            explain = f"Critical values $x = {r1}$ and $x = {r2}$. Since the parabola opens upwards, values lie outside the roots."
+        return add_q(
+            "medium", "Quadratic Inequalities",
+            f"Solve for $x$: ${fmt_quad(lead, b, c)} {sign_mode} 0$",
+            ans, wrongs, explain, "Routine Procedures",
+        )
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    def med_surd_eq(r):
+        # sqrt(a*x + b) = x + c  =>  x^2 + (2c - a)x + (c^2 - b) = 0
+        valid_x = r.randint(1, 9)
+        extra_x = r.randint(-8, 0)
+        c = r.randint(-valid_x + 1, -extra_x - 1) if -extra_x - 1 >= -valid_x + 1 else 0
+        if valid_x + c < 0 or extra_x + c >= 0:
+            return False
+        a = 2 * c + valid_x + extra_x
+        b = c * c - valid_x * extra_x
+        if a <= 0:
+            return False
+        if a * valid_x + b < 0 or abs(math.sqrt(a * valid_x + b) - (valid_x + c)) > 1e-9:
+            return False
+        ans = f"$x = {valid_x}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {valid_x}$ or $x = {extra_x}$",
+                f"$x = {extra_x}$",
+                f"$x = {-valid_x}$",
+                f"$x = {valid_x + 1}$",
+                "No solution",
+            ],
+        )
+        return add_q(
+            "medium", "Equations with Surds",
+            f"Solve for $x$: $\\sqrt{{{fmt_lin(a, b)}}} = {fmt_lin(1, c)}$",
+            ans, wrongs,
+            f"Squaring gives $x^2 - {valid_x + extra_x}x + {valid_x * extra_x} = 0$, so $x = {valid_x}$ or $x = {extra_x}$. Checking $x + ({c}) \\ge 0$ rejects $x = {extra_x}$, leaving $x = {valid_x}$.",
+            "Complex Procedures",
+        )
 
-    # A. Quadratic Inequalities
-    for r1 in [-4, -3, -2, -1, 1, 2, 3]:
-        for r2 in [1, 2, 3, 4, 5]:
-            if r1 >= r2: continue
-            b_val = -(r1 + r2)
-            c_val = r1 * r2
-            sign_b = '+' if b_val >= 0 else '-'
-            sign_c = '+' if c_val >= 0 else '-'
-            
-            # Type 1: < 0 (between roots)
-            q1 = f"Solve for $x$: $x^2 {sign_b} {abs(b_val)}x {sign_c} {abs(c_val)} < 0$"
-            ans1 = f"{r1} < x < {r2}"
-            w1 = [
-                f"x < {r1} or x > {r2}",
-                f"{r1} \\le x \\le {r2}",
-                f"x \\le {r1} or x \\ge {r2}",
-                f"{-r2} < x < {-r1}",
-                f"x < {-r2} or x > {-r1}",
-                f"x > {r2}",
-                f"x < {r1}"
-            ]
-            add_q("medium", "Quadratic Inequalities", q1, ans1, w1, f"$(x - {r1})(x - {r2}) < 0$. The parabola is below the x-axis between the critical values: ${r1} < x < {r2}$.", "Application")
+    def med_exp_common_factor(r):
+        b = r.choice([2, 3, 5])
+        s = r.choice([1, 2])
+        c1 = r.choice([1, 2, 3])
+        c2 = r.choice([1, 2, 3, 4])
+        factor = c1 * (b ** s) + c2
+        if factor == 0:
+            return False
+        x_val = r.randint(-2, 4)
+        k = r.randint(-2, 2)
+        rhs = factor * (b ** (x_val + k))
+        if isinstance(rhs, float) or rhs != int(rhs) or rhs <= 0:
+            return False
+        rhs = int(rhs)
+        t1 = f"{'' if c1 == 1 else str(c1) + ' \\cdot '}{b}^{{{fmt_lin(1, k + s)}}}"
+        t2 = f"{'' if c2 == 1 else str(c2) + ' \\cdot '}{b}^{{{fmt_lin(1, k)}}}"
+        ans = str(x_val)
+        wrongs = unique_distractors(ans, [str(-x_val), str(x_val + 1), str(x_val - 1), str(x_val + s), str(x_val - s)])
+        return add_q(
+            "medium", "Exponential Equations",
+            f"Solve for $x$: ${t1} + {t2} = {rhs}$",
+            ans, wrongs,
+            f"Factor out ${b}^{{{fmt_lin(1, k)}}}$: ${b}^{{{fmt_lin(1, k)}}}({c1}\\cdot{b}^{{{s}}} + {c2}) = {rhs} \\implies {b}^{{{fmt_lin(1, k)}}} = {b ** (x_val + k)} \\implies x = {x_val}$.",
+            "Complex Procedures",
+        )
 
-            # Type 2: >= 0 (outside roots)
-            q2 = f"Solve for $x$: $x^2 {sign_b} {abs(b_val)}x {sign_c} {abs(c_val)} \\ge 0$"
-            ans2 = f"x \\le {r1} or x \\ge {r2}"
-            w2 = [
-                f"{r1} \\le x \\le {r2}",
-                f"x < {r1} or x > {r2}",
-                f"{r1} < x < {r2}",
-                f"x \\le {-r2} or x \\ge {-r1}",
-                f"{-r2} \\le x \\le {-r1}",
-                f"x \\ge {r2}",
-                f"x \\le {r1}"
-            ]
-            add_q("medium", "Quadratic Inequalities", q2, ans2, w2, f"$(x - {r1})(x - {r2}) \\ge 0$. The parabola is above or on the x-axis outside the roots: $x \\le {r1}$ or $x \\ge {r2}$.", "Application")
-
-    # B. Exponential Equations
-    # 2^(x+1) + 2^x = k
-    for p in range(1, 8):
-        ans = p
-        # 2^(x+1) + 2^x = 2^x * 3
-        val = (2**ans) * 3
-        q = f"Solve for $x$: $2^{{x + 1}} + 2^x = {val}$"
-        add_q("medium", "Exponential Equations", q, str(ans), get_w_ints(ans), f"$2^x(2 + 1) = {val} \\implies 2^x \\cdot 3 = {val} \\implies 2^x = {2**ans} \\implies x = {ans}$.", "Application")
-
-        # 3^(x+1) - 3^(x-1) = 3^(x-1) * (9 - 1) = 3^(x-1) * 8
-        val3 = (3**(ans - 1)) * 8
-        if val3 > 0 and val3 < 5000:
-            q3 = f"Solve for $x$: $3^{{x + 1}} - 3^{{x - 1}} = {val3}$"
-            add_q("medium", "Exponential Equations", q3, str(ans), get_w_ints(ans), f"$3^{{x-1}}(3^2 - 1) = {val3} \\implies 3^{{x-1}} \\cdot 8 = {val3} \\implies 3^{{x-1}} = {3**(ans-1)} \\implies x - 1 = {ans - 1} \\implies x = {ans}$.", "Application")
-
-    # C. Surd Equations
-    # sqrt(x + a) = x - b
-    for b in [1, 2, 3]:
-        for x_ans in [4, 5, 6, 7, 8]:
-            rhs = x_ans - b
-            if rhs > 0:
-                lhs_sq = rhs ** 2
-                a = lhs_sq - x_ans
-                q = f"Solve for $x$: $\\sqrt{{x {'+' if a>=0 else '-'} {abs(a)}}} = x - {b}$"
-                add_q("medium", "Equations with Surds", q, f"x = {x_ans}", [
-                    f"x = {x_ans + 1}", f"x = {x_ans - 1}", f"x = {x_ans} or x = {-b}", f"x = {-x_ans}", f"x = {x_ans * 2}", f"No solution"
-                ], f"Square both sides: $x + {a} = x^2 - {2*b}x + {b**2}$. Solving yields $x = {x_ans}$ (checking valid under square root).", "Application")
-
-    # D. Nature of roots calculations: 2x^2 + kx + c = 0 has equal roots => k^2 - 4(2)(c) = 0 => k = +- sqrt(8c)
-    for c in [2, 8, 18, 32]:
-        val_k = int(math.isqrt(8 * c))
-        q = f"For which value(s) of $k$ will the equation $2x^2 + kx + {c} = 0$ have equal roots?"
-        ans_k = f"k = \\pm {val_k}"
-        wrongs_k = [
-            f"k = {val_k}", f"k = -{val_k}", f"k = \\pm {val_k * 2}", f"k = \\pm {val_k // 2 if val_k > 2 else 5}",
-            f"k = \\pm {c}", f"k = {c * 2}", f"k = 0"
-        ]
-        add_q("medium", "Nature of Roots", q, ans_k, wrongs_k, f"Equal roots imply $\\Delta = b^2 - 4ac = 0$. $k^2 - 4(2)({c}) = 0 \\implies k^2 = {8*c} \\implies k = \\pm {val_k}$.", "Application")
-
-    # Top up medium to 500 using wide distinct logarithmic & quadratic inequality params (no counter tags)
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        base = random.choice([2, 3, 4, 5, 6, 7])
-        k_mult = random.choice([1, 2, 3, 4])
-        rhs = random.choice([1, 2, 3])
-        x_real = random.randint(-5, 15)
-        target = base ** rhs
-        a_shift = target - k_mult * x_real
-        if a_shift == 0:
-            continue
-        kx_str = "x" if k_mult == 1 else f"{k_mult}x"
-        q = f"Solve for $x$: $\\log_{{{base}}}({kx_str} {'+' if a_shift >= 0 else '-'} {abs(a_shift)}) = {rhs}$."
-        add_q("medium", "Logarithmic Equations", q, str(x_real), get_w_ints(x_real),
-              f"${kx_str} {'+' if a_shift >= 0 else '-'} {abs(a_shift)} = {base}^{{{rhs}}} = {target} \\implies x = {x_real}$.", "Application")
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200) — Genuine Parametric Advanced Algebra
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        h_kind = random.choice(["simultaneous", "k_sub", "nature_range", "non_real_m"])
-
-        if h_kind == "simultaneous":
-            # Line y = m*x + c intersecting circle x^2 + y^2 = r_sq at two distinct integer points?
-            # Construct with x^2 + y = d parabola + line: y = m*x + c and y = x^2 + p*x + q -> (x - r1)(x - r2) = 0
-            x1 = random.randint(-5, 1)
-            x2 = random.randint(x1 + 2, 6)
-            m = random.choice([-2, -1, 1, 2, 3])
-            c = random.randint(-5, 5)
-            y1 = m * x1 + c
-            y2 = m * x2 + c
-            # Choose y - m*x = c and y - x^2 = (m - p)*x + c - q => simpler: x^2 + p*x + q = m*x + c => p = m - (x1+x2), q = c + x1*x2
-            p = m - (x1 + x2)
-            qv = c + x1 * x2
-            p_str = f" {'+' if p >= 0 else '-'} {abs(p)}x" if p != 0 else ""
-            q_str = f" {'+' if qv >= 0 else '-'} {abs(qv)}" if qv != 0 else ""
-            c_s = f"- {m}x" if m > 0 else f"+ {abs(m)}x"
-            q = f"Solve simultaneously for $x$ and $y$: $y {c_s} = {c}$ and $y = x^2{p_str}{q_str}$."
-            ans = f"(x = {x1}; y = {y1}) or (x = {x2}; y = {y2})"
-            wrongs = [
-                f"(x = {-x1}; y = {y1}) or (x = {-x2}; y = {y2})",
-                f"(x = {x1 + 1}; y = {y1 + 1}) or (x = {x2 - 1}; y = {y2 - 1})",
-                f"(x = {y1}; y = {x1}) or (x = {y2}; y = {x2})",
-                f"(x = {x1}; y = {y2}) or (x = {x2}; y = {y1})",
-                f"(x = {x1 - 1}; y = {y1}) or (x = {x2 + 1}; y = {y2})",
-                f"(x = {x1}; y = {-y1}) or (x = {x2}; y = {-y2})",
-            ]
-            expl = (f"Substitute $y = {m}x {'+' if c >= 0 else '-'} {abs(c)}$ into the quadratic: $x^2 - {x1 + x2}x + {x1 * x2} = 0 "
-                    f"\\implies (x - {x1})(x - {x2}) = 0$, giving $({x1}; {y1})$ and $({x2}; {y2})$.")
-            add_q("hard", "Simultaneous Equations", q, ans, wrongs, expl, "Analysis")
-
-        elif h_kind == "k_sub":
-            base = random.choice([2, 3, 5])
-            p1 = random.randint(0, 2)
-            p2 = random.randint(p1 + 1, 3 if base == 5 else 4)
-            r1 = base ** p1
-            r2 = base ** p2
-            s = r1 + r2
-            prod = r1 * r2
-            q = f"Solve for $x$: ${base}^{{2x}} - {s} \\cdot {base}^x + {prod} = 0$."
-            ans = f"x = {p1} or x = {p2}"
-            wrongs = [
-                f"x = {r1} or x = {r2}", f"x = {p1 + 1} or x = {p2 + 1}",
-                f"x = {-p1} or x = {-p2}" if p1 > 0 else f"x = 1 or x = {p2 + 2}",
-                f"x = {p1} or x = {r2}", f"x = {r1} or x = {p2}",
-                f"x = {p2} or x = {p2 + 2}", f"x = {p1 + 1} or x = {p2 * 2}",
-            ]
-            expl = f"Let $k = {base}^x$: $k^2 - {s}k + {prod} = (k - {r1})(k - {r2}) = 0 \\implies {base}^x = {r1}$ or ${base}^x = {r2} \\implies x = {p1}$ or $x = {p2}$."
-            add_q("hard", "k-Substitution Exponentials", q, ans, wrongs, expl, "Analysis")
-
-        elif h_kind == "nature_range":
-            # k^2 - (r1+r2)k + r1*r2 > 0 => x^2 + 2kx + (a*k + b) = 0 has real unequal roots when Delta > 0
-            # Delta = 4(k^2 - (a*k + b)) > 0 => a = r1 + r2, b = -r1 * r2
-            r1 = random.randint(-6, 1)
-            r2 = random.randint(r1 + 2, 7)
-            a_coef = r1 + r2
-            b_const = -(r1 * r2)
-            a_str = f"{a_coef}k" if a_coef not in (0, 1, -1) else ("k" if a_coef == 1 else ("-k" if a_coef == -1 else ""))
-            b_str = f" {'+' if b_const >= 0 else '-'} {abs(b_const)}" if b_const != 0 else ""
-            inner = f"{a_str}{b_str}".strip()
-            q = f"Determine the values of $k$ for which $x^2 + 2kx + ({inner}) = 0$ has real and unequal roots."
-            ans = f"k < {r1} or k > {r2}"
-            wrongs = [
-                f"{r1} < k < {r2}", f"k <= {r1} or k >= {r2}", f"{-r2} < k < {-r1}",
-                f"k < {-r2} or k > {-r1}", f"k = {r1} or k = {r2}", f"k > {r2}", f"k < {r1}",
-            ]
-            expl = f"$\\Delta = 4k^2 - 4({inner}) = 4(k - {r1})(k - {r2}) > 0 \\implies k < {r1}$ or $k > {r2}$."
-            add_q("hard", "Nature of Roots", q, ans, wrongs, expl, "Analysis")
-
+    def med_nature_roots_disc(r):
+        a = r.choice([1, 2, 3, 4])
+        b = r.randint(-10, 10)
+        c = r.randint(-8, 12)
+        if b == 0 or c == 0:
+            return False
+        disc = b * b - 4 * a * c
+        if disc < 0:
+            ans = "Non-real (imaginary) roots"
+        elif disc == 0:
+            ans = "Real and equal roots"
+        elif math.isqrt(disc) ** 2 == disc:
+            ans = "Real, rational and unequal roots"
         else:
-            a = random.choice([1, 2, 3, 4])
-            k_val = random.randint(2, 10)
-            b = 2 * a * k_val
-            # (2ak)^2 - 4*a*m < 0 => 4a^2 k^2 < 4am => m > a*k^2
-            m_bound = a * (k_val ** 2)
-            sgn_b = random.choice(["+", "-"])
-            q = f"For which values of $m$ will the roots of ${a if a > 1 else ''}x^2 {sgn_b} {b}x + m = 0$ be non-real?"
-            ans = f"m > {m_bound}"
-            wrongs = [
-                f"m < {m_bound}", f"m >= {m_bound}", f"m <= {m_bound}",
-                f"m > {m_bound // 2}", f"m > {m_bound * 2}", f"m = {m_bound}", f"m < -{m_bound}",
-            ]
-            expl = f"Non-real roots require $\\Delta < 0$: $({b})^2 - 4({a})m < 0 \\implies m > {m_bound}$."
-            add_q("hard", "Nature of Roots", q, ans, wrongs, expl, "Analysis")
+            ans = "Real, irrational and unequal roots"
+        wrongs = unique_distractors(
+            ans,
+            [
+                "Non-real (imaginary) roots",
+                "Real and equal roots",
+                "Real, rational and unequal roots",
+                "Real, irrational and unequal roots",
+                "Undefined roots",
+            ],
+        )
+        return add_q(
+            "medium", "Nature of Roots",
+            f"Without solving the equation, determine the nature of the roots of ${fmt_quad(a, b, c)} = 0$.",
+            ans, wrongs,
+            f"$\\Delta = b^2 - 4ac = ({b})^2 - 4({a})({c}) = {disc}$, hence {ans.lower()}.",
+            "Routine Procedures",
+        )
 
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
+    def med_completing_square(r):
+        a = r.choice([1, 2, -1, -2])
+        p = r.randint(-6, 6)
+        q = r.randint(-12, 12)
+        if p == 0:
+            return False
+        # a(x - p)^2 + q = ax^2 - 2ap x + a p^2 + q
+        b = -2 * a * p
+        c = a * p * p + q
+        kind = "minimum" if a > 0 else "maximum"
+        ans, wrongs = numeric_distractors(q, decimals=0)
+        return add_q(
+            "medium", "Completing the Square",
+            f"Determine the {kind} value of $f(x) = {fmt_quad(a, b, c)}$.",
+            ans, wrongs,
+            f"Completing the square gives $f(x) = {'' if a == 1 else '-' if a == -1 else a}(x {'-' if p > 0 else '+'} {abs(p)})^2 {'+' if q >= 0 else '-'} {abs(q)}$, so the {kind} value is ${q}$.",
+            "Routine Procedures",
+        )
 
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
+    def med_log_equation(r):
+        b = r.choice([2, 3, 5])
+        x_val = r.randint(1, 10)
+        shift = r.randint(-x_val + 1, 8)
+        k = r.randint(1, 3)
+        rhs_pow = k
+        # log_b(a*x + shift) = k  =>  a*x + shift = b^k
+        a = r.choice([1, 2, 3])
+        c_rhs = b ** rhs_pow
+        const = c_rhs - a * x_val
+        ans = str(x_val)
+        wrongs = unique_distractors(ans, [str(x_val + 1), str(x_val - 1), str(-x_val), str(c_rhs), str(x_val + k)])
+        return add_q(
+            "medium", "Logarithmic Equations",
+            f"Solve for $x$: $\\log_{{{b}}}({fmt_lin(a, const)}) = {rhs_pow}$",
+            ans, wrongs,
+            f"Rewriting in exponential form: ${fmt_lin(a, const)} = {b}^{{{rhs_pow}}} = {c_rhs} \\implies x = {x_val}$.",
+            "Routine Procedures",
+        )
 
+    # ---------------- HARD ----------------
+    def hard_simultaneous(r):
+        # y = mx + c and x^2 + axy + by^2 = d -> generate 2 distinct integer solutions first
+        x1 = r.randint(-5, 5)
+        y1 = r.randint(-5, 5)
+        x2 = r.randint(-5, 5)
+        if x1 == x2:
+            return False
+        m = r.choice([-2, -1, 1, 2, 3])
+        c = y1 - m * x1
+        y2 = m * x2 + c
+        # Use parabola x^2 + px + q = y (equivalently y = x^2 + px + q) combined with y = mx + c
+        # Choose quadratic coefficients so x1, x2 are roots of x^2 + px + q - (mx + c) = 0
+        # i.e. (x - x1)(x - x2) + mx + c = y
+        p = -(x1 + x2) + m
+        q = x1 * x2 + c
+        if p == 0 or q == 0:
+            return False
+        sols = sorted([(x1, y1), (x2, y2)])
+        ans = f"$({sols[0][0]}; {sols[0][1]})$ and $({sols[1][0]}; {sols[1][1]})$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$({-sols[0][0]}; {sols[0][1]})$ and $({-sols[1][0]}; {sols[1][1]})$",
+                f"$({sols[0][1]}; {sols[0][0]})$ and $({sols[1][1]}; {sols[1][0]})$",
+                f"$({sols[0][0]}; {-sols[0][1]})$ and $({sols[1][0]}; {-sols[1][1]})$",
+                f"$({sols[0][0] + 1}; {sols[0][1]})$ and $({sols[1][0] - 1}; {sols[1][1]})$",
+                f"$({sols[0][0]}; {sols[0][1] + 2})$ and $({sols[1][0]}; {sols[1][1] - 2})$",
+            ],
+        )
+        return add_q(
+            "hard", "Simultaneous Equations",
+            f"Solve simultaneously for $x$ and $y$: $y = {fmt_lin(m, c)}$ and $y = {fmt_quad(1, p, q)}$",
+            ans, wrongs,
+            f"Equating gives ${fmt_quad(1, -(x1 + x2), x1 * x2)} = 0$, yielding $x = {x1}$ or $x = {x2}$, with corresponding $y$ values giving {ans}.",
+            "Complex Procedures",
+        )
+
+    def hard_k_substitution_exp(r):
+        base = r.choice([2, 3, 5, 7])
+        e1 = r.randint(0, 3)
+        e2 = r.randint(-2, 3)
+        if base >= 5 and (e1 > 2 or e2 > 2 or e2 < -1):
+            return False
+        if e1 == e2:
+            e2 += 1
+        k1 = base ** e1 if e1 >= 0 else 1 / (base ** abs(e1))
+        k2 = base ** e2 if e2 >= 0 else 1 / (base ** abs(e2))
+        if e2 < 0:
+            # Make coefficients integers: multiply out denominator
+            den = base ** abs(e2)
+            A = den
+            B = -int(round(den * (k1 + k2)))
+            C = int(round(den * k1 * k2))
+        else:
+            A = 1
+            B = -int(k1 + k2)
+            C = int(k1 * k2)
+        if B == 0 or C == 0:
+            return False
+        lo, hi = sorted([e1, e2])
+        ans = f"$x = {lo}$ or $x = {hi}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {lo}$ only",
+                f"$x = {hi}$ only",
+                f"$x = {-hi}$ or $x = {-lo}$",
+                f"$x = {int(min(k1, k2))}$ or $x = {int(max(k1, k2))}$" if e2 >= 0 else f"$x = {lo - 1}$ or $x = {hi + 1}$",
+                f"$x = {lo + 1}$ or $x = {hi - 1}$",
+            ],
+        )
+        expr = fmt_quad(A, B, C, var="k").replace("k^2", f"{base}^{{2x}}").replace("k", f"{base}^x")
+        return add_q(
+            "hard", "k-Substitution Exponentials",
+            f"Solve for $x$: ${expr} = 0$",
+            ans, wrongs,
+            f"Let $k = {base}^x > 0$. Factorising ${fmt_quad(A, B, C, 'k')} = 0$ gives $k = {base}^{{{lo}}}$ or $k = {base}^{{{hi}}}$, hence $x = {lo}$ or $x = {hi}$.",
+            "Complex Procedures",
+        )
+
+    def hard_nature_roots_k(r):
+        # x^2 + bx + (c - k) = 0 -> equal roots or non-real roots
+        # Choose a = 1, b even = 2m so Δ = 4m^2 - 4(c - k) = 4(k + m^2 - c)
+        m = r.choice([-5, -4, -3, -2, 2, 3, 4, 5])
+        b = 2 * m
+        c = r.randint(-8, 12)
+        k_crit = c - m * m
+        mode = r.choice(["equal", "non_real", "real_distinct"])
+        if mode == "equal":
+            ans = f"$k = {k_crit}$"
+            wrongs = unique_distractors(
+                ans,
+                [f"$k = {-k_crit}$", f"$k > {k_crit}$", f"$k < {k_crit}$", f"$k = {k_crit + 4}$", f"$k = {m * m}$"],
+            )
+            q_tail = "equal roots"
+            ex = f"Set $\\Delta = b^2 - 4ac = ({b})^2 - 4(1)({c} - k) = 0 \\implies 4({m*m} - {c} + k) = 0 \\implies k = {k_crit}$."
+        elif mode == "non_real":
+            ans = f"$k < {k_crit}$"
+            wrongs = unique_distractors(
+                ans,
+                [f"$k > {k_crit}$", f"$k \\le {k_crit}$", f"$k < {-k_crit}$", f"$k > {-k_crit}$", f"$k = {k_crit}$"],
+            )
+            q_tail = "non-real roots"
+            ex = f"For non-real roots, $\\Delta < 0 \\implies {4*m*m} - 4({c} - k) < 0 \\implies k < {k_crit}$."
+        else:
+            ans = f"$k > {k_crit}$"
+            wrongs = unique_distractors(
+                ans,
+                [f"$k < {k_crit}$", f"$k \\ge {k_crit}$", f"$k > {-k_crit}$", f"$k < {-k_crit}$", f"$k = {k_crit}$"],
+            )
+            q_tail = "two distinct real roots"
+            ex = f"For two distinct real roots, $\\Delta > 0 \\implies {4*m*m} - 4({c} - k) > 0 \\implies k > {k_crit}$."
+        return add_q(
+            "hard", "Nature of Roots",
+            f"Determine the value(s) of $k$ for which the equation $x^2 {'+' if b > 0 else '-'} {abs(b)}x + {c} = k$ has {q_tail}.",
+            ans, wrongs, ex, "Problem Solving",
+        )
+
+    def hard_rational_ineq_or_power(r):
+        # (x - a)^2 (x - b) >= 0 or <= 0 with a != b
+        a = r.randint(-6, 6)
+        b = r.randint(-6, 6)
+        if a == b:
+            return False
+        mode = r.choice(["\\ge", "\\le"])
+        if mode == "\\ge":
+            if a < b:
+                ans = f"$x \\ge {b}$ or $x = {a}$"
+            else:
+                ans = f"$x \\ge {b}$"
+            wrongs = unique_distractors(
+                ans,
+                [
+                    f"$x \\ge {b}$" if a < b else f"$x \\ge {b}$ or $x = {a}$",
+                    f"$x \\le {b}$",
+                    f"${min(a,b)} \\le x \\le {max(a,b)}$",
+                    f"$x > {b}$",
+                    f"$x \\le {a}$ or $x \\ge {b}$",
+                ],
+            )
+            exp_note = f"$(x {'-' if a >= 0 else '+'} {abs(a)})^2 \\ge 0$ for all real $x$ and equals $0$ at $x = {a}$, so we require $x - ({b}) \\ge 0$ or $x = {a}$."
+        else:
+            if a > b:
+                ans = f"$x \\le {b}$ or $x = {a}$"
+            else:
+                ans = f"$x \\le {b}$"
+            wrongs = unique_distractors(
+                ans,
+                [
+                    f"$x \\le {b}$" if a > b else f"$x \\le {b}$ or $x = {a}$",
+                    f"$x \\ge {b}$",
+                    f"${min(a,b)} \\le x \\le {max(a,b)}$",
+                    f"$x < {b}$",
+                    f"$x \\le {b}$ or $x \\ge {a}$",
+                ],
+            )
+            exp_note = f"$(x {'-' if a >= 0 else '+'} {abs(a)})^2 \\ge 0$ always, so the product is $\\le 0$ when $x \\le {b}$ or $x = {a}$."
+        sa = f"x {'-' if a >= 0 else '+'} {abs(a)}" if a != 0 else "x"
+        sb = f"x {'-' if b >= 0 else '+'} {abs(b)}" if b != 0 else "x"
+        return add_q(
+            "hard", "Higher-Order Inequalities",
+            f"Solve for $x$: $({sa})^2({sb}) {mode} 0$",
+            ans, wrongs, exp_note, "Problem Solving",
+        )
+
+    def hard_exp_rational_roots(r):
+        # Solve x^(m/n) = k  (rational exponent)
+        x_base = r.choice([2, 3, 4, 5, 6, 7])
+        den = r.choice([2, 3, 4])
+        num = r.choice([1, 2, 3, 5])
+        if num == den or math.gcd(num, den) != 1 or (x_base > 4 and den > 3):
+            return False
+        x_val = x_base ** den
+        rhs = x_base ** num
+        ans = f"$x = {x_val}$" if den % 2 == 1 or num % 2 == 1 else f"$x = \\pm {x_val}$"
+        wrongs = unique_distractors(
+            ans,
+            [
+                f"$x = {rhs ** den}$",
+                f"$x = {x_base ** (num + 1)}$",
+                f"$x = {x_val + 1}$",
+                f"$x = {-x_val}$",
+                f"$x = {fmt_frac(rhs * den, num)}$",
+            ],
+        )
+        return add_q(
+            "hard", "Exponential Equations",
+            f"Solve for $x$: $x^{{\\frac{{{num}}}{{{den}}}}} = {rhs}$",
+            ans, wrongs,
+            f"Raise both sides to the reciprocal power $\\frac{{{den}}}{{{num}}}$: $x = {rhs}^{{\\frac{{{den}}}{{{num}}}}} = {x_val}$.",
+            "Complex Procedures",
+        )
+
+    builders = {
+        "easy": [easy_linear, easy_quad_factored, easy_quad_monic, easy_exponent_simple, easy_log_eval, easy_log_solve_x, easy_surd_simplify, easy_linear_ineq],
+        "medium": [med_quad_formula_2dp, med_quad_ineq, med_surd_eq, med_exp_common_factor, med_nature_roots_disc, med_completing_square, med_log_equation],
+        "hard": [hard_simultaneous, hard_k_substitution_exp, hard_nature_roots_k, hard_rational_ineq_or_power, hard_exp_rational_roots],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+
+    os.makedirs("dataset/grade12/mathematics", exist_ok=True)
     output_path = "dataset/grade12/mathematics/paper1_algebra.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(questions, f, indent=2, ensure_ascii=False)
 
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
     generate_math_algebra()

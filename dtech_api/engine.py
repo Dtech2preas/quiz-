@@ -97,7 +97,10 @@ def _cleanup_generator_helper_modules() -> None:
 
 
 def _execute_script_once(
-    spec: TopicSpec, override_seed: Optional[int]
+    spec: TopicSpec,
+    override_seed: Optional[int],
+    target_count: Optional[int] = None,
+    target_difficulty: Optional[str] = None,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Run generator script cleanly in RAM and return captured ``{basename: questions}``."""
     script_dir = os.path.dirname(spec.script_path)
@@ -130,6 +133,14 @@ def _execute_script_once(
         builtins.open = patched_open  # type: ignore[assignment]
         json.dump = patched_json_dump  # type: ignore[assignment]
         os.makedirs = patched_makedirs  # type: ignore[assignment]
+        prev_target_count = os.environ.get("DTECH_TARGET_COUNT")
+        prev_target_diff = os.environ.get("DTECH_TARGET_DIFFICULTY")
+        if target_count is not None:
+            os.environ["DTECH_TARGET_COUNT"] = str(int(target_count))
+            os.environ["DTECH_TARGET_DIFFICULTY"] = str(target_difficulty or "mixed")
+        else:
+            os.environ.pop("DTECH_TARGET_COUNT", None)
+            os.environ.pop("DTECH_TARGET_DIFFICULTY", None)
         if override_seed is not None:
             orig_seed(override_seed)
             random.seed = lambda *a, **k: None  # type: ignore[assignment]
@@ -137,6 +148,14 @@ def _execute_script_once(
             with contextlib.redirect_stdout(io.StringIO()):
                 runpy.run_path(spec.script_path, run_name="__main__")
         finally:
+            if prev_target_count is None:
+                os.environ.pop("DTECH_TARGET_COUNT", None)
+            else:
+                os.environ["DTECH_TARGET_COUNT"] = prev_target_count
+            if prev_target_diff is None:
+                os.environ.pop("DTECH_TARGET_DIFFICULTY", None)
+            else:
+                os.environ["DTECH_TARGET_DIFFICULTY"] = prev_target_diff
             random.seed = orig_seed  # type: ignore[assignment]
             os.makedirs = orig_makedirs  # type: ignore[assignment]
             json.dump = orig_json_dump  # type: ignore[assignment]
@@ -215,24 +234,34 @@ def _interleave_questions(
     return interleaved
 
 
-def _run_topic_pool(spec: TopicSpec, seed: Optional[int]) -> List[Dict[str, Any]]:
+def _run_topic_pool(
+    spec: TopicSpec,
+    seed: Optional[int],
+    target_count: Optional[int] = None,
+    target_difficulty: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     """Run generator with custom seed, safely falling back to native seed if needed."""
     effective_seed = seed if seed is not None else secrets.randbits(31)
     try:
-        captured = _execute_script_once(spec, override_seed=effective_seed)
+        captured = _execute_script_once(
+            spec,
+            override_seed=effective_seed,
+            target_count=target_count,
+            target_difficulty=target_difficulty,
+        )
         qs = _extract_topic_questions(spec, captured)
         if qs:
             return _dedupe_questions(sanitize_pool(qs, seed=effective_seed))
     except Exception:
         if seed is None:
             # Retry with generator's built-in seed if tightly bounded assertions failed.
-            captured = _execute_script_once(spec, override_seed=None)
+            captured = _execute_script_once(spec, override_seed=None, target_count=None)
             return _dedupe_questions(
                 sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
             )
         raise
 
-    captured = _execute_script_once(spec, override_seed=None)
+    captured = _execute_script_once(spec, override_seed=None, target_count=None)
     return _dedupe_questions(
         sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
     )
@@ -281,8 +310,22 @@ def _sample_single_topic(
     fresh: bool,
     rng: random.Random,
 ) -> Tuple[List[Dict[str, Any]], bool]:
-    pool, from_cache = _get_pool(spec, seed=seed, fresh=fresh)
-    filtered = _filter_pool(pool, difficulty, subtopic_filter)
+    if (seed is not None or fresh) and subtopic_filter is None:
+        lazy_target = min(1000, max(target_count * 2, 40))
+        pool = _run_topic_pool(
+            spec,
+            seed=seed,
+            target_count=lazy_target,
+            target_difficulty=difficulty,
+        )
+        from_cache = False
+        filtered = _filter_pool(pool, difficulty, subtopic_filter)
+        if len(filtered) < target_count:
+            pool = _run_topic_pool(spec, seed=seed)
+            filtered = _filter_pool(pool, difficulty, subtopic_filter)
+    else:
+        pool, from_cache = _get_pool(spec, seed=seed, fresh=fresh)
+        filtered = _filter_pool(pool, difficulty, subtopic_filter)
 
     # Top up with extra fresh parametric passes only if requested > 1-run filtered size.
     if len(filtered) < target_count and seed is None and subtopic_filter is None:
@@ -398,10 +441,23 @@ def generate_questions(
             if want <= 0:
                 continue
             sub_seed = (seed + idx) if seed is not None else None
-            pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
-            if from_cache:
-                any_cached = True
-            filtered = _filter_pool(pool, diff_key, subtopic)
+            if (seed is not None or fresh) and subtopic is None:
+                lazy_target = min(1000, max(want * 2, 24))
+                pool = _run_topic_pool(
+                    sp,
+                    seed=sub_seed,
+                    target_count=lazy_target,
+                    target_difficulty=diff_key,
+                )
+                filtered = _filter_pool(pool, diff_key, subtopic)
+                if len(filtered) < want:
+                    pool = _run_topic_pool(sp, seed=sub_seed)
+                    filtered = _filter_pool(pool, diff_key, subtopic)
+            else:
+                pool, from_cache = _get_pool(sp, seed=sub_seed, fresh=fresh)
+                if from_cache:
+                    any_cached = True
+                filtered = _filter_pool(pool, diff_key, subtopic)
             rng.shuffle(filtered)
             take = filtered[:want]
             for q in take:
