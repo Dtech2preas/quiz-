@@ -83,7 +83,10 @@
                         <li>All 108 CAPS topics + SVG</li>
                     </ul>
                 </div>
-                <a href="playground.html" class="btn btn-secondary btn-sm">Test in Playground</a>
+                <div class="actions">
+                    <a href="playground.html" class="btn btn-secondary btn-sm">Test in Playground</a>
+                    <button type="button" class="btn btn-sm" data-select-plan="Free Sandbox (R0 / 500/mo)">Request Key</button>
+                </div>
             </div>
 
             <div class="pricing-card">
@@ -102,7 +105,7 @@
                         <li>Ideal for bootcamps &amp; cram sprints</li>
                     </ul>
                 </div>
-                <a href="#onboarding" class="btn btn-secondary btn-sm">Order Weekly Key</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-select-plan="Weekly Pass (R99/wk — 3,000/wk)">Order Weekly Key</button>
             </div>
 
             <div class="pricing-card featured">
@@ -121,7 +124,7 @@
                         <li>Automatic credit overage rollover</li>
                     </ul>
                 </div>
-                <a href="#onboarding" class="btn btn-sm">Start Indie Plan</a>
+                <button type="button" class="btn btn-sm" data-select-plan="Indie / Tutor (R299/mo — 15,000/mo)">Start Indie Plan</button>
             </div>
 
             <div class="pricing-card">
@@ -140,7 +143,7 @@
                         <li>Automatic credit overage rollover</li>
                     </ul>
                 </div>
-                <a href="#onboarding" class="btn btn-secondary btn-sm">Order School Plan</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-select-plan="School / Platform (R1,499/mo — 150,000/mo)">Order School Plan</button>
             </div>
 
             <div class="pricing-card">
@@ -159,7 +162,7 @@
                         <li>Dedicated CORS allowlist &amp; SLA</li>
                     </ul>
                 </div>
-                <a href="#onboarding" class="btn btn-secondary btn-sm">Request Invoice</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-select-plan="Enterprise (R4,500+/mo — 500k+/mo)">Request Invoice</button>
             </div>
         </div>
     </section>
@@ -185,6 +188,7 @@
                         <th>Once-Off Price</th>
                         <th>Effective Rate</th>
                         <th>Standalone Limits</th>
+                        <th>Select</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -194,6 +198,7 @@
                         <td class="mono price-cell" data-zar="R150" data-usd="$8">R150</td>
                         <td class="mono price-cell" data-zar="R0.060 / q" data-usd="$0.0032 / q">R0.060 / q</td>
                         <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td><button type="button" class="secondary sm" data-select-plan="Starter Credit Pack (2,500 credits — R150)">Select</button></td>
                     </tr>
                     <tr>
                         <td><strong>Builder Pack</strong> <code>builder</code></td>
@@ -201,6 +206,7 @@
                         <td class="mono price-cell" data-zar="R450" data-usd="$24">R450</td>
                         <td class="mono price-cell" data-zar="R0.045 / q" data-usd="$0.0024 / q">R0.045 / q</td>
                         <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td><button type="button" class="secondary sm" data-select-plan="Builder Credit Pack (10,000 credits — R450)">Select</button></td>
                     </tr>
                     <tr>
                         <td><strong>Growth Pack</strong> <code>growth</code></td>
@@ -208,6 +214,7 @@
                         <td class="mono price-cell" data-zar="R1,250" data-usd="$68">R1,250</td>
                         <td class="mono price-cell" data-zar="R0.036 / q" data-usd="$0.0019 / q">R0.036 / q</td>
                         <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td><button type="button" class="secondary sm" data-select-plan="Growth Credit Pack (35,000 credits — R1,250)">Select</button></td>
                     </tr>
                     <tr>
                         <td><strong>Bulk Pack</strong> <code>bulk</code></td>
@@ -215,6 +222,7 @@
                         <td class="mono price-cell" data-zar="R3,000" data-usd="$165">R3,000</td>
                         <td class="mono price-cell" data-zar="R0.030 / q" data-usd="$0.0017 / q">R0.030 / q</td>
                         <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td><button type="button" class="secondary sm" data-select-plan="Bulk Credit Pack (100,000 credits — R3,000)">Select</button></td>
                     </tr>
                 </tbody>
             </table>
@@ -255,9 +263,12 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="muted" style="margin:0; font-size:0.82rem;">
-                    Available via prepaid Rand wallet (min R100 deposit) or vetted monthly postpaid B2B invoice with configurable spend caps.
-                </p>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px;">
+                    <p class="muted" style="margin:0; font-size:0.82rem; flex:1 1 220px;">
+                        Available via prepaid Rand wallet (min R100 deposit) or vetted monthly postpaid B2B invoice with configurable spend caps.
+                    </p>
+                    <button type="button" class="secondary sm" data-select-plan="Pay-As-You-Go (Per Question — R0.08/q)">Select PAYG</button>
+                </div>
             </div>
 
             <div class="card">
@@ -326,6 +337,95 @@
             </div>
         </div>
 
+        <div id="request-card" class="card" style="margin-top:16px; border-color:var(--accent);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                <div>
+                    <h3 style="margin:0;">Quick API Key / Plan Request (Pre-filled)</h3>
+                    <p class="muted" style="margin:2px 0 0; font-size:0.82rem;">
+                        All fields below are <strong>optional</strong> — click WhatsApp or Email anytime to send immediately, or customize your preferences first.
+                    </p>
+                </div>
+                <span class="badge ok">1-CLICK SEND</span>
+            </div>
+
+            <div class="form-grid">
+                <div>
+                    <label for="req-plan">Billing Model / Plan (Optional)</label>
+                    <select id="req-plan">
+                        <option value="Indie / Tutor (R299/mo — 15,000/mo)">Indie / Tutor — R299/mo (15,000/mo)</option>
+                        <option value="Free Sandbox (R0 / 500/mo)">Free Sandbox — R0 (500/mo)</option>
+                        <option value="Weekly Pass (R99/wk — 3,000/wk)">Weekly Pass — R99/wk (3,000/wk)</option>
+                        <option value="School / Platform (R1,499/mo — 150,000/mo)">School / Platform — R1,499/mo (150,000/mo)</option>
+                        <option value="Enterprise (R4,500+/mo — 500k+/mo)">Enterprise — R4,500+/mo (500k+/mo)</option>
+                        <option value="Starter Credit Pack (2,500 credits — R150)">Starter Credit Pack — 2,500 (R150)</option>
+                        <option value="Builder Credit Pack (10,000 credits — R450)">Builder Credit Pack — 10,000 (R450)</option>
+                        <option value="Growth Credit Pack (35,000 credits — R1,250)">Growth Credit Pack — 35,000 (R1,250)</option>
+                        <option value="Bulk Credit Pack (100,000 credits — R3,000)">Bulk Credit Pack — 100,000 (R3,000)</option>
+                        <option value="Pay-As-You-Go (Per Question — R0.08/q)">Pay-As-You-Go — R0.08 → R0.05/q</option>
+                        <option value="Not sure yet — please advise">Not sure yet — please advise</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="req-payment">Preferred Payment (Optional)</label>
+                    <select id="req-payment">
+                        <option value="">No preference yet</option>
+                        <option value="Free Sandbox (no payment)">Free Sandbox (no payment)</option>
+                        <option value="EFT / Bank Transfer">EFT / Bank Transfer</option>
+                        <option value="B2B Invoice">B2B Invoice</option>
+                        <option value="PayFast">PayFast</option>
+                        <option value="Yoco">Yoco</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="req-name">Name / App or School (Optional)</label>
+                    <input id="req-name" type="text" placeholder="e.g. Sipho / MatricPrep" />
+                </div>
+                <div>
+                    <label for="req-volume">Est. Monthly Volume (Optional)</label>
+                    <input id="req-volume" type="text" placeholder="e.g. 15,000 questions/mo" />
+                </div>
+            </div>
+
+            <div style="margin-top:12px;">
+                <label style="margin-bottom:6px;">Features Needed (Optional)</label>
+                <div class="actions" style="gap:14px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; font-family:var(--font-sans); color:var(--text); margin:0; font-weight:500;">
+                        <input type="checkbox" class="req-feat" value="Inline SVG Diagrams" style="width:auto;" checked /> Inline SVG Diagrams
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; font-family:var(--font-sans); color:var(--text); margin:0; font-weight:500;">
+                        <input type="checkbox" class="req-feat" value="Exam Mode (worked memos only)" style="width:auto;" /> Exam Mode
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; font-family:var(--font-sans); color:var(--text); margin:0; font-weight:500;">
+                        <input type="checkbox" class="req-feat" value="Credit Overage Rollover" style="width:auto;" /> Credit Overage Rollover
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; font-family:var(--font-sans); color:var(--text); margin:0; font-weight:500;">
+                        <input type="checkbox" class="req-feat" value="PAYG Monthly Safety Cap" style="width:auto;" /> PAYG Safety Cap
+                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:6px; text-transform:none; font-family:var(--font-sans); color:var(--text); margin:0; font-weight:500;">
+                        <input type="checkbox" class="req-feat" value="Custom CORS / Dedicated SLA" style="width:auto;" /> Custom CORS / SLA
+                    </label>
+                </div>
+            </div>
+
+            <div style="margin-top:10px;">
+                <label for="req-notes">Subjects / Extra Notes (Optional)</label>
+                <input id="req-notes" type="text" placeholder="e.g. Grade 12 Maths & Physical Sciences for a WhatsApp bot" />
+            </div>
+
+            <div class="code-block" style="margin-top:12px;">
+                <div class="code-head">
+                    <span>Pre-Filled Message Preview</span>
+                    <button id="btn-copy-msg" type="button" class="copy-btn">Copy Message</button>
+                </div>
+                <pre id="req-preview" style="max-height:200px; white-space:pre-wrap;"></pre>
+            </div>
+
+            <div class="actions" style="margin-top:12px;">
+                <a id="btn-wa" href="https://wa.me/27670015423" target="_blank" rel="noopener noreferrer" class="btn">Send via WhatsApp (067 001 5423)</a>
+                <a id="btn-mail" href="mailto:jonas@dtech-services.co.za" class="btn btn-secondary">Send via Email (jonas@dtech-services.co.za)</a>
+            </div>
+        </div>
+
         <div class="callout warn" style="margin-top:14px; margin-bottom:0;">
             <strong>Licensing &amp; Fair-Use Policy:</strong> Paid plans license generated questions for active learning apps, school assessments, and tutoring workflows.
             Transient caching for active students is permitted; automated bulk harvesting/scraping to mirror static pools or reselling raw question datasets is prohibited.
@@ -335,7 +435,9 @@
 </main>
 
 <footer class="footer">
-    D-TECH CAPS Question Generation API &bull; 108 Parametric CAPS Topics &bull; Built in South Africa (ZAR &amp; USD)
+    D-TECH CAPS Question Generation API &bull; 108 Parametric CAPS Topics &bull;
+    <a href="mailto:jonas@dtech-services.co.za">jonas@dtech-services.co.za</a> &bull;
+    WhatsApp <a href="https://wa.me/27670015423" target="_blank" rel="noopener noreferrer">067 001 5423</a>
 </footer>
 
 <script>
@@ -458,7 +560,68 @@ calcNum.addEventListener('input', () => {
     updateCalculator();
 });
 
+const reqPlan = document.getElementById('req-plan');
+const reqPayment = document.getElementById('req-payment');
+const reqName = document.getElementById('req-name');
+const reqVolume = document.getElementById('req-volume');
+const reqNotes = document.getElementById('req-notes');
+const reqPreview = document.getElementById('req-preview');
+const btnWa = document.getElementById('btn-wa');
+const btnMail = document.getElementById('btn-mail');
+const btnCopyMsg = document.getElementById('btn-copy-msg');
+
+function buildRequestMessage() {
+    const lines = [
+        'Hi Jonas / D-TECH,',
+        '',
+        'I would like to request an API key for the D-TECH CAPS Question API.',
+    ];
+    const plan = reqPlan.value;
+    if (plan) lines.push(`Plan / Billing Model: ${plan}`);
+    if (reqPayment.value) lines.push(`Preferred Payment: ${reqPayment.value}`);
+    if (reqName.value.trim()) lines.push(`Name / App: ${reqName.value.trim()}`);
+    if (reqVolume.value.trim()) lines.push(`Est. Monthly Volume: ${reqVolume.value.trim()}`);
+    const feats = Array.from(document.querySelectorAll('.req-feat:checked')).map((el) => el.value);
+    if (feats.length) lines.push(`Features Needed: ${feats.join(', ')}`);
+    if (reqNotes.value.trim()) lines.push(`Notes: ${reqNotes.value.trim()}`);
+    lines.push('', 'Sent via quiz-api.dtech-services.co.za/pricing');
+    return lines.join('\n');
+}
+
+function updateContactLinks() {
+    const msg = buildRequestMessage();
+    reqPreview.textContent = msg;
+    const planShort = (reqPlan.value || 'API Key').split('(')[0].trim();
+    const subject = `D-TECH CAPS API Key Request — ${planShort}`;
+    btnWa.href = `https://wa.me/27670015423?text=${encodeURIComponent(msg)}`;
+    btnMail.href = `mailto:jonas@dtech-services.co.za?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+}
+
+document.querySelectorAll('[data-select-plan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const val = btn.dataset.selectPlan;
+        if (val) reqPlan.value = val;
+        if (val && val.startsWith('Free Sandbox')) {
+            reqPayment.value = 'Free Sandbox (no payment)';
+        }
+        updateContactLinks();
+        document.getElementById('request-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+});
+
+[reqPlan, reqPayment].forEach((el) => el.addEventListener('change', updateContactLinks));
+[reqName, reqVolume, reqNotes].forEach((el) => el.addEventListener('input', updateContactLinks));
+document.querySelectorAll('.req-feat').forEach((cb) => cb.addEventListener('change', updateContactLinks));
+
+btnCopyMsg.addEventListener('click', () => {
+    navigator.clipboard.writeText(buildRequestMessage()).then(() => {
+        btnCopyMsg.textContent = 'Copied';
+        setTimeout(() => { btnCopyMsg.textContent = 'Copy Message'; }, 1400);
+    });
+});
+
 updateCalculator();
+updateContactLinks();
 </script>
 </body>
 </html>
