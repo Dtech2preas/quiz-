@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH CAPS Question API — Integration Guides &amp; Examples</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link active">Guides &amp; Examples</a>
+            <a href="admin.html" class="nav-link">Admin</a>
+        </nav>
+        <div class="status-box ok">
+            <span class="dot"></span>
+            <span>COOKBOOK // CLI &amp; BACKEND</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">INTEGRATION COOKBOOK // CLI, TERMUX &amp; SERVER SDKs</p>
+        <h1>Developer Guides &amp; Usage Recipes</h1>
+        <p class="lead">
+            Production integration patterns for cURL, Termux on Android, backend API proxies (Node.js, Python, Cloudflare Workers, PHP),
+            quota monitoring, 429 retry logic, and rendering LaTeX + SVG output.
+        </p>
+    </section>
+
+    <div class="docs-layout">
+        <aside class="sidebar" aria-label="Guides table of contents">
+            <div class="sidebar-title">Guides</div>
+            <nav class="sidebar-nav">
+                <a class="sidebar-link" href="#curl">1. cURL Quickstart</a>
+                <a class="sidebar-link" href="#termux">2. Termux (Android) Guide</a>
+                <a class="sidebar-link" href="#backend">3. Backend Integrations</a>
+                <a class="sidebar-link" href="#limits">4. Limits, Quotas &amp; 429</a>
+                <a class="sidebar-link" href="#render">5. Render LaTeX &amp; SVG</a>
+                <a class="sidebar-link" href="#performance">6. Performance Tips</a>
+            </nav>
+        </aside>
+
+        <div class="doc-main">
+            <!-- 1. cURL -->
+            <section id="curl" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">1. cURL Quickstart</h2>
+                    <span class="badge">SHELL / LINUX / MACOS</span>
+                </div>
+                <p>Export your key once into the shell environment so it stays out of scripts and command history logs, then fetch compressed JSON or inspect response quota headers.</p>
+
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Shell // Set key, inspect quota, fetch GET &amp; POST batches</span>
+                        <button type="button" class="copy-btn" data-copy-target="guide-curl-code">Copy</button>
+                    </div>
+<pre><code id="guide-curl-code"># 1. Export your API key in the active terminal session
+export DTECH_API_KEY="dtech_live_YOUR_32_HEX_KEY"
+
+# 2. Check remaining monthly quota &amp; tier limits (costs 0 quota)
+curl -sS -H "X-API-Key: $DTECH_API_KEY" \
+  "https://qapi.dtech-services.co.za/v1/usage" | jq .
+
+# 3. GET batch with GZip compression (--compressed) and response headers (-D -)
+curl -sS --compressed -D - -o questions.json \
+  -H "X-API-Key: $DTECH_API_KEY" \
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;topic=calculus&amp;difficulty=hard&amp;count=10&amp;diagrams=svg"
+
+# 4. POST JSON payload (exam mode, no distractors, reproducible seed)
+curl -sS --compressed -X POST "https://qapi.dtech-services.co.za/v1/questions" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $DTECH_API_KEY" \
+  -d '{
+    "grade": 11,
+    "subject": "physical_sciences",
+    "topic": "electricity",
+    "difficulty": "mixed",
+    "count": 15,
+    "mode": "exam",
+    "diagrams": "svg",
+    "seed": 11042
+  }' | jq '{meta: .meta, sample: .questions[0]}'</code></pre>
+                </div>
+            </section>
+
+            <!-- 2. Termux -->
+            <section id="termux" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">2. Termux (Android) Guide</h2>
+                    <span class="badge ok">TERMUX READY</span>
+                </div>
+                <p>Termux on Android works smoothly against <code>https://qapi.dtech-services.co.za</code> using <code>curl</code>, <code>jq</code>, and Python.</p>
+
+                <div class="callout warn">
+                    <strong>Cloudflare Error 1010 Note for Python <code>urllib</code>:</strong> Default <code>Python-urllib/3.x</code> requests can trigger Cloudflare Browser Integrity Checks (<code>HTTP 403 / 1010</code>). Always use <code>curl</code>, Python <code>requests</code>, or pass an explicit <code>User-Agent</code> header in <code>urllib.request</code>.
+                </div>
+
+                <h3>Step A: Install Tools &amp; Store Key Safely in Termux</h3>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Termux // Setup &amp; Permissions</span>
+                        <button type="button" class="copy-btn" data-copy-target="guide-termux-setup">Copy</button>
+                    </div>
+<pre><code id="guide-termux-setup">pkg update &amp;&amp; pkg install -y curl jq python
+pip install requests
+
+# Save key in a private 0600 file instead of hardcoding inside scripts
+cat &lt;&lt;'EOF' &gt; ~/.dtech_env
+export DTECH_API_KEY="dtech_live_YOUR_32_HEX_KEY"
+EOF
+chmod 600 ~/.dtech_env
+source ~/.dtech_env</code></pre>
+                </div>
+
+                <h3>Step B: Ready-to-Run Termux Bash Script (<code>dtech_fetch.sh</code>)</h3>
+                <p>Checks your remaining quota first, downloads a GZip-compressed batch, saves it to disk, and prints exact quota usage from response headers.</p>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Termux Bash // dtech_fetch.sh</span>
+                        <button type="button" class="copy-btn" data-copy-target="guide-termux-bash">Copy</button>
+                    </div>
+<pre><code id="guide-termux-bash">#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+source "$HOME/.dtech_env"
+
+BASE="https://qapi.dtech-services.co.za"
+GRADE="${1:-12}"
+SUBJECT="${2:-mathematics}"
+TOPIC="${3:-calculus}"
+COUNT="${4:-10}"
+
+echo "Checking current monthly usage..."
+curl -sS -H "X-API-Key: $DTECH_API_KEY" "$BASE/v1/usage" | jq '{plan, used, remaining, rate_limit_per_min}'
+
+HDR_FILE="$(mktemp)"
+OUT_FILE="g${GRADE}_${SUBJECT}_${TOPIC}.json"
+
+HTTP_CODE=$(curl -sS --compressed -D "$HDR_FILE" -o "$OUT_FILE" -w "%{http_code}" \
+  -H "X-API-Key: $DTECH_API_KEY" \
+  "$BASE/v1/questions?grade=${GRADE}&amp;subject=${SUBJECT}&amp;topic=${TOPIC}&amp;count=${COUNT}&amp;diagrams=svg")
+
+if [ "$HTTP_CODE" != "200" ]; then
+  echo "Request failed with HTTP $HTTP_CODE:"
+  cat "$OUT_FILE"
+  rm -f "$HDR_FILE"
+  exit 1
+fi
+
+echo "Saved $(jq '.meta.count' "$OUT_FILE") questions to $OUT_FILE"
+grep -iE '^x-(plan|quota-remaining|ratelimit-remaining):' "$HDR_FILE" || true
+rm -f "$HDR_FILE"</code></pre>
+                </div>
+
+                <h3>Step C: Termux Python Zero-Dependency Script (with Explicit User-Agent)</h3>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Termux Python // urllib with Custom User-Agent</span>
+                        <button type="button" class="copy-btn" data-copy-target="guide-termux-py">Copy</button>
+                    </div>
+<pre><code id="guide-termux-py">import json, os, urllib.request, urllib.parse
+
+API_KEY = os.environ["DTECH_API_KEY"]
+params = urllib.parse.urlencode({
+    "grade": "12",
+    "subject": "accounting",
+    "topic": "inventory",
+    "count": 10,
+    "diagrams": "none",
+})
+
+req = urllib.request.Request(
+    f"https://qapi.dtech-services.co.za/v1/questions?{params}",
+    headers={
+        "X-API-Key": API_KEY,
+        "User-Agent": "DTech-Termux-Client/1.0",
+        "Accept": "application/json",
+    },
+)
+with urllib.request.urlopen(req, timeout=30) as resp:
+    data = json.loads(resp.read().decode("utf-8"))
+    print("Remaining quota:", resp.headers.get("X-Quota-Remaining"))
+    print("Generated:", data["meta"]["count"], "in", data["meta"]["generation_ms"], "ms")</code></pre>
+                </div>
+            </section>
+
+            <!-- 3. Backend Integrations -->
+            <section id="backend" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">3. Backend Proxy Integrations</h2>
+                    <span class="badge">KEEP KEYS SERVER-SIDE</span>
+                </div>
+                <p>Recommended architecture: your web or mobile frontend calls your own backend route, which attaches <code>DTECH_API_KEY</code> from environment secrets and enforces app-level user sessions.</p>
+
+                <div class="tab-bar">
+                    <button type="button" class="tab-btn lang-tab active" data-lang="node">Node.js / Express</button>
+                    <button type="button" class="tab-btn lang-tab" data-lang="python">Python (requests)</button>
+                    <button type="button" class="tab-btn lang-tab" data-lang="worker">Cloudflare Worker</button>
+                    <button type="button" class="tab-btn lang-tab" data-lang="php">PHP (cURL)</button>
+                </div>
+
+                <div id="lang-node" class="code-block">
+                    <div class="code-head">
+                        <span>Node.js 18+ // Backend Proxy Endpoint</span>
+                        <button type="button" class="copy-btn" data-copy-target="code-node">Copy</button>
+                    </div>
+<pre><code id="code-node">import express from "express";
+
+const app = express();
+const DTECH_BASE = "https://qapi.dtech-services.co.za";
+
+app.get("/api/quiz", async (req, res) =&gt; {
+  const qs = new URLSearchParams({
+    grade: String(req.query.grade || "12"),
+    subject: String(req.query.subject || "mathematics"),
+    topic: String(req.query.topic || "calculus"),
+    difficulty: String(req.query.difficulty || "mixed"),
+    count: String(req.query.count || "10"),
+    diagrams: "svg",
+  });
+
+  const upstream = await fetch(`${DTECH_BASE}/v1/questions?${qs}`, {
+    headers: { "X-API-Key": process.env.DTECH_API_KEY },
+  });
+
+  // Forward quota telemetry to server logs or internal monitoring
+  const remaining = upstream.headers.get("X-Quota-Remaining");
+  if (remaining !== null) console.log(`D-TECH quota remaining: ${remaining}`);
+
+  const payload = await upstream.json();
+  if (!upstream.ok) {
+    return res.status(upstream.status).json({
+      error: payload.error,
+      error_code: payload.error_code,
+    });
+  }
+  return res.json(payload);
+});</code></pre>
+                </div>
+
+                <div id="lang-python" class="code-block hidden">
+                    <div class="code-head">
+                        <span>Python // Reusable Client with Retry on 429 rate_limited</span>
+                        <button type="button" class="copy-btn" data-copy-target="code-python">Copy</button>
+                    </div>
+<pre><code id="code-python">import os
+import time
+import requests
+
+class DTechClient:
+    def __init__(self, api_key: str | None = None, base_url: str = "https://qapi.dtech-services.co.za"):
+        self.base_url = base_url.rstrip("/")
+        self.session = requests.Session()
+        self.session.headers.update({"X-API-Key": api_key or os.environ["DTECH_API_KEY"]})
+
+    def usage(self) -&gt; dict:
+        r = self.session.get(f"{self.base_url}/v1/usage", timeout=15)
+        r.raise_for_status()
+        return r.json()
+
+    def generate(self, **params) -&gt; dict:
+        for attempt in range(3):
+            r = self.session.post(f"{self.base_url}/v1/questions", json=params, timeout=30)
+            if r.status_code == 429:
+                err = r.json()
+                if err.get("error_code") == "rate_limited" and attempt &lt; 2:
+                    wait_s = int(r.headers.get("Retry-After", "60"))
+                    time.sleep(min(wait_s, 65))
+                    continue
+                raise RuntimeError(f"Blocked ({err.get('error_code')}): {err.get('error')}")
+            r.raise_for_status()
+            return {
+                "data": r.json(),
+                "quota_remaining": r.headers.get("X-Quota-Remaining"),
+                "rpm_remaining": r.headers.get("X-RateLimit-Remaining"),
+            }
+        raise RuntimeError("Exceeded retry budget")</code></pre>
+                </div>
+
+                <div id="lang-worker" class="code-block hidden">
+                    <div class="code-head">
+                        <span>Cloudflare Worker // Server-Side Proxy</span>
+                        <button type="button" class="copy-btn" data-copy-target="code-worker">Copy</button>
+                    </div>
+<pre><code id="code-worker">export default {
+  async fetch(request, env) {
+    const incoming = new URL(request.url);
+    const target = new URL("https://qapi.dtech-services.co.za/v1/questions");
+    target.search = incoming.search;
+
+    const resp = await fetch(target.toString(), {
+      method: "GET",
+      headers: {
+        "X-API-Key": env.DTECH_API_KEY, // bound as encrypted Worker Secret
+        "Accept": "application/json",
+      },
+    });
+
+    return new Response(resp.body, {
+      status: resp.status,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  },
+};</code></pre>
+                </div>
+
+                <div id="lang-php" class="code-block hidden">
+                    <div class="code-head">
+                        <span>PHP 8+ // Backend cURL with GZip + Header Parsing</span>
+                        <button type="button" class="copy-btn" data-copy-target="code-php">Copy</button>
+                    </div>
+<pre><code id="code-php">&lt;?php
+$apiKey = getenv('DTECH_API_KEY');
+$query = http_build_query([
+    'grade' =&gt; '12',
+    'subject' =&gt; 'mathematics',
+    'topic' =&gt; 'calculus',
+    'count' =&gt; 10,
+    'diagrams' =&gt; 'svg',
+]);
+
+$quotaHeaders = [];
+$ch = curl_init("https://qapi.dtech-services.co.za/v1/questions?$query");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER =&gt; true,
+    CURLOPT_ENCODING =&gt; '', // enables gzip/deflate automatically
+    CURLOPT_TIMEOUT =&gt; 30,
+    CURLOPT_HTTPHEADER =&gt; ["X-API-Key: $apiKey"],
+    CURLOPT_HEADERFUNCTION =&gt; function ($curl, $line) use (&amp;$quotaHeaders) {
+        $parts = explode(':', $line, 2);
+        if (count($parts) === 2) {
+            $quotaHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+        }
+        return strlen($line);
+    },
+]);
+
+$body = curl_exec($ch);
+$status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+$data = json_decode($body, true);
+$remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
+                </div>
+            </section>
+
+            <!-- 4. Checking Limits & Handling 429 -->
+            <section id="limits" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">4. Checking Limits, Quotas &amp; Handling <code>429</code></h2>
+                    <span class="badge warn">METERING RULES</span>
+                </div>
+                <p>You can inspect usage in two zero-cost ways:</p>
+                <ol style="padding-left:20px; margin:8px 0 14px;">
+                    <li><strong>Proactive Check (<code>GET /v1/usage</code>):</strong> Call before a large scheduled batch job. Returns <code>used</code>, <code>remaining</code>, <code>monthly_quota</code>, <code>max_count_per_request</code>, <code>rate_limit_per_min</code>, and <code>period</code>.</li>
+                    <li><strong>Passive Header Check:</strong> Every <code>200 OK</code> response from <code>/v1/questions</code> returns <code>X-Quota-Used</code>, <code>X-Quota-Remaining</code>, <code>X-Quota-Limit</code>, <code>X-RateLimit-Limit</code>, and <code>X-RateLimit-Remaining</code>. Read these headers to update your app dashboard without extra API calls.</li>
+                </ol>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Status &amp; <code>error_code</code></th><th>Trigger</th><th>Correct Recovery Strategy</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>400 plan_count_limit_exceeded</code></td>
+                                <td><code>count</code> &gt; plan's <code>max_count_per_request</code></td>
+                                <td>Chunk into smaller requests (e.g. batches of 25 on Free or 200 on Indie).</td>
+                            </tr>
+                            <tr>
+                                <td><code>429 rate_limited</code></td>
+                                <td>Too many calls in current UTC minute</td>
+                                <td>Sleep for <code>Retry-After</code> seconds (60s) and retry.</td>
+                            </tr>
+                            <tr>
+                                <td><code>429 quota_exceeded</code></td>
+                                <td><code>used + count &gt; monthly_quota</code></td>
+                                <td>Do NOT retry automatically. Prompt user/admin to upgrade tier or wait for next UTC month reset.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 5. Rendering LaTeX & SVG -->
+            <section id="render" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">5. Rendering LaTeX &amp; Inline SVGs in Your Frontend</h2>
+                    <span class="badge">UI INTEGRATION</span>
+                </div>
+                <p>Math, Physics, and Chemistry prompts use standard <code>$...$</code> inline LaTeX delimiters. Diagram questions return a self-contained SVG string in <code>q.diagram_svg</code> when <code>diagrams=svg</code>.</p>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>JavaScript // Build Shuffled MCQ Options, Inject SVG &amp; Typeset MathJax</span>
+                        <button type="button" class="copy-btn" data-copy-target="guide-render-code">Copy</button>
+                    </div>
+<pre><code id="guide-render-code">function shuffleChoices(questionObj) {
+  const pool = [questionObj.correct_answer, ...(questionObj.wrong_answers_pool || [])];
+  for (let i = pool.length - 1; i &gt; 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+
+function mountQuestion(container, q) {
+  const choices = shuffleChoices(q);
+  container.textContent = "";
+
+  const promptEl = document.createElement("p");
+  promptEl.textContent = q.question; // safe text insertion before MathJax
+  container.appendChild(promptEl);
+
+  if (q.diagram_svg) {
+    const diagWrap = document.createElement("div");
+    diagWrap.innerHTML = q.diagram_svg; // SVG rendered by engine
+    container.appendChild(diagWrap);
+  }
+
+  const list = document.createElement("ol");
+  choices.forEach((choice) =&gt; {
+    const li = document.createElement("li");
+    li.textContent = choice;
+    list.appendChild(li);
+  });
+  container.appendChild(list);
+
+  if (window.MathJax?.typesetPromise) {
+    window.MathJax.typesetPromise([container]);
+  }
+}</code></pre>
+                </div>
+            </section>
+
+            <!-- 6. Performance Tips -->
+            <section id="performance" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">6. Performance &amp; Latency Tips</h2>
+                    <span class="badge ok">BEST PRACTICES</span>
+                </div>
+                <ul style="padding-left:20px; margin:6px 0;">
+                    <li><strong>Target specific topics instead of <code>topic=all</code>:</strong> Generating a single topic runs one Python module (~50–400ms warm) rather than loading and sampling across every topic in the subject.</li>
+                    <li><strong>Use <code>diagrams=none</code> or <code>diagrams=config</code> for mobile text quizzes:</strong> Skipping SVG string generation eliminates Node subprocess rendering overhead when diagrams aren't needed.</li>
+                    <li><strong>Cache exam sets by <code>seed</code> on your side:</strong> Pass an explicit integer <code>seed</code> for reproducible printable tests, and omit <code>seed</code> for interactive practice drawn from the warm 128-entry LRU engine pool.</li>
+                    <li><strong>Keep daytime warming in mind:</strong> The Cloudflare Worker cron pings <code>/health</code> every 10 minutes between 06:00 and 22:50 SAST to minimize Render cold starts during South African school hours.</li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; Integration Guides
+</footer>
+
+<script>
+document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const el = document.getElementById(btn.dataset.copyTarget);
+        if (!el) return;
+        const orig = btn.textContent;
+        navigator.clipboard.writeText(el.textContent).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = orig; }, 1400);
+        });
+    });
+});
+
+document.querySelectorAll('.lang-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.lang-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const lang = btn.dataset.lang;
+        ['node', 'python', 'worker', 'php'].forEach((name) => {
+            document.getElementById(`lang-${name}`).classList.toggle('hidden', name !== lang);
+        });
+    });
+});
+</script>
+</body>
+</html>

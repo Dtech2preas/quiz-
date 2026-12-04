@@ -3,160 +3,100 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>D-TECH Question API — Admin Key Console</title>
-    <style>
-        :root {
-            --bg: #0b1120;
-            --panel: #111827;
-            --card: #1e293b;
-            --border: #334155;
-            --text: #f1f5f9;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-strong: #0284c7;
-            --green: #10b981;
-            --yellow: #f59e0b;
-            --red: #ef4444;
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.5;
-        }
-        .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
-        header {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 14px;
-            margin-bottom: 20px;
-        }
-        h1 { margin: 0; font-size: 1.35rem; color: var(--accent); }
-        .subtitle { margin: 2px 0 0; font-size: 0.86rem; color: var(--muted); }
-        .pill {
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 0.82rem;
-            font-weight: 600;
-            background: var(--card);
-            border: 1px solid var(--border);
-            color: var(--text);
-            text-decoration: none;
-        }
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 18px;
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 12px;
-        }
-        label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-        input, select {
-            width: 100%;
-            padding: 9px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--card);
-            color: var(--text);
-            font-size: 0.9rem;
-        }
-        button {
-            cursor: pointer;
-            border: none;
-            border-radius: 8px;
-            padding: 9px 14px;
-            font-size: 0.86rem;
-            font-weight: 600;
-            background: var(--accent-strong);
-            color: #fff;
-        }
-        button.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
-        button.danger { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; }
-        button.sm { padding: 5px 10px; font-size: 0.78rem; }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-        .new-key-box {
-            margin-top: 14px;
-            padding: 14px;
-            border-radius: 10px;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid rgba(16, 185, 129, 0.45);
-        }
-        .new-key-box code {
-            display: inline-block;
-            margin-top: 6px;
-            padding: 6px 10px;
-            background: #020617;
-            border-radius: 6px;
-            color: #6ee7b7;
-            font-size: 0.92rem;
-            word-break: break-all;
-        }
-        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-        th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
-        .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            background: rgba(56, 189, 248, 0.16);
-            color: var(--accent);
-        }
-        .badge.active { background: rgba(16, 185, 129, 0.16); color: var(--green); }
-        .badge.revoked { background: rgba(239, 68, 68, 0.16); color: var(--red); }
-        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-        .msg { font-size: 0.85rem; margin-top: 8px; color: var(--muted); }
-        .hidden { display: none; }
-    </style>
+    <title>D-TECH CAPS Question API — Admin Key Console</title>
+    <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<div class="container">
-    <header>
-        <div>
-            <h1>D-TECH API Admin Key Console</h1>
-            <p class="subtitle">Issue, upgrade, suspend, reset monthly quotas &amp; revoke developer API keys</p>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+            <a href="admin.html" class="nav-link active">Admin</a>
+        </nav>
+        <div id="conn-pill" class="status-box">
+            <span class="dot"></span>
+            <span>DISCONNECTED</span>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <a href="index.html" class="pill">&larr; Back to Playground</a>
-            <span id="conn-pill" class="pill">Disconnected</span>
-        </div>
-    </header>
+    </div>
+</header>
 
-    <section class="panel">
-        <div class="grid">
-            <div>
-                <label for="gw-url">Gateway Base URL</label>
-                <input id="gw-url" type="text" value="https://qapi.dtech-services.co.za" />
-            </div>
-            <div>
-                <label for="admin-secret">Admin Secret (<code>X-Admin-Secret</code> — session only)</label>
-                <input id="admin-secret" type="password" placeholder="Enter your Worker ADMIN_SECRET" />
-            </div>
-            <div style="display:flex; align-items:end; gap:8px;">
-                <button id="btn-load">Load Keys &amp; Plans</button>
-            </div>
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">OPERATOR CONSOLE // /v1/admin/*</p>
+        <h1>API Key &amp; Quota Admin Console</h1>
+        <p class="lead">
+            Provision SHA-256 hashed developer keys, assign tier limits, monitor monthly usage, suspend compromised keys, or reset quotas.
+        </p>
+        <div class="callout warn" style="margin:14px 0 0;">
+            <strong>Security Guardrails:</strong> Zero third-party scripts loaded on this page. <code>ADMIN_SECRET</code> is stored in
+            <code>sessionStorage</code> only (cleared when the tab closes). <code>/v1/admin/*</code> enforces strict Origin CORS,
+            <code>Cache-Control: no-store</code>, and a 5-attempt / 15-minute IP lockout.
         </div>
-        <div id="admin-msg" class="msg">Enter your Admin Secret to manage API keys in Cloudflare KV.</div>
     </section>
 
     <section class="panel">
-        <h2 style="margin:0 0 12px; font-size:1rem;">Issue New API Key</h2>
-        <div class="grid">
+        <div class="panel-head">
+            <h2 style="margin:0;">Authenticate Gateway Session</h2>
+            <button id="btn-clear-secret" type="button" class="secondary sm">Lock / Clear Secret</button>
+        </div>
+        <div class="row">
+            <div class="grow">
+                <label for="gw-url">Gateway Base URL</label>
+                <input id="gw-url" class="mono" type="text" value="https://qapi.dtech-services.co.za" />
+            </div>
+            <div class="grow">
+                <label for="admin-secret">Admin Secret (<code>X-Admin-Secret</code>)</label>
+                <input id="admin-secret" class="mono" type="password" placeholder="Enter Worker ADMIN_SECRET" />
+            </div>
+            <div>
+                <button id="btn-load" type="button">Load Keys &amp; Plans</button>
+            </div>
+        </div>
+        <div id="admin-msg" class="muted" style="margin-top:10px; font-size:0.84rem;">
+            Enter your Admin Secret to manage API keys in Cloudflare KV.
+        </div>
+    </section>
+
+    <section class="kpi-strip" aria-label="Key summary metrics">
+        <div class="kpi-cell">
+            <div class="kpi-label">Issued Keys</div>
+            <div id="kpi-total-keys" class="kpi-value">0</div>
+            <div class="kpi-sub">Stored hashed in API_KEYS_KV</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">Active Keys</div>
+            <div id="kpi-active-keys" class="kpi-value">0</div>
+            <div class="kpi-sub">Permitted for /v1/questions</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">Total Used This Month</div>
+            <div id="kpi-total-used" class="kpi-value">0</div>
+            <div class="kpi-sub">Questions delivered (200 OK)</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">UTC Billing Period</div>
+            <div id="kpi-period" class="kpi-value">—</div>
+            <div class="kpi-sub">Auto-resets monthly (UTC)</div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 style="margin:0;">Issue New API Key</h2>
+            <span class="badge">PLAINTEXT SHOWN ONCE</span>
+        </div>
+        <div class="form-grid">
             <div>
                 <label for="new-owner">Owner / App Name *</label>
-                <input id="new-owner" type="text" placeholder="e.g. D-TECH Quiz App / Tutor Bot" />
+                <input id="new-owner" type="text" placeholder="e.g. D-TECH Quiz App" />
             </div>
             <div>
                 <label for="new-email">Owner Email (optional)</label>
@@ -172,46 +112,52 @@
                 </select>
             </div>
             <div>
-                <label for="new-custom-quota">Custom Monthly Quota (optional)</label>
-                <input id="new-custom-quota" type="number" placeholder="Blank = plan default (-1 = unlimited)" />
+                <label for="new-custom-quota">Custom Monthly Quota</label>
+                <input id="new-custom-quota" class="mono" type="number" placeholder="Blank = default (-1 = unlim)" />
             </div>
             <div>
-                <label for="new-expires">Expires At (optional ISO date)</label>
-                <input id="new-expires" type="text" placeholder="e.g. 2027-12-31T23:59:59Z" />
+                <label for="new-expires">Expires At (ISO UTC)</label>
+                <input id="new-expires" class="mono" type="text" placeholder="2027-12-31T23:59:59Z" />
             </div>
-            <div style="display:flex; align-items:end;">
-                <button id="btn-create">Generate API Key</button>
+            <div style="display:flex; align-items:flex-end;">
+                <button id="btn-create" type="button" style="width:100%;">Generate API Key</button>
             </div>
         </div>
 
         <div id="created-box" class="new-key-box hidden">
-            <strong>New API Key Created (copy now — shown once only):</strong><br/>
+            <strong>New API Key Created (copy now — shown once only):</strong><br />
             <code id="created-key-text"></code>
-            <button id="btn-copy-key" class="secondary sm" style="margin-left:8px;">Copy Key</button>
+            <button id="btn-copy-key" type="button" class="secondary sm" style="margin-left:8px;">Copy Key</button>
         </div>
     </section>
 
-    <section class="panel" style="overflow-x:auto;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h2 style="margin:0; font-size:1rem;">Issued API Keys (<span id="key-count">0</span>)</h2>
-            <span id="period-label" style="font-size:0.82rem; color:var(--muted);"></span>
+    <section class="panel">
+        <div class="panel-head">
+            <h2 style="margin:0;">Issued API Keys (<span id="key-count">0</span>)</h2>
+            <span id="period-label" class="muted mono" style="font-size:0.78rem;"></span>
         </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Owner &amp; Prefix</th>
-                    <th>Plan</th>
-                    <th>Status</th>
-                    <th>Usage This Month</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="keys-tbody">
-                <tr><td colspan="5" style="color:var(--muted);">Click "Load Keys &amp; Plans" above.</td></tr>
-            </tbody>
-        </table>
+        <div class="table-wrap" style="margin:0;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Owner &amp; Prefix</th>
+                        <th>Plan</th>
+                        <th>Status</th>
+                        <th>Usage This Month</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="keys-tbody">
+                    <tr><td colspan="5" class="muted">Enter your Admin Secret and click "Load Keys &amp; Plans" above.</td></tr>
+                </tbody>
+            </table>
+        </div>
     </section>
-</div>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; Admin Key Console
+</footer>
 
 <script>
 const gwUrlEl = document.getElementById('gw-url');
@@ -219,6 +165,7 @@ const secretEl = document.getElementById('admin-secret');
 const connPill = document.getElementById('conn-pill');
 const adminMsg = document.getElementById('admin-msg');
 const btnLoad = document.getElementById('btn-load');
+const btnClearSecret = document.getElementById('btn-clear-secret');
 const btnCreate = document.getElementById('btn-create');
 const createdBox = document.getElementById('created-box');
 const createdKeyText = document.getElementById('created-key-text');
@@ -227,12 +174,20 @@ const keysTbody = document.getElementById('keys-tbody');
 const keyCountEl = document.getElementById('key-count');
 const periodLabel = document.getElementById('period-label');
 const newPlanEl = document.getElementById('new-plan');
+const kpiTotalKeys = document.getElementById('kpi-total-keys');
+const kpiActiveKeys = document.getElementById('kpi-active-keys');
+const kpiTotalUsed = document.getElementById('kpi-total-used');
+const kpiPeriod = document.getElementById('kpi-period');
 
 const savedSecret = sessionStorage.getItem('dtech_admin_secret');
 if (savedSecret) secretEl.value = savedSecret;
 
 function escapeHtml(s) {
-    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
 
 function headers() {
@@ -254,21 +209,22 @@ async function apiFetch(path, opts = {}) {
         headers: { ...headers(), ...(opts.headers || {}) },
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(`${res.status}: ${data.error || 'Request failed'}`);
+    if (!res.ok) throw new Error(`${res.status} (${data.error_code || 'error'}): ${data.error || 'Request failed'}`);
     return data;
 }
 
 async function loadAll() {
-    adminMsg.textContent = 'Loading keys...';
+    adminMsg.textContent = 'Loading keys & plans...';
     adminMsg.style.color = 'var(--muted)';
     try {
         const [plansData, keysData] = await Promise.all([
             apiFetch('/v1/admin/plans'),
             apiFetch('/v1/admin/keys'),
         ]);
-        connPill.textContent = 'Authenticated';
-        connPill.style.color = 'var(--green)';
-        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for period ${keysData.period}.`;
+        connPill.className = 'status-box ok';
+        connPill.innerHTML = '<span class="dot"></span><span>AUTHENTICATED</span>';
+        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for billing month ${keysData.period}.`;
+        adminMsg.style.color = 'var(--ok)';
 
         if (plansData.plans) {
             newPlanEl.innerHTML = Object.entries(plansData.plans).map(([id, p]) => {
@@ -277,44 +233,60 @@ async function loadAll() {
             }).join('');
         }
 
+        const items = keysData.keys || [];
+        const activeCount = items.filter((k) => k.active !== false).length;
+        const totalUsed = items.reduce((acc, k) => acc + Number(k.used || 0), 0);
+
+        kpiTotalKeys.textContent = String(keysData.total || 0);
+        kpiActiveKeys.textContent = String(activeCount);
+        kpiTotalUsed.textContent = totalUsed.toLocaleString();
+        kpiPeriod.textContent = keysData.period || '—';
+
         periodLabel.textContent = `Billing month (UTC): ${keysData.period}`;
         keyCountEl.textContent = String(keysData.total);
-        renderKeys(keysData.keys || []);
+        renderKeys(items);
     } catch (err) {
-        connPill.textContent = 'Auth Error';
-        connPill.style.color = 'var(--red)';
+        connPill.className = 'status-box err';
+        connPill.innerHTML = '<span class="dot"></span><span>AUTH ERROR</span>';
         adminMsg.textContent = err.message;
-        adminMsg.style.color = 'var(--red)';
+        adminMsg.style.color = 'var(--err)';
     }
 }
 
 function renderKeys(items) {
     if (!items.length) {
-        keysTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No API keys issued yet.</td></tr>';
+        keysTbody.innerHTML = '<tr><td colspan="5" class="muted">No API keys issued yet.</td></tr>';
         return;
     }
     keysTbody.innerHTML = items.map((k) => {
-        const qTxt = k.monthly_quota < 0
-            ? `${k.used.toLocaleString()} / Unlimited`
-            : `${k.used.toLocaleString()} / ${k.monthly_quota.toLocaleString()} (${k.remaining.toLocaleString()} left)`;
+        const isUnlimited = k.monthly_quota < 0;
+        const qTxt = isUnlimited
+            ? `${Number(k.used).toLocaleString()} / Unlimited`
+            : `${Number(k.used).toLocaleString()} / ${Number(k.monthly_quota).toLocaleString()} (${Number(k.remaining).toLocaleString()} left)`;
+        const pct = isUnlimited ? 0 : Math.min(100, Math.round((Number(k.used) / Math.max(1, Number(k.monthly_quota))) * 100));
+        const fillCls = pct >= 90 ? 'err' : pct >= 70 ? 'warn' : '';
         return `
             <tr>
                 <td>
-                    <strong>${escapeHtml(k.owner_name)}</strong><br/>
-                    <span style="color:var(--muted); font-size:0.78rem;"><code>${escapeHtml(k.key_prefix)}</code>${k.owner_email ? ' • ' + escapeHtml(k.owner_email) : ''}</span>
+                    <strong>${escapeHtml(k.owner_name)}</strong><br />
+                    <span class="muted" style="font-size:0.78rem;"><code>${escapeHtml(k.key_prefix)}</code>${k.owner_email ? ' &bull; ' + escapeHtml(k.owner_email) : ''}</span>
+                    ${k.expires_at ? `<br /><span class="muted mono" style="font-size:0.72rem;">Expires: ${escapeHtml(k.expires_at)}</span>` : ''}
                 </td>
                 <td>
-                    <select class="plan-sel" data-hash="${escapeHtml(k.key_hash)}" style="width:auto; padding:4px 6px; font-size:0.8rem;">
+                    <select class="plan-sel mono" data-hash="${escapeHtml(k.key_hash)}" style="width:auto; padding:5px 8px; font-size:0.8rem;">
                         ${['free', 'indie', 'school', 'unlimited'].map((p) => `<option value="${p}" ${k.plan === p ? 'selected' : ''}>${p}</option>`).join('')}
                     </select>
                 </td>
                 <td><span class="badge ${k.active ? 'active' : 'revoked'}">${k.active ? 'ACTIVE' : 'REVOKED'}</span></td>
-                <td>${escapeHtml(qTxt)}</td>
+                <td style="min-width:210px;">
+                    <div class="mono" style="font-size:0.8rem;">${escapeHtml(qTxt)}</div>
+                    ${!isUnlimited ? `<div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${pct}%"></div></div>` : ''}
+                </td>
                 <td>
                     <div class="actions">
-                        <button class="secondary sm btn-toggle" data-hash="${escapeHtml(k.key_hash)}" data-active="${k.active}">${k.active ? 'Suspend' : 'Activate'}</button>
-                        <button class="secondary sm btn-reset" data-hash="${escapeHtml(k.key_hash)}">Reset Usage</button>
-                        <button class="danger sm btn-del" data-hash="${escapeHtml(k.key_hash)}">Delete</button>
+                        <button type="button" class="secondary sm btn-toggle" data-hash="${escapeHtml(k.key_hash)}" data-active="${k.active}">${k.active ? 'Suspend' : 'Activate'}</button>
+                        <button type="button" class="secondary sm btn-reset" data-hash="${escapeHtml(k.key_hash)}">Reset Usage</button>
+                        <button type="button" class="danger sm btn-del" data-hash="${escapeHtml(k.key_hash)}">Delete</button>
                     </div>
                 </td>
             </tr>
@@ -394,15 +366,33 @@ btnCreate.addEventListener('click', async () => {
         loadAll();
     } catch (err) {
         adminMsg.textContent = err.message;
-        adminMsg.style.color = 'var(--red)';
+        adminMsg.style.color = 'var(--err)';
     }
 });
 
 btnCopyKey.addEventListener('click', () => {
     navigator.clipboard.writeText(createdKeyText.textContent).then(() => {
-        btnCopyKey.textContent = 'Copied!';
-        setTimeout(() => { btnCopyKey.textContent = 'Copy Key'; }, 1500);
+        btnCopyKey.textContent = 'Copied';
+        setTimeout(() => { btnCopyKey.textContent = 'Copy Key'; }, 1400);
     });
+});
+
+btnClearSecret.addEventListener('click', () => {
+    sessionStorage.removeItem('dtech_admin_secret');
+    secretEl.value = '';
+    createdBox.classList.add('hidden');
+    createdKeyText.textContent = '';
+    connPill.className = 'status-box';
+    connPill.innerHTML = '<span class="dot"></span><span>DISCONNECTED</span>';
+    keysTbody.innerHTML = '<tr><td colspan="5" class="muted">Session cleared. Enter your Admin Secret and click "Load Keys & Plans".</td></tr>';
+    kpiTotalKeys.textContent = '0';
+    kpiActiveKeys.textContent = '0';
+    kpiTotalUsed.textContent = '0';
+    kpiPeriod.textContent = '—';
+    keyCountEl.textContent = '0';
+    periodLabel.textContent = '';
+    adminMsg.textContent = 'Admin secret cleared from sessionStorage.';
+    adminMsg.style.color = 'var(--muted)';
 });
 
 btnLoad.addEventListener('click', loadAll);

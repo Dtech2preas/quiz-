@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH CAPS Question API — API Reference</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link active">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+            <a href="admin.html" class="nav-link">Admin</a>
+        </nav>
+        <div class="status-box ok">
+            <span class="dot"></span>
+            <span>GATEWAY // qapi.dtech-services.co.za</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">API SPECIFICATION // v2.1</p>
+        <h1>D-TECH CAPS Question API Reference</h1>
+        <p class="lead">
+            Complete technical reference for authentication, endpoints, query and JSON body inputs, response schemas,
+            quota and rate-limit headers, error codes, and all 108 live Grade 11 &amp; 12 CAPS topic identifiers.
+        </p>
+    </section>
+
+    <div class="docs-layout">
+        <aside class="sidebar" aria-label="Documentation table of contents">
+            <div class="sidebar-title">Contents</div>
+            <nav class="sidebar-nav">
+                <a class="sidebar-link" href="#overview">Base URL &amp; Transport</a>
+                <a class="sidebar-link" href="#auth">Authentication</a>
+                <a class="sidebar-link" href="#health">GET / &amp; GET /health</a>
+                <a class="sidebar-link" href="#catalog">GET /v1/catalog</a>
+                <a class="sidebar-link" href="#usage">GET /v1/usage</a>
+                <a class="sidebar-link" href="#questions">GET &amp; POST /v1/questions</a>
+                <a class="sidebar-link" href="#schema">Response Schema</a>
+                <a class="sidebar-link" href="#quotas">Quotas, Tiers &amp; Headers</a>
+                <a class="sidebar-link" href="#errors">Error Codes</a>
+                <a class="sidebar-link" href="#admin-api">Admin Endpoints</a>
+                <a class="sidebar-link" href="#directory">Live Topic ID Directory</a>
+            </nav>
+        </aside>
+
+        <div class="doc-main">
+            <!-- Base URL -->
+            <section id="overview" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Base URL &amp; Transport</h2>
+                    <span class="badge ok">HTTPS + GZIP</span>
+                </div>
+                <p>All production API calls must go through the Cloudflare Worker Gateway. Direct calls to the origin compute server are blocked with <code>HTTP 403 forbidden_origin_access</code>.</p>
+                <div class="url-bar">
+                    <div>
+                        <span class="badge">PRODUCTION GATEWAY</span>
+                        <code id="ref-base-url" style="margin-left:8px;">https://qapi.dtech-services.co.za</code>
+                    </div>
+                    <button type="button" class="copy-btn" data-copy-target="ref-base-url">Copy</button>
+                </div>
+                <div class="callout" style="margin-top:14px;">
+                    <strong>Compression:</strong> Always send <code>Accept-Encoding: gzip</code> (or <code>curl --compressed</code>). Large SVG question payloads compress by ~95% over the wire.
+                </div>
+            </section>
+
+            <!-- Authentication -->
+            <section id="auth" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Authentication</h2>
+                    <span class="badge">X-API-Key / Bearer</span>
+                </div>
+                <p>Protected endpoints (<code>/v1/questions</code> and <code>/v1/usage</code>) require a valid API key formatted as <code>dtech_live_&lt;32 hex chars&gt;</code>. Keys are SHA-256 hashed at rest in Cloudflare KV.</p>
+                <p>Pass your key using either header:</p>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>HTTP Auth Headers (choose either)</span>
+                        <button type="button" class="copy-btn" data-copy-target="auth-headers-code">Copy</button>
+                    </div>
+<pre><code id="auth-headers-code">X-API-Key: dtech_live_0123456789abcdef0123456789abcdef
+# OR
+Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
+                </div>
+                <div class="callout err">
+                    <strong>Security Warning:</strong> Call <code>qapi.dtech-services.co.za</code> from your backend server, CLI, or Edge Worker. Never embed a paid <code>dtech_live_...</code> key inside public frontend browser JavaScript.
+                </div>
+            </section>
+
+            <!-- Root & Health -->
+            <section id="health" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Service Metadata &amp; Health</h2>
+                    <span class="badge ok">PUBLIC</span>
+                </div>
+                <div class="endpoint-bar">
+                    <div class="endpoint-left"><span class="method get">GET</span><code>/</code></div>
+                    <span class="badge ok">PUBLIC &bull; EDGE</span>
+                </div>
+                <p>Returns gateway version (<code>2.1.0</code>), auth mode (<code>api-key-v2</code>), plan tier definitions, and endpoint list without waking the upstream Python engine.</p>
+
+                <div class="endpoint-bar">
+                    <div class="endpoint-left"><span class="method get">GET</span><code>/health</code> &nbsp;|&nbsp; <span class="method get">HEAD</span><code>/health</code></div>
+                    <span class="badge ok">PUBLIC &bull; ORIGIN</span>
+                </div>
+                <p>Checks upstream engine health, SVG renderer availability, supported grades, and total topic count.</p>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Response // GET /health</span>
+                        <button type="button" class="copy-btn" data-copy-target="health-resp-code">Copy</button>
+                    </div>
+<pre><code id="health-resp-code">{
+  "status": "ok",
+  "version": "1.0.0",
+  "svg_renderer": true,
+  "grades": ["11", "12"],
+  "total_topics": 108
+}</code></pre>
+                </div>
+            </section>
+
+            <!-- Catalog -->
+            <section id="catalog" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Curriculum Catalog</h2>
+                    <span class="badge ok">PUBLIC &bull; 600s EDGE CACHE</span>
+                </div>
+                <div class="endpoint-bar">
+                    <div class="endpoint-left"><span class="method get">GET</span><code>/v1/catalog</code></div>
+                    <span class="badge ok">PUBLIC</span>
+                </div>
+                <p>Lists all available grades, subjects, topic IDs, paper numbers, and generator types. Optionally filter with query parameters.</p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>grade</code></td>
+                                <td class="mono">string</td>
+                                <td><span class="opt-tag">Optional</span></td>
+                                <td>Filter to a specific grade (<code>"11"</code> or <code>"12"</code>).</td>
+                            </tr>
+                            <tr>
+                                <td><code>subject</code></td>
+                                <td class="mono">string</td>
+                                <td><span class="opt-tag">Optional</span></td>
+                                <td>Filter to a specific subject ID (e.g. <code>"mathematics"</code>, <code>"physical_sciences"</code>).</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Usage -->
+            <section id="usage" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Check Plan &amp; Monthly Quota</h2>
+                    <span class="badge">X-API-Key REQUIRED</span>
+                </div>
+                <div class="endpoint-bar">
+                    <div class="endpoint-left"><span class="method get">GET</span><code>/v1/usage</code></div>
+                    <span class="badge">ZERO QUOTA COST</span>
+                </div>
+                <p>Inspects the caller's plan tier, rate limit, active status, expiration, and exact monthly usage for the current UTC billing month (<code>YYYY-MM</code>). Calling <code>/v1/usage</code> does not consume question quota or rate-limit tokens.</p>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>Response // GET /v1/usage (200 OK)</span>
+                        <button type="button" class="copy-btn" data-copy-target="usage-resp-code">Copy</button>
+                    </div>
+<pre><code id="usage-resp-code">{
+  "auth_required": true,
+  "key_prefix": "dtech_live_a1b2...",
+  "owner_name": "Acme Tutor App",
+  "plan": "indie",
+  "plan_label": "Indie / Tutor",
+  "active": true,
+  "expires_at": null,
+  "period": "2026-12",
+  "monthly_quota": 15000,
+  "used": 340,
+  "remaining": 14660,
+  "max_count_per_request": 200,
+  "rate_limit_per_min": 60
+}</code></pre>
+                </div>
+            </section>
+
+            <!-- Questions -->
+            <section id="questions" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Generate Questions</h2>
+                    <span class="badge">METERED &bull; RATE-LIMITED</span>
+                </div>
+                <div class="endpoint-bar">
+                    <div class="endpoint-left">
+                        <span class="method get">GET</span><code>/v1/questions</code>
+                        &nbsp;&nbsp;
+                        <span class="method post">POST</span><code>/v1/questions</code>
+                    </div>
+                    <span class="badge">X-API-Key REQUIRED</span>
+                </div>
+                <p>Generates parametric CAPS questions for a grade and subject. Accepts either URL query parameters (<code>GET</code>) or a JSON object body (<code>POST</code> with <code>Content-Type: application/json</code>).</p>
+
+                <h3>Input Parameters</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Field</th><th>Type</th><th>Default</th><th>Constraints &amp; Behavior</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>grade</code> <span class="req-tag">REQ</span></td>
+                                <td class="mono">string | int</td>
+                                <td class="mono">—</td>
+                                <td>Target CAPS grade: <code>"11"</code> or <code>"12"</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><code>subject</code> <span class="req-tag">REQ</span></td>
+                                <td class="mono">string</td>
+                                <td class="mono">—</td>
+                                <td>Subject slug from <code>/v1/catalog</code> (e.g. <code>mathematics</code>, <code>physical_sciences</code>, <code>accounting</code>).</td>
+                            </tr>
+                            <tr>
+                                <td><code>topic</code></td>
+                                <td class="mono">string</td>
+                                <td class="mono">"all"</td>
+                                <td>Specific topic ID (fast single-topic generation) or <code>"all"</code> to sample evenly across all topics in the subject.</td>
+                            </tr>
+                            <tr>
+                                <td><code>difficulty</code></td>
+                                <td class="mono">string</td>
+                                <td class="mono">"mixed"</td>
+                                <td><code>easy</code>, <code>medium</code> (aliases: <code>middle</code>, <code>med</code>), <code>hard</code>, or <code>mixed</code> (alias: <code>all</code>).</td>
+                            </tr>
+                            <tr>
+                                <td><code>count</code></td>
+                                <td class="mono">integer</td>
+                                <td class="mono">20</td>
+                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>200</code> on <code>indie</code>, <code>500</code> on <code>school</code>/<code>unlimited</code>).</td>
+                            </tr>
+                            <tr>
+                                <td><code>mode</code></td>
+                                <td class="mono">string</td>
+                                <td class="mono">"mcq"</td>
+                                <td><code>mcq</code> includes <code>wrong_answers_pool</code> distractors; <code>exam</code> strips <code>wrong_answers_pool</code> for open-ended papers.</td>
+                            </tr>
+                            <tr>
+                                <td><code>diagrams</code></td>
+                                <td class="mono">string</td>
+                                <td class="mono">"config"</td>
+                                <td><code>svg</code> attaches rendered inline <code>diagram_svg</code> strings; <code>config</code> keeps JSON <code>diagram</code> specs only; <code>none</code> omits diagram fields.</td>
+                            </tr>
+                            <tr>
+                                <td><code>subtopic</code></td>
+                                <td class="mono">string</td>
+                                <td class="mono">null</td>
+                                <td>Optional case-insensitive substring filter matched against each question's <code>tags.subtopic</code>.</td>
+                            </tr>
+                            <tr>
+                                <td><code>seed</code></td>
+                                <td class="mono">integer</td>
+                                <td class="mono">null</td>
+                                <td>Optional PRNG seed for reproducible output. Supplying <code>seed</code> bypasses the LRU pool cache.</td>
+                            </tr>
+                            <tr>
+                                <td><code>fresh</code></td>
+                                <td class="mono">boolean</td>
+                                <td class="mono">false</td>
+                                <td>Pass <code>true</code> to force a fresh parametric run instead of sampling from the warm LRU pool cache.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>POST Request Example (Exam Mode, Clean Text)</h3>
+                <div class="code-block">
+                    <div class="code-head">
+                        <span>cURL // POST /v1/questions</span>
+                        <button type="button" class="copy-btn" data-copy-target="post-example-code">Copy</button>
+                    </div>
+<pre><code id="post-example-code">curl -sS --compressed -X POST "https://qapi.dtech-services.co.za/v1/questions" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $DTECH_API_KEY" \
+  -d '{
+    "grade": 11,
+    "subject": "physical_sciences",
+    "topic": "electricity",
+    "difficulty": "medium",
+    "count": 10,
+    "mode": "mcq",
+    "diagrams": "svg",
+    "seed": 202612
+  }'</code></pre>
+                </div>
+            </section>
+
+            <!-- Response Schema -->
+            <section id="schema" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Output Response Schema</h2>
+                    <span class="badge">JSON</span>
+                </div>
+                <p>Every <code>200 OK</code> response from <code>/v1/questions</code> contains top-level <code>meta</code> and <code>questions</code> fields.</p>
+
+                <h3><code>meta</code> Object</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>grade</code></td><td class="mono">string</td><td>Resolved grade (<code>"11"</code> or <code>"12"</code>).</td></tr>
+                            <tr><td><code>subject</code></td><td class="mono">string</td><td>Canonical subject slug.</td></tr>
+                            <tr><td><code>subject_label</code></td><td class="mono">string</td><td>Human-readable subject title.</td></tr>
+                            <tr><td><code>topic</code></td><td class="mono">string</td><td>Requested topic ID or <code>"all"</code>.</td></tr>
+                            <tr><td><code>topics_included</code></td><td class="mono">string[]</td><td>Array of topic IDs included in this batch.</td></tr>
+                            <tr><td><code>difficulty</code></td><td class="mono">string</td><td>Canonical difficulty filter applied.</td></tr>
+                            <tr><td><code>mode</code></td><td class="mono">string</td><td><code>"mcq"</code> or <code>"exam"</code>.</td></tr>
+                            <tr><td><code>diagrams</code></td><td class="mono">string</td><td><code>"svg"</code>, <code>"config"</code>, or <code>"none"</code>.</td></tr>
+                            <tr><td><code>seed</code></td><td class="mono">integer</td><td>Effective seed used for sampling and sanitization.</td></tr>
+                            <tr><td><code>requested_count</code></td><td class="mono">integer</td><td>Count requested by the caller.</td></tr>
+                            <tr><td><code>count</code></td><td class="mono">integer</td><td>Actual number of questions returned (this is the exact count billed to your quota).</td></tr>
+                            <tr><td><code>cached_pool</code></td><td class="mono">boolean</td><td><code>true</code> if drawn from the warm engine LRU pool cache.</td></tr>
+                            <tr><td><code>generation_ms</code></td><td class="mono">number</td><td>Server-side generation + sanitization + SVG render time in milliseconds.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3><code>questions[]</code> Item Schema</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>question</code></td><td class="mono">string</td><td>Sanitized question prompt (inline LaTeX uses <code>$...$</code>).</td></tr>
+                            <tr><td><code>correct_answer</code></td><td class="mono">string</td><td>Clean final answer (parenthetical hints/labels stripped symmetrically).</td></tr>
+                            <tr><td><code>wrong_answers_pool</code></td><td class="mono">string[]</td><td>Present in <code>mcq</code> mode only. Strictly distinct distractors with zero canonical collisions.</td></tr>
+                            <tr><td><code>explanation</code></td><td class="mono">string</td><td>Step-by-step CAPS solution explanation.</td></tr>
+                            <tr><td><code>difficulty</code></td><td class="mono">string</td><td><code>"easy"</code>, <code>"medium"</code>, or <code>"hard"</code>.</td></tr>
+                            <tr><td><code>tags</code></td><td class="mono">object</td><td>Metadata object containing <code>topic</code>, and typically <code>subtopic</code> / <code>cognitive_level</code> / <code>paper</code>.</td></tr>
+                            <tr><td><code>diagram</code></td><td class="mono">object | null</td><td>Diagram configuration spec when <code>diagrams</code> is <code>"config"</code> or <code>"svg"</code>. Omitted when <code>"none"</code>.</td></tr>
+                            <tr><td><code>diagram_svg</code></td><td class="mono">string</td><td>Present when <code>diagrams="svg"</code> and the question uses a diagram. Contains standalone <code>&lt;svg&gt;...&lt;/svg&gt;</code> markup.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Quotas & Headers -->
+            <section id="quotas" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Quotas, Rate Limits &amp; Response Headers</h2>
+                    <span class="badge">METERING</span>
+                </div>
+                <p>Billing is tracked per UTC calendar month (<code>YYYY-MM</code>) and auto-resets on the 1st of each month. Failed requests (<code>4xx</code>/<code>5xx</code>) never consume monthly question quota.</p>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Header</th><th>Present On</th><th>Description</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>X-Plan</code></td><td class="mono">200, 429 quota</td><td>Resolved plan slug (<code>free</code>, <code>indie</code>, <code>school</code>, <code>unlimited</code>).</td></tr>
+                            <tr><td><code>X-Quota-Period</code></td><td class="mono">200, 429 quota</td><td>Current UTC billing month, e.g. <code>2026-12</code>.</td></tr>
+                            <tr><td><code>X-Quota-Limit</code></td><td class="mono">200, 429 quota</td><td>Monthly question limit (<code>-1</code> for unlimited).</td></tr>
+                            <tr><td><code>X-Quota-Used</code></td><td class="mono">200, 429 quota</td><td>Questions consumed in the current period after this request.</td></tr>
+                            <tr><td><code>X-Quota-Remaining</code></td><td class="mono">200, 429 quota</td><td>Questions left in the current UTC month (<code>-1</code> for unlimited).</td></tr>
+                            <tr><td><code>X-RateLimit-Limit</code></td><td class="mono">200, 429 rpm</td><td>Maximum requests per UTC minute allowed for your tier.</td></tr>
+                            <tr><td><code>X-RateLimit-Remaining</code></td><td class="mono">200, 429 rpm</td><td>Approximate requests remaining in the current UTC minute window.</td></tr>
+                            <tr><td><code>Retry-After</code></td><td class="mono">429</td><td>Seconds to wait before retrying (<code>60</code> for RPM limit, <code>900</code> for admin lockout).</td></tr>
+                            <tr><td><code>X-DTech-Gateway</code></td><td class="mono">All gateway</td><td>Gateway version tag (<code>cloudflare-v2</code>).</td></tr>
+                            <tr><td><code>X-DTech-Cache</code></td><td class="mono">/v1/catalog, /v1/questions</td><td><code>HIT</code> / <code>MISS</code> on catalog, <code>BYPASS</code> on question generation.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Error Codes -->
+            <section id="errors" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Error Responses &amp; Codes</h2>
+                    <span class="badge err">JSON ERRORS</span>
+                </div>
+                <p>All errors return a JSON payload containing <code>error</code> and (for gateway/security responses) a machine-readable <code>error_code</code>:</p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>HTTP</th><th><code>error_code</code></th><th>Cause &amp; Client Action</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td class="mono">400</td><td><code>invalid_parameters</code></td><td>Missing <code>grade</code>/<code>subject</code> or invalid enum/range. Fix request fields.</td></tr>
+                            <tr><td class="mono">400</td><td><code>plan_count_limit_exceeded</code></td><td><code>count</code> exceeds your tier's <code>max_count</code> (e.g. >25 on <code>free</code>). Lower <code>count</code>.</td></tr>
+                            <tr><td class="mono">400</td><td><code>invalid_json</code> / <code>invalid_body</code></td><td>Malformed JSON body on <code>POST /v1/questions</code>.</td></tr>
+                            <tr><td class="mono">401</td><td><code>missing_api_key</code> / <code>invalid_api_key</code></td><td>Include a valid key via <code>X-API-Key</code> or <code>Authorization: Bearer</code>.</td></tr>
+                            <tr><td class="mono">403</td><td><code>key_revoked</code> / <code>key_expired</code></td><td>Key was suspended/revoked or passed <code>expires_at</code>.</td></tr>
+                            <tr><td class="mono">403</td><td><code>forbidden_admin_origin</code></td><td>Browser request to <code>/v1/admin/*</code> from disallowed <code>Origin</code>.</td></tr>
+                            <tr><td class="mono">403</td><td><code>forbidden_origin_access</code></td><td>Direct call to Render origin instead of <code>https://qapi.dtech-services.co.za</code>.</td></tr>
+                            <tr><td class="mono">404</td><td><code>not_found</code></td><td>Unknown route, grade, subject, or topic ID. Check <code>/v1/catalog</code>.</td></tr>
+                            <tr><td class="mono">429</td><td><code>rate_limited</code></td><td>Per-minute RPM limit reached. Back off using <code>Retry-After</code> (60s) and retry.</td></tr>
+                            <tr><td class="mono">429</td><td><code>quota_exceeded</code></td><td>Monthly question quota exhausted. Do not retry until upgrade or new UTC month.</td></tr>
+                            <tr><td class="mono">429</td><td><code>admin_rate_limited</code></td><td>5 invalid <code>X-Admin-Secret</code> attempts from IP; locked for 900 seconds.</td></tr>
+                            <tr><td class="mono">502</td><td><code>upstream_unreachable</code></td><td>Origin compute temporarily unreachable or timed out; safe to retry once.</td></tr>
+                            <tr><td class="mono">503</td><td><code>kv_not_bound</code></td><td>Gateway KV auth namespace unavailable (fail-closed protection).</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Admin Endpoints -->
+            <section id="admin-api" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Admin Key Management Endpoints</h2>
+                    <span class="badge warn">X-Admin-Secret</span>
+                </div>
+                <p>Operator-only routes for provisioning and metering API keys in Cloudflare KV. Requires <code>X-Admin-Secret</code> (constant-time comparison). Protected by strict origin CORS (<code>https://quiz-api.dtech-services.co.za</code>), <code>Cache-Control: no-store</code>, and a 5-attempt / 15-minute IP lockout.</p>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Method &amp; Route</th><th>Purpose</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><span class="method get">GET</span> <code>/v1/admin/plans</code></td><td>List configured tier limits and labels.</td></tr>
+                            <tr><td><span class="method get">GET</span> <code>/v1/admin/keys</code></td><td>List all hashed key records with live monthly usage.</td></tr>
+                            <tr><td><span class="method post">POST</span> <code>/v1/admin/keys</code></td><td>Create a new <code>dtech_live_...</code> key (returned once only in creation response).</td></tr>
+                            <tr><td><span class="method post">POST</span> <code>/v1/admin/keys/update</code></td><td>Change <code>plan</code>, toggle <code>active</code>, set <code>custom_monthly_quota</code>, set <code>expires_at</code>, or pass <code>reset_usage: true</code>.</td></tr>
+                            <tr><td><span class="method delete">DELETE</span> <code>/v1/admin/keys?key_hash=...</code></td><td>Permanently delete a key record and current month usage counter.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Live Topic Directory -->
+            <section id="directory" class="doc-section">
+                <div class="doc-section-head">
+                    <h2 style="margin:0;">Live Topic ID Directory</h2>
+                    <span class="badge ok">LIVE CATALOG</span>
+                </div>
+                <div class="row" style="margin-bottom:12px;">
+                    <div class="grow">
+                        <label for="dir-search">Filter topics or subjects</label>
+                        <input id="dir-search" type="text" placeholder="Search e.g. calculus, vectors, dna, inventory..." />
+                    </div>
+                    <div style="min-width:160px;">
+                        <label for="dir-grade">Grade</label>
+                        <select id="dir-grade">
+                            <option value="all">All Grades (11 &amp; 12)</option>
+                            <option value="11">Grade 11</option>
+                            <option value="12">Grade 12</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Grade</th>
+                                <th>Subject ID</th>
+                                <th>Topic ID</th>
+                                <th>Label</th>
+                                <th>Paper</th>
+                                <th>Try</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dir-tbody">
+                            <tr><td colspan="6" class="muted">Loading live topics from <code>GET /v1/catalog</code>...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; API Reference
+</footer>
+
+<script>
+const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
+let allTopicRows = [];
+
+function escapeHtml(v) {
+    return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const el = document.getElementById(btn.dataset.copyTarget);
+        if (!el) return;
+        const orig = btn.textContent;
+        navigator.clipboard.writeText(el.textContent).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = orig; }, 1400);
+        });
+    });
+});
+
+function renderDirectory() {
+    const tbody = document.getElementById('dir-tbody');
+    const q = document.getElementById('dir-search').value.trim().toLowerCase();
+    const gFilter = document.getElementById('dir-grade').value;
+
+    const filtered = allTopicRows.filter((row) => {
+        if (gFilter !== 'all' && row.grade !== gFilter) return false;
+        if (!q) return true;
+        return (
+            row.subject.toLowerCase().includes(q) ||
+            row.subject_label.toLowerCase().includes(q) ||
+            row.topic.toLowerCase().includes(q) ||
+            row.label.toLowerCase().includes(q)
+        );
+    });
+
+    if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">No matching topics found.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtered.map((r) => `
+        <tr>
+            <td class="mono">${escapeHtml(r.grade)}</td>
+            <td><code>${escapeHtml(r.subject)}</code></td>
+            <td><code>${escapeHtml(r.topic)}</code></td>
+            <td>${escapeHtml(r.label)}</td>
+            <td class="mono">${r.paper ? 'P' + escapeHtml(r.paper) : '—'}</td>
+            <td>
+                <a class="btn btn-secondary btn-sm" href="playground.html?grade=${encodeURIComponent(r.grade)}&amp;subject=${encodeURIComponent(r.subject)}&amp;topic=${encodeURIComponent(r.topic)}">Test</a>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function loadDirectory() {
+    const tbody = document.getElementById('dir-tbody');
+    try {
+        const res = await fetch(`${GATEWAY_BASE}/v1/catalog`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const cat = await res.json();
+        const rows = [];
+        Object.entries(cat.grades || {}).forEach(([gKey, gObj]) => {
+            Object.entries(gObj.subjects || {}).forEach(([sId, sObj]) => {
+                (sObj.topics || []).forEach((t) => {
+                    rows.push({
+                        grade: gKey,
+                        subject: sId,
+                        subject_label: sObj.label || sId,
+                        topic: t.id,
+                        label: t.label || t.id,
+                        paper: t.paper || '',
+                    });
+                });
+            });
+        });
+        allTopicRows = rows;
+        renderDirectory();
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted">Could not load catalog (${escapeHtml(err.message)}).</td></tr>`;
+    }
+}
+
+document.getElementById('dir-search').addEventListener('input', renderDirectory);
+document.getElementById('dir-grade').addEventListener('change', renderDirectory);
+loadDirectory();
+</script>
+</body>
+</html>

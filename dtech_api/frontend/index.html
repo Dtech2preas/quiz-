@@ -3,583 +3,378 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>D-TECH Question Generation API — Playground</title>
-    <script>
-        window.MathJax = {
-            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
-            svg: { fontCache: 'global' }
-        };
-    </script>
-    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-    <style>
-        :root {
-            --bg: #0b1120;
-            --panel: #111827;
-            --card: #1e293b;
-            --border: #334155;
-            --text: #f1f5f9;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-strong: #0284c7;
-            --green: #10b981;
-            --yellow: #f59e0b;
-            --red: #ef4444;
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.5;
-        }
-        .container { max-width: 1120px; margin: 0 auto; padding: 20px 16px 60px; }
-        header {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 16px;
-            margin-bottom: 20px;
-        }
-        h1 { margin: 0; font-size: 1.4rem; color: var(--accent); }
-        .subtitle { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
-        .status-pill {
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 0.82rem;
-            font-weight: 600;
-            background: var(--card);
-            border: 1px solid var(--border);
-        }
-        .status-ok { color: var(--green); border-color: rgba(16, 185, 129, 0.4); }
-        .status-err { color: var(--red); border-color: rgba(239, 68, 68, 0.4); }
-
-        .panel {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 18px;
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 12px;
-        }
-        label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
-        input, select {
-            width: 100%;
-            padding: 9px 10px;
-            border-radius: 8px;
-            border: 1px solid var(--border);
-            background: var(--card);
-            color: var(--text);
-            font-size: 0.9rem;
-        }
-        .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
-        .row > .grow { flex: 1 1 280px; }
-
-        button {
-            cursor: pointer;
-            border: none;
-            border-radius: 8px;
-            padding: 10px 16px;
-            font-size: 0.9rem;
-            font-weight: 600;
-            background: var(--accent-strong);
-            color: #fff;
-            transition: opacity 0.15s;
-        }
-        button:hover { opacity: 0.9; }
-        button.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
-        .tab-btn { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 7px 14px; }
-        .tab-btn.active { background: var(--accent-strong); border-color: var(--accent); color: #fff; }
-        .meta-bar { margin-left: auto; font-size: 0.82rem; color: var(--muted); }
-
-        .q-card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 14px;
-        }
-        .q-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: 0.78rem; }
-        .badge {
-            padding: 2px 8px;
-            border-radius: 6px;
-            background: rgba(56, 189, 248, 0.15);
-            color: var(--accent);
-            font-weight: 600;
-        }
-        .badge.easy { background: rgba(16, 185, 129, 0.16); color: var(--green); }
-        .badge.medium { background: rgba(245, 158, 11, 0.16); color: var(--yellow); }
-        .badge.hard { background: rgba(239, 68, 68, 0.16); color: var(--red); }
-
-        .q-text { font-size: 1rem; margin: 0 0 12px; }
-        .svg-box {
-            background: #0f172a;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 10px;
-            margin: 10px 0;
-            display: flex;
-            justify-content: center;
-            overflow-x: auto;
-        }
-        .svg-box svg { max-width: 100%; height: auto; }
-        .ans-box {
-            margin-top: 10px;
-            padding: 10px 12px;
-            background: rgba(16, 185, 129, 0.08);
-            border-left: 3px solid var(--green);
-            border-radius: 6px;
-            font-size: 0.9rem;
-        }
-        .wrongs { margin-top: 8px; font-size: 0.83rem; color: var(--muted); }
-        pre {
-            background: #020617;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 14px;
-            overflow-x: auto;
-            font-size: 0.82rem;
-            color: #e2e8f0;
-            max-height: 520px;
-        }
-        .hidden { display: none; }
-        .check-wrap { display: flex; align-items: center; gap: 8px; padding-top: 22px; font-size: 0.86rem; }
-        .check-wrap input { width: auto; }
-    </style>
+    <title>D-TECH CAPS Question API — Developer Portal</title>
+    <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<div class="container">
-    <header>
-        <div>
-            <h1>D-TECH CAPS Question API Playground</h1>
-            <p class="subtitle">Test Grade 11 &amp; 12 parametric generators, difficulty splits, exam mode &amp; live SVG diagrams</p>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link active">Overview</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+            <a href="admin.html" class="nav-link">Admin</a>
+        </nav>
+        <div id="gw-status" class="status-box">
+            <span class="dot"></span>
+            <span>CHECKING...</span>
         </div>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <a href="admin.html" class="status-pill" style="text-decoration:none; color:var(--accent);">Admin Keys</a>
-            <div id="health-pill" class="status-pill">Not connected</div>
-        </div>
-    </header>
+    </div>
+</header>
 
-    <section class="panel">
-        <div class="row">
-            <div class="grow">
-                <label for="api-base">API Base URL (Cloudflare Worker Gateway, Cloud Run, or Local Dev Server)</label>
-                <input id="api-base" type="text" value="https://qapi.dtech-services.co.za" placeholder="https://qapi.dtech-services.co.za" />
-            </div>
-            <div class="grow">
-                <label for="api-key">API Key (<code>X-API-Key</code> — saved locally)</label>
-                <div style="display:flex; gap:6px;">
-                    <input id="api-key" type="password" placeholder="dtech_live_..." />
-                    <button id="btn-toggle-key" type="button" class="secondary" style="white-space:nowrap;">Show</button>
-                </div>
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">SOUTH AFRICAN CAPS CURRICULUM ENGINE // GRADES 11 &amp; 12</p>
+        <h1>D-TECH CAPS Question Generation API</h1>
+        <p class="lead">
+            Deterministic parametric question generation across 108 South African CAPS topics with sanitized MCQ distractors,
+            exam-mode output, and inline SVG diagrams served through an authenticated Cloudflare Edge Gateway.
+        </p>
+
+        <div class="url-bar">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span class="badge">BASE URL</span>
+                <code id="base-url-text">https://qapi.dtech-services.co.za</code>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button id="btn-toggle-env" type="button" class="secondary">Switch to Localhost (:8080)</button>
-                <button id="btn-connect" class="secondary">Connect &amp; Check Quota</button>
+                <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
+                <a href="playground.html" class="btn btn-sm">Open Playground</a>
+                <a href="docs.html" class="btn btn-secondary btn-sm">Read API Docs</a>
+                <a href="guides.html" class="btn btn-secondary btn-sm">cURL &amp; Termux Guides</a>
             </div>
         </div>
-        <div id="quota-bar" style="margin-top:10px; font-size:0.83rem; color:var(--muted);">
-            Plan &amp; Quota: Enter your API key and click Connect to check remaining monthly questions.
+    </section>
+
+    <section class="kpi-strip" aria-label="Live telemetry">
+        <div class="kpi-cell">
+            <div class="kpi-label">Gateway Status</div>
+            <div id="kpi-status" class="kpi-value">Checking...</div>
+            <div id="kpi-status-sub" class="kpi-sub">qapi.dtech-services.co.za</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">Curriculum Scope</div>
+            <div id="kpi-topics" class="kpi-value">108 Topics</div>
+            <div id="kpi-topics-sub" class="kpi-sub">Grades 11 &amp; 12 CAPS</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">Diagram Engine</div>
+            <div id="kpi-svg" class="kpi-value">SVG Renderer</div>
+            <div id="kpi-svg-sub" class="kpi-sub">Inline SVG or JSON config</div>
+        </div>
+        <div class="kpi-cell">
+            <div class="kpi-label">Security Mode</div>
+            <div id="kpi-auth" class="kpi-value">v2.1 // API Key</div>
+            <div id="kpi-auth-sub" class="kpi-sub">SHA-256 KV + Origin Lockdown</div>
         </div>
     </section>
 
     <section class="panel">
-        <div class="grid">
+        <div class="panel-head">
             <div>
-                <label for="sel-grade">Grade</label>
-                <select id="sel-grade"></select>
+                <h2 style="margin:0;">Quickstart Request &amp; Response</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Pass your API key in <code>X-API-Key</code> (or <code>Authorization: Bearer &lt;key&gt;</code>) and request GZip compression.
+                </p>
             </div>
-            <div>
-                <label for="sel-subject">Subject</label>
-                <select id="sel-subject"></select>
-            </div>
-            <div>
-                <label for="sel-topic">Topic</label>
-                <select id="sel-topic"></select>
-            </div>
-            <div>
-                <label for="sel-difficulty">Difficulty</label>
-                <select id="sel-difficulty">
-                    <option value="mixed">mixed (all levels)</option>
-                    <option value="easy">easy</option>
-                    <option value="medium">medium</option>
-                    <option value="hard">hard</option>
-                </select>
-            </div>
-            <div>
-                <label for="inp-count">Count (1–500)</label>
-                <input id="inp-count" type="number" min="1" max="500" value="10" />
-            </div>
-            <div>
-                <label for="sel-mode">Mode</label>
-                <select id="sel-mode">
-                    <option value="mcq">mcq (with distractors)</option>
-                    <option value="exam">exam (no distractors)</option>
-                </select>
-            </div>
-            <div>
-                <label for="sel-diagrams">Diagrams</label>
-                <select id="sel-diagrams">
-                    <option value="svg">svg (rendered inline)</option>
-                    <option value="config">config (JSON only)</option>
-                    <option value="none">none</option>
-                </select>
-            </div>
-            <div>
-                <label for="inp-seed">Seed (optional)</label>
-                <input id="inp-seed" type="number" placeholder="Random if blank" />
-            </div>
-            <div class="check-wrap">
-                <input id="chk-fresh" type="checkbox" />
-                <label for="chk-fresh" style="margin:0; cursor:pointer;">Force fresh generation</label>
-            </div>
+            <a href="guides.html#curl" class="btn btn-secondary btn-sm">Full cURL &amp; Termux Guide &rarr;</a>
         </div>
-        <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
-            <button id="btn-generate">Generate Questions</button>
-            <button id="btn-download" class="secondary" disabled>Download JSON</button>
+
+        <div class="grid-2">
+            <div>
+                <div class="code-block" style="margin:0;">
+                    <div class="code-head">
+                        <span>cURL // Generate 5 Grade 12 Calculus Questions</span>
+                        <button type="button" class="copy-btn" data-copy-target="quickstart-curl">Copy</button>
+                    </div>
+<pre><code id="quickstart-curl">curl -sS --compressed \
+  -H "X-API-Key: $DTECH_API_KEY" \
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;topic=calculus&amp;difficulty=hard&amp;count=5&amp;diagrams=svg"</code></pre>
+                </div>
+            </div>
+            <div>
+                <div class="code-block" style="margin:0;">
+                    <div class="code-head">
+                        <span>JSON Response // 200 OK</span>
+                        <button type="button" class="copy-btn" data-copy-target="quickstart-json">Copy</button>
+                    </div>
+<pre><code id="quickstart-json">{
+  "meta": {
+    "grade": "12",
+    "subject": "mathematics",
+    "subject_label": "Mathematics",
+    "topic": "calculus",
+    "difficulty": "hard",
+    "mode": "mcq",
+    "diagrams": "svg",
+    "seed": 41892301,
+    "requested_count": 5,
+    "count": 5,
+    "cached_pool": false,
+    "generation_ms": 42.6
+  },
+  "questions": [
+    {
+      "question": "Determine $f'(x)$ from first principles if $f(x) = 3x^2 - 4x$.",
+      "correct_answer": "$6x - 4$",
+      "wrong_answers_pool": ["$3x - 4$", "$6x + 4$", "$6x^2 - 4$", "$6x$"],
+      "explanation": "Using $\\lim_{h \\to 0} \\frac{f(x+h)-f(x)}{h}$ simplifies to $6x - 4$.",
+      "difficulty": "hard",
+      "tags": { "topic": "calculus", "subtopic": "first_principles", "cognitive_level": "Complex Procedures" },
+      "diagram": null
+    }
+  ]
+}</code></pre>
+                </div>
+            </div>
         </div>
     </section>
 
     <section class="panel">
-        <div class="tabs">
-            <button class="tab-btn active" data-tab="preview">Question Preview</button>
-            <button class="tab-btn" data-tab="json">Raw JSON</button>
-            <button class="tab-btn" data-tab="snippet">cURL / JS Snippet</button>
-            <span id="meta-bar" class="meta-bar">No request run yet.</span>
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">Plan Tiers, Limits &amp; Metering</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Fair billing: only successful <code>HTTP 200</code> responses bill your monthly quota (by actual <code>meta.count</code> returned). Quotas auto-reset on the 1st of each UTC month.
+                </p>
+            </div>
+            <a href="docs.html#quotas" class="btn btn-secondary btn-sm">Quota Headers &amp; 429 Handling &rarr;</a>
         </div>
 
-        <div id="tab-preview"></div>
-        <div id="tab-json" class="hidden"><pre id="json-pre">{}</pre></div>
-        <div id="tab-snippet" class="hidden"><pre id="snippet-pre"></pre></div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tier ID</th>
+                        <th>Plan Label</th>
+                        <th>Monthly Question Quota</th>
+                        <th>Max Questions / Request</th>
+                        <th>Rate Limit</th>
+                    </tr>
+                </thead>
+                <tbody id="plans-tbody">
+                    <tr>
+                        <td><code>free</code></td>
+                        <td>Free Sandbox</td>
+                        <td class="mono">500 / month</td>
+                        <td class="mono">25</td>
+                        <td class="mono">10 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><code>indie</code></td>
+                        <td>Indie / Tutor</td>
+                        <td class="mono">15,000 / month</td>
+                        <td class="mono">200</td>
+                        <td class="mono">60 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><code>school</code></td>
+                        <td>School / Platform</td>
+                        <td class="mono">150,000 / month</td>
+                        <td class="mono">500</td>
+                        <td class="mono">180 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><code>unlimited</code></td>
+                        <td>Unlimited Internal</td>
+                        <td class="mono">Unlimited (-1)</td>
+                        <td class="mono">500</td>
+                        <td class="mono">600 req/min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </section>
-</div>
+
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">Live Curriculum Coverage</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Loaded live from <code>GET /v1/catalog</code>. Click any topic ID to open it pre-selected in the Playground.
+                </p>
+            </div>
+            <a href="docs.html#directory" class="btn btn-secondary btn-sm">Searchable Topic Directory &rarr;</a>
+        </div>
+        <div id="catalog-grid" class="grid-2">
+            <div class="card muted">Loading live topic catalog from <code>https://qapi.dtech-services.co.za/v1/catalog</code>...</div>
+        </div>
+    </section>
+
+    <section class="grid-4" aria-label="Portal sections">
+        <a href="playground.html" class="card-link">
+            <div>
+                <span class="badge">INTERACTIVE</span>
+                <h3 style="margin:10px 0 6px;">API Playground</h3>
+                <p class="muted" style="margin:0; font-size:0.86rem;">
+                    Test GET &amp; POST requests, render LaTeX + inline SVGs, inspect response headers, and check remaining monthly quota.
+                </p>
+            </div>
+            <div class="card-meta">Open playground.html &rarr;</div>
+        </a>
+        <a href="docs.html" class="card-link">
+            <div>
+                <span class="badge">SPECIFICATION</span>
+                <h3 style="margin:10px 0 6px;">API Reference</h3>
+                <p class="muted" style="margin:0; font-size:0.86rem;">
+                    Every endpoint, input parameter, output JSON field, rate/quota header, HTTP error code, and live topic ID table.
+                </p>
+            </div>
+            <div class="card-meta">Open docs.html &rarr;</div>
+        </a>
+        <a href="guides.html" class="card-link">
+            <div>
+                <span class="badge">COOKBOOK</span>
+                <h3 style="margin:10px 0 6px;">Guides &amp; Examples</h3>
+                <p class="muted" style="margin:0; font-size:0.86rem;">
+                    Copy-ready examples for cURL, Termux on Android, Node.js, Python, Cloudflare Workers, PHP, and quota checking.
+                </p>
+            </div>
+            <div class="card-meta">Open guides.html &rarr;</div>
+        </a>
+        <a href="admin.html" class="card-link">
+            <div>
+                <span class="badge">OPERATORS</span>
+                <h3 style="margin:10px 0 6px;">Admin Key Console</h3>
+                <p class="muted" style="margin:0; font-size:0.86rem;">
+                    Issue, upgrade, suspend, reset usage, and revoke hashed API keys in Cloudflare KV using your Admin Secret.
+                </p>
+            </div>
+            <div class="card-meta">Open admin.html &rarr;</div>
+        </a>
+    </section>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; Gateway <code>https://qapi.dtech-services.co.za</code> &bull; Grades 11 &amp; 12 Parametric Engine
+</footer>
 
 <script>
-const apiBaseInput = document.getElementById('api-base');
-const apiKeyInput = document.getElementById('api-key');
-const btnToggleKey = document.getElementById('btn-toggle-key');
-const quotaBar = document.getElementById('quota-bar');
-const healthPill = document.getElementById('health-pill');
-const selGrade = document.getElementById('sel-grade');
-const selSubject = document.getElementById('sel-subject');
-const selTopic = document.getElementById('sel-topic');
-const selDifficulty = document.getElementById('sel-difficulty');
-const inpCount = document.getElementById('inp-count');
-const selMode = document.getElementById('sel-mode');
-const selDiagrams = document.getElementById('sel-diagrams');
-const inpSeed = document.getElementById('inp-seed');
-const chkFresh = document.getElementById('chk-fresh');
-const btnConnect = document.getElementById('btn-connect');
-const btnGenerate = document.getElementById('btn-generate');
-const btnDownload = document.getElementById('btn-download');
-const metaBar = document.getElementById('meta-bar');
-const tabPreview = document.getElementById('tab-preview');
-const jsonPre = document.getElementById('json-pre');
-const snippetPre = document.getElementById('snippet-pre');
+const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
 
-const btnToggleEnv = document.getElementById('btn-toggle-env');
-const PROD_API_URL = 'https://qapi.dtech-services.co.za';
-const LOCAL_API_URL = 'http://localhost:8080';
-
-let catalogData = null;
-let lastResponse = null;
-
-const savedUrl = localStorage.getItem('dtech_api_playground_url');
-if (savedUrl) apiBaseInput.value = savedUrl;
-
-const savedKey = localStorage.getItem('dtech_api_playground_key');
-if (savedKey) apiKeyInput.value = savedKey;
-
-function getApiKey() {
-    const val = apiKeyInput.value.trim();
-    if (val) {
-        localStorage.setItem('dtech_api_playground_key', val);
-    } else {
-        localStorage.removeItem('dtech_api_playground_key');
-    }
-    return val;
-}
-
-function syncToggleLabel() {
-    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
-    btnToggleEnv.textContent = cur === LOCAL_API_URL ? 'Switch to Production (qapi)' : 'Switch to Localhost (:8080)';
-}
-syncToggleLabel();
-
-function getBaseUrl() {
-    const val = apiBaseInput.value.trim().replace(/\/+$/, '');
-    localStorage.setItem('dtech_api_playground_url', val);
-    return val;
-}
-
-function escapeHtml(str) {
-    return String(str ?? '')
+function escapeHtml(v) {
+    return String(v ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
 
-function populateGrades() {
-    selGrade.innerHTML = '';
-    const grades = Object.keys(catalogData.grades || {});
-    grades.forEach((g) => {
-        const opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = catalogData.grades[g].label || `Grade ${g}`;
-        selGrade.appendChild(opt);
-    });
-    if (grades.includes('12')) selGrade.value = '12';
-    populateSubjects();
-}
-
-function populateSubjects() {
-    selSubject.innerHTML = '';
-    const g = selGrade.value;
-    const subjects = (catalogData.grades[g] && catalogData.grades[g].subjects) || {};
-    Object.keys(subjects).forEach((s) => {
-        const opt = document.createElement('option');
-        opt.value = s;
-        opt.textContent = `${subjects[s].label} (${subjects[s].topic_count})`;
-        selSubject.appendChild(opt);
-    });
-    populateTopics();
-}
-
-function populateTopics() {
-    selTopic.innerHTML = '';
-    const g = selGrade.value;
-    const s = selSubject.value;
-    const allOpt = document.createElement('option');
-    allOpt.value = 'all';
-    allOpt.textContent = 'All Topics (Mixed)';
-    selTopic.appendChild(allOpt);
-
-    const topics = ((catalogData.grades[g] && catalogData.grades[g].subjects[s]) || {}).topics || [];
-    topics.forEach((t) => {
-        const opt = document.createElement('option');
-        opt.value = t.id;
-        opt.textContent = t.paper ? `P${t.paper}: ${t.label} (${t.id})` : `${t.label} (${t.id})`;
-        selTopic.appendChild(opt);
-    });
-    updateSnippet();
-}
-
-function buildRequestUrl() {
-    const base = getBaseUrl();
-    const qs = new URLSearchParams({
-        grade: selGrade.value || '12',
-        subject: selSubject.value || 'mathematics',
-        topic: selTopic.value || 'all',
-        difficulty: selDifficulty.value,
-        count: inpCount.value || '10',
-        mode: selMode.value,
-        diagrams: selDiagrams.value,
-    });
-    if (inpSeed.value.trim()) qs.set('seed', inpSeed.value.trim());
-    if (chkFresh.checked) qs.set('fresh', 'true');
-    return `${base}/v1/questions?${qs.toString()}`;
-}
-
-function updateSnippet() {
-    const reqUrl = buildRequestUrl();
-    const key = getApiKey() || 'YOUR_API_KEY';
-    snippetPre.textContent =
-`# cURL
-curl -s -H "X-API-Key: ${key}" "${reqUrl}"
-
-# JavaScript fetch()
-const res = await fetch("${reqUrl}", {
-    headers: { "X-API-Key": "${key}" }
-});
-const data = await res.json();
-console.log(data.meta, data.questions);`;
-}
-
-async function refreshUsage() {
-    const base = getBaseUrl();
-    const key = getApiKey();
-    if (!key) {
-        quotaBar.textContent = 'Plan & Quota: No API key entered (required when v2 strict auth is active).';
-        quotaBar.style.color = 'var(--muted)';
-        return;
-    }
-    try {
-        const res = await fetch(`${base}/v1/usage`, { headers: { 'X-API-Key': key } });
-        const u = await res.json();
-        if (!res.ok) {
-            quotaBar.textContent = `API Key Error (${res.status}): ${u.error || 'Invalid key'}`;
-            quotaBar.style.color = 'var(--red)';
-            return;
-        }
-        if (!u.auth_required) {
-            quotaBar.textContent = 'Mode: Open v1 (auth not yet enforced by gateway).';
-            quotaBar.style.color = 'var(--yellow)';
-            return;
-        }
-        const remTxt = u.monthly_quota < 0 ? 'Unlimited' : `${u.remaining.toLocaleString()} / ${u.monthly_quota.toLocaleString()} remaining (${u.period})`;
-        quotaBar.innerHTML = `<strong>${escapeHtml(u.owner_name)}</strong> • Plan: <span class="badge">${escapeHtml(u.plan_label)}</span> • Max/req: <strong>${u.max_count_per_request}</strong> • Rate: <strong>${u.rate_limit_per_min} req/min</strong> • Monthly Quota: <strong>${remTxt}</strong>`;
-        quotaBar.style.color = 'var(--text)';
-    } catch (_) {
-        quotaBar.textContent = 'Could not fetch quota status from /v1/usage.';
-        quotaBar.style.color = 'var(--muted)';
-    }
-}
-
-async function connectAndLoadCatalog() {
-    const base = getBaseUrl();
-    healthPill.textContent = 'Connecting...';
-    healthPill.className = 'status-pill';
-    try {
-        const [healthRes, catRes] = await Promise.all([
-            fetch(`${base}/health`),
-            fetch(`${base}/v1/catalog`),
-        ]);
-        const health = await healthRes.json();
-        const catalog = await catRes.json();
-        if (!healthRes.ok || !catRes.ok) throw new Error(catalog.error || 'Failed to load catalog');
-        catalogData = catalog;
-        healthPill.textContent = `Online • ${health.total_topics} topics • SVG: ${health.svg_renderer ? 'ON' : 'OFF'}`;
-        healthPill.className = 'status-pill status-ok';
-        populateGrades();
-        refreshUsage();
-    } catch (err) {
-        healthPill.textContent = `Offline (${err.message})`;
-        healthPill.className = 'status-pill status-err';
-    }
-}
-
-async function generate() {
-    const reqUrl = buildRequestUrl();
-    const key = getApiKey();
-    updateSnippet();
-    btnGenerate.disabled = true;
-    btnGenerate.textContent = 'Generating...';
-    const t0 = performance.now();
-    try {
-        const headers = key ? { 'X-API-Key': key } : {};
-        const res = await fetch(reqUrl, { headers });
-        const data = await res.json();
-        const rtt = Math.round(performance.now() - t0);
-        lastResponse = data;
-        jsonPre.textContent = JSON.stringify(data, null, 2);
-
-        const qPlan = res.headers.get('X-Plan');
-        const qLimit = res.headers.get('X-Quota-Limit');
-        const qRem = res.headers.get('X-Quota-Remaining');
-        const qPeriod = res.headers.get('X-Quota-Period');
-        if (qPlan && qLimit !== null) {
-            const remTxt = Number(qLimit) < 0 ? 'Unlimited' : `${Number(qRem).toLocaleString()} / ${Number(qLimit).toLocaleString()} remaining (${qPeriod || ''})`;
-            quotaBar.innerHTML = `Plan: <span class="badge">${escapeHtml(qPlan)}</span> • Monthly Quota: <strong>${remTxt}</strong>`;
-            quotaBar.style.color = 'var(--text)';
-        }
-
-        if (!res.ok) {
-            metaBar.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error || 'Error'}`;
-            tabPreview.innerHTML = `<div class="q-card" style="border-color:var(--red);">${escapeHtml(data.error)}</div>`;
-            btnDownload.disabled = true;
-            return;
-        }
-
-        const m = data.meta || {};
-        metaBar.textContent = `Returned ${m.count} Qs • Server: ${m.generation_ms}ms • RTT: ${rtt}ms • Seed: ${m.seed} • Cached pool: ${m.cached_pool}`;
-        btnDownload.disabled = false;
-        renderQuestions(data.questions || []);
-    } catch (err) {
-        metaBar.textContent = `Request failed: ${err.message}`;
-    } finally {
-        btnGenerate.disabled = false;
-        btnGenerate.textContent = 'Generate Questions';
-    }
-}
-
-function renderQuestions(questions) {
-    if (!questions.length) {
-        tabPreview.innerHTML = '<div class="q-card">No questions matched your filter.</div>';
-        return;
-    }
-    tabPreview.innerHTML = questions.map((q, idx) => {
-        const diff = (q.difficulty || 'medium').toLowerCase();
-        const tags = q.tags || {};
-        const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
-        return `
-            <div class="q-card">
-                <div class="q-head">
-                    <span class="badge">#${idx + 1}</span>
-                    <span class="badge ${escapeHtml(diff)}">${escapeHtml(diff.toUpperCase())}</span>
-                    <span class="badge">${escapeHtml(tags.topic || '')}</span>
-                    ${tags.subtopic ? `<span class="badge">${escapeHtml(tags.subtopic)}</span>` : ''}
-                    ${tags.cognitive_level ? `<span class="badge">${escapeHtml(tags.cognitive_level)}</span>` : ''}
-                </div>
-                <p class="q-text">${escapeHtml(q.question)}</p>
-                ${q.diagram_svg ? `<div class="svg-box">${q.diagram_svg}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
-                <div class="ans-box">
-                    <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br/>
-                    <strong>Explanation:</strong> ${escapeHtml(q.explanation || '')}
-                </div>
-                ${wrongs.length ? `<div class="wrongs"><strong>Distractor pool (${wrongs.length}):</strong> ${wrongs.map(escapeHtml).join(' • ')}</div>` : ''}
-            </div>
-        `;
-    }).join('');
-
-    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
-        window.MathJax.typesetPromise([tabPreview]).catch(() => {});
-    }
-}
-
-document.querySelectorAll('.tab-btn').forEach((btn) => {
+document.querySelectorAll('[data-copy-target]').forEach((btn) => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.dataset.tab;
-        ['preview', 'json', 'snippet'].forEach((name) => {
-            document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== target);
+        const el = document.getElementById(btn.dataset.copyTarget);
+        if (!el) return;
+        const orig = btn.textContent;
+        navigator.clipboard.writeText(el.textContent).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = orig; }, 1400);
         });
     });
 });
 
-selGrade.addEventListener('change', populateSubjects);
-selSubject.addEventListener('change', populateTopics);
-[selTopic, selDifficulty, inpCount, selMode, selDiagrams, inpSeed, chkFresh].forEach((el) => {
-    el.addEventListener('change', updateSnippet);
-});
-btnToggleEnv.addEventListener('click', () => {
-    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
-    apiBaseInput.value = cur === LOCAL_API_URL ? PROD_API_URL : LOCAL_API_URL;
-    syncToggleLabel();
-    connectAndLoadCatalog();
-});
-btnToggleKey.addEventListener('click', () => {
-    const hidden = apiKeyInput.type === 'password';
-    apiKeyInput.type = hidden ? 'text' : 'password';
-    btnToggleKey.textContent = hidden ? 'Hide' : 'Show';
-});
-apiKeyInput.addEventListener('change', () => {
-    updateSnippet();
-    refreshUsage();
-});
-apiBaseInput.addEventListener('input', syncToggleLabel);
-btnConnect.addEventListener('click', connectAndLoadCatalog);
-btnGenerate.addEventListener('click', generate);
-btnDownload.addEventListener('click', () => {
-    if (!lastResponse) return;
-    const blob = new Blob([JSON.stringify(lastResponse, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `dtech_g${selGrade.value}_${selSubject.value}_${selTopic.value}.json`;
-    a.click();
-});
+async function loadTelemetry() {
+    const gwPill = document.getElementById('gw-status');
+    const kpiStatus = document.getElementById('kpi-status');
+    const kpiStatusSub = document.getElementById('kpi-status-sub');
+    const kpiTopics = document.getElementById('kpi-topics');
+    const kpiTopicsSub = document.getElementById('kpi-topics-sub');
+    const kpiSvg = document.getElementById('kpi-svg');
+    const kpiSvgSub = document.getElementById('kpi-svg-sub');
+    const kpiAuth = document.getElementById('kpi-auth');
+    const kpiAuthSub = document.getElementById('kpi-auth-sub');
+    const plansTbody = document.getElementById('plans-tbody');
+    const catalogGrid = document.getElementById('catalog-grid');
 
-connectAndLoadCatalog();
+    try {
+        const [metaRes, healthRes, catRes] = await Promise.all([
+            fetch(`${GATEWAY_BASE}/`),
+            fetch(`${GATEWAY_BASE}/health`),
+            fetch(`${GATEWAY_BASE}/v1/catalog`),
+        ]);
+
+        if (metaRes.ok) {
+            const meta = await metaRes.json();
+            kpiAuth.textContent = `v${meta.gateway_version || '2.1.0'} // ${meta.auth_mode || 'api-key-v2'}`;
+            kpiAuthSub.textContent = meta.auth_required ? 'Auth Enforced on /v1/questions' : 'Open v1 mode';
+            if (meta.plans && plansTbody) {
+                plansTbody.innerHTML = Object.entries(meta.plans).map(([id, p]) => {
+                    const qText = p.monthly_quota < 0 ? 'Unlimited (-1)' : `${Number(p.monthly_quota).toLocaleString()} / month`;
+                    return `
+                        <tr>
+                            <td><code>${escapeHtml(id)}</code></td>
+                            <td>${escapeHtml(p.label)}</td>
+                            <td class="mono">${escapeHtml(qText)}</td>
+                            <td class="mono">${escapeHtml(p.max_count)}</td>
+                            <td class="mono">${escapeHtml(p.rpm)} req/min</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        if (healthRes.ok) {
+            const h = await healthRes.json();
+            gwPill.className = 'status-box ok';
+            gwPill.innerHTML = `<span class="dot"></span><span>OPERATIONAL (${escapeHtml(h.total_topics)} TOPICS)</span>`;
+            kpiStatus.textContent = 'OPERATIONAL';
+            kpiStatus.style.color = 'var(--ok)';
+            kpiStatusSub.textContent = `Engine v${h.version || '1.0.0'} behind Cloudflare Edge`;
+            kpiTopics.textContent = `${h.total_topics} Topics`;
+            kpiTopicsSub.textContent = `Grades ${(h.grades || ['11', '12']).join(' & ')} CAPS`;
+            kpiSvg.textContent = h.svg_renderer ? 'SVG: ACTIVE' : 'SVG: OFF';
+            kpiSvgSub.textContent = h.svg_renderer ? 'Warm Node renderer ready' : 'Config-only mode';
+        } else {
+            throw new Error(`Health HTTP ${healthRes.status}`);
+        }
+
+        if (catRes.ok) {
+            const cat = await catRes.json();
+            const gradeKeys = Object.keys(cat.grades || {});
+            catalogGrid.innerHTML = gradeKeys.map((gKey) => {
+                const gObj = cat.grades[gKey] || {};
+                const subjects = gObj.subjects || {};
+                const subjBlocks = Object.entries(subjects).map(([sId, sObj]) => {
+                    const tags = (sObj.topics || []).map((t) =>
+                        `<a class="topic-tag" href="playground.html?grade=${encodeURIComponent(gKey)}&amp;subject=${encodeURIComponent(sId)}&amp;topic=${encodeURIComponent(t.id)}" title="${escapeHtml(t.label)}">${escapeHtml(t.id)}</a>`
+                    ).join('');
+                    return `
+                        <div style="padding:10px 0; border-top:1px solid var(--border);">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                <strong>${escapeHtml(sObj.label)} <code style="font-size:0.75rem;">${escapeHtml(sId)}</code></strong>
+                                <span class="badge">${escapeHtml(sObj.topic_count)} topics</span>
+                            </div>
+                            <div>${tags}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                            <h3 style="margin:0;">${escapeHtml(gObj.label || 'Grade ' + gKey)}</h3>
+                            <span class="badge ok">${escapeHtml(gObj.subject_count)} Subjects</span>
+                        </div>
+                        ${subjBlocks}
+                    </div>
+                `;
+            }).join('');
+        }
+    } catch (err) {
+        gwPill.className = 'status-box err';
+        gwPill.innerHTML = `<span class="dot"></span><span>OFFLINE / COLD START</span>`;
+        kpiStatus.textContent = 'DEGRADED';
+        kpiStatus.style.color = 'var(--warn)';
+        kpiStatusSub.textContent = err.message;
+        catalogGrid.innerHTML = `<div class="callout warn">Could not load live catalog right now (${escapeHtml(err.message)}). See <a href="docs.html">API Reference</a> or refresh shortly.</div>`;
+    }
+}
+
+loadTelemetry();
 </script>
 </body>
 </html>

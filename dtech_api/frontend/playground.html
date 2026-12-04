@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH CAPS Question API — Interactive Playground</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="playground.html" class="nav-link active">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+            <a href="admin.html" class="nav-link">Admin</a>
+        </nav>
+        <div id="health-pill" class="status-box">
+            <span class="dot"></span>
+            <span>NOT CONNECTED</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">INTERACTIVE CONSOLE // /v1/questions &amp; /v1/usage</p>
+        <h1>API Request Playground</h1>
+        <p class="lead">
+            Build GET or POST requests against the live engine, inspect LaTeX + SVG output, audit response quota headers,
+            and copy working cURL, Node.js, or Python snippets.
+        </p>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 style="margin:0;">1. Environment &amp; Authentication</h2>
+            <span class="muted mono" style="font-size:0.78rem;">API key saved in browser localStorage</span>
+        </div>
+        <div class="row">
+            <div class="grow">
+                <label for="api-base">API Base URL</label>
+                <input id="api-base" class="mono" type="text" value="https://qapi.dtech-services.co.za" placeholder="https://qapi.dtech-services.co.za" />
+            </div>
+            <div class="grow">
+                <label for="api-key">API Key (<code>X-API-Key</code>)</label>
+                <div style="display:flex; gap:6px;">
+                    <input id="api-key" class="mono" type="password" placeholder="dtech_live_..." />
+                    <button id="btn-toggle-key" type="button" class="secondary">Show</button>
+                </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btn-toggle-env" type="button" class="secondary">Switch to Localhost (:8080)</button>
+                <button id="btn-connect" type="button">Connect &amp; Check Quota</button>
+            </div>
+        </div>
+
+        <div id="quota-wrap" style="margin-top:12px;">
+            <div id="quota-bar" class="muted" style="font-size:0.84rem;">
+                Plan &amp; Quota: Enter your API key and click Connect to check remaining monthly questions.
+            </div>
+            <div id="quota-track" class="progress-track hidden">
+                <div id="quota-fill" class="progress-fill"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2 style="margin:0;">2. Request Parameters</h2>
+            <span class="muted mono" style="font-size:0.78rem;">POST or GET /v1/questions</span>
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label for="sel-method">HTTP Method</label>
+                <select id="sel-method" class="mono">
+                    <option value="GET">GET (query string)</option>
+                    <option value="POST">POST (JSON body)</option>
+                </select>
+            </div>
+            <div>
+                <label for="sel-grade">Grade</label>
+                <select id="sel-grade"></select>
+            </div>
+            <div>
+                <label for="sel-subject">Subject</label>
+                <select id="sel-subject"></select>
+            </div>
+            <div>
+                <label for="sel-topic">Topic</label>
+                <select id="sel-topic"></select>
+            </div>
+            <div>
+                <label for="sel-difficulty">Difficulty</label>
+                <select id="sel-difficulty">
+                    <option value="mixed">mixed (all levels)</option>
+                    <option value="easy">easy</option>
+                    <option value="medium">medium</option>
+                    <option value="hard">hard</option>
+                </select>
+            </div>
+            <div>
+                <label for="inp-count">Count (1–500)</label>
+                <input id="inp-count" class="mono" type="number" min="1" max="500" value="5" />
+            </div>
+            <div>
+                <label for="sel-mode">Mode</label>
+                <select id="sel-mode">
+                    <option value="mcq">mcq (with distractors)</option>
+                    <option value="exam">exam (no distractors)</option>
+                </select>
+            </div>
+            <div>
+                <label for="sel-diagrams">Diagrams</label>
+                <select id="sel-diagrams">
+                    <option value="svg">svg (rendered inline)</option>
+                    <option value="config">config (JSON only)</option>
+                    <option value="none">none</option>
+                </select>
+            </div>
+            <div>
+                <label for="inp-subtopic">Subtopic Filter (optional)</label>
+                <input id="inp-subtopic" type="text" placeholder="e.g. stationary_points" />
+            </div>
+            <div>
+                <label for="inp-seed">Seed (optional integer)</label>
+                <input id="inp-seed" class="mono" type="number" placeholder="Random if blank" />
+            </div>
+            <div class="check-wrap">
+                <input id="chk-fresh" type="checkbox" />
+                <label for="chk-fresh" style="margin:0; cursor:pointer; text-transform:none; font-family:var(--font-sans);">Force fresh pool</label>
+            </div>
+        </div>
+
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button id="btn-generate" type="button">Run Request</button>
+            <button id="btn-download" type="button" class="secondary" disabled>Download JSON</button>
+            <button id="btn-copy-url" type="button" class="secondary">Copy Request URL</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="tab-bar">
+            <button type="button" class="tab-btn active" data-tab="preview">Question Preview</button>
+            <button type="button" class="tab-btn" data-tab="json">Raw JSON</button>
+            <button type="button" class="tab-btn" data-tab="headers">Response Headers</button>
+            <button type="button" class="tab-btn" data-tab="snippet">Code Snippets</button>
+            <span id="meta-bar" class="meta-bar">No request executed yet.</span>
+        </div>
+
+        <div id="tab-preview">
+            <div class="callout">Click <strong>Run Request</strong> above to fetch live questions and inspect formatted answers, distractors, and inline SVG diagrams.</div>
+        </div>
+
+        <div id="tab-json" class="hidden">
+            <div class="code-block" style="margin:0;">
+                <div class="code-head">
+                    <span>JSON Payload</span>
+                    <button id="btn-copy-json" type="button" class="copy-btn">Copy JSON</button>
+                </div>
+                <pre id="json-pre">{}</pre>
+            </div>
+        </div>
+
+        <div id="tab-headers" class="hidden">
+            <div class="table-wrap" style="margin:0;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Header Name</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
+                    <tbody id="headers-tbody">
+                        <tr><td colspan="2" class="muted">Run a request to inspect live response, quota, and rate-limit headers.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tab-snippet" class="hidden">
+            <div class="tab-bar" style="margin-bottom:10px; padding-bottom:8px;">
+                <button type="button" class="tab-btn snippet-lang active" data-lang="curl">cURL</button>
+                <button type="button" class="tab-btn snippet-lang" data-lang="node">Node.js (fetch)</button>
+                <button type="button" class="tab-btn snippet-lang" data-lang="python">Python (requests)</button>
+                <button id="btn-copy-snippet" type="button" class="copy-btn" style="margin-left:auto;">Copy Snippet</button>
+            </div>
+            <div class="code-block" style="margin:0;">
+                <pre id="snippet-pre"></pre>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; Playground
+</footer>
+
+<script>
+const apiBaseInput = document.getElementById('api-base');
+const apiKeyInput = document.getElementById('api-key');
+const btnToggleKey = document.getElementById('btn-toggle-key');
+const quotaBar = document.getElementById('quota-bar');
+const quotaTrack = document.getElementById('quota-track');
+const quotaFill = document.getElementById('quota-fill');
+const healthPill = document.getElementById('health-pill');
+const selMethod = document.getElementById('sel-method');
+const selGrade = document.getElementById('sel-grade');
+const selSubject = document.getElementById('sel-subject');
+const selTopic = document.getElementById('sel-topic');
+const selDifficulty = document.getElementById('sel-difficulty');
+const inpCount = document.getElementById('inp-count');
+const selMode = document.getElementById('sel-mode');
+const selDiagrams = document.getElementById('sel-diagrams');
+const inpSubtopic = document.getElementById('inp-subtopic');
+const inpSeed = document.getElementById('inp-seed');
+const chkFresh = document.getElementById('chk-fresh');
+const btnConnect = document.getElementById('btn-connect');
+const btnGenerate = document.getElementById('btn-generate');
+const btnDownload = document.getElementById('btn-download');
+const btnCopyUrl = document.getElementById('btn-copy-url');
+const btnCopyJson = document.getElementById('btn-copy-json');
+const btnCopySnippet = document.getElementById('btn-copy-snippet');
+const metaBar = document.getElementById('meta-bar');
+const tabPreview = document.getElementById('tab-preview');
+const jsonPre = document.getElementById('json-pre');
+const headersTbody = document.getElementById('headers-tbody');
+const snippetPre = document.getElementById('snippet-pre');
+
+const btnToggleEnv = document.getElementById('btn-toggle-env');
+const PROD_API_URL = 'https://qapi.dtech-services.co.za';
+const LOCAL_API_URL = 'http://localhost:8080';
+
+const urlQuery = new URLSearchParams(window.location.search);
+let prefillGrade = urlQuery.get('grade');
+let prefillSubject = urlQuery.get('subject');
+let prefillTopic = urlQuery.get('topic');
+let activeSnippetLang = 'curl';
+
+let catalogData = null;
+let lastResponse = null;
+
+const savedUrl = localStorage.getItem('dtech_api_playground_url');
+if (savedUrl) apiBaseInput.value = savedUrl;
+
+const savedKey = localStorage.getItem('dtech_api_playground_key');
+if (savedKey) apiKeyInput.value = savedKey;
+
+function getApiKey() {
+    const val = apiKeyInput.value.trim();
+    if (val) {
+        localStorage.setItem('dtech_api_playground_key', val);
+    } else {
+        localStorage.removeItem('dtech_api_playground_key');
+    }
+    return val;
+}
+
+function syncToggleLabel() {
+    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
+    btnToggleEnv.textContent = cur === LOCAL_API_URL ? 'Switch to Production (qapi)' : 'Switch to Localhost (:8080)';
+}
+syncToggleLabel();
+
+function getBaseUrl() {
+    const val = apiBaseInput.value.trim().replace(/\/+$/, '');
+    localStorage.setItem('dtech_api_playground_url', val);
+    return val;
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function renderQuotaProgress(used, limit) {
+    if (limit === null || limit === undefined || Number(limit) < 0) {
+        quotaTrack.classList.add('hidden');
+        return;
+    }
+    const maxVal = Math.max(1, Number(limit));
+    const pct = Math.min(100, Math.round((Number(used || 0) / maxVal) * 100));
+    quotaTrack.classList.remove('hidden');
+    quotaFill.style.width = `${pct}%`;
+    quotaFill.className = 'progress-fill' + (pct >= 90 ? ' err' : pct >= 70 ? ' warn' : '');
+}
+
+function populateGrades() {
+    selGrade.innerHTML = '';
+    const grades = Object.keys(catalogData.grades || {});
+    grades.forEach((g) => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = catalogData.grades[g].label || `Grade ${g}`;
+        selGrade.appendChild(opt);
+    });
+    if (prefillGrade && grades.includes(prefillGrade)) {
+        selGrade.value = prefillGrade;
+        prefillGrade = null;
+    } else if (grades.includes('12')) {
+        selGrade.value = '12';
+    }
+    populateSubjects();
+}
+
+function populateSubjects() {
+    selSubject.innerHTML = '';
+    const g = selGrade.value;
+    const subjects = (catalogData.grades[g] && catalogData.grades[g].subjects) || {};
+    const subjKeys = Object.keys(subjects);
+    subjKeys.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = `${subjects[s].label} (${subjects[s].topic_count})`;
+        selSubject.appendChild(opt);
+    });
+    if (prefillSubject && subjKeys.includes(prefillSubject)) {
+        selSubject.value = prefillSubject;
+        prefillSubject = null;
+    }
+    populateTopics();
+}
+
+function populateTopics() {
+    selTopic.innerHTML = '';
+    const g = selGrade.value;
+    const s = selSubject.value;
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = 'all (Mixed Subject Batch)';
+    selTopic.appendChild(allOpt);
+
+    const topics = ((catalogData.grades[g] && catalogData.grades[g].subjects[s]) || {}).topics || [];
+    topics.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.paper ? `P${t.paper}: ${t.label} (${t.id})` : `${t.label} (${t.id})`;
+        selTopic.appendChild(opt);
+    });
+    if (prefillTopic && (prefillTopic === 'all' || topics.some((t) => t.id === prefillTopic))) {
+        selTopic.value = prefillTopic;
+        prefillTopic = null;
+    }
+    updateSnippet();
+}
+
+function buildPayload() {
+    const obj = {
+        grade: selGrade.value || '12',
+        subject: selSubject.value || 'mathematics',
+        topic: selTopic.value || 'all',
+        difficulty: selDifficulty.value,
+        count: Number(inpCount.value || 5),
+        mode: selMode.value,
+        diagrams: selDiagrams.value,
+    };
+    if (inpSubtopic.value.trim()) obj.subtopic = inpSubtopic.value.trim();
+    if (inpSeed.value.trim()) obj.seed = Number(inpSeed.value.trim());
+    if (chkFresh.checked) obj.fresh = true;
+    return obj;
+}
+
+function buildRequestUrl() {
+    const base = getBaseUrl();
+    const p = buildPayload();
+    if (selMethod.value === 'POST') {
+        return `${base}/v1/questions`;
+    }
+    const qs = new URLSearchParams();
+    Object.entries(p).forEach(([k, v]) => qs.set(k, String(v)));
+    return `${base}/v1/questions?${qs.toString()}`;
+}
+
+function updateSnippet() {
+    const reqUrl = buildRequestUrl();
+    const method = selMethod.value;
+    const payload = buildPayload();
+    const key = getApiKey() || 'dtech_live_YOUR_API_KEY';
+
+    if (activeSnippetLang === 'curl') {
+        if (method === 'POST') {
+            snippetPre.textContent =
+`curl -sS --compressed -X POST "${reqUrl}" \\
+  -H "Content-Type: application/json" \\
+  -H "X-API-Key: ${key}" \\
+  -d '${JSON.stringify(payload)}'`;
+        } else {
+            snippetPre.textContent =
+`curl -sS --compressed \\
+  -H "X-API-Key: ${key}" \\
+  "${reqUrl}"`;
+        }
+    } else if (activeSnippetLang === 'node') {
+        const opts = method === 'POST'
+            ? `{\n    method: "POST",\n    headers: {\n        "Content-Type": "application/json",\n        "X-API-Key": process.env.DTECH_API_KEY || "${key}"\n    },\n    body: JSON.stringify(${JSON.stringify(payload, null, 4).replace(/\n/g, '\n    ')})\n}`
+            : `{\n    headers: { "X-API-Key": process.env.DTECH_API_KEY || "${key}" }\n}`;
+        snippetPre.textContent =
+`const res = await fetch("${reqUrl}", ${opts});
+if (!res.ok) {
+    const err = await res.json();
+    throw new Error(\`HTTP \${res.status} (\${err.error_code}): \${err.error}\`);
+}
+console.log("Quota remaining:", res.headers.get("X-Quota-Remaining"));
+const data = await res.json();
+console.log(data.meta, data.questions);`;
+    } else {
+        if (method === 'POST') {
+            snippetPre.textContent =
+`import os, requests
+
+res = requests.post(
+    "${reqUrl}",
+    headers={"X-API-Key": os.getenv("DTECH_API_KEY", "${key}")},
+    json=${JSON.stringify(payload, null, 4)},
+    timeout=30,
+)
+res.raise_for_status()
+print("Quota remaining:", res.headers.get("X-Quota-Remaining"))
+data = res.json()`;
+        } else {
+            snippetPre.textContent =
+`import os, requests
+
+res = requests.get(
+    "${getBaseUrl()}/v1/questions",
+    headers={"X-API-Key": os.getenv("DTECH_API_KEY", "${key}")},
+    params=${JSON.stringify(payload, null, 4)},
+    timeout=30,
+)
+res.raise_for_status()
+print("Quota remaining:", res.headers.get("X-Quota-Remaining"))
+data = res.json()`;
+        }
+    }
+}
+
+async function refreshUsage() {
+    const base = getBaseUrl();
+    const key = getApiKey();
+    if (!key) {
+        quotaBar.textContent = 'Plan & Quota: No API key entered (required for /v1/questions and /v1/usage).';
+        quotaBar.style.color = 'var(--muted)';
+        quotaTrack.classList.add('hidden');
+        return;
+    }
+    try {
+        const res = await fetch(`${base}/v1/usage`, { headers: { 'X-API-Key': key } });
+        const u = await res.json();
+        if (!res.ok) {
+            quotaBar.textContent = `API Key Error (${res.status} / ${u.error_code || 'error'}): ${u.error || 'Invalid key'}`;
+            quotaBar.style.color = 'var(--err)';
+            quotaTrack.classList.add('hidden');
+            return;
+        }
+        if (!u.auth_required) {
+            quotaBar.textContent = 'Mode: Open v1 (gateway auth disabled).';
+            quotaBar.style.color = 'var(--warn)';
+            quotaTrack.classList.add('hidden');
+            return;
+        }
+        const remTxt = u.monthly_quota < 0
+            ? `${Number(u.used || 0).toLocaleString()} used / Unlimited`
+            : `${Number(u.remaining).toLocaleString()} / ${Number(u.monthly_quota).toLocaleString()} remaining (${u.period})`;
+        quotaBar.innerHTML =
+            `<strong>${escapeHtml(u.owner_name)}</strong> &bull; Plan: <span class="badge">${escapeHtml(u.plan_label)}</span> ` +
+            `&bull; Max/req: <strong class="mono">${u.max_count_per_request}</strong> ` +
+            `&bull; Rate: <strong class="mono">${u.rate_limit_per_min} req/min</strong> ` +
+            `&bull; Quota: <strong class="mono">${escapeHtml(remTxt)}</strong>`;
+        quotaBar.style.color = 'var(--text)';
+        renderQuotaProgress(u.used, u.monthly_quota);
+    } catch (_) {
+        quotaBar.textContent = 'Could not reach /v1/usage on this base URL.';
+        quotaBar.style.color = 'var(--muted)';
+    }
+}
+
+async function connectAndLoadCatalog() {
+    const base = getBaseUrl();
+    healthPill.textContent = '';
+    healthPill.className = 'status-box';
+    healthPill.innerHTML = '<span class="dot"></span><span>CONNECTING...</span>';
+    try {
+        const [healthRes, catRes] = await Promise.all([
+            fetch(`${base}/health`),
+            fetch(`${base}/v1/catalog`),
+        ]);
+        const health = await healthRes.json();
+        const catalog = await catRes.json();
+        if (!healthRes.ok || !catRes.ok) throw new Error(catalog.error || 'Failed to load catalog');
+        catalogData = catalog;
+        healthPill.className = 'status-box ok';
+        healthPill.innerHTML = `<span class="dot"></span><span>ONLINE // ${escapeHtml(health.total_topics)} TOPICS // SVG ${health.svg_renderer ? 'ON' : 'OFF'}</span>`;
+        populateGrades();
+        refreshUsage();
+    } catch (err) {
+        healthPill.className = 'status-box err';
+        healthPill.innerHTML = `<span class="dot"></span><span>OFFLINE (${escapeHtml(err.message)})</span>`;
+    }
+}
+
+function renderHeadersTable(res, status, rtt) {
+    const interesting = [
+        'content-type',
+        'x-dtech-gateway',
+        'x-dtech-cache',
+        'x-plan',
+        'x-quota-period',
+        'x-quota-limit',
+        'x-quota-used',
+        'x-quota-remaining',
+        'x-ratelimit-limit',
+        'x-ratelimit-remaining',
+        'retry-after',
+    ];
+    const rows = [
+        ['HTTP Status', `${status} (${rtt} ms)`],
+    ];
+    for (const h of interesting) {
+        const val = res.headers.get(h);
+        if (val !== null) rows.push([h, val]);
+    }
+    headersTbody.innerHTML = rows.map(([k, v]) =>
+        `<tr><td class="mono">${escapeHtml(k)}</td><td class="mono">${escapeHtml(v)}</td></tr>`
+    ).join('');
+}
+
+async function generate() {
+    const reqUrl = buildRequestUrl();
+    const method = selMethod.value;
+    const key = getApiKey();
+    updateSnippet();
+    btnGenerate.disabled = true;
+    btnGenerate.textContent = 'Running...';
+    const t0 = performance.now();
+    try {
+        const headers = {};
+        if (key) headers['X-API-Key'] = key;
+        const fetchOpts = { method, headers };
+        if (method === 'POST') {
+            headers['Content-Type'] = 'application/json';
+            fetchOpts.body = JSON.stringify(buildPayload());
+        }
+
+        const res = await fetch(reqUrl, fetchOpts);
+        const data = await res.json();
+        const rtt = Math.round(performance.now() - t0);
+        lastResponse = data;
+        jsonPre.textContent = JSON.stringify(data, null, 2);
+        renderHeadersTable(res, res.status, rtt);
+
+        const qPlan = res.headers.get('X-Plan');
+        const qLimit = res.headers.get('X-Quota-Limit');
+        const qUsed = res.headers.get('X-Quota-Used');
+        const qRem = res.headers.get('X-Quota-Remaining');
+        const qPeriod = res.headers.get('X-Quota-Period');
+        if (qPlan && qLimit !== null) {
+            const remTxt = Number(qLimit) < 0
+                ? `${Number(qUsed || 0).toLocaleString()} used / Unlimited`
+                : `${Number(qRem).toLocaleString()} / ${Number(qLimit).toLocaleString()} remaining (${qPeriod || ''})`;
+            quotaBar.innerHTML = `Plan: <span class="badge">${escapeHtml(qPlan)}</span> &bull; Monthly Quota: <strong class="mono">${escapeHtml(remTxt)}</strong>`;
+            quotaBar.style.color = 'var(--text)';
+            renderQuotaProgress(qUsed, qLimit);
+        }
+
+        if (!res.ok) {
+            metaBar.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error_code || 'error'}`;
+            tabPreview.innerHTML = `<div class="callout err"><strong>HTTP ${res.status} (${escapeHtml(data.error_code || 'error')})</strong><br/>${escapeHtml(data.error || 'Request failed')}</div>`;
+            btnDownload.disabled = true;
+            return;
+        }
+
+        const m = data.meta || {};
+        metaBar.textContent = `HTTP 200 • ${m.count} Qs • Server ${m.generation_ms}ms • RTT ${rtt}ms • Seed ${m.seed} • Cache ${m.cached_pool}`;
+        btnDownload.disabled = false;
+        renderQuestions(data.questions || []);
+    } catch (err) {
+        metaBar.textContent = `Request failed: ${err.message}`;
+        tabPreview.innerHTML = `<div class="callout err">Network error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+        btnGenerate.disabled = false;
+        btnGenerate.textContent = 'Run Request';
+    }
+}
+
+function renderQuestions(questions) {
+    if (!questions.length) {
+        tabPreview.innerHTML = '<div class="callout warn">No questions matched your filter criteria.</div>';
+        return;
+    }
+    tabPreview.innerHTML = questions.map((q, idx) => {
+        const diff = (q.difficulty || 'medium').toLowerCase();
+        const tags = q.tags || {};
+        const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
+        return `
+            <div class="q-card">
+                <div class="q-head">
+                    <span class="badge">#${idx + 1}</span>
+                    <span class="badge ${escapeHtml(diff)}">${escapeHtml(diff.toUpperCase())}</span>
+                    <span class="badge">${escapeHtml(tags.topic || '')}</span>
+                    ${tags.subtopic ? `<span class="badge">${escapeHtml(tags.subtopic)}</span>` : ''}
+                    ${tags.cognitive_level ? `<span class="badge">${escapeHtml(tags.cognitive_level)}</span>` : ''}
+                </div>
+                <p class="q-text">${escapeHtml(q.question)}</p>
+                ${q.diagram_svg ? `<div class="svg-box">${q.diagram_svg}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
+                <div class="ans-box">
+                    <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br/>
+                    <strong>Explanation:</strong> ${escapeHtml(q.explanation || '')}
+                </div>
+                ${wrongs.length ? `<div class="wrongs"><strong>Distractors (${wrongs.length}):</strong> ${wrongs.map(escapeHtml).join(' &bull; ')}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+
+    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+        window.MathJax.typesetPromise([tabPreview]).catch(() => {});
+    }
+}
+
+document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['preview', 'json', 'headers', 'snippet'].forEach((name) => {
+            document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== target);
+        });
+    });
+});
+
+document.querySelectorAll('.snippet-lang').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.snippet-lang').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeSnippetLang = btn.dataset.lang;
+        updateSnippet();
+    });
+});
+
+selGrade.addEventListener('change', populateSubjects);
+selSubject.addEventListener('change', populateTopics);
+[selMethod, selTopic, selDifficulty, inpCount, selMode, selDiagrams, inpSubtopic, inpSeed, chkFresh].forEach((el) => {
+    el.addEventListener('change', updateSnippet);
+    el.addEventListener('input', updateSnippet);
+});
+
+btnToggleEnv.addEventListener('click', () => {
+    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
+    apiBaseInput.value = cur === LOCAL_API_URL ? PROD_API_URL : LOCAL_API_URL;
+    syncToggleLabel();
+    connectAndLoadCatalog();
+});
+
+btnToggleKey.addEventListener('click', () => {
+    const hidden = apiKeyInput.type === 'password';
+    apiKeyInput.type = hidden ? 'text' : 'password';
+    btnToggleKey.textContent = hidden ? 'Hide' : 'Show';
+});
+
+apiKeyInput.addEventListener('change', () => {
+    updateSnippet();
+    refreshUsage();
+});
+
+apiBaseInput.addEventListener('input', () => {
+    syncToggleLabel();
+    updateSnippet();
+});
+
+btnConnect.addEventListener('click', connectAndLoadCatalog);
+btnGenerate.addEventListener('click', generate);
+
+btnCopyUrl.addEventListener('click', () => {
+    const orig = btnCopyUrl.textContent;
+    navigator.clipboard.writeText(buildRequestUrl()).then(() => {
+        btnCopyUrl.textContent = 'Copied URL';
+        setTimeout(() => { btnCopyUrl.textContent = orig; }, 1400);
+    });
+});
+
+btnCopyJson.addEventListener('click', () => {
+    const orig = btnCopyJson.textContent;
+    navigator.clipboard.writeText(jsonPre.textContent).then(() => {
+        btnCopyJson.textContent = 'Copied';
+        setTimeout(() => { btnCopyJson.textContent = orig; }, 1400);
+    });
+});
+
+btnCopySnippet.addEventListener('click', () => {
+    const orig = btnCopySnippet.textContent;
+    navigator.clipboard.writeText(snippetPre.textContent).then(() => {
+        btnCopySnippet.textContent = 'Copied';
+        setTimeout(() => { btnCopySnippet.textContent = orig; }, 1400);
+    });
+});
+
+btnDownload.addEventListener('click', () => {
+    if (!lastResponse) return;
+    const blob = new Blob([JSON.stringify(lastResponse, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `dtech_g${selGrade.value}_${selSubject.value}_${selTopic.value}.json`;
+    a.click();
+});
+
+connectAndLoadCatalog();
+</script>
+</body>
+</html>
