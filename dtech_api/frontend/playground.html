@@ -26,7 +26,6 @@
             <a href="playground.html" class="nav-link active">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
-            <a href="admin.html" class="nav-link">Admin</a>
         </nav>
         <div id="health-pill" class="status-box">
             <span class="dot"></span>
@@ -51,9 +50,11 @@
             <span class="muted mono" style="font-size:0.78rem;">API key saved in browser localStorage</span>
         </div>
         <div class="row">
-            <div class="grow">
-                <label for="api-base">API Base URL</label>
-                <input id="api-base" class="mono" type="text" value="https://qapi.dtech-services.co.za" placeholder="https://qapi.dtech-services.co.za" />
+            <div style="flex:0 1 310px;">
+                <label>Gateway Endpoint</label>
+                <div class="url-bar" style="margin-top:0; padding:7px 10px;">
+                    <code style="font-size:0.84rem;">https://qapi.dtech-services.co.za</code>
+                </div>
             </div>
             <div class="grow">
                 <label for="api-key">API Key (<code>X-API-Key</code>)</label>
@@ -63,7 +64,6 @@
                 </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button id="btn-toggle-env" type="button" class="secondary">Switch to Localhost (:8080)</button>
                 <button id="btn-connect" type="button">Connect &amp; Check Quota</button>
             </div>
         </div>
@@ -211,7 +211,6 @@
 </footer>
 
 <script>
-const apiBaseInput = document.getElementById('api-base');
 const apiKeyInput = document.getElementById('api-key');
 const btnToggleKey = document.getElementById('btn-toggle-key');
 const quotaBar = document.getElementById('quota-bar');
@@ -241,9 +240,7 @@ const jsonPre = document.getElementById('json-pre');
 const headersTbody = document.getElementById('headers-tbody');
 const snippetPre = document.getElementById('snippet-pre');
 
-const btnToggleEnv = document.getElementById('btn-toggle-env');
-const PROD_API_URL = 'https://qapi.dtech-services.co.za';
-const LOCAL_API_URL = 'http://localhost:8080';
+const API_BASE = 'https://qapi.dtech-services.co.za';
 
 const urlQuery = new URLSearchParams(window.location.search);
 let prefillGrade = urlQuery.get('grade');
@@ -253,9 +250,6 @@ let activeSnippetLang = 'curl';
 
 let catalogData = null;
 let lastResponse = null;
-
-const savedUrl = localStorage.getItem('dtech_api_playground_url');
-if (savedUrl) apiBaseInput.value = savedUrl;
 
 const savedKey = localStorage.getItem('dtech_api_playground_key');
 if (savedKey) apiKeyInput.value = savedKey;
@@ -270,16 +264,8 @@ function getApiKey() {
     return val;
 }
 
-function syncToggleLabel() {
-    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
-    btnToggleEnv.textContent = cur === LOCAL_API_URL ? 'Switch to Production (qapi)' : 'Switch to Localhost (:8080)';
-}
-syncToggleLabel();
-
 function getBaseUrl() {
-    const val = apiBaseInput.value.trim().replace(/\/+$/, '');
-    localStorage.setItem('dtech_api_playground_url', val);
-    return val;
+    return API_BASE;
 }
 
 function escapeHtml(str) {
@@ -659,13 +645,6 @@ selSubject.addEventListener('change', populateTopics);
     el.addEventListener('input', updateSnippet);
 });
 
-btnToggleEnv.addEventListener('click', () => {
-    const cur = apiBaseInput.value.trim().replace(/\/+$/, '');
-    apiBaseInput.value = cur === LOCAL_API_URL ? PROD_API_URL : LOCAL_API_URL;
-    syncToggleLabel();
-    connectAndLoadCatalog();
-});
-
 btnToggleKey.addEventListener('click', () => {
     const hidden = apiKeyInput.type === 'password';
     apiKeyInput.type = hidden ? 'text' : 'password';
@@ -675,11 +654,6 @@ btnToggleKey.addEventListener('click', () => {
 apiKeyInput.addEventListener('change', () => {
     updateSnippet();
     refreshUsage();
-});
-
-apiBaseInput.addEventListener('input', () => {
-    syncToggleLabel();
-    updateSnippet();
 });
 
 btnConnect.addEventListener('click', connectAndLoadCatalog);

@@ -102,7 +102,7 @@ function jsonResponse(body, status = 200, extraHeaders = {}, corsHeaders = CORS_
         status,
         headers: {
             'Content-Type': 'application/json; charset=utf-8',
-            'X-DTech-Gateway': 'cloudflare-v2',
+            'X-DTech-Gateway': 'dtech-v2',
             ...corsHeaders,
             ...extraHeaders,
         },
@@ -250,9 +250,9 @@ async function authenticateApiKey(request, env) {
         return {
             ok: false,
             response: errorResponse(
-                'Authentication KV store (API_KEYS_KV) is not bound to this Worker.',
+                'Authentication service is temporarily unavailable.',
                 503,
-                'kv_not_bound'
+                'auth_unavailable'
             ),
         };
     }
@@ -328,7 +328,7 @@ async function handleAdminRequest(request, env, url) {
 
     if (!env || !env.ADMIN_SECRET || !env.API_KEYS_KV) {
         return adminError(
-            'Admin API is disabled until ADMIN_SECRET and API_KEYS_KV are configured on the Worker.',
+            'Admin service is currently unavailable.',
             503,
             'admin_not_configured'
         );
@@ -574,7 +574,7 @@ export default {
             return jsonResponse({
                 service: 'D-TECH CAPS Question API Gateway',
                 gateway_version: '2.1.0',
-                auth_mode: authRequired ? (env && env.API_KEYS_KV ? 'api-key-v2' : 'api-key-v2 (kv_not_bound)') : 'open-v1',
+                auth_mode: authRequired ? 'api-key-v2' : 'open-v1',
                 auth_required: authRequired,
                 upstream_configured: isUpstreamConfigured(upstreamBase),
                 plans: Object.fromEntries(
@@ -604,7 +604,7 @@ export default {
                 return jsonResponse({
                     auth_required: false,
                     mode: 'open-v1',
-                    message: 'Authentication is currently open; bind API_KEYS_KV to enable tracked quotas.',
+                    message: 'Authentication is currently open.',
                 });
             }
             const auth = await authenticateApiKey(request, env);
@@ -634,7 +634,7 @@ export default {
 
         if (!isUpstreamConfigured(upstreamBase)) {
             return errorResponse(
-                'Gateway upstream is not configured yet. Set CLOUD_RUN_URL in Cloudflare Worker Variables.',
+                'API upstream service is currently unavailable.',
                 503,
                 'upstream_not_configured'
             );
@@ -649,7 +649,7 @@ export default {
                 });
                 const outHeaders = new Headers(upstreamResp.headers);
                 Object.entries(CORS_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
-                outHeaders.set('X-DTech-Gateway', 'cloudflare-v2');
+                outHeaders.set('X-DTech-Gateway', 'dtech-v2');
                 return new Response(upstreamResp.body, { status: upstreamResp.status, headers: outHeaders });
             } catch (err) {
                 return errorResponse(`Failed to reach upstream: ${err.message}`, 502, 'upstream_unreachable');
@@ -664,7 +664,7 @@ export default {
             if (cachedResp) {
                 const hitHeaders = new Headers(cachedResp.headers);
                 Object.entries(CORS_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
-                hitHeaders.set('X-DTech-Gateway', 'cloudflare-v2');
+                hitHeaders.set('X-DTech-Gateway', 'dtech-v2');
                 hitHeaders.set('X-DTech-Cache', 'HIT');
                 return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHeaders });
             }
@@ -678,7 +678,7 @@ export default {
                 const headers = {
                     'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
                     'Cache-Control': upstreamResp.ok ? `public, max-age=${CATALOG_CACHE_TTL_SECONDS}` : 'no-store',
-                    'X-DTech-Gateway': 'cloudflare-v2',
+                    'X-DTech-Gateway': 'dtech-v2',
                     'X-DTech-Cache': 'MISS',
                     ...CORS_HEADERS,
                 };
@@ -800,7 +800,7 @@ export default {
 
             const outHeaders = new Headers(upstreamResp.headers);
             Object.entries(CORS_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
-            outHeaders.set('X-DTech-Gateway', 'cloudflare-v2');
+            outHeaders.set('X-DTech-Gateway', 'dtech-v2');
             outHeaders.set('X-DTech-Cache', 'BYPASS');
 
             if (auth && upstreamResp.ok) {

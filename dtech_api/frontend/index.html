@@ -19,7 +19,6 @@
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
-            <a href="admin.html" class="nav-link">Admin</a>
         </nav>
         <div id="gw-status" class="status-box">
             <span class="dot"></span>
@@ -34,7 +33,7 @@
         <h1>D-TECH CAPS Question Generation API</h1>
         <p class="lead">
             Deterministic parametric question generation across 108 South African CAPS topics with sanitized MCQ distractors,
-            exam-mode output, and inline SVG diagrams served through an authenticated Cloudflare Edge Gateway.
+            exam-mode output, and inline SVG diagrams served through an authenticated REST API gateway.
         </p>
 
         <div class="url-bar">
@@ -70,7 +69,7 @@
         <div class="kpi-cell">
             <div class="kpi-label">Security Mode</div>
             <div id="kpi-auth" class="kpi-value">v2.1 // API Key</div>
-            <div id="kpi-auth-sub" class="kpi-sub">SHA-256 KV + Origin Lockdown</div>
+            <div id="kpi-auth-sub" class="kpi-sub">Per-Key Quotas &amp; Rate Limits</div>
         </div>
     </section>
 
@@ -206,7 +205,7 @@
         </div>
     </section>
 
-    <section class="grid-4" aria-label="Portal sections">
+    <section class="grid-3" aria-label="Portal sections">
         <a href="playground.html" class="card-link">
             <div>
                 <span class="badge">INTERACTIVE</span>
@@ -232,20 +231,10 @@
                 <span class="badge">COOKBOOK</span>
                 <h3 style="margin:10px 0 6px;">Guides &amp; Examples</h3>
                 <p class="muted" style="margin:0; font-size:0.86rem;">
-                    Copy-ready examples for cURL, Termux on Android, Node.js, Python, Cloudflare Workers, PHP, and quota checking.
+                    Copy-ready examples for cURL, Termux on Android, Node.js, Python, Serverless / Edge, PHP, and quota checking.
                 </p>
             </div>
             <div class="card-meta">Open guides.html &rarr;</div>
-        </a>
-        <a href="admin.html" class="card-link">
-            <div>
-                <span class="badge">OPERATORS</span>
-                <h3 style="margin:10px 0 6px;">Admin Key Console</h3>
-                <p class="muted" style="margin:0; font-size:0.86rem;">
-                    Issue, upgrade, suspend, reset usage, and revoke hashed API keys in Cloudflare KV using your Admin Secret.
-                </p>
-            </div>
-            <div class="card-meta">Open admin.html &rarr;</div>
         </a>
     </section>
 </main>
@@ -323,11 +312,11 @@ async function loadTelemetry() {
             gwPill.innerHTML = `<span class="dot"></span><span>OPERATIONAL (${escapeHtml(h.total_topics)} TOPICS)</span>`;
             kpiStatus.textContent = 'OPERATIONAL';
             kpiStatus.style.color = 'var(--ok)';
-            kpiStatusSub.textContent = `Engine v${h.version || '1.0.0'} behind Cloudflare Edge`;
+            kpiStatusSub.textContent = `API Engine v${h.version || '1.0.0'} Ready`;
             kpiTopics.textContent = `${h.total_topics} Topics`;
             kpiTopicsSub.textContent = `Grades ${(h.grades || ['11', '12']).join(' & ')} CAPS`;
             kpiSvg.textContent = h.svg_renderer ? 'SVG: ACTIVE' : 'SVG: OFF';
-            kpiSvgSub.textContent = h.svg_renderer ? 'Warm Node renderer ready' : 'Config-only mode';
+            kpiSvgSub.textContent = h.svg_renderer ? 'Inline SVG rendering enabled' : 'Config-only mode';
         } else {
             throw new Error(`Health HTTP ${healthRes.status}`);
         }

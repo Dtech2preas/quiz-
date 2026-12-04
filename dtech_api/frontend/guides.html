@@ -19,7 +19,6 @@
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link active">Guides &amp; Examples</a>
-            <a href="admin.html" class="nav-link">Admin</a>
         </nav>
         <div class="status-box ok">
             <span class="dot"></span>
@@ -33,7 +32,7 @@
         <p class="kicker">INTEGRATION COOKBOOK // CLI, TERMUX &amp; SERVER SDKs</p>
         <h1>Developer Guides &amp; Usage Recipes</h1>
         <p class="lead">
-            Production integration patterns for cURL, Termux on Android, backend API proxies (Node.js, Python, Cloudflare Workers, PHP),
+            Production integration patterns for cURL, Termux on Android, backend API proxies (Node.js, Python, Serverless / Edge, PHP),
             quota monitoring, 429 retry logic, and rendering LaTeX + SVG output.
         </p>
     </section>
@@ -103,7 +102,7 @@ curl -sS --compressed -X POST "https://qapi.dtech-services.co.za/v1/questions" \
                 <p>Termux on Android works smoothly against <code>https://qapi.dtech-services.co.za</code> using <code>curl</code>, <code>jq</code>, and Python.</p>
 
                 <div class="callout warn">
-                    <strong>Cloudflare Error 1010 Note for Python <code>urllib</code>:</strong> Default <code>Python-urllib/3.x</code> requests can trigger Cloudflare Browser Integrity Checks (<code>HTTP 403 / 1010</code>). Always use <code>curl</code>, Python <code>requests</code>, or pass an explicit <code>User-Agent</code> header in <code>urllib.request</code>.
+                    <strong>Python <code>urllib</code> User-Agent Tip:</strong> Default <code>Python-urllib/3.x</code> headers can be rejected by edge bot-protection rules (<code>HTTP 403</code>). Always use <code>curl</code>, Python <code>requests</code>, or set an explicit <code>User-Agent</code> header in <code>urllib.request</code>.
                 </div>
 
                 <h3>Step A: Install Tools &amp; Store Key Safely in Termux</h3>
@@ -205,7 +204,7 @@ with urllib.request.urlopen(req, timeout=30) as resp:
                 <div class="tab-bar">
                     <button type="button" class="tab-btn lang-tab active" data-lang="node">Node.js / Express</button>
                     <button type="button" class="tab-btn lang-tab" data-lang="python">Python (requests)</button>
-                    <button type="button" class="tab-btn lang-tab" data-lang="worker">Cloudflare Worker</button>
+                    <button type="button" class="tab-btn lang-tab" data-lang="worker">Serverless / Edge</button>
                     <button type="button" class="tab-btn lang-tab" data-lang="php">PHP (cURL)</button>
                 </div>
 
@@ -289,7 +288,7 @@ class DTechClient:
 
                 <div id="lang-worker" class="code-block hidden">
                     <div class="code-head">
-                        <span>Cloudflare Worker // Server-Side Proxy</span>
+                        <span>Serverless / Edge // Fetch API Proxy</span>
                         <button type="button" class="copy-btn" data-copy-target="code-worker">Copy</button>
                     </div>
 <pre><code id="code-worker">export default {
@@ -301,7 +300,7 @@ class DTechClient:
     const resp = await fetch(target.toString(), {
       method: "GET",
       headers: {
-        "X-API-Key": env.DTECH_API_KEY, // bound as encrypted Worker Secret
+        "X-API-Key": env.DTECH_API_KEY, // stored in server environment secrets
         "Accept": "application/json",
       },
     });
@@ -449,10 +448,10 @@ function mountQuestion(container, q) {
                     <span class="badge ok">BEST PRACTICES</span>
                 </div>
                 <ul style="padding-left:20px; margin:6px 0;">
-                    <li><strong>Target specific topics instead of <code>topic=all</code>:</strong> Generating a single topic runs one Python module (~50–400ms warm) rather than loading and sampling across every topic in the subject.</li>
-                    <li><strong>Use <code>diagrams=none</code> or <code>diagrams=config</code> for mobile text quizzes:</strong> Skipping SVG string generation eliminates Node subprocess rendering overhead when diagrams aren't needed.</li>
-                    <li><strong>Cache exam sets by <code>seed</code> on your side:</strong> Pass an explicit integer <code>seed</code> for reproducible printable tests, and omit <code>seed</code> for interactive practice drawn from the warm 128-entry LRU engine pool.</li>
-                    <li><strong>Keep daytime warming in mind:</strong> The Cloudflare Worker cron pings <code>/health</code> every 10 minutes between 06:00 and 22:50 SAST to minimize Render cold starts during South African school hours.</li>
+                    <li><strong>Target a specific <code>topic</code> ID instead of <code>topic=all</code>:</strong> Generating a single topic is fastest for focused practice and low latency, whereas <code>topic=all</code> samples evenly across every topic in the subject.</li>
+                    <li><strong>Use <code>diagrams=none</code> or <code>diagrams=config</code> for text-only quizzes:</strong> Skipping inline SVG rendering reduces payload size when visual diagrams aren't displayed.</li>
+                    <li><strong>Request GZip compression:</strong> Send <code>Accept-Encoding: gzip</code> (or <code>curl --compressed</code>) to cut JSON transfer size by ~95%.</li>
+                    <li><strong>Use deterministic <code>seed</code> values selectively:</strong> Pass an explicit integer <code>seed</code> for reproducible printable exams, or omit <code>seed</code> for varied interactive practice sets.</li>
                 </ul>
             </section>
         </div>

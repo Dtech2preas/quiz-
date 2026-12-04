@@ -19,7 +19,6 @@
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
-            <a href="admin.html" class="nav-link active">Admin</a>
         </nav>
         <div id="conn-pill" class="status-box">
             <span class="dot"></span>
@@ -30,15 +29,14 @@
 
 <main class="wrap">
     <section class="page-head">
-        <p class="kicker">OPERATOR CONSOLE // /v1/admin/*</p>
+        <p class="kicker">OPERATOR CONSOLE // PRIVATE KEY MANAGEMENT</p>
         <h1>API Key &amp; Quota Admin Console</h1>
         <p class="lead">
-            Provision SHA-256 hashed developer keys, assign tier limits, monitor monthly usage, suspend compromised keys, or reset quotas.
+            Provision hashed developer keys, assign tier limits, monitor monthly usage, suspend compromised keys, or reset quotas.
         </p>
         <div class="callout warn" style="margin:14px 0 0;">
-            <strong>Security Guardrails:</strong> Zero third-party scripts loaded on this page. <code>ADMIN_SECRET</code> is stored in
-            <code>sessionStorage</code> only (cleared when the tab closes). <code>/v1/admin/*</code> enforces strict Origin CORS,
-            <code>Cache-Control: no-store</code>, and a 5-attempt / 15-minute IP lockout.
+            <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
+            <code>sessionStorage</code> only and cleared when you close this tab or click <strong>Lock / Clear Secret</strong>.
         </div>
     </section>
 
@@ -53,15 +51,15 @@
                 <input id="gw-url" class="mono" type="text" value="https://qapi.dtech-services.co.za" />
             </div>
             <div class="grow">
-                <label for="admin-secret">Admin Secret (<code>X-Admin-Secret</code>)</label>
-                <input id="admin-secret" class="mono" type="password" placeholder="Enter Worker ADMIN_SECRET" />
+                <label for="admin-secret">Operator Secret</label>
+                <input id="admin-secret" class="mono" type="password" placeholder="Enter operator secret" />
             </div>
             <div>
                 <button id="btn-load" type="button">Load Keys &amp; Plans</button>
             </div>
         </div>
         <div id="admin-msg" class="muted" style="margin-top:10px; font-size:0.84rem;">
-            Enter your Admin Secret to manage API keys in Cloudflare KV.
+            Enter your operator secret to manage API keys.
         </div>
     </section>
 
@@ -69,7 +67,7 @@
         <div class="kpi-cell">
             <div class="kpi-label">Issued Keys</div>
             <div id="kpi-total-keys" class="kpi-value">0</div>
-            <div class="kpi-sub">Stored hashed in API_KEYS_KV</div>
+            <div class="kpi-sub">Stored hashed in key store</div>
         </div>
         <div class="kpi-cell">
             <div class="kpi-label">Active Keys</div>
@@ -148,7 +146,7 @@
                     </tr>
                 </thead>
                 <tbody id="keys-tbody">
-                    <tr><td colspan="5" class="muted">Enter your Admin Secret and click "Load Keys &amp; Plans" above.</td></tr>
+                    <tr><td colspan="5" class="muted">Enter your operator secret and click "Load Keys &amp; Plans" above.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -384,14 +382,14 @@ btnClearSecret.addEventListener('click', () => {
     createdKeyText.textContent = '';
     connPill.className = 'status-box';
     connPill.innerHTML = '<span class="dot"></span><span>DISCONNECTED</span>';
-    keysTbody.innerHTML = '<tr><td colspan="5" class="muted">Session cleared. Enter your Admin Secret and click "Load Keys & Plans".</td></tr>';
+    keysTbody.innerHTML = '<tr><td colspan="5" class="muted">Session cleared. Enter your operator secret and click "Load Keys & Plans" above.</td></tr>';
     kpiTotalKeys.textContent = '0';
     kpiActiveKeys.textContent = '0';
     kpiTotalUsed.textContent = '0';
     kpiPeriod.textContent = '—';
     keyCountEl.textContent = '0';
     periodLabel.textContent = '';
-    adminMsg.textContent = 'Admin secret cleared from sessionStorage.';
+    adminMsg.textContent = 'Session cleared. Enter your operator secret and click "Load Keys & Plans".';
     adminMsg.style.color = 'var(--muted)';
 });
 
