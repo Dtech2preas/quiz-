@@ -3721,6 +3721,111 @@
                     <text x="204" y="72" fill="${c.cyan}" font-size="10" font-weight="bold">${ae}</text>
                     <text x="254" y="148" fill="${c.cyan}" font-size="10" font-weight="bold">${ec}</text>
                 </svg>`;
+            },
+
+            /**
+             * 74. ACCOUNTING T-ACCOUNT (General Ledger)
+             * Config: { title: 'SARS (Income Tax)', debit: [['Bank', 'R180 000']], credit: [['Balance b/d', 'R22 000']] }
+             */
+            accounting_t_account(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const title = esc(cfg.title || 'General Ledger Account');
+                const debit = Array.isArray(cfg.debit) ? cfg.debit : [];
+                const credit = Array.isArray(cfg.credit) ? cfg.credit : [];
+                const maxRows = Math.max(1, debit.length, credit.length);
+                const width = 380;
+                const startY = 58;
+                const rowH = 19;
+                const height = startY + maxRows * rowH + 14;
+
+                let rowsSvg = '';
+                for (let i = 0; i < maxRows; i++) {
+                    const y = startY + i * rowH + 13;
+                    if (debit[i]) {
+                        const dLbl = esc(debit[i][0] || '');
+                        const dAmt = esc(debit[i][1] || '');
+                        rowsSvg += `<text x="12" y="${y}" fill="${c.text}" font-size="10">${dLbl}</text>`;
+                        rowsSvg += `<text x="182" y="${y}" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="end">${dAmt}</text>`;
+                    }
+                    if (credit[i]) {
+                        const cLbl = esc(credit[i][0] || '');
+                        const cAmt = esc(credit[i][1] || '');
+                        rowsSvg += `<text x="198" y="${y}" fill="${c.text}" font-size="10">${cLbl}</text>`;
+                        rowsSvg += `<text x="368" y="${y}" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="end">${cAmt}</text>`;
+                    }
+                    if (i < maxRows - 1) {
+                        const lineY = startY + (i + 1) * rowH;
+                        rowsSvg += `<line x1="10" y1="${lineY}" x2="370" y2="${lineY}" stroke="${c.border}" stroke-width="0.6" opacity="0.45"/>`;
+                    }
+                }
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="190" y="22" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${title}</text>
+                    <text x="16" y="42" fill="${c.blue}" font-size="11" font-weight="bold">Dr</text>
+                    <text x="364" y="42" fill="${c.blue}" font-size="11" font-weight="bold" text-anchor="end">Cr</text>
+                    <line x1="10" y1="48" x2="370" y2="48" stroke="${c.text}" stroke-width="2"/>
+                    <line x1="190" y1="48" x2="190" y2="${height - 10}" stroke="${c.text}" stroke-width="2"/>
+                    ${rowsSvg}
+                </svg>`;
+            },
+
+            /**
+             * 75. ACCOUNTING SCHEDULE / FINANCIAL EXTRACT TABLE
+             * Config: { title: 'Extract: Debtors Collection Schedule', headers: ['Item', 'May', 'June'], rows: [['Cash sales', 'R120 000', 'R135 000']] }
+             */
+            accounting_schedule(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const title = esc(cfg.title || 'Financial Extract');
+                const headers = Array.isArray(cfg.headers) && cfg.headers.length ? cfg.headers : ['Item', 'Amount'];
+                const rows = Array.isArray(cfg.rows) ? cfg.rows : [];
+                const width = 390;
+                const padX = 12;
+                const tableW = width - padX * 2;
+                const headerY = 32;
+                const rowH = 20;
+                const nCols = headers.length;
+                const firstColW = nCols === 2 ? tableW * 0.62 : nCols === 3 ? tableW * 0.48 : tableW * 0.36;
+                const otherColW = (tableW - firstColW) / Math.max(1, nCols - 1);
+                const height = headerY + rowH + rows.length * rowH + 14;
+
+                const colX = (idx) => {
+                    if (idx === 0) return padX + 6;
+                    return padX + firstColW + idx * otherColW - 6;
+                };
+
+                let headerSvg = `<rect x="${padX}" y="${headerY}" width="${tableW}" height="${rowH}" fill="rgba(59, 130, 246, 0.16)" stroke="${c.border}" stroke-width="1"/>`;
+                headers.forEach((h, idx) => {
+                    const anchor = idx === 0 ? 'start' : 'end';
+                    headerSvg += `<text x="${colX(idx)}" y="${headerY + 14}" fill="${c.blue}" font-size="10" font-weight="bold" text-anchor="${anchor}">${esc(h)}</text>`;
+                });
+
+                let bodySvg = '';
+                rows.forEach((r, rIdx) => {
+                    const yTop = headerY + rowH + rIdx * rowH;
+                    const bg = rIdx % 2 === 1 ? 'rgba(148, 163, 184, 0.08)' : 'none';
+                    bodySvg += `<rect x="${padX}" y="${yTop}" width="${tableW}" height="${rowH}" fill="${bg}" stroke="${c.border}" stroke-width="0.8"/>`;
+                    for (let cIdx = 0; cIdx < nCols; cIdx++) {
+                        const val = r[cIdx] !== undefined ? esc(r[cIdx]) : '';
+                        const anchor = cIdx === 0 ? 'start' : 'end';
+                        const colFill = cIdx === 0 ? c.text : c.cyan;
+                        const fw = cIdx === 0 ? 'normal' : 'bold';
+                        bodySvg += `<text x="${colX(cIdx)}" y="${yTop + 14}" fill="${colFill}" font-size="10" font-weight="${fw}" text-anchor="${anchor}">${val}</text>`;
+                    }
+                });
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${headerSvg}
+                    ${bodySvg}
+                </svg>`;
             }
 
 
