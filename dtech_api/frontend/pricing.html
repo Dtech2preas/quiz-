@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH CAPS Question API — Pricing &amp; Plans</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link active">Pricing</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+        </nav>
+        <div class="status-box ok">
+            <span class="dot"></span>
+            <span>ZAR &amp; USD // B2B READY</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
+            <div>
+                <p class="kicker">TRANSPARENT CAPS API PRICING // 3 BILLING MODELS</p>
+                <h1>Simple, Predictable Question Metering</h1>
+                <p class="lead">
+                    Choose the billing model that matches your product: <strong>Weekly / Monthly Subscriptions</strong> for steady apps,
+                    <strong>Prepaid Credit Packs</strong> for once-off invoices &amp; overage rollover, or <strong>Per-Question Pay-As-You-Go</strong> with zero lock-in.
+                </p>
+            </div>
+            <div>
+                <label style="margin-bottom:4px;">Display Currency</label>
+                <div class="currency-switch" role="group" aria-label="Currency selector">
+                    <button id="cur-zar" type="button" class="currency-btn active">ZAR (R)</button>
+                    <button id="cur-usd" type="button" class="currency-btn">USD ($)</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="callout ok" style="margin:16px 0 0;">
+            <strong>1 Credit = 1 Question Delivered:</strong> Every question includes deterministic LaTeX formatting, worked memo explanation,
+            distractor pool, and inline SVG diagram when requested. Failed requests (<code>4xx</code>, <code>5xx</code>, <code>504</code>) are automatically refunded and never billed.
+        </div>
+    </section>
+
+    <!-- 1. Subscriptions -->
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">1. Per Week &amp; Per Month Subscriptions</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Lowest cost per question for active apps, WhatsApp bots, tutoring centres, and schools. Unused quota resets each UTC week (<code>YYYY-Www</code>) or UTC month (<code>YYYY-MM</code>).
+                </p>
+            </div>
+            <span class="badge ok">BEST VALUE / QUESTION</span>
+        </div>
+
+        <div class="pricing-grid">
+            <div class="pricing-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge">free</span>
+                        <span class="muted mono" style="font-size:0.74rem;">SANDBOX</span>
+                    </div>
+                    <h3 style="margin:10px 0 6px;">Free Sandbox</h3>
+                    <div class="price-amount" data-zar="R0" data-usd="$0">R0</div>
+                    <div class="price-unit">per month &bull; forever free</div>
+                    <ul class="price-list">
+                        <li><strong>500</strong> questions / UTC month</li>
+                        <li>Max <strong>25</strong> questions / request</li>
+                        <li><strong>10 req/min</strong> burst rate limit</li>
+                        <li>All 108 CAPS topics + SVG</li>
+                    </ul>
+                </div>
+                <a href="playground.html" class="btn btn-secondary btn-sm">Test in Playground</a>
+            </div>
+
+            <div class="pricing-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge warn">weekly</span>
+                        <span class="muted mono" style="font-size:0.74rem;">7-DAY PASS</span>
+                    </div>
+                    <h3 style="margin:10px 0 6px;">Weekly Pass</h3>
+                    <div class="price-amount" data-zar="R99" data-usd="$5.50">R99</div>
+                    <div class="price-unit" data-zar="per week (~R0.033 / q)" data-usd="per week (~$0.0018 / q)">per week (~R0.033 / q)</div>
+                    <ul class="price-list">
+                        <li><strong>3,000</strong> questions / ISO week</li>
+                        <li>Max <strong>100</strong> questions / request</li>
+                        <li><strong>40 req/min</strong> burst rate limit</li>
+                        <li>Ideal for bootcamps &amp; cram sprints</li>
+                    </ul>
+                </div>
+                <a href="#onboarding" class="btn btn-secondary btn-sm">Order Weekly Key</a>
+            </div>
+
+            <div class="pricing-card featured">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge ok">indie</span>
+                        <span class="badge">MOST POPULAR</span>
+                    </div>
+                    <h3 style="margin:10px 0 6px;">Indie / Tutor</h3>
+                    <div class="price-amount" data-zar="R299" data-usd="$16">R299</div>
+                    <div class="price-unit" data-zar="per month (~R0.020 / q)" data-usd="per month (~$0.0011 / q)">per month (~R0.020 / q)</div>
+                    <ul class="price-list">
+                        <li><strong>15,000</strong> questions / UTC month</li>
+                        <li>Max <strong>200</strong> questions / request</li>
+                        <li><strong>60 req/min</strong> burst rate limit</li>
+                        <li>Automatic credit overage rollover</li>
+                    </ul>
+                </div>
+                <a href="#onboarding" class="btn btn-sm">Start Indie Plan</a>
+            </div>
+
+            <div class="pricing-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge">school</span>
+                        <span class="muted mono" style="font-size:0.74rem;">PRODUCTION</span>
+                    </div>
+                    <h3 style="margin:10px 0 6px;">School / Platform</h3>
+                    <div class="price-amount" data-zar="R1,499" data-usd="$80">R1,499</div>
+                    <div class="price-unit" data-zar="per month (~R0.010 / q)" data-usd="per month (~$0.0005 / q)">per month (~R0.010 / q)</div>
+                    <ul class="price-list">
+                        <li><strong>150,000</strong> questions / UTC month</li>
+                        <li>Max <strong>500</strong> questions / request</li>
+                        <li><strong>180 req/min</strong> burst rate limit</li>
+                        <li>Automatic credit overage rollover</li>
+                    </ul>
+                </div>
+                <a href="#onboarding" class="btn btn-secondary btn-sm">Order School Plan</a>
+            </div>
+
+            <div class="pricing-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge">enterprise</span>
+                        <span class="muted mono" style="font-size:0.74rem;">CUSTOM SLA</span>
+                    </div>
+                    <h3 style="margin:10px 0 6px;">Enterprise</h3>
+                    <div class="price-amount" data-zar="R4,500+" data-usd="$240+">R4,500+</div>
+                    <div class="price-unit" data-zar="per month (< R0.009 / q)" data-usd="per month (< $0.0005 / q)">per month (&lt; R0.009 / q)</div>
+                    <ul class="price-list">
+                        <li><strong>500,000+</strong> questions / UTC month</li>
+                        <li>Max <strong>500</strong> questions / request</li>
+                        <li><strong>600 req/min</strong> high-concurrency limit</li>
+                        <li>Dedicated CORS allowlist &amp; SLA</li>
+                    </ul>
+                </div>
+                <a href="#onboarding" class="btn btn-secondary btn-sm">Request Invoice</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. Prepaid Credit Packs -->
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">2. Prepaid Credit Packs (No Subscription Required)</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Buy once via EFT or card and spend at your own pace (valid for <strong>12 months</strong>). Can run standalone (<code>credits</code> plan) or sit on top of any subscription as <strong>overage rollover</strong> so your app never stops mid-month.
+                </p>
+            </div>
+            <span class="badge">12-MONTH VALIDITY</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Pack</th>
+                        <th>Credits (Questions)</th>
+                        <th>Once-Off Price</th>
+                        <th>Effective Rate</th>
+                        <th>Standalone Limits</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Starter Pack</strong> <code>starter</code></td>
+                        <td class="mono">2,500 credits</td>
+                        <td class="mono price-cell" data-zar="R150" data-usd="$8">R150</td>
+                        <td class="mono price-cell" data-zar="R0.060 / q" data-usd="$0.0032 / q">R0.060 / q</td>
+                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Builder Pack</strong> <code>builder</code></td>
+                        <td class="mono">10,000 credits</td>
+                        <td class="mono price-cell" data-zar="R450" data-usd="$24">R450</td>
+                        <td class="mono price-cell" data-zar="R0.045 / q" data-usd="$0.0024 / q">R0.045 / q</td>
+                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Growth Pack</strong> <code>growth</code></td>
+                        <td class="mono">35,000 credits</td>
+                        <td class="mono price-cell" data-zar="R1,250" data-usd="$68">R1,250</td>
+                        <td class="mono price-cell" data-zar="R0.036 / q" data-usd="$0.0019 / q">R0.036 / q</td>
+                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Bulk Pack</strong> <code>bulk</code></td>
+                        <td class="mono">100,000 credits</td>
+                        <td class="mono price-cell" data-zar="R3,000" data-usd="$165">R3,000</td>
+                        <td class="mono price-cell" data-zar="R0.030 / q" data-usd="$0.0017 / q">R0.030 / q</td>
+                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- 3. Per-Question PAYG & Interactive Estimator -->
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">3. Per-Question Pay-As-You-Go (PAYG) &amp; Cost Estimator</h2>
+                <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
+                    Zero monthly commitment — billed strictly on verified <code>HTTP 200</code> questions delivered (plan slug <code>payg</code>, max 300/req, 120 req/min). Supports optional hard monthly safety caps.
+                </p>
+            </div>
+            <span class="badge">TIERED METERING</span>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h3 style="margin-top:0;">PAYG Volume Brackets (per UTC Month)</h3>
+                <div class="table-wrap" style="margin-bottom:8px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Monthly Volume</th><th>Per Question</th><th>Per 1,000 Questions</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="mono">0 – 25,000</td>
+                                <td class="mono price-cell" data-zar="R0.080 / q" data-usd="$0.0045 / q">R0.080 / q</td>
+                                <td class="mono price-cell" data-zar="R80.00" data-usd="$4.50">R80.00</td>
+                            </tr>
+                            <tr>
+                                <td class="mono">25,001+</td>
+                                <td class="mono price-cell" data-zar="R0.050 / q" data-usd="$0.00275 / q">R0.050 / q</td>
+                                <td class="mono price-cell" data-zar="R50.00" data-usd="$2.75">R50.00</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="muted" style="margin:0; font-size:0.82rem;">
+                    Available via prepaid Rand wallet (min R100 deposit) or vetted monthly postpaid B2B invoice with configurable spend caps.
+                </p>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0;">Interactive Monthly Cost Estimator</h3>
+                <div class="row" style="align-items:center;">
+                    <div class="grow">
+                        <label for="calc-range">Estimated Monthly Questions</label>
+                        <input id="calc-range" type="range" min="500" max="250000" step="500" value="15000" />
+                    </div>
+                    <div style="width:140px;">
+                        <label for="calc-num">Exact Count</label>
+                        <input id="calc-num" class="mono" type="number" min="1" max="500000" value="15000" />
+                    </div>
+                </div>
+                <div id="calc-rec" class="callout ok" style="margin-top:12px; margin-bottom:0;"></div>
+            </div>
+        </div>
+
+        <div class="calc-grid">
+            <div id="est-sub-card" class="card">
+                <div class="kpi-label">Subscription (Monthly)</div>
+                <div id="est-sub-cost" class="kpi-value">—</div>
+                <div id="est-sub-note" class="kpi-sub">—</div>
+            </div>
+            <div id="est-cred-card" class="card">
+                <div class="kpi-label">Prepaid Credit Packs</div>
+                <div id="est-cred-cost" class="kpi-value">—</div>
+                <div id="est-cred-note" class="kpi-sub">—</div>
+            </div>
+            <div id="est-payg-card" class="card">
+                <div class="kpi-label">Per-Question PAYG</div>
+                <div id="est-payg-cost" class="kpi-value">—</div>
+                <div id="est-payg-note" class="kpi-sub">—</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Onboarding & Fair-Use Terms -->
+    <section id="onboarding" class="panel">
+        <div class="panel-head">
+            <h2 style="margin:0;">4. Fast B2B Onboarding &amp; Fair-Use Terms</h2>
+            <span class="badge ok">SAME-DAY PROVISIONING</span>
+        </div>
+
+        <div class="grid-3">
+            <div class="card">
+                <span class="badge">STEP 1</span>
+                <h3 style="margin:10px 0 6px;">Test in the Sandbox</h3>
+                <p class="muted" style="margin:0; font-size:0.85rem;">
+                    Request a free 500 Q/mo Sandbox key or explore formats in the <a href="playground.html">API Playground</a> and <a href="docs.html">API Reference</a>.
+                </p>
+            </div>
+            <div class="card">
+                <span class="badge">STEP 2</span>
+                <h3 style="margin:10px 0 6px;">Choose Model &amp; Pay</h3>
+                <p class="muted" style="margin:0; font-size:0.85rem;">
+                    Start via <strong>EFT / B2B Invoice</strong>, <strong>PayFast</strong>, or <strong>Yoco</strong>. Keys are provisioned immediately with your chosen plan, credit balance, or safety cap.
+                </p>
+            </div>
+            <div class="card">
+                <span class="badge">STEP 3</span>
+                <h3 style="margin:10px 0 6px;">Integrate Server-Side</h3>
+                <p class="muted" style="margin:0; font-size:0.85rem;">
+                    Call <code>https://qapi.dtech-services.co.za</code> from your backend using <code>X-API-Key</code> and track live usage via response headers or <code>GET /v1/usage</code>.
+                </p>
+            </div>
+        </div>
+
+        <div class="callout warn" style="margin-top:14px; margin-bottom:0;">
+            <strong>Licensing &amp; Fair-Use Policy:</strong> Paid plans license generated questions for active learning apps, school assessments, and tutoring workflows.
+            Transient caching for active students is permitted; automated bulk harvesting/scraping to mirror static pools or reselling raw question datasets is prohibited.
+            <code>X-Quota-*</code> and <code>X-Credits-*</code> headers meter successful <code>200 OK</code> responses only.
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; 108 Parametric CAPS Topics &bull; Built in South Africa (ZAR &amp; USD)
+</footer>
+
+<script>
+const curZarBtn = document.getElementById('cur-zar');
+const curUsdBtn = document.getElementById('cur-usd');
+const calcRange = document.getElementById('calc-range');
+const calcNum = document.getElementById('calc-num');
+const calcRec = document.getElementById('calc-rec');
+const estSubCard = document.getElementById('est-sub-card');
+const estCredCard = document.getElementById('est-cred-card');
+const estPaygCard = document.getElementById('est-payg-card');
+const estSubCost = document.getElementById('est-sub-cost');
+const estSubNote = document.getElementById('est-sub-note');
+const estCredCost = document.getElementById('est-cred-cost');
+const estCredNote = document.getElementById('est-cred-note');
+const estPaygCost = document.getElementById('est-payg-cost');
+const estPaygNote = document.getElementById('est-payg-note');
+
+let currency = 'ZAR';
+
+function fmtMoney(zar, usd) {
+    if (currency === 'ZAR') {
+        const rounded = Math.round(zar * 100) / 100;
+        return rounded % 1 === 0 ? `R${Math.round(rounded).toLocaleString()}` : `R${rounded.toFixed(2)}`;
+    }
+    const rounded = Math.round(usd * 100) / 100;
+    return rounded % 1 === 0 ? `$${Math.round(rounded).toLocaleString()}` : `$${rounded.toFixed(2)}`;
+}
+
+function setCurrency(next) {
+    currency = next;
+    curZarBtn.classList.toggle('active', currency === 'ZAR');
+    curUsdBtn.classList.toggle('active', currency === 'USD');
+    document.querySelectorAll('[data-zar][data-usd]').forEach((el) => {
+        el.textContent = currency === 'ZAR' ? el.dataset.zar : el.dataset.usd;
+    });
+    updateCalculator();
+}
+
+function calcSub(q) {
+    if (q <= 500) return { costZar: 0, costUsd: 0, label: 'Free Sandbox (500/mo)' };
+    if (q <= 15000) return { costZar: 299, costUsd: 16, label: 'Indie / Tutor (15,000/mo)' };
+    if (q <= 150000) return { costZar: 1499, costUsd: 80, label: 'School / Platform (150,000/mo)' };
+    if (q <= 500000) return { costZar: 4500, costUsd: 240, label: 'Enterprise (500,000/mo)' };
+    return { costZar: 4500, costUsd: 240, label: 'Enterprise Custom' };
+}
+
+function calcCredits(q) {
+    const packs = [
+        { name: 'Starter (2.5k)', credits: 2500, zar: 150, usd: 8 },
+        { name: 'Builder (10k)', credits: 10000, zar: 450, usd: 24 },
+        { name: 'Growth (35k)', credits: 35000, zar: 1250, usd: 68 },
+        { name: 'Bulk (100k)', credits: 100000, zar: 3000, usd: 165 },
+    ];
+    let best = null;
+    for (const p of packs) {
+        const units = Math.max(1, Math.ceil(q / p.credits));
+        const costZar = units * p.zar;
+        const costUsd = units * p.usd;
+        if (!best || costZar < best.costZar) {
+            best = { costZar, costUsd, label: `${units} × ${p.name} (${(units * p.credits).toLocaleString()} credits)` };
+        }
+    }
+    return best;
+}
+
+function calcPayg(q) {
+    const t1 = Math.min(q, 25000);
+    const t2 = Math.max(0, q - 25000);
+    return {
+        costZar: t1 * 0.08 + t2 * 0.05,
+        costUsd: t1 * 0.0045 + t2 * 0.00275,
+        label: t2 > 0
+            ? `${t1.toLocaleString()} @ tier 1 + ${t2.toLocaleString()} @ tier 2`
+            : `${q.toLocaleString()} × standard tier rate`,
+    };
+}
+
+function updateCalculator() {
+    const q = Math.max(1, Math.min(500000, Math.floor(Number(calcNum.value || 15000))));
+    const sub = calcSub(q);
+    const cred = calcCredits(q);
+    const payg = calcPayg(q);
+
+    estSubCost.textContent = fmtMoney(sub.costZar, sub.costUsd);
+    estSubNote.textContent = sub.label;
+
+    estCredCost.textContent = fmtMoney(cred.costZar, cred.costUsd);
+    estCredNote.textContent = cred.label;
+
+    estPaygCost.textContent = fmtMoney(payg.costZar, payg.costUsd);
+    estPaygNote.textContent = payg.label;
+
+    const options = [
+        { key: 'sub', name: sub.label, zar: sub.costZar, usd: sub.costUsd, card: estSubCard },
+        { key: 'cred', name: `Credit Pack (${cred.label})`, zar: cred.costZar, usd: cred.costUsd, card: estCredCard },
+        { key: 'payg', name: 'Per-Question PAYG', zar: payg.costZar, usd: payg.costUsd, card: estPaygCard },
+    ];
+    options.sort((a, b) => a.zar - b.zar);
+    const winner = options[0];
+
+    [estSubCard, estCredCard, estPaygCard].forEach((c) => {
+        c.style.borderColor = c === winner.card ? 'var(--ok)' : 'var(--border)';
+    });
+
+    calcRec.innerHTML =
+        `<strong>Best Fit for ${q.toLocaleString()} questions/month:</strong> ${winner.name} at ` +
+        `<strong class="mono">${fmtMoney(winner.zar, winner.usd)}</strong>.`;
+}
+
+curZarBtn.addEventListener('click', () => setCurrency('ZAR'));
+curUsdBtn.addEventListener('click', () => setCurrency('USD'));
+calcRange.addEventListener('input', () => {
+    calcNum.value = calcRange.value;
+    updateCalculator();
+});
+calcNum.addEventListener('input', () => {
+    const val = Math.max(500, Math.min(250000, Number(calcNum.value || 500)));
+    calcRange.value = String(val);
+    updateCalculator();
+});
+
+updateCalculator();
+</script>
+</body>
+</html>

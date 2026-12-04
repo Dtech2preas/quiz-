@@ -16,6 +16,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link active">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
@@ -44,6 +45,7 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
                 <a href="playground.html" class="btn btn-sm">Open Playground</a>
+                <a href="pricing.html" class="btn btn-secondary btn-sm">Pricing &amp; Plans</a>
                 <a href="docs.html" class="btn btn-secondary btn-sm">Read API Docs</a>
                 <a href="guides.html" class="btn btn-secondary btn-sm">cURL &amp; Termux Guides</a>
             </div>
@@ -137,12 +139,15 @@
     <section class="panel">
         <div class="panel-head">
             <div>
-                <h2 style="margin:0;">Plan Tiers, Limits &amp; Metering</h2>
+                <h2 style="margin:0;">Plan Tiers, Credits &amp; Metering</h2>
                 <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
-                    Fair billing: only successful <code>HTTP 200</code> responses bill your monthly quota (by actual <code>meta.count</code> returned). Quotas auto-reset on the 1st of each UTC month.
+                    Three flexible models: <strong>Weekly / Monthly Subscriptions</strong>, <strong>Prepaid Credit Packs</strong> (12-mo validity + overage rollover), and <strong>Pay-As-You-Go</strong>. Failed requests are automatically refunded.
                 </p>
             </div>
-            <a href="docs.html#quotas" class="btn btn-secondary btn-sm">Quota Headers &amp; 429 Handling &rarr;</a>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="pricing.html" class="btn btn-sm">Full Pricing &amp; Estimator &rarr;</a>
+                <a href="docs.html#quotas" class="btn btn-secondary btn-sm">Quota Headers &amp; 429 Handling &rarr;</a>
+            </div>
         </div>
 
         <div class="table-wrap">
@@ -151,9 +156,10 @@
                     <tr>
                         <th>Tier ID</th>
                         <th>Plan Label</th>
-                        <th>Monthly Question Quota</th>
+                        <th>Billing Model / Quota</th>
                         <th>Max Questions / Request</th>
                         <th>Rate Limit</th>
+                        <th>Starting Price</th>
                     </tr>
                 </thead>
                 <tbody id="plans-tbody">
@@ -163,6 +169,15 @@
                         <td class="mono">500 / month</td>
                         <td class="mono">25</td>
                         <td class="mono">10 req/min</td>
+                        <td class="mono">R0 ($0)</td>
+                    </tr>
+                    <tr>
+                        <td><code>weekly</code></td>
+                        <td>Weekly Pass</td>
+                        <td class="mono">3,000 / ISO week</td>
+                        <td class="mono">100</td>
+                        <td class="mono">40 req/min</td>
+                        <td class="mono">R99 / wk ($5.50)</td>
                     </tr>
                     <tr>
                         <td><code>indie</code></td>
@@ -170,6 +185,7 @@
                         <td class="mono">15,000 / month</td>
                         <td class="mono">200</td>
                         <td class="mono">60 req/min</td>
+                        <td class="mono">R299 / mo ($16)</td>
                     </tr>
                     <tr>
                         <td><code>school</code></td>
@@ -177,6 +193,31 @@
                         <td class="mono">150,000 / month</td>
                         <td class="mono">500</td>
                         <td class="mono">180 req/min</td>
+                        <td class="mono">R1,499 / mo ($80)</td>
+                    </tr>
+                    <tr>
+                        <td><code>enterprise</code></td>
+                        <td>Enterprise</td>
+                        <td class="mono">500,000+ / month</td>
+                        <td class="mono">500</td>
+                        <td class="mono">600 req/min</td>
+                        <td class="mono">R4,500+ / mo ($240+)</td>
+                    </tr>
+                    <tr>
+                        <td><code>credits</code></td>
+                        <td>Prepaid Credit Packs</td>
+                        <td class="mono">Wallet (12-mo validity)</td>
+                        <td class="mono">250</td>
+                        <td class="mono">90 req/min</td>
+                        <td class="mono">From R150 / 2.5k</td>
+                    </tr>
+                    <tr>
+                        <td><code>payg</code></td>
+                        <td>Pay-As-You-Go</td>
+                        <td class="mono">Metered per question</td>
+                        <td class="mono">300</td>
+                        <td class="mono">120 req/min</td>
+                        <td class="mono">R0.08 → R0.05 / q</td>
                     </tr>
                 </tbody>
             </table>

@@ -1,0 +1,522 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import worker, {
+    RateLimiterDO,
+    PLAN_TIERS,
+    CREDIT_PACKS,
+    PAYG_PRICING,
+    getIsoWeekKey,
+    calculatePaygCost,
+} from '../gateway/worker.js';
+
+let DatabaseSync = null;
+if (process.env.FORCE_FALLBACK_SQL !== '1') {
+    try {
+        ({ DatabaseSync } = await import('node:sqlite'));
+    } catch (_) {
+        DatabaseSync = null;
+    }
+}
+
+class FallbackSqlEngine {
+    constructor() {
+        this.rpmWindows = new Map();
+        this.monthlyQuota = new Map();
+        this.adminLockout = null;
+        this.creditWallet = null;
+    }
+
+    exec(sql, ...params) {
+        const s = sql.replace(/\s+/g, ' ').trim();
+        if (s.startsWith('CREATE TABLE')) {
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM rpm_windows WHERE minute_key != ?')) {
+            const keep = params[0];
+            for (const k of [...this.rpmWindows.keys()]) {
+                if (k !== keep) this.rpmWindows.delete(k);
+            }
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT count FROM rpm_windows WHERE minute_key = ?')) {
+            const val = this.rpmWindows.get(params[0]);
+            return { toArray: () => (val === undefined ? [] : [{ count: val }]) };
+        }
+        if (s.startsWith('INSERT INTO rpm_windows')) {
+            this.rpmWindows.set(params[0], Number(params[1]));
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM rpm_windows')) {
+            this.rpmWindows.clear();
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT used FROM monthly_quota WHERE month_key = ?')) {
+            const val = this.monthlyQuota.get(params[0]);
+            return { toArray: () => (val === undefined ? [] : [{ used: val }]) };
+        }
+        if (s.startsWith('INSERT INTO monthly_quota')) {
+            this.monthlyQuota.set(params[0], Number(params[1]));
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM monthly_quota WHERE month_key = ?')) {
+            this.monthlyQuota.delete(params[0]);
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM monthly_quota')) {
+            this.monthlyQuota.clear();
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT balance, lifetime_added, lifetime_used, updated_at FROM credit_wallet')) {
+            return { toArray: () => (this.creditWallet ? [this.creditWallet] : []) };
+        }
+        if (s.startsWith('INSERT INTO credit_wallet')) {
+            this.creditWallet = {
+                balance: Number(params[0]),
+                lifetime_added: Number(params[1]),
+                lifetime_used: Number(params[2]),
+                updated_at: params[3],
+            };
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM credit_wallet')) {
+            this.creditWallet = null;
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT fails, unlock_at FROM admin_lockout')) {
+            return { toArray: () => (this.adminLockout ? [this.adminLockout] : []) };
+        }
+        if (s.startsWith('INSERT INTO admin_lockout')) {
+            this.adminLockout = { fails: Number(params[0]), unlock_at: Number(params[1]) };
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM admin_lockout')) {
+            this.adminLockout = null;
+            return { toArray: () => [] };
+        }
+        throw new Error(`FallbackSqlEngine unsupported SQL: ${s}`);
+    }
+}
+
+function createDoSqlAdapter() {
+    if (!DatabaseSync) {
+        return new FallbackSqlEngine();
+    }
+    const db = new DatabaseSync(':memory:');
+    return {
+        exec(sql, ...params) {
+            const trimmed = sql.trim();
+            if (params.length === 0) {
+                if (/^SELECT\b/i.test(trimmed)) {
+                    const rows = db.prepare(trimmed).all();
+                    return { toArray: () => rows };
+                }
+                db.exec(trimmed);
+                return { toArray: () => [] };
+            }
+            const stmt = db.prepare(trimmed);
+            if (/^SELECT\b/i.test(trimmed)) {
+                const rows = stmt.all(...params);
+                return { toArray: () => rows };
+            }
+            stmt.run(...params);
+            return { toArray: () => [] };
+        },
+    };
+}
+
+class MockKV {
+    constructor() {
+        this.map = new Map();
+    }
+    async get(key, opts) {
+        if (!this.map.has(key)) return null;
+        const val = this.map.get(key);
+        if (opts && opts.type === 'json') {
+            return JSON.parse(val);
+        }
+        return val;
+    }
+    async put(key, value) {
+        this.map.set(key, String(value));
+    }
+    async delete(key) {
+        this.map.delete(key);
+    }
+    async list({ prefix = '' } = {}) {
+        const keys = [];
+        for (const k of this.map.keys()) {
+            if (!prefix || k.startsWith(prefix)) keys.push({ name: k });
+        }
+        return { keys, list_complete: true };
+    }
+}
+
+function createMockEnv() {
+    const kv = new MockKV();
+    const doInstances = new Map();
+    const env = {
+        API_KEYS_KV: kv,
+        ADMIN_SECRET: 'test-admin-secret-xyz',
+        GATEWAY_SECRET: 'test-gw-secret-xyz',
+        CLOUD_RUN_URL: 'https://mock-upstream.internal',
+        ALLOWED_ORIGINS: 'https://quiz-api.dtech-services.co.za',
+        ADMIN_ALLOWED_ORIGINS: 'https://quiz-api.dtech-services.co.za',
+        RATE_LIMITER: {
+            idFromName(name) {
+                return name;
+            },
+            get(id) {
+                if (!doInstances.has(id)) {
+                    const sql = createDoSqlAdapter();
+                    const instance = new RateLimiterDO({ storage: { sql } }, env);
+                    doInstances.set(id, {
+                        fetch(input, init) {
+                            const req = input instanceof Request ? input : new Request(input, init);
+                            return instance.fetch(req);
+                        },
+                    });
+                }
+                return doInstances.get(id);
+            },
+        },
+    };
+    return env;
+}
+
+const ADMIN_HDRS = {
+    'X-Admin-Secret': 'test-admin-secret-xyz',
+    'Content-Type': 'application/json',
+};
+
+let upstreamHandler = async (url, init) => {
+    const u = new URL(url);
+    const count = Number(u.searchParams.get('count') || 20);
+    return new Response(
+        JSON.stringify({ meta: { count }, questions: Array.from({ length: count }, (_, i) => ({ id: i })) }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+};
+
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (resource, init = {}) => {
+    const urlStr = typeof resource === 'string' ? resource : resource.url;
+    if (urlStr.startsWith('https://mock-upstream.internal')) {
+        return upstreamHandler(urlStr, init);
+    }
+    return originalFetch(resource, init);
+};
+
+async function callWorker(env, path, { method = 'GET', headers = {}, body = null } = {}) {
+    const req = new Request(`https://qapi.dtech-services.co.za${path}`, {
+        method,
+        headers,
+        body: body ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    });
+    const ctx = { waitUntil: () => {} };
+    const resp = await worker.fetch(req, env, ctx);
+    const text = await resp.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (_) {}
+    return { status: resp.status, headers: resp.headers, json, text };
+}
+
+function sha256Hex(v) {
+    return crypto.createHash('sha256').update(String(v)).digest('hex');
+}
+
+const env = createMockEnv();
+console.log(`Using SQL backend: ${DatabaseSync ? 'node:sqlite' : 'FallbackSqlEngine'}`);
+
+// Check static pricing exports
+assert.equal(PLAN_TIERS.weekly.billing_mode, 'weekly');
+assert.equal(PLAN_TIERS.credits.billing_mode, 'credits');
+assert.equal(PLAN_TIERS.payg.billing_mode, 'payg');
+assert.equal(CREDIT_PACKS.starter.credits, 2500);
+assert.equal(PAYG_PRICING.tier1_rate_zar, 0.08);
+assert.match(getIsoWeekKey(new Date('2026-12-04T12:00:00Z')), /^\d{4}-W\d{2}$/);
+assert.equal(calculatePaygCost(10000).estimated_zar, 800);
+assert.equal(calculatePaygCost(30000).estimated_zar, 2250);
+
+// 1. Legacy KV key backwards-compatibility (no billing_mode / custom_quota / credits_mirror)
+{
+    const legacyKey = 'dtech_live_0000000000000000000000000000legacy';
+    const legacyHash = sha256Hex(legacyKey);
+    await env.API_KEYS_KV.put(`key:${legacyHash}`, JSON.stringify({
+        key_hash: legacyHash,
+        key_prefix: 'dtech_live_0000...',
+        owner_name: 'Legacy School',
+        plan: 'free',
+        custom_monthly_quota: 15,
+        active: true,
+        created_at: '2026-11-01T00:00:00Z',
+    }));
+
+    const r1 = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', {
+        headers: { 'X-API-Key': legacyKey },
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.headers.get('X-Plan'), 'free');
+    assert.equal(r1.headers.get('X-Billing-Mode'), 'monthly');
+    assert.equal(r1.headers.get('X-Quota-Used'), '10');
+    assert.equal(r1.headers.get('X-Quota-Remaining'), '5');
+
+    const r2 = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', {
+        headers: { 'X-API-Key': legacyKey },
+    });
+    assert.equal(r2.status, 429);
+    assert.equal(r2.json.error_code, 'quota_exceeded');
+    console.log('[PASS] 1. Legacy KV key compatibility');
+}
+
+// 2. Monthly subscription: normal consume, partial count reconcile, upstream 500 & 504 full refund
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Monthly App', plan: 'indie', custom_quota: 50 },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.api_key;
+
+    // Normal 20
+    let r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=20', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Quota-Used'), '20');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '30');
+
+    // Partial return: requested 20, upstream returns 12
+    upstreamHandler = async () => new Response(JSON.stringify({ meta: { count: 12 }, questions: [] }), { status: 200 });
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=20', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Quota-Used'), '32');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '18');
+
+    // Upstream 500 -> full refund
+    upstreamHandler = async () => new Response(JSON.stringify({ detail: 'boom' }), { status: 500 });
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 500);
+
+    // Upstream 504 timeout -> full refund
+    upstreamHandler = async () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        throw err;
+    };
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 504);
+    assert.equal(r.json.error_code, 'gateway_timeout');
+
+    // Check /v1/usage still 32 used / 18 remaining
+    const u = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': key } });
+    assert.equal(u.status, 200);
+    assert.equal(u.json.used, 32);
+    assert.equal(u.json.remaining, 18);
+
+    // Restore default upstream handler
+    upstreamHandler = async (url) => {
+        const count = Number(new URL(url).searchParams.get('count') || 20);
+        return new Response(JSON.stringify({ meta: { count }, questions: [] }), { status: 200 });
+    };
+    console.log('[PASS] 2. Monthly consume, partial reconcile, 500/504 full refund');
+}
+
+// 3. Monthly subscription with credit wallet overage rollover & split refund
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Overage School', plan: 'indie', custom_quota: 10, initial_credits: 25, allow_credit_overage: true },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.api_key;
+    assert.equal(created.json.credits_balance, 25);
+
+    // Request 18: uses 10 monthly quota + 8 credits
+    let r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=18', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Quota-Used'), '10');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '0');
+    assert.equal(r.headers.get('X-Credits-Charged'), '8');
+    assert.equal(r.headers.get('X-Credits-Balance'), '17');
+
+    // Next request 10 with partial return of 4: reserves 0 quota + 10 credits, refunds 6 credits on shortfall
+    upstreamHandler = async () => new Response(JSON.stringify({ meta: { count: 4 }, questions: [] }), { status: 200 });
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Credits-Charged'), '4');
+    assert.equal(r.headers.get('X-Credits-Balance'), '13');
+
+    // Request 10 on upstream failure -> full credit refund back to 13
+    upstreamHandler = async () => new Response('err', { status: 502 });
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 502);
+
+    const u = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': key } });
+    assert.equal(u.json.credits_balance, 13);
+    assert.equal(u.json.credits_lifetime_used, 12);
+
+    upstreamHandler = async (url) => {
+        const count = Number(new URL(url).searchParams.get('count') || 20);
+        return new Response(JSON.stringify({ meta: { count }, questions: [] }), { status: 200 });
+    };
+    console.log('[PASS] 3. Monthly credit overage rollover & split refund');
+}
+
+// 4. Weekly pass (ISO week YYYY-Www)
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Bootcamp Week', plan: 'weekly' },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.api_key;
+    assert.equal(created.json.billing_mode, 'weekly');
+    assert.equal(created.json.period_quota, 3000);
+
+    const expectedWeek = getIsoWeekKey();
+    const r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=100', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Billing-Mode'), 'weekly');
+    assert.equal(r.headers.get('X-Quota-Period'), expectedWeek);
+    assert.equal(r.headers.get('X-Quota-Limit'), '3000');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '2900');
+
+    // Test limit enforcement by updating custom_quota to 120 and requesting 30
+    await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: created.json.key_hash, custom_quota: 120 },
+    });
+    const blocked = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=30', { headers: { 'X-API-Key': key } });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.json.error_code, 'quota_exceeded');
+    assert.equal(blocked.json.period, expectedWeek);
+    console.log('[PASS] 4. Weekly pass (YYYY-Www) enforcement');
+}
+
+// 5. Prepaid credits plan + insufficient_credits + pack top-up + custom delta
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Credits NGO', plan: 'credits', initial_credits: 15 },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.api_key;
+    const keyHash = created.json.key_hash;
+
+    let r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Billing-Mode'), 'credits');
+    assert.equal(r.headers.get('X-Quota-Period'), 'credits');
+    assert.equal(r.headers.get('X-Credits-Charged'), '10');
+    assert.equal(r.headers.get('X-Credits-Balance'), '5');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '5');
+
+    // Request 10 with only 5 left -> 429 insufficient_credits
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=10', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 429);
+    assert.equal(r.json.error_code, 'insufficient_credits');
+
+    // Top-up via starter pack (+2500 -> 2505)
+    let topup = await callWorker(env, '/v1/admin/keys/credits', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: keyHash, pack: 'starter', note: 'EFT #991' },
+    });
+    assert.equal(topup.status, 200);
+    assert.equal(topup.json.credits_balance, 2505);
+
+    // Custom delta (+45 -> 2550)
+    topup = await callWorker(env, '/v1/admin/keys/credits', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: keyHash, delta: 45, mode: 'add' },
+    });
+    assert.equal(topup.status, 200);
+    assert.equal(topup.json.credits_balance, 2550);
+
+    // Upstream failure refunds all 20 credits
+    upstreamHandler = async () => new Response('fail', { status: 503 });
+    r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=20', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 503);
+    const usage = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': key } });
+    assert.equal(usage.json.credits_balance, 2550);
+
+    upstreamHandler = async (url) => {
+        const count = Number(new URL(url).searchParams.get('count') || 20);
+        return new Response(JSON.stringify({ meta: { count }, questions: [] }), { status: 200 });
+    };
+    console.log('[PASS] 5. Prepaid credits, pack top-up & refunds');
+}
+
+// 6. Pay-As-You-Go (PAYG) metering, tiered cost & safety cap
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'PAYG Partner', plan: 'payg' },
+    });
+    assert.equal(created.status, 201);
+    const key = created.json.api_key;
+    const keyHash = created.json.key_hash;
+
+    const r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=100', { headers: { 'X-API-Key': key } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Billing-Mode'), 'payg');
+    assert.equal(r.headers.get('X-Quota-Limit'), '-1');
+    assert.equal(r.headers.get('X-Quota-Used'), '100');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '-1');
+
+    const usage = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': key } });
+    assert.equal(usage.json.billing_mode, 'payg');
+    assert.equal(usage.json.payg.estimated_zar, 8); // 100 * 0.08 = R8.00
+
+    // Set safety cap = 120 and try requesting 30 -> 429 payg_cap_exceeded
+    await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: keyHash, custom_quota: 120 },
+    });
+    const blocked = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=30', { headers: { 'X-API-Key': key } });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.json.error_code, 'payg_cap_exceeded');
+    console.log('[PASS] 6. PAYG metering, cost math & safety cap');
+}
+
+// 7. Admin reset_usage preserves credits, DELETE wipes both usage & credits
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Reset Check', plan: 'indie', initial_credits: 500 },
+    });
+    const key = created.json.api_key;
+    const keyHash = created.json.key_hash;
+
+    await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=25', { headers: { 'X-API-Key': key } });
+    const resetResp = await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: keyHash, reset_usage: true },
+    });
+    assert.equal(resetResp.status, 200);
+    assert.equal(resetResp.json.used, 0);
+    assert.equal(resetResp.json.credits_balance, 500); // Preserved!
+
+    // Delete key -> wipes DO usage + credits
+    const delResp = await callWorker(env, `/v1/admin/keys?key_hash=${encodeURIComponent(keyHash)}`, {
+        method: 'DELETE',
+        headers: ADMIN_HDRS,
+    });
+    assert.equal(delResp.status, 200);
+    assert.equal(delResp.json.deleted, true);
+
+    const doState = await (await env.RATE_LIMITER.get(`key:${keyHash}`).fetch('https://do/usage?period_key=2026-12')).json();
+    assert.equal(doState.credits_balance, 0);
+    assert.equal(doState.used, 0);
+    console.log('[PASS] 7. Admin reset preserves credits; DELETE wipes all state');
+}
+
+console.log('\nAll 7 worker billing test suites PASSED!');

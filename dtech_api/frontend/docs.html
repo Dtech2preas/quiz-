@@ -16,6 +16,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link active">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
@@ -172,7 +173,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                     <div class="endpoint-left"><span class="method get">GET</span><code>/v1/usage</code></div>
                     <span class="badge">ZERO QUOTA COST</span>
                 </div>
-                <p>Inspects the caller's plan tier, rate limit, active status, expiration, and exact monthly usage for the current UTC billing month (<code>YYYY-MM</code>). Calling <code>/v1/usage</code> does not consume question quota or rate-limit tokens.</p>
+                <p>Inspects the caller's plan tier, billing mode (<code>monthly</code>, <code>weekly</code>, <code>credits</code>, or <code>payg</code>), rate limit, active period (<code>YYYY-MM</code> or ISO week <code>YYYY-Www</code>), credit balance, and estimated PAYG spend. Calling <code>/v1/usage</code> does not consume question quota or rate-limit tokens.</p>
                 <div class="code-block">
                     <div class="code-head">
                         <span>Response // GET /v1/usage (200 OK)</span>
@@ -184,12 +185,19 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
   "owner_name": "Acme Tutor App",
   "plan": "indie",
   "plan_label": "Indie / Tutor",
+  "billing_mode": "monthly",
   "active": true,
   "expires_at": null,
   "period": "2026-12",
+  "period_quota": 15000,
   "monthly_quota": 15000,
   "used": 340,
   "remaining": 14660,
+  "credits_balance": 2500,
+  "credits_lifetime_added": 2500,
+  "credits_lifetime_used": 0,
+  "allow_credit_overage": true,
+  "payg": null,
   "max_count_per_request": 200,
   "rate_limit_per_min": 60
 }</code></pre>
@@ -346,7 +354,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                         <tbody>
                             <tr><td><code>question</code></td><td class="mono">string</td><td>Sanitized question prompt (inline LaTeX uses <code>$...$</code>).</td></tr>
                             <tr><td><code>correct_answer</code></td><td class="mono">string</td><td>Clean final answer (parenthetical hints/labels stripped symmetrically).</td></tr>
-                            <tr><td><code>wrong_answers_pool</code></td><td class="mono">string[]</td><td>Present in <code>mcq</code> mode only. Strictly distinct distractors with zero canonical collisions.</td></tr>
+                            <tr><td><code>wrong_answers_pool</code></td><td class="mono">string[]</td><td>Present in <code>mcq</code> mode only. Distinct distractors with zero canonical collisions. Pool size varies by template (typically 5–7 items); render options dynamically rather than assuming a fixed array length.</td></tr>
                             <tr><td><code>explanation</code></td><td class="mono">string</td><td>Step-by-step CAPS solution explanation.</td></tr>
                             <tr><td><code>difficulty</code></td><td class="mono">string</td><td><code>"easy"</code>, <code>"medium"</code>, or <code>"hard"</code>.</td></tr>
                             <tr><td><code>tags</code></td><td class="mono">object</td><td>Metadata object containing <code>topic</code>, and typically <code>subtopic</code> / <code>cognitive_level</code> / <code>paper</code>.</td></tr>
@@ -363,7 +371,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                     <h2 style="margin:0;">Quotas, Rate Limits &amp; Response Headers</h2>
                     <span class="badge">METERING</span>
                 </div>
-                <p>Billing is tracked per UTC calendar month (<code>YYYY-MM</code>) and auto-resets on the 1st of each month. Failed requests (<code>4xx</code>/<code>5xx</code>) never consume monthly question quota.</p>
+                <p>Billing supports three models: Subscriptions tracked per UTC calendar month (<code>YYYY-MM</code>) or ISO UTC week (<code>YYYY-Www</code>), Prepaid Credits (with optional automatic subscription overage rollover), and Pay-As-You-Go (<code>payg</code>). Failed requests (<code>4xx</code>/<code>5xx</code>/<code>504</code>) automatically refund any reserved quota or credits.</p>
 
                 <div class="table-wrap">
                     <table class="data-table">
@@ -371,11 +379,14 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr><th>Header</th><th>Present On</th><th>Description</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><code>X-Plan</code></td><td class="mono">200, 429 quota</td><td>Resolved plan slug (<code>free</code>, <code>indie</code>, <code>school</code>).</td></tr>
-                            <tr><td><code>X-Quota-Period</code></td><td class="mono">200, 429 quota</td><td>Current UTC billing month, e.g. <code>2026-12</code>.</td></tr>
-                            <tr><td><code>X-Quota-Limit</code></td><td class="mono">200, 429 quota</td><td>Monthly question limit for your active plan tier.</td></tr>
-                            <tr><td><code>X-Quota-Used</code></td><td class="mono">200, 429 quota</td><td>Questions consumed in the current period after this request.</td></tr>
-                            <tr><td><code>X-Quota-Remaining</code></td><td class="mono">200, 429 quota</td><td>Questions left in the current UTC month.</td></tr>
+                            <tr><td><code>X-Plan</code></td><td class="mono">200, 429 quota</td><td>Resolved plan slug (<code>free</code>, <code>weekly</code>, <code>indie</code>, <code>school</code>, <code>enterprise</code>, <code>credits</code>, <code>payg</code>).</td></tr>
+                            <tr><td><code>X-Billing-Mode</code></td><td class="mono">200, 429 quota</td><td>Active billing mode: <code>monthly</code>, <code>weekly</code>, <code>credits</code>, or <code>payg</code>.</td></tr>
+                            <tr><td><code>X-Quota-Period</code></td><td class="mono">200, 429 quota</td><td>Active billing period: <code>YYYY-MM</code>, ISO week <code>YYYY-Www</code>, or <code>credits</code>.</td></tr>
+                            <tr><td><code>X-Quota-Limit</code></td><td class="mono">200, 429 quota</td><td>Period question limit for your active tier (<code>-1</code> when uncapped).</td></tr>
+                            <tr><td><code>X-Quota-Used</code></td><td class="mono">200, 429 quota</td><td>Questions consumed in the active period after this request.</td></tr>
+                            <tr><td><code>X-Quota-Remaining</code></td><td class="mono">200, 429 quota</td><td>Questions remaining in period (or credit balance in <code>credits</code> mode, <code>-1</code> when uncapped).</td></tr>
+                            <tr><td><code>X-Credits-Balance</code></td><td class="mono">200, 429 quota</td><td>Remaining prepaid credit wallet balance after this request.</td></tr>
+                            <tr><td><code>X-Credits-Charged</code></td><td class="mono">200</td><td>Credits deducted for this request (<code>0</code> when covered by subscription quota).</td></tr>
                             <tr><td><code>X-RateLimit-Limit</code></td><td class="mono">200, 429 rpm</td><td>Maximum requests per UTC minute allowed for your tier.</td></tr>
                             <tr><td><code>X-RateLimit-Remaining</code></td><td class="mono">200, 429 rpm</td><td>Exact requests remaining in the current UTC minute window.</td></tr>
                             <tr><td><code>Retry-After</code></td><td class="mono">429</td><td>Seconds to wait before retrying (<code>60</code> when rate-limited).</td></tr>
@@ -406,8 +417,10 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr><td class="mono">403</td><td><code>key_revoked</code> / <code>key_expired</code></td><td>Key was suspended/revoked or passed <code>expires_at</code>.</td></tr>
                             <tr><td class="mono">404</td><td><code>not_found</code></td><td>Unknown route, grade, subject, or topic ID. Check <code>/v1/catalog</code>.</td></tr>
                             <tr><td class="mono">429</td><td><code>rate_limited</code></td><td>Per-minute RPM limit reached. Back off using <code>Retry-After</code> (60s) and retry.</td></tr>
-                            <tr><td class="mono">429</td><td><code>quota_exceeded</code></td><td>Monthly question quota exhausted. Do not retry until upgrade or new UTC month.</td></tr>
-                            <tr><td class="mono">502 / 503</td><td><code>upstream_unreachable</code> / <code>auth_unavailable</code></td><td>Service temporarily unavailable or timed out; safe to retry shortly.</td></tr>
+                            <tr><td class="mono">429</td><td><code>quota_exceeded</code></td><td>Monthly/weekly question quota exhausted (and no sufficient overage credits). Wait for period reset, top up credits, or upgrade.</td></tr>
+                            <tr><td class="mono">429</td><td><code>insufficient_credits</code></td><td>Prepaid credit wallet balance is lower than requested <code>count</code>. Top up credits before retrying.</td></tr>
+                            <tr><td class="mono">429</td><td><code>payg_cap_exceeded</code></td><td>Optional PAYG monthly spend/question safety cap reached. Increase cap in console if intended.</td></tr>
+                            <tr><td class="mono">502 / 503 / 504</td><td><code>upstream_unreachable</code> / <code>gateway_timeout</code></td><td>Service temporarily unavailable or timed out; quota &amp; credits are automatically refunded and safe to retry shortly.</td></tr>
                         </tbody>
                     </table>
                 </div>

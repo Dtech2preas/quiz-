@@ -16,6 +16,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
@@ -29,10 +30,10 @@
 
 <main class="wrap">
     <section class="page-head">
-        <p class="kicker">OPERATOR CONSOLE // PRIVATE KEY MANAGEMENT</p>
-        <h1>API Key &amp; Quota Admin Console</h1>
+        <p class="kicker">OPERATOR CONSOLE // PRIVATE KEY, CREDITS &amp; BILLING MANAGEMENT</p>
+        <h1>API Key, Credits &amp; Quota Admin Console</h1>
         <p class="lead">
-            Provision hashed developer keys, assign tier limits, monitor monthly usage, suspend compromised keys, or reset quotas.
+            Provision hashed developer keys across Subscriptions (Monthly/Weekly), Prepaid Credit Packs, and Pay-As-You-Go, top up credits, set caps, suspend keys, or reset period counters.
         </p>
         <div class="callout warn" style="margin:14px 0 0;">
             <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
@@ -75,14 +76,14 @@
             <div class="kpi-sub">Permitted for /v1/questions</div>
         </div>
         <div class="kpi-cell">
-            <div class="kpi-label">Total Used This Month</div>
+            <div class="kpi-label">Total Used (Active Periods)</div>
             <div id="kpi-total-used" class="kpi-value">0</div>
-            <div class="kpi-sub">Questions delivered (200 OK)</div>
+            <div id="kpi-payg-sub" class="kpi-sub">Questions delivered (200 OK)</div>
         </div>
         <div class="kpi-cell">
-            <div class="kpi-label">UTC Billing Period</div>
-            <div id="kpi-period" class="kpi-value">—</div>
-            <div class="kpi-sub">Auto-resets monthly (UTC)</div>
+            <div class="kpi-label">Credits Pool</div>
+            <div id="kpi-credits-pool" class="kpi-value">0</div>
+            <div id="kpi-period-sub" class="kpi-sub">Month: — &bull; Week: —</div>
         </div>
     </section>
 
@@ -103,29 +104,89 @@
             <div>
                 <label for="new-plan">Plan Tier</label>
                 <select id="new-plan">
-                    <option value="free">free — Free Sandbox (500/mo, max 25/req, 10 rpm)</option>
-                    <option value="indie">indie — Indie / Tutor (15,000/mo, max 200/req, 60 rpm)</option>
-                    <option value="school">school — School / Platform (150,000/mo, max 500/req, 180 rpm)</option>
-                    <option value="unlimited">unlimited — Unlimited Internal (max 500/req, 600 rpm)</option>
+                    <option value="free">free — Free Sandbox [monthly] (500/period, max 25, 10 rpm)</option>
+                    <option value="weekly">weekly — Weekly Pass [weekly] (3,000/wk, max 100, 40 rpm)</option>
+                    <option value="indie">indie — Indie / Tutor [monthly] (15,000/mo, max 200, 60 rpm)</option>
+                    <option value="school">school — School / Platform [monthly] (150,000/mo, max 500, 180 rpm)</option>
+                    <option value="enterprise">enterprise — Enterprise [monthly] (500,000/mo, max 500, 600 rpm)</option>
+                    <option value="credits">credits — Prepaid Credits [credits] (max 250, 90 rpm)</option>
+                    <option value="payg">payg — Pay-As-You-Go [payg] (max 300, 120 rpm)</option>
+                    <option value="unlimited">unlimited — Unlimited Internal [monthly] (max 500, 600 rpm)</option>
                 </select>
             </div>
             <div>
-                <label for="new-custom-quota">Custom Monthly Quota</label>
+                <label for="new-custom-quota">Custom Quota / PAYG Cap</label>
                 <input id="new-custom-quota" class="mono" type="number" placeholder="Blank = default (-1 = unlim)" />
+            </div>
+            <div>
+                <label for="new-initial-credits">Initial Credits</label>
+                <input id="new-initial-credits" class="mono" type="number" min="0" placeholder="0" />
+                <div class="actions" style="margin-top:6px;">
+                    <button type="button" class="secondary sm quick-credit" data-credits="2500">+2.5k</button>
+                    <button type="button" class="secondary sm quick-credit" data-credits="10000">+10k</button>
+                    <button type="button" class="secondary sm quick-credit" data-credits="35000">+35k</button>
+                    <button type="button" class="secondary sm quick-credit" data-credits="100000">+100k</button>
+                </div>
             </div>
             <div>
                 <label for="new-expires">Expires At (ISO UTC)</label>
                 <input id="new-expires" class="mono" type="text" placeholder="2027-12-31T23:59:59Z" />
+                <div class="actions" style="margin-top:6px;">
+                    <button type="button" class="secondary sm quick-exp" data-days="7">+7d</button>
+                    <button type="button" class="secondary sm quick-exp" data-days="30">+30d</button>
+                    <button type="button" class="secondary sm quick-exp" data-days="365">+1yr</button>
+                </div>
             </div>
-            <div style="display:flex; align-items:flex-end;">
-                <button id="btn-create" type="button" style="width:100%;">Generate API Key</button>
-            </div>
+        </div>
+
+        <div class="row" style="margin-top:12px; justify-content:space-between; align-items:center;">
+            <label class="check-wrap" style="padding-top:0; margin:0; text-transform:none; font-family:var(--font-sans); color:var(--text);">
+                <input id="new-overage" type="checkbox" checked />
+                <span>Allow Credit Overage Rollover (when weekly/monthly quota hits 100%, fall back to credit balance)</span>
+            </label>
+            <button id="btn-create" type="button">Generate API Key</button>
         </div>
 
         <div id="created-box" class="new-key-box hidden">
             <strong>New API Key Created (copy now — shown once only):</strong><br />
             <code id="created-key-text"></code>
             <button id="btn-copy-key" type="button" class="secondary sm" style="margin-left:8px;">Copy Key</button>
+        </div>
+    </section>
+
+    <section id="credit-panel" class="panel hidden" style="border-color:var(--accent);">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">Manage Credits: <span id="cp-owner" class="mono"></span></h2>
+                <span id="cp-sub" class="muted mono" style="font-size:0.78rem;"></span>
+            </div>
+            <button id="cp-close" type="button" class="secondary sm">Close</button>
+        </div>
+        <div class="actions" style="margin-bottom:12px;">
+            <button type="button" class="secondary sm cp-pack" data-pack="starter">Starter (+2,500 / R150)</button>
+            <button type="button" class="secondary sm cp-pack" data-pack="builder">Builder (+10,000 / R450)</button>
+            <button type="button" class="secondary sm cp-pack" data-pack="growth">Growth (+35,000 / R1,250)</button>
+            <button type="button" class="secondary sm cp-pack" data-pack="bulk">Bulk (+100,000 / R3,000)</button>
+        </div>
+        <div class="row">
+            <div style="width:140px;">
+                <label for="cp-mode">Mode</label>
+                <select id="cp-mode" class="mono">
+                    <option value="add">add (delta)</option>
+                    <option value="set">set (exact)</option>
+                </select>
+            </div>
+            <div style="width:170px;">
+                <label for="cp-delta">Credits Delta / Value</label>
+                <input id="cp-delta" class="mono" type="number" placeholder="e.g. 5000" />
+            </div>
+            <div class="grow">
+                <label for="cp-note">Reference / Invoice Note (optional)</label>
+                <input id="cp-note" type="text" placeholder="e.g. EFT Inv #1042 or Refund" />
+            </div>
+            <div>
+                <button id="cp-apply" type="button">Apply Credits</button>
+            </div>
         </div>
     </section>
 
@@ -139,9 +200,9 @@
                 <thead>
                     <tr>
                         <th>Owner &amp; Prefix</th>
-                        <th>Plan</th>
+                        <th>Plan &amp; Mode</th>
                         <th>Status</th>
-                        <th>Usage This Month</th>
+                        <th>Usage &amp; Balance</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -172,10 +233,27 @@ const keysTbody = document.getElementById('keys-tbody');
 const keyCountEl = document.getElementById('key-count');
 const periodLabel = document.getElementById('period-label');
 const newPlanEl = document.getElementById('new-plan');
+const newInitCreditsEl = document.getElementById('new-initial-credits');
+const newExpiresEl = document.getElementById('new-expires');
+const newOverageEl = document.getElementById('new-overage');
 const kpiTotalKeys = document.getElementById('kpi-total-keys');
 const kpiActiveKeys = document.getElementById('kpi-active-keys');
 const kpiTotalUsed = document.getElementById('kpi-total-used');
-const kpiPeriod = document.getElementById('kpi-period');
+const kpiPaygSub = document.getElementById('kpi-payg-sub');
+const kpiCreditsPool = document.getElementById('kpi-credits-pool');
+const kpiPeriodSub = document.getElementById('kpi-period-sub');
+
+const creditPanel = document.getElementById('credit-panel');
+const cpOwner = document.getElementById('cp-owner');
+const cpSub = document.getElementById('cp-sub');
+const cpMode = document.getElementById('cp-mode');
+const cpDelta = document.getElementById('cp-delta');
+const cpNote = document.getElementById('cp-note');
+const cpApply = document.getElementById('cp-apply');
+const cpClose = document.getElementById('cp-close');
+
+let loadedPlans = {};
+let activeCreditHash = '';
 
 const savedSecret = sessionStorage.getItem('dtech_admin_secret');
 if (savedSecret) secretEl.value = savedSecret;
@@ -211,6 +289,33 @@ async function apiFetch(path, opts = {}) {
     return data;
 }
 
+document.querySelectorAll('.quick-credit').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const cur = Math.max(0, Math.floor(Number(newInitCreditsEl.value || 0)));
+        newInitCreditsEl.value = String(cur + Number(btn.dataset.credits || 0));
+    });
+});
+
+document.querySelectorAll('.quick-exp').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const days = Number(btn.dataset.days || 30);
+        const dt = new Date(Date.now() + days * 86400000);
+        newExpiresEl.value = dt.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    });
+});
+
+function formatPlanOption(id, p) {
+    const mode = p.billing_mode || 'monthly';
+    const q = p.period_quota ?? p.monthly_quota ?? -1;
+    let qTxt = 'Unlimited';
+    if (mode === 'credits') qTxt = 'Wallet credits';
+    else if (mode === 'payg') qTxt = q < 0 ? 'Metered PAYG' : `Cap ${q.toLocaleString()}/mo`;
+    else if (mode === 'weekly') qTxt = q < 0 ? 'Unlimited/wk' : `${q.toLocaleString()}/wk`;
+    else if (q >= 0) qTxt = `${q.toLocaleString()}/mo`;
+    const price = p.price_zar !== null && p.price_zar !== undefined && p.price_zar > 0 ? ` — R${p.price_zar}` : '';
+    return `${id} — ${p.label} [${mode}] (${qTxt}, max ${p.max_count}, ${p.rpm} rpm${price})`;
+}
+
 async function loadAll() {
     adminMsg.textContent = 'Loading keys & plans...';
     adminMsg.style.color = 'var(--muted)';
@@ -221,26 +326,34 @@ async function loadAll() {
         ]);
         connPill.className = 'status-box ok';
         connPill.innerHTML = '<span class="dot"></span><span>AUTHENTICATED</span>';
-        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for billing month ${keysData.period}.`;
+        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for month ${keysData.period} / week ${keysData.week_period || '—'}.`;
         adminMsg.style.color = 'var(--ok)';
 
         if (plansData.plans) {
-            newPlanEl.innerHTML = Object.entries(plansData.plans).map(([id, p]) => {
-                const qTxt = p.monthly_quota < 0 ? 'Unlimited' : `${p.monthly_quota.toLocaleString()}/mo`;
-                return `<option value="${escapeHtml(id)}">${escapeHtml(id)} — ${escapeHtml(p.label)} (${qTxt}, max ${p.max_count}/req, ${p.rpm} rpm)</option>`;
-            }).join('');
+            loadedPlans = plansData.plans;
+            const prevSelected = newPlanEl.value;
+            newPlanEl.innerHTML = Object.entries(loadedPlans).map(([id, p]) =>
+                `<option value="${escapeHtml(id)}">${escapeHtml(formatPlanOption(id, p))}</option>`
+            ).join('');
+            if (prevSelected && prevSelected in loadedPlans) newPlanEl.value = prevSelected;
         }
 
         const items = keysData.keys || [];
         const activeCount = items.filter((k) => k.active !== false).length;
         const totalUsed = items.reduce((acc, k) => acc + Number(k.used || 0), 0);
+        const totalCredits = Number(keysData.total_credits_outstanding ?? items.reduce((a, k) => a + Number(k.credits_balance || 0), 0));
+        const totalPaygZar = Number(keysData.total_payg_est_zar || 0);
 
         kpiTotalKeys.textContent = String(keysData.total || 0);
         kpiActiveKeys.textContent = String(activeCount);
         kpiTotalUsed.textContent = totalUsed.toLocaleString();
-        kpiPeriod.textContent = keysData.period || '—';
+        kpiPaygSub.textContent = totalPaygZar > 0
+            ? `PAYG accrued est: R${totalPaygZar.toFixed(2)}`
+            : 'Questions delivered (200 OK)';
+        kpiCreditsPool.textContent = totalCredits.toLocaleString();
+        kpiPeriodSub.textContent = `Month: ${keysData.period || '—'} • Week: ${keysData.week_period || '—'}`;
 
-        periodLabel.textContent = `Billing month (UTC): ${keysData.period}`;
+        periodLabel.textContent = `UTC Month: ${keysData.period} • ISO Week: ${keysData.week_period || '—'}`;
         keyCountEl.textContent = String(keysData.total);
         renderKeys(items);
     } catch (err) {
@@ -251,37 +364,86 @@ async function loadAll() {
     }
 }
 
+function renderUsageCell(k) {
+    const mode = k.billing_mode || 'monthly';
+    const credBal = Number(k.credits_balance || 0);
+    const quota = Number(k.period_quota ?? k.monthly_quota ?? -1);
+    const used = Number(k.used || 0);
+    const rem = Number(k.remaining ?? 0);
+
+    if (mode === 'credits') {
+        return `
+            <div class="mono" style="font-size:0.82rem; color:var(--ok);">${credBal.toLocaleString()} credits remaining</div>
+            <div class="muted mono" style="font-size:0.74rem; margin-top:2px;">Used ${used.toLocaleString()} this mo &bull; ${Number(k.credits_lifetime_used || 0).toLocaleString()} lifetime</div>
+        `;
+    }
+
+    if (mode === 'payg') {
+        const estZar = k.payg ? Number(k.payg.estimated_zar || 0).toFixed(2) : '0.00';
+        const estUsd = k.payg ? Number(k.payg.estimated_usd || 0).toFixed(2) : '0.00';
+        const capTxt = quota >= 0 ? ` / cap ${quota.toLocaleString()}` : ' (uncapped)';
+        const bar = quota >= 0
+            ? `<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, Math.round((used / Math.max(1, quota)) * 100))}%"></div></div>`
+            : '';
+        return `
+            <div class="mono" style="font-size:0.8rem;">${used.toLocaleString()} qs${escapeHtml(capTxt)}</div>
+            <div class="mono" style="font-size:0.76rem; color:var(--accent); margin-top:2px;">Est: R${escapeHtml(estZar)} ($${escapeHtml(estUsd)})</div>
+            ${bar}
+        `;
+    }
+
+    const isUnlimited = quota < 0;
+    const periodTag = mode === 'weekly' ? ` (${k.period || 'wk'})` : '';
+    const qTxt = isUnlimited
+        ? `${used.toLocaleString()} / Unlimited`
+        : `${used.toLocaleString()} / ${quota.toLocaleString()} (${rem.toLocaleString()} left)${periodTag}`;
+    const pct = isUnlimited ? 0 : Math.min(100, Math.round((used / Math.max(1, quota)) * 100));
+    const fillCls = pct >= 90 ? 'err' : pct >= 70 ? 'warn' : '';
+    const credBadge = credBal > 0
+        ? `<div style="margin-top:4px;"><span class="badge ok">+${credBal.toLocaleString()} credits rollover</span></div>`
+        : '';
+    return `
+        <div class="mono" style="font-size:0.8rem;">${escapeHtml(qTxt)}</div>
+        ${!isUnlimited ? `<div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${pct}%"></div></div>` : ''}
+        ${credBadge}
+    `;
+}
+
 function renderKeys(items) {
     if (!items.length) {
         keysTbody.innerHTML = '<tr><td colspan="5" class="muted">No API keys issued yet.</td></tr>';
         return;
     }
+    const planOptions = Object.keys(loadedPlans).length
+        ? Object.keys(loadedPlans)
+        : ['free', 'weekly', 'indie', 'school', 'enterprise', 'credits', 'payg', 'unlimited'];
+
     keysTbody.innerHTML = items.map((k) => {
-        const isUnlimited = k.monthly_quota < 0;
-        const qTxt = isUnlimited
-            ? `${Number(k.used).toLocaleString()} / Unlimited`
-            : `${Number(k.used).toLocaleString()} / ${Number(k.monthly_quota).toLocaleString()} (${Number(k.remaining).toLocaleString()} left)`;
-        const pct = isUnlimited ? 0 : Math.min(100, Math.round((Number(k.used) / Math.max(1, Number(k.monthly_quota))) * 100));
-        const fillCls = pct >= 90 ? 'err' : pct >= 70 ? 'warn' : '';
+        const mode = String(k.billing_mode || 'monthly').toUpperCase();
+        const modeCls = mode === 'CREDITS' ? 'ok' : mode === 'WEEKLY' ? 'warn' : '';
         return `
             <tr>
                 <td>
                     <strong>${escapeHtml(k.owner_name)}</strong><br />
                     <span class="muted" style="font-size:0.78rem;"><code>${escapeHtml(k.key_prefix)}</code>${k.owner_email ? ' &bull; ' + escapeHtml(k.owner_email) : ''}</span>
                     ${k.expires_at ? `<br /><span class="muted mono" style="font-size:0.72rem;">Expires: ${escapeHtml(k.expires_at)}</span>` : ''}
+                    ${k.last_credit_note ? `<br /><span class="muted" style="font-size:0.72rem;">Note: ${escapeHtml(k.last_credit_note)}</span>` : ''}
                 </td>
                 <td>
-                    <select class="plan-sel mono" data-hash="${escapeHtml(k.key_hash)}" style="width:auto; padding:5px 8px; font-size:0.8rem;">
-                        ${['free', 'indie', 'school', 'unlimited'].map((p) => `<option value="${p}" ${k.plan === p ? 'selected' : ''}>${p}</option>`).join('')}
-                    </select>
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                        <span class="badge ${modeCls}">${escapeHtml(mode)}</span>
+                        <select class="plan-sel mono" data-hash="${escapeHtml(k.key_hash)}" style="width:auto; padding:5px 8px; font-size:0.8rem;">
+                            ${planOptions.map((p) => `<option value="${escapeHtml(p)}" ${k.plan === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                        </select>
+                    </div>
                 </td>
                 <td><span class="badge ${k.active ? 'active' : 'revoked'}">${k.active ? 'ACTIVE' : 'REVOKED'}</span></td>
-                <td style="min-width:210px;">
-                    <div class="mono" style="font-size:0.8rem;">${escapeHtml(qTxt)}</div>
-                    ${!isUnlimited ? `<div class="progress-track"><div class="progress-fill ${fillCls}" style="width:${pct}%"></div></div>` : ''}
+                <td style="min-width:230px;">
+                    ${renderUsageCell(k)}
                 </td>
                 <td>
                     <div class="actions">
+                        <button type="button" class="sm btn-credits" data-hash="${escapeHtml(k.key_hash)}" data-owner="${escapeHtml(k.owner_name)}" data-balance="${Number(k.credits_balance || 0)}">+ Credits</button>
                         <button type="button" class="secondary sm btn-toggle" data-hash="${escapeHtml(k.key_hash)}" data-active="${k.active}">${k.active ? 'Suspend' : 'Activate'}</button>
                         <button type="button" class="secondary sm btn-reset" data-hash="${escapeHtml(k.key_hash)}">Reset Usage</button>
                         <button type="button" class="danger sm btn-del" data-hash="${escapeHtml(k.key_hash)}">Delete</button>
@@ -300,6 +462,19 @@ function renderKeys(items) {
                 });
                 loadAll();
             } catch (err) { alert(err.message); }
+        });
+    });
+
+    keysTbody.querySelectorAll('.btn-credits').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activeCreditHash = btn.dataset.hash;
+            cpOwner.textContent = btn.dataset.owner || activeCreditHash.slice(0, 12);
+            cpSub.textContent = `Current balance: ${Number(btn.dataset.balance || 0).toLocaleString()} credits`;
+            cpMode.value = 'add';
+            cpDelta.value = '';
+            cpNote.value = '';
+            creditPanel.classList.remove('hidden');
+            creditPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
     });
 
@@ -330,29 +505,82 @@ function renderKeys(items) {
 
     keysTbody.querySelectorAll('.btn-del').forEach((btn) => {
         btn.addEventListener('click', async () => {
-            if (!confirm('Permanently delete this API key?')) return;
+            if (!confirm('Permanently delete this API key and all its credits/usage?')) return;
             try {
                 await apiFetch(`/v1/admin/keys?key_hash=${encodeURIComponent(btn.dataset.hash)}`, { method: 'DELETE' });
+                if (activeCreditHash === btn.dataset.hash) {
+                    activeCreditHash = '';
+                    creditPanel.classList.add('hidden');
+                }
                 loadAll();
             } catch (err) { alert(err.message); }
         });
     });
 }
 
+document.querySelectorAll('.cp-pack').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+        if (!activeCreditHash) return;
+        const pack = btn.dataset.pack;
+        const note = cpNote.value.trim();
+        try {
+            const payload = { key_hash: activeCreditHash, pack };
+            if (note) payload.note = note;
+            await apiFetch('/v1/admin/keys/credits', { method: 'POST', body: JSON.stringify(payload) });
+            creditPanel.classList.add('hidden');
+            loadAll();
+        } catch (err) { alert(err.message); }
+    });
+});
+
+cpApply.addEventListener('click', async () => {
+    if (!activeCreditHash) return;
+    const rawDelta = cpDelta.value.trim();
+    if (rawDelta === '') {
+        alert('Enter a credit delta or exact balance.');
+        return;
+    }
+    const delta = Number(rawDelta);
+    if (!Number.isInteger(delta)) {
+        alert('Credits must be a whole integer.');
+        return;
+    }
+    const mode = cpMode.value;
+    const note = cpNote.value.trim();
+    try {
+        const payload = { key_hash: activeCreditHash, delta, mode };
+        if (note) payload.note = note;
+        await apiFetch('/v1/admin/keys/credits', { method: 'POST', body: JSON.stringify(payload) });
+        creditPanel.classList.add('hidden');
+        loadAll();
+    } catch (err) { alert(err.message); }
+});
+
+cpClose.addEventListener('click', () => {
+    activeCreditHash = '';
+    creditPanel.classList.add('hidden');
+});
+
 btnCreate.addEventListener('click', async () => {
     const owner_name = document.getElementById('new-owner').value.trim();
     const owner_email = document.getElementById('new-email').value.trim();
     const plan = newPlanEl.value;
     const customRaw = document.getElementById('new-custom-quota').value.trim();
-    const expiresRaw = document.getElementById('new-expires').value.trim();
+    const initCredRaw = newInitCreditsEl.value.trim();
+    const expiresRaw = newExpiresEl.value.trim();
     if (!owner_name) {
         alert('Owner / App Name is required.');
         return;
     }
     try {
-        const payload = { owner_name, plan };
+        const payload = {
+            owner_name,
+            plan,
+            allow_credit_overage: newOverageEl.checked,
+        };
         if (owner_email) payload.owner_email = owner_email;
-        if (customRaw !== '') payload.custom_monthly_quota = Number(customRaw);
+        if (customRaw !== '') payload.custom_quota = Number(customRaw);
+        if (initCredRaw !== '') payload.initial_credits = Number(initCredRaw);
         if (expiresRaw) payload.expires_at = expiresRaw;
         const created = await apiFetch('/v1/admin/keys', { method: 'POST', body: JSON.stringify(payload) });
         createdKeyText.textContent = created.api_key;
@@ -360,7 +588,8 @@ btnCreate.addEventListener('click', async () => {
         document.getElementById('new-owner').value = '';
         document.getElementById('new-email').value = '';
         document.getElementById('new-custom-quota').value = '';
-        document.getElementById('new-expires').value = '';
+        newInitCreditsEl.value = '';
+        newExpiresEl.value = '';
         loadAll();
     } catch (err) {
         adminMsg.textContent = err.message;
@@ -378,6 +607,8 @@ btnCopyKey.addEventListener('click', () => {
 btnClearSecret.addEventListener('click', () => {
     sessionStorage.removeItem('dtech_admin_secret');
     secretEl.value = '';
+    activeCreditHash = '';
+    creditPanel.classList.add('hidden');
     createdBox.classList.add('hidden');
     createdKeyText.textContent = '';
     connPill.className = 'status-box';
@@ -386,7 +617,9 @@ btnClearSecret.addEventListener('click', () => {
     kpiTotalKeys.textContent = '0';
     kpiActiveKeys.textContent = '0';
     kpiTotalUsed.textContent = '0';
-    kpiPeriod.textContent = '—';
+    kpiPaygSub.textContent = 'Questions delivered (200 OK)';
+    kpiCreditsPool.textContent = '0';
+    kpiPeriodSub.textContent = 'Month: — • Week: —';
     keyCountEl.textContent = '0';
     periodLabel.textContent = '';
     adminMsg.textContent = 'Session cleared. Enter your operator secret and click "Load Keys & Plans".';

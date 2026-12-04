@@ -23,6 +23,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link active">Playground</a>
             <a href="docs.html" class="nav-link">API Reference</a>
             <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
@@ -513,16 +514,35 @@ async function refreshUsage() {
             quotaTrack.classList.add('hidden');
             return;
         }
-        const remTxt = u.monthly_quota < 0
-            ? `${Number(u.used || 0).toLocaleString()} used / Unlimited`
-            : `${Number(u.remaining).toLocaleString()} / ${Number(u.monthly_quota).toLocaleString()} remaining (${u.period})`;
+        const mode = u.billing_mode || 'monthly';
+        const periodQuota = u.period_quota ?? u.monthly_quota ?? -1;
+        let remTxt = '';
+        let progTotal = periodQuota;
+        let progUsed = u.used;
+        if (mode === 'credits') {
+            remTxt = `${Number(u.credits_balance || 0).toLocaleString()} credits remaining (${Number(u.used || 0).toLocaleString()} used this month)`;
+            progTotal = -1;
+        } else if (mode === 'payg') {
+            const estZar = u.payg ? ` • Est R${Number(u.payg.estimated_zar || 0).toFixed(2)}` : '';
+            remTxt = periodQuota < 0
+                ? `${Number(u.used || 0).toLocaleString()} used (PAYG uncapped${estZar})`
+                : `${Number(u.remaining).toLocaleString()} / ${Number(periodQuota).toLocaleString()} cap left (${u.period}${estZar})`;
+        } else {
+            remTxt = periodQuota < 0
+                ? `${Number(u.used || 0).toLocaleString()} used / Unlimited`
+                : `${Number(u.remaining).toLocaleString()} / ${Number(periodQuota).toLocaleString()} remaining (${u.period})`;
+        }
+        const extraCreds = mode !== 'credits' && Number(u.credits_balance || 0) > 0
+            ? ` &bull; Overage Credits: <strong class="mono">${Number(u.credits_balance).toLocaleString()}</strong>`
+            : '';
         quotaBar.innerHTML =
             `<strong>${escapeHtml(u.owner_name)}</strong> &bull; Plan: <span class="badge">${escapeHtml(u.plan_label)}</span> ` +
+            `<span class="badge">${escapeHtml(mode)}</span> ` +
             `&bull; Max/req: <strong class="mono">${u.max_count_per_request}</strong> ` +
             `&bull; Rate: <strong class="mono">${u.rate_limit_per_min} req/min</strong> ` +
-            `&bull; Quota: <strong class="mono">${escapeHtml(remTxt)}</strong>`;
+            `&bull; Balance: <strong class="mono">${escapeHtml(remTxt)}</strong>${extraCreds}`;
         quotaBar.style.color = 'var(--text)';
-        renderQuotaProgress(u.used, u.monthly_quota);
+        renderQuotaProgress(progUsed, progTotal);
     } catch (_) {
         quotaBar.textContent = 'Could not reach /v1/usage on this base URL.';
         quotaBar.style.color = 'var(--muted)';
@@ -570,10 +590,13 @@ function renderHeadersTable(res, status, rtt) {
         'x-dtech-gateway',
         'x-dtech-cache',
         'x-plan',
+        'x-billing-mode',
         'x-quota-period',
         'x-quota-limit',
         'x-quota-used',
         'x-quota-remaining',
+        'x-credits-balance',
+        'x-credits-charged',
         'x-ratelimit-limit',
         'x-ratelimit-remaining',
         'retry-after',
@@ -615,17 +638,30 @@ async function generate() {
         renderHeadersTable(res, res.status, rtt);
 
         const qPlan = res.headers.get('X-Plan');
+        const qMode = res.headers.get('X-Billing-Mode') || 'monthly';
         const qLimit = res.headers.get('X-Quota-Limit');
         const qUsed = res.headers.get('X-Quota-Used');
         const qRem = res.headers.get('X-Quota-Remaining');
         const qPeriod = res.headers.get('X-Quota-Period');
+        const qCredBal = res.headers.get('X-Credits-Balance');
+        const qCredCharged = res.headers.get('X-Credits-Charged');
         if (qPlan && qLimit !== null) {
-            const remTxt = Number(qLimit) < 0
-                ? `${Number(qUsed || 0).toLocaleString()} used / Unlimited`
-                : `${Number(qRem).toLocaleString()} / ${Number(qLimit).toLocaleString()} remaining (${qPeriod || ''})`;
-            quotaBar.innerHTML = `Plan: <span class="badge">${escapeHtml(qPlan)}</span> &bull; Monthly Quota: <strong class="mono">${escapeHtml(remTxt)}</strong>`;
+            let remTxt = '';
+            let progLim = qLimit;
+            if (qMode === 'credits') {
+                remTxt = `${Number(qCredBal ?? qRem ?? 0).toLocaleString()} credits remaining (${Number(qUsed || 0).toLocaleString()} used)`;
+                progLim = -1;
+            } else {
+                remTxt = Number(qLimit) < 0
+                    ? `${Number(qUsed || 0).toLocaleString()} used / ${qMode === 'payg' ? 'PAYG' : 'Unlimited'}`
+                    : `${Number(qRem).toLocaleString()} / ${Number(qLimit).toLocaleString()} remaining (${qPeriod || ''})`;
+            }
+            const credNote = Number(qCredCharged || 0) > 0
+                ? ` &bull; Credits charged: <strong class="mono">${Number(qCredCharged).toLocaleString()}</strong>`
+                : (qMode !== 'credits' && Number(qCredBal || 0) > 0 ? ` &bull; Credits bal: <strong class="mono">${Number(qCredBal).toLocaleString()}</strong>` : '');
+            quotaBar.innerHTML = `Plan: <span class="badge">${escapeHtml(qPlan)}</span> <span class="badge">${escapeHtml(qMode)}</span> &bull; Usage: <strong class="mono">${escapeHtml(remTxt)}</strong>${credNote}`;
             quotaBar.style.color = 'var(--text)';
-            renderQuotaProgress(qUsed, qLimit);
+            renderQuotaProgress(qUsed, progLim);
         }
 
         if (!res.ok) {

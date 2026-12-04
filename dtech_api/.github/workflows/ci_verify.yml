@@ -38,6 +38,7 @@ jobs:
           EOF
           node -c render_svg.js
           node -c gateway/worker.js
+          node scripts/test_worker_billing.mjs
 
       - name: Verify catalog discovery, sanitizer quality gate & live HTTP endpoints
         run: |

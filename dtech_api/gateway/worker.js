@@ -44,33 +44,129 @@ const NO_STORE_HEADERS = {
 export const PLAN_TIERS = {
     free: {
         label: 'Free Sandbox',
+        billing_mode: 'monthly',
+        period_quota: 500,
         monthly_quota: 500,
         max_count: 25,
         rpm: 10,
+        price_zar: 0,
+        price_usd: 0,
+    },
+    weekly: {
+        label: 'Weekly Pass',
+        billing_mode: 'weekly',
+        period_quota: 3000,
+        monthly_quota: 3000,
+        max_count: 100,
+        rpm: 40,
+        price_zar: 99,
+        price_usd: 5.5,
     },
     indie: {
         label: 'Indie / Tutor',
+        billing_mode: 'monthly',
+        period_quota: 15000,
         monthly_quota: 15000,
         max_count: 200,
         rpm: 60,
+        price_zar: 299,
+        price_usd: 16,
     },
     school: {
         label: 'School / Platform',
+        billing_mode: 'monthly',
+        period_quota: 150000,
         monthly_quota: 150000,
         max_count: 500,
         rpm: 180,
+        price_zar: 1499,
+        price_usd: 80,
+    },
+    enterprise: {
+        label: 'Enterprise',
+        billing_mode: 'monthly',
+        period_quota: 500000,
+        monthly_quota: 500000,
+        max_count: 500,
+        rpm: 600,
+        price_zar: 4500,
+        price_usd: 240,
+    },
+    credits: {
+        label: 'Prepaid Credits',
+        billing_mode: 'credits',
+        period_quota: 0,
+        monthly_quota: 0,
+        max_count: 250,
+        rpm: 90,
+        price_zar: null,
+        price_usd: null,
+    },
+    payg: {
+        label: 'Pay-As-You-Go',
+        billing_mode: 'payg',
+        period_quota: -1,
+        monthly_quota: -1,
+        max_count: 300,
+        rpm: 120,
+        price_zar: null,
+        price_usd: null,
     },
     unlimited: {
         label: 'Unlimited Internal',
+        billing_mode: 'monthly',
+        period_quota: -1,
         monthly_quota: -1,
         max_count: 500,
         rpm: 600,
+        price_zar: 0,
+        price_usd: 0,
     },
+};
+
+export const CREDIT_PACKS = {
+    starter: {
+        label: 'Starter Pack',
+        credits: 2500,
+        price_zar: 150,
+        price_usd: 8,
+        per_q_zar: 0.06,
+    },
+    builder: {
+        label: 'Builder Pack',
+        credits: 10000,
+        price_zar: 450,
+        price_usd: 24,
+        per_q_zar: 0.045,
+    },
+    growth: {
+        label: 'Growth Pack',
+        credits: 35000,
+        price_zar: 1250,
+        price_usd: 68,
+        per_q_zar: 0.036,
+    },
+    bulk: {
+        label: 'Bulk Pack',
+        credits: 100000,
+        price_zar: 3000,
+        price_usd: 165,
+        per_q_zar: 0.03,
+    },
+};
+
+export const PAYG_PRICING = {
+    tier1_limit: 25000,
+    tier1_rate_zar: 0.08,
+    tier2_rate_zar: 0.05,
+    tier1_rate_usd: 0.0045,
+    tier2_rate_usd: 0.00275,
 };
 
 /**
  * SQLite-backed Durable Object providing strictly atomic RPM rate-limiting,
- * monthly quota reservation/reconciliation, and per-IP admin brute-force lockouts.
+ * monthly/weekly quota reservation & reconciliation, prepaid credit wallets,
+ * Pay-As-You-Go metering, and per-IP admin brute-force lockouts.
  */
 export class RateLimiterDO {
     constructor(state, env) {
@@ -96,13 +192,20 @@ export class RateLimiterDO {
                 fails INTEGER NOT NULL,
                 unlock_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS credit_wallet (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                balance INTEGER NOT NULL,
+                lifetime_added INTEGER NOT NULL DEFAULT 0,
+                lifetime_used INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT
+            );
         `);
         this._initialized = true;
     }
 
-    _getOrSeedUsage(monthKey, seedUsed = 0) {
+    _getOrSeedUsage(periodKey, seedUsed = 0) {
         const rows = this.sql
-            .exec('SELECT used FROM monthly_quota WHERE month_key = ?', monthKey)
+            .exec('SELECT used FROM monthly_quota WHERE month_key = ?', periodKey)
             .toArray();
         if (rows.length > 0) {
             return Number(rows[0].used || 0);
@@ -110,10 +213,43 @@ export class RateLimiterDO {
         const initial = Math.max(0, Math.floor(Number(seedUsed || 0)));
         this.sql.exec(
             'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?)',
-            monthKey,
+            periodKey,
             initial
         );
         return initial;
+    }
+
+    _getCreditWallet() {
+        const rows = this.sql
+            .exec('SELECT balance, lifetime_added, lifetime_used, updated_at FROM credit_wallet WHERE id = 1')
+            .toArray();
+        if (rows.length === 0) {
+            return { balance: 0, lifetime_added: 0, lifetime_used: 0, updated_at: null };
+        }
+        const r = rows[0];
+        return {
+            balance: Math.max(0, Number(r.balance || 0)),
+            lifetime_added: Math.max(0, Number(r.lifetime_added || 0)),
+            lifetime_used: Math.max(0, Number(r.lifetime_used || 0)),
+            updated_at: r.updated_at || null,
+        };
+    }
+
+    _upsertCreditWallet(balance, lifetimeAdded, lifetimeUsed) {
+        const nowIso = new Date().toISOString();
+        this.sql.exec(
+            `INSERT INTO credit_wallet (id, balance, lifetime_added, lifetime_used, updated_at)
+             VALUES (1, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               balance = excluded.balance,
+               lifetime_added = excluded.lifetime_added,
+               lifetime_used = excluded.lifetime_used,
+               updated_at = excluded.updated_at`,
+            Math.max(0, Math.floor(balance)),
+            Math.max(0, Math.floor(lifetimeAdded)),
+            Math.max(0, Math.floor(lifetimeUsed)),
+            nowIso
+        );
     }
 
     async fetch(request) {
@@ -125,10 +261,12 @@ export class RateLimiterDO {
             const body = await request.json();
             const minuteKey = String(body.minute_key || '');
             const rpmLimit = Math.max(1, Number(body.rpm || 1));
-            const monthKey = String(body.month_key || '');
-            const monthlyQuota = Number(body.monthly_quota ?? -1);
+            const billingMode = String(body.billing_mode || 'monthly').toLowerCase();
+            const periodKey = String(body.period_key || body.month_key || '');
+            const periodQuota = Number(body.period_quota ?? body.monthly_quota ?? -1);
             const requestedCount = Math.max(0, Math.floor(Number(body.requested_count || 0)));
             const seedUsed = Number(body.seed_used || 0);
+            const allowCreditOverage = body.allow_credit_overage !== false;
 
             // Synchronous SQL block: zero awaits between check and increment -> atomic per-DO turn
             this.sql.exec('DELETE FROM rpm_windows WHERE minute_key != ?', minuteKey);
@@ -146,16 +284,81 @@ export class RateLimiterDO {
                 });
             }
 
-            const curUsed = monthKey ? this._getOrSeedUsage(monthKey, seedUsed) : 0;
-            if (requestedCount > 0 && monthlyQuota >= 0 && curUsed + requestedCount > monthlyQuota) {
+            const curUsed = periodKey ? this._getOrSeedUsage(periodKey, seedUsed) : 0;
+            const wallet = this._getCreditWallet();
+
+            if (requestedCount === 0) {
+                const nextRpm = curRpm + 1;
+                this.sql.exec(
+                    'INSERT INTO rpm_windows (minute_key, count) VALUES (?, ?) ON CONFLICT(minute_key) DO UPDATE SET count = excluded.count',
+                    minuteKey,
+                    nextRpm
+                );
                 return Response.json({
-                    allowed: false,
-                    reason: 'quota_exceeded',
+                    allowed: true,
                     rpm_limit: rpmLimit,
-                    rpm_remaining: Math.max(0, rpmLimit - curRpm),
+                    rpm_remaining: Math.max(0, rpmLimit - nextRpm),
                     used: curUsed,
-                    remaining: Math.max(0, monthlyQuota - curUsed),
+                    credits_balance: wallet.balance,
+                    charged_quota: 0,
+                    charged_credits: 0,
                 });
+            }
+
+            let chargedQuota = 0;
+            let chargedCredits = 0;
+
+            if (billingMode === 'credits') {
+                if (wallet.balance < requestedCount) {
+                    return Response.json({
+                        allowed: false,
+                        reason: 'insufficient_credits',
+                        rpm_limit: rpmLimit,
+                        rpm_remaining: Math.max(0, rpmLimit - curRpm),
+                        credits_balance: wallet.balance,
+                        required: requestedCount,
+                        used: curUsed,
+                    });
+                }
+                chargedQuota = requestedCount;
+                chargedCredits = requestedCount;
+            } else if (billingMode === 'payg') {
+                if (periodQuota >= 0 && curUsed + requestedCount > periodQuota) {
+                    return Response.json({
+                        allowed: false,
+                        reason: 'payg_cap_exceeded',
+                        rpm_limit: rpmLimit,
+                        rpm_remaining: Math.max(0, rpmLimit - curRpm),
+                        used: curUsed,
+                        remaining: Math.max(0, periodQuota - curUsed),
+                        credits_balance: wallet.balance,
+                    });
+                }
+                chargedQuota = requestedCount;
+                chargedCredits = 0;
+            } else {
+                // 'monthly' or 'weekly'
+                if (periodQuota < 0 || curUsed + requestedCount <= periodQuota) {
+                    chargedQuota = requestedCount;
+                    chargedCredits = 0;
+                } else {
+                    const remQuota = Math.max(0, periodQuota - curUsed);
+                    const overflow = requestedCount - remQuota;
+                    if (allowCreditOverage && wallet.balance >= overflow) {
+                        chargedQuota = remQuota;
+                        chargedCredits = overflow;
+                    } else {
+                        return Response.json({
+                            allowed: false,
+                            reason: 'quota_exceeded',
+                            rpm_limit: rpmLimit,
+                            rpm_remaining: Math.max(0, rpmLimit - curRpm),
+                            used: curUsed,
+                            remaining: remQuota,
+                            credits_balance: wallet.balance,
+                        });
+                    }
+                }
             }
 
             const nextRpm = curRpm + 1;
@@ -166,12 +369,22 @@ export class RateLimiterDO {
             );
 
             let nextUsed = curUsed;
-            if (monthKey && requestedCount > 0) {
-                nextUsed = curUsed + requestedCount;
+            if (periodKey && chargedQuota > 0) {
+                nextUsed = curUsed + chargedQuota;
                 this.sql.exec(
                     'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?) ON CONFLICT(month_key) DO UPDATE SET used = excluded.used',
-                    monthKey,
+                    periodKey,
                     nextUsed
+                );
+            }
+
+            let nextBalance = wallet.balance;
+            if (chargedCredits > 0) {
+                nextBalance = Math.max(0, wallet.balance - chargedCredits);
+                this._upsertCreditWallet(
+                    nextBalance,
+                    wallet.lifetime_added,
+                    wallet.lifetime_used + chargedCredits
                 );
             }
 
@@ -180,38 +393,97 @@ export class RateLimiterDO {
                 rpm_limit: rpmLimit,
                 rpm_remaining: Math.max(0, rpmLimit - nextRpm),
                 used: nextUsed,
+                credits_balance: nextBalance,
+                charged_quota: chargedQuota,
+                charged_credits: chargedCredits,
             });
         }
 
         if (path === '/reconcile' && request.method === 'POST') {
             const body = await request.json();
-            const monthKey = String(body.month_key || '');
-            const delta = Math.trunc(Number(body.delta || 0));
-            const curUsed = this._getOrSeedUsage(monthKey, 0);
-            const nextUsed = Math.max(0, curUsed + delta);
-            this.sql.exec(
-                'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?) ON CONFLICT(month_key) DO UPDATE SET used = excluded.used',
-                monthKey,
-                nextUsed
-            );
-            return Response.json({ used: nextUsed });
+            const periodKey = String(body.period_key || body.month_key || '');
+            const quotaDelta = Math.trunc(Number(body.quota_delta ?? body.delta ?? 0));
+            const creditRefund = Math.trunc(Number(body.credit_refund ?? 0));
+
+            let finalUsed = periodKey ? this._getOrSeedUsage(periodKey, 0) : 0;
+            if (periodKey && quotaDelta !== 0) {
+                finalUsed = Math.max(0, finalUsed + quotaDelta);
+                this.sql.exec(
+                    'INSERT INTO monthly_quota (month_key, used) VALUES (?, ?) ON CONFLICT(month_key) DO UPDATE SET used = excluded.used',
+                    periodKey,
+                    finalUsed
+                );
+            }
+
+            const wallet = this._getCreditWallet();
+            let finalBalance = wallet.balance;
+            let finalLifetimeUsed = wallet.lifetime_used;
+            if (creditRefund !== 0) {
+                finalBalance = Math.max(0, wallet.balance + creditRefund);
+                finalLifetimeUsed = Math.max(0, wallet.lifetime_used - creditRefund);
+                this._upsertCreditWallet(finalBalance, wallet.lifetime_added, finalLifetimeUsed);
+            }
+
+            return Response.json({
+                used: finalUsed,
+                credits_balance: finalBalance,
+                credits_lifetime_added: wallet.lifetime_added,
+                credits_lifetime_used: finalLifetimeUsed,
+            });
         }
 
-        if (path === '/usage' && request.method === 'GET') {
-            const monthKey = String(url.searchParams.get('month_key') || '');
+        if (path === '/credits/adjust' && request.method === 'POST') {
+            const body = await request.json();
+            const mode = String(body.mode || 'add').toLowerCase();
+            const delta = Math.trunc(Number(body.delta || 0));
+            const wallet = this._getCreditWallet();
+
+            let nextBalance = wallet.balance;
+            let nextLifetimeAdded = wallet.lifetime_added;
+            if (mode === 'set') {
+                nextBalance = Math.max(0, delta);
+                if (nextBalance > wallet.balance) {
+                    nextLifetimeAdded += nextBalance - wallet.balance;
+                }
+            } else {
+                nextBalance = Math.max(0, wallet.balance + delta);
+                if (delta > 0) {
+                    nextLifetimeAdded += delta;
+                }
+            }
+
+            this._upsertCreditWallet(nextBalance, nextLifetimeAdded, wallet.lifetime_used);
+            return Response.json({
+                credits_balance: nextBalance,
+                credits_lifetime_added: nextLifetimeAdded,
+                credits_lifetime_used: wallet.lifetime_used,
+            });
+        }
+
+        if ((path === '/usage' || path === '/state') && request.method === 'GET') {
+            const periodKey = String(url.searchParams.get('period_key') || url.searchParams.get('month_key') || '');
             const seedUsed = Number(url.searchParams.get('seed_used') || 0);
-            const used = this._getOrSeedUsage(monthKey, seedUsed);
-            return Response.json({ used });
+            const used = periodKey ? this._getOrSeedUsage(periodKey, seedUsed) : 0;
+            const wallet = this._getCreditWallet();
+            return Response.json({
+                used,
+                credits_balance: wallet.balance,
+                credits_lifetime_added: wallet.lifetime_added,
+                credits_lifetime_used: wallet.lifetime_used,
+            });
         }
 
         if (path === '/reset' && request.method === 'POST') {
             const body = await request.json();
-            const monthKey = String(body.month_key || '');
-            if (monthKey) {
-                this.sql.exec('DELETE FROM monthly_quota WHERE month_key = ?', monthKey);
+            const periodKey = String(body.period_key || body.month_key || '');
+            if (periodKey) {
+                this.sql.exec('DELETE FROM monthly_quota WHERE month_key = ?', periodKey);
             } else {
                 this.sql.exec('DELETE FROM monthly_quota');
                 this.sql.exec('DELETE FROM rpm_windows');
+            }
+            if (body.reset_credits === true) {
+                this.sql.exec('DELETE FROM credit_wallet');
             }
             return Response.json({ reset: true });
         }
@@ -302,7 +574,7 @@ function evaluateCors(request, env, { isAdmin = false, allowAuthHeaders = false 
               : 'Content-Type',
         'Access-Control-Expose-Headers': isAdmin
             ? 'X-DTech-Gateway, Retry-After'
-            : 'X-DTech-Gateway, X-DTech-Cache, X-Plan, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
+            : 'X-DTech-Gateway, X-DTech-Cache, X-Plan, X-Billing-Mode, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-Credits-Balance, X-Credits-Charged, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
         'Access-Control-Max-Age': '600',
     };
     return { allowed: true, headers };
@@ -354,6 +626,52 @@ function isAuthEnabled(env) {
 
 function getMonthKey(now = new Date()) {
     return now.toISOString().slice(0, 7);
+}
+
+export function getIsoWeekKey(now = new Date()) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function getPeriodKeyForMode(billingMode, now = new Date()) {
+    return billingMode === 'weekly' ? getIsoWeekKey(now) : getMonthKey(now);
+}
+
+export function calculatePaygCost(used, customRateZar = null) {
+    const q = Math.max(0, Math.floor(Number(used || 0)));
+    if (customRateZar !== null && customRateZar !== undefined && Number(customRateZar) >= 0) {
+        const rateZar = Number(customRateZar);
+        const totalZar = Number((q * rateZar).toFixed(2));
+        const ratio = PAYG_PRICING.tier1_rate_usd / PAYG_PRICING.tier1_rate_zar;
+        return {
+            questions_used: q,
+            tier: 'custom',
+            rate_zar: rateZar,
+            tier1_questions: q,
+            tier2_questions: 0,
+            estimated_zar: totalZar,
+            estimated_usd: Number((totalZar * ratio).toFixed(2)),
+        };
+    }
+    const t1 = Math.min(q, PAYG_PRICING.tier1_limit);
+    const t2 = Math.max(0, q - PAYG_PRICING.tier1_limit);
+    const zar = t1 * PAYG_PRICING.tier1_rate_zar + t2 * PAYG_PRICING.tier2_rate_zar;
+    const usd = t1 * PAYG_PRICING.tier1_rate_usd + t2 * PAYG_PRICING.tier2_rate_usd;
+    return {
+        questions_used: q,
+        tier: t2 > 0 ? 'tiered_volume' : 'standard',
+        tier1_limit: PAYG_PRICING.tier1_limit,
+        tier1_rate_zar: PAYG_PRICING.tier1_rate_zar,
+        tier2_rate_zar: PAYG_PRICING.tier2_rate_zar,
+        tier1_questions: t1,
+        tier2_questions: t2,
+        estimated_zar: Number(zar.toFixed(2)),
+        estimated_usd: Number(usd.toFixed(2)),
+    };
 }
 
 function getMinuteKey(now = new Date()) {
@@ -473,36 +791,74 @@ async function fetchWithTimeout(resource, options = {}, timeoutMs = UPSTREAM_QUE
 }
 
 function resolveTierConfig(record) {
-    const tier = PLAN_TIERS[record.plan] || PLAN_TIERS.free;
-    const monthlyQuota =
-        record.custom_monthly_quota !== undefined && record.custom_monthly_quota !== null
-            ? Number(record.custom_monthly_quota)
-            : tier.monthly_quota;
+    const planSlug = record.plan in PLAN_TIERS ? record.plan : 'free';
+    const tier = PLAN_TIERS[planSlug];
+    const billingMode = tier.billing_mode || 'monthly';
+    const rawCustom =
+        record.custom_quota !== undefined && record.custom_quota !== null && record.custom_quota !== ''
+            ? record.custom_quota
+            : record.custom_monthly_quota;
+    const periodQuota =
+        rawCustom !== undefined && rawCustom !== null && rawCustom !== ''
+            ? Number(rawCustom)
+            : tier.period_quota;
+    const allowCreditOverage =
+        record.allow_credit_overage !== undefined && record.allow_credit_overage !== null
+            ? Boolean(record.allow_credit_overage)
+            : (billingMode === 'monthly' || billingMode === 'weekly');
+    const paygRateZar =
+        record.payg_rate_zar !== undefined && record.payg_rate_zar !== null && record.payg_rate_zar !== ''
+            ? Number(record.payg_rate_zar)
+            : null;
     return {
-        plan: record.plan in PLAN_TIERS ? record.plan : 'free',
+        plan: planSlug,
         label: tier.label,
-        monthly_quota: monthlyQuota,
+        billing_mode: billingMode,
+        period_quota: periodQuota,
+        monthly_quota: periodQuota,
         max_count: tier.max_count,
         rpm: tier.rpm,
+        allow_credit_overage: allowCreditOverage,
+        payg_rate_zar: paygRateZar,
     };
+}
+
+function computeRemainingForTier(tier, used, creditsBalance) {
+    if (tier.billing_mode === 'credits') {
+        return Math.max(0, Number(creditsBalance || 0));
+    }
+    if (tier.period_quota < 0) {
+        return -1;
+    }
+    return Math.max(0, tier.period_quota - Number(used || 0));
 }
 
 function getKeyLimiterStub(env, keyHash) {
     return env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`key:${keyHash}`));
 }
 
-async function getAuthoritativeUsage(env, keyHash, monthKey) {
-    const kvSeedRaw = env && env.API_KEYS_KV ? await env.API_KEYS_KV.get(`usage:${keyHash}:${monthKey}`) : '0';
+async function getAuthoritativeState(env, keyHash, periodKey, fallbackCredits = 0) {
+    const kvSeedRaw = env && env.API_KEYS_KV ? await env.API_KEYS_KV.get(`usage:${keyHash}:${periodKey}`) : '0';
     const seedUsed = Number(kvSeedRaw || 0);
     if (env && env.RATE_LIMITER) {
         const stub = getKeyLimiterStub(env, keyHash);
         const resp = await stub.fetch(
-            `https://do/usage?month_key=${encodeURIComponent(monthKey)}&seed_used=${encodeURIComponent(String(seedUsed))}`
+            `https://do/usage?period_key=${encodeURIComponent(periodKey)}&seed_used=${encodeURIComponent(String(seedUsed))}`
         );
         const data = await resp.json();
-        return Number(data.used || 0);
+        return {
+            used: Number(data.used || 0),
+            credits_balance: Number(data.credits_balance ?? fallbackCredits ?? 0),
+            credits_lifetime_added: Number(data.credits_lifetime_added || 0),
+            credits_lifetime_used: Number(data.credits_lifetime_used || 0),
+        };
     }
-    return seedUsed;
+    return {
+        used: seedUsed,
+        credits_balance: Number(fallbackCredits || 0),
+        credits_lifetime_added: 0,
+        credits_lifetime_used: 0,
+    };
 }
 
 async function authenticateApiKey(request, env, corsHeaders) {
@@ -597,8 +953,8 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
     }
     const now = new Date();
     const minKey = getMinuteKey(now);
-    const monthKey = getMonthKey(now);
-    const kvSeedRaw = await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${monthKey}`);
+    const periodKey = getPeriodKeyForMode(auth.tier.billing_mode, now);
+    const kvSeedRaw = await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${periodKey}`);
     const seedUsed = Number(kvSeedRaw || 0);
 
     const stub = getKeyLimiterStub(env, auth.keyHash);
@@ -608,10 +964,14 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
         body: JSON.stringify({
             minute_key: minKey,
             rpm: auth.tier.rpm,
-            month_key: monthKey,
-            monthly_quota: auth.tier.monthly_quota,
+            billing_mode: auth.tier.billing_mode,
+            period_key: periodKey,
+            month_key: periodKey,
+            period_quota: auth.tier.period_quota,
+            monthly_quota: auth.tier.period_quota,
             requested_count: requestedCount,
             seed_used: seedUsed,
+            allow_credit_overage: auth.tier.allow_credit_overage,
         }),
     });
     const res = await doResp.json();
@@ -629,27 +989,92 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
                 ),
             };
         }
+        if (res.reason === 'insufficient_credits') {
+            const bal = Number(res.credits_balance || 0);
+            return {
+                ok: false,
+                response: errorResponse(
+                    `Insufficient prepaid credits (${bal} remaining, ${requestedCount} required). Top up credits or switch plans.`,
+                    429,
+                    'insufficient_credits',
+                    {
+                        billing_mode: 'credits',
+                        plan: auth.tier.plan,
+                        credits_balance: bal,
+                        required: requestedCount,
+                    },
+                    {
+                        'X-Plan': auth.tier.plan,
+                        'X-Billing-Mode': 'credits',
+                        'X-Quota-Period': 'credits',
+                        'X-Quota-Limit': String(auth.tier.period_quota),
+                        'X-Quota-Used': String(Number(res.used || 0)),
+                        'X-Quota-Remaining': String(bal),
+                        'X-Credits-Balance': String(bal),
+                    },
+                    auth.corsHeaders
+                ),
+            };
+        }
+        if (res.reason === 'payg_cap_exceeded') {
+            const rem = Number(res.remaining || 0);
+            const curUsed = Number(res.used || 0);
+            const bal = Number(res.credits_balance || 0);
+            return {
+                ok: false,
+                response: errorResponse(
+                    `Pay-As-You-Go safety cap exceeded (${curUsed}/${auth.tier.period_quota} questions used in ${periodKey}, ${rem} remaining).`,
+                    429,
+                    'payg_cap_exceeded',
+                    {
+                        billing_mode: 'payg',
+                        period: periodKey,
+                        plan: auth.tier.plan,
+                        period_quota: auth.tier.period_quota,
+                        used: curUsed,
+                        remaining: rem,
+                    },
+                    {
+                        'X-Plan': auth.tier.plan,
+                        'X-Billing-Mode': 'payg',
+                        'X-Quota-Period': periodKey,
+                        'X-Quota-Limit': String(auth.tier.period_quota),
+                        'X-Quota-Used': String(curUsed),
+                        'X-Quota-Remaining': String(rem),
+                        'X-Credits-Balance': String(bal),
+                    },
+                    auth.corsHeaders
+                ),
+            };
+        }
         const rem = Number(res.remaining || 0);
         const curUsed = Number(res.used || 0);
+        const bal = Number(res.credits_balance || 0);
+        const periodWord = auth.tier.billing_mode === 'weekly' ? 'Weekly' : 'Monthly';
         return {
             ok: false,
             response: errorResponse(
-                `Monthly quota exceeded (${curUsed}/${auth.tier.monthly_quota} questions used in ${monthKey}, ${rem} remaining).`,
+                `${periodWord} quota exceeded (${curUsed}/${auth.tier.period_quota} questions used in ${periodKey}, ${rem} remaining, ${bal} overage credits available).`,
                 429,
                 'quota_exceeded',
                 {
-                    period: monthKey,
+                    billing_mode: auth.tier.billing_mode,
+                    period: periodKey,
                     plan: auth.tier.plan,
-                    monthly_quota: auth.tier.monthly_quota,
+                    period_quota: auth.tier.period_quota,
+                    monthly_quota: auth.tier.period_quota,
                     used: curUsed,
                     remaining: rem,
+                    credits_balance: bal,
                 },
                 {
                     'X-Plan': auth.tier.plan,
-                    'X-Quota-Period': monthKey,
-                    'X-Quota-Limit': String(auth.tier.monthly_quota),
+                    'X-Billing-Mode': auth.tier.billing_mode,
+                    'X-Quota-Period': periodKey,
+                    'X-Quota-Limit': String(auth.tier.period_quota),
                     'X-Quota-Used': String(curUsed),
                     'X-Quota-Remaining': String(rem),
+                    'X-Credits-Balance': String(bal),
                 },
                 auth.corsHeaders
             ),
@@ -658,9 +1083,13 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
 
     return {
         ok: true,
-        monthKey,
+        periodKey,
+        monthKey: periodKey,
         rpmRemaining: Number(res.rpm_remaining ?? 0),
         reservedUsed: Number(res.used ?? 0),
+        creditsBalance: Number(res.credits_balance ?? 0),
+        chargedQuota: Number(res.charged_quota ?? requestedCount),
+        chargedCredits: Number(res.charged_credits ?? 0),
     };
 }
 
@@ -748,10 +1177,16 @@ async function handleAdminRequest(request, env, url) {
     }
 
     const path = url.pathname;
-    const monthKey = getMonthKey();
+    const now = new Date();
+    const monthKey = getMonthKey(now);
+    const weekKey = getIsoWeekKey(now);
 
     if (path === '/v1/admin/plans' && request.method === 'GET') {
-        return adminJson({ plans: PLAN_TIERS });
+        return adminJson({
+            plans: PLAN_TIERS,
+            credit_packs: CREDIT_PACKS,
+            payg_pricing: PAYG_PRICING,
+        });
     }
 
     if (path === '/v1/admin/keys' && request.method === 'GET') {
@@ -762,8 +1197,12 @@ async function handleAdminRequest(request, env, url) {
                 const rec = await env.API_KEYS_KV.get(entry.name, { type: 'json' });
                 if (!rec) return null;
                 const tier = resolveTierConfig(rec);
-                const used = await getAuthoritativeUsage(env, keyHash, monthKey);
-                const remaining = tier.monthly_quota < 0 ? -1 : Math.max(0, tier.monthly_quota - used);
+                const periodKey = getPeriodKeyForMode(tier.billing_mode, now);
+                const state = await getAuthoritativeState(env, keyHash, periodKey, rec.credits_mirror || 0);
+                const remaining = computeRemainingForTier(tier, state.used, state.credits_balance);
+                const payg = tier.billing_mode === 'payg'
+                    ? calculatePaygCost(state.used, tier.payg_rate_zar)
+                    : null;
                 return {
                     key_hash: keyHash,
                     key_prefix: rec.key_prefix,
@@ -771,21 +1210,42 @@ async function handleAdminRequest(request, env, url) {
                     owner_email: rec.owner_email || null,
                     plan: tier.plan,
                     plan_label: tier.label,
+                    billing_mode: tier.billing_mode,
                     active: rec.active !== false,
+                    period_quota: tier.period_quota,
                     monthly_quota: tier.monthly_quota,
-                    custom_monthly_quota: rec.custom_monthly_quota ?? null,
+                    custom_quota: rec.custom_quota ?? rec.custom_monthly_quota ?? null,
+                    custom_monthly_quota: rec.custom_monthly_quota ?? rec.custom_quota ?? null,
+                    allow_credit_overage: tier.allow_credit_overage,
+                    payg_rate_zar: tier.payg_rate_zar,
                     max_count_per_request: tier.max_count,
                     rate_limit_per_min: tier.rpm,
-                    used,
+                    used: state.used,
                     remaining,
-                    period: monthKey,
+                    credits_balance: state.credits_balance,
+                    credits_lifetime_added: state.credits_lifetime_added,
+                    credits_lifetime_used: state.credits_lifetime_used,
+                    last_credit_note: rec.last_credit_note || null,
+                    payg,
+                    period: periodKey,
                     created_at: rec.created_at,
                     expires_at: rec.expires_at || null,
                 };
             })
         );
         const items = rows.filter(Boolean).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-        return adminJson({ period: monthKey, total: items.length, keys: items });
+        const totalCreditsOutstanding = items.reduce((acc, k) => acc + Number(k.credits_balance || 0), 0);
+        const totalPaygEstZar = Number(
+            items.reduce((acc, k) => acc + (k.payg ? Number(k.payg.estimated_zar || 0) : 0), 0).toFixed(2)
+        );
+        return adminJson({
+            period: monthKey,
+            week_period: weekKey,
+            total: items.length,
+            total_credits_outstanding: totalCreditsOutstanding,
+            total_payg_est_zar: totalPaygEstZar,
+            keys: items,
+        });
     }
 
     if (path === '/v1/admin/keys' && request.method === 'POST') {
@@ -808,13 +1268,39 @@ async function handleAdminRequest(request, env, url) {
             );
         }
 
+        const rawCustomQuota =
+            body.custom_quota !== undefined && body.custom_quota !== null && body.custom_quota !== ''
+                ? body.custom_quota
+                : body.custom_monthly_quota;
         let customQuota = null;
-        if (body.custom_monthly_quota !== undefined && body.custom_monthly_quota !== null && body.custom_monthly_quota !== '') {
-            customQuota = Number(body.custom_monthly_quota);
+        if (rawCustomQuota !== undefined && rawCustomQuota !== null && rawCustomQuota !== '') {
+            customQuota = Number(rawCustomQuota);
             if (!Number.isInteger(customQuota) || customQuota < -1) {
-                return adminError("'custom_monthly_quota' must be an integer >= -1.", 400, 'invalid_quota');
+                return adminError("'custom_quota' must be an integer >= -1.", 400, 'invalid_quota');
             }
         }
+
+        let initialCredits = 0;
+        if (body.initial_credits !== undefined && body.initial_credits !== null && body.initial_credits !== '') {
+            initialCredits = Number(body.initial_credits);
+            if (!Number.isInteger(initialCredits) || initialCredits < 0) {
+                return adminError("'initial_credits' must be an integer >= 0.", 400, 'invalid_credit_delta');
+            }
+        }
+
+        let paygRateZar = null;
+        if (body.payg_rate_zar !== undefined && body.payg_rate_zar !== null && body.payg_rate_zar !== '') {
+            paygRateZar = Number(body.payg_rate_zar);
+            if (!Number.isFinite(paygRateZar) || paygRateZar < 0) {
+                return adminError("'payg_rate_zar' must be a number >= 0.", 400, 'invalid_payg_rate');
+            }
+        }
+
+        const billingMode = PLAN_TIERS[plan].billing_mode || 'monthly';
+        const allowCreditOverage =
+            body.allow_credit_overage !== undefined
+                ? Boolean(body.allow_credit_overage)
+                : (billingMode === 'monthly' || billingMode === 'weekly');
 
         const apiKey = generateApiKey();
         const keyHash = await sha256Hex(apiKey);
@@ -824,13 +1310,35 @@ async function handleAdminRequest(request, env, url) {
             owner_name: ownerName,
             owner_email: body.owner_email ? String(body.owner_email).trim() : null,
             plan,
+            custom_quota: customQuota,
             custom_monthly_quota: customQuota,
+            allow_credit_overage: allowCreditOverage,
+            payg_rate_zar: paygRateZar,
+            credits_mirror: initialCredits,
+            last_credit_note: initialCredits > 0 ? (body.credit_note ? String(body.credit_note).trim() : 'Initial grant') : null,
             active: true,
             created_at: new Date().toISOString(),
             expires_at: body.expires_at ? String(body.expires_at).trim() : null,
         };
 
         await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record));
+
+        let creditsBalance = initialCredits;
+        let creditsLifetimeAdded = initialCredits;
+        let creditsLifetimeUsed = 0;
+        if (initialCredits > 0 && env.RATE_LIMITER) {
+            const stub = getKeyLimiterStub(env, keyHash);
+            const cResp = await stub.fetch('https://do/credits/adjust', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ delta: initialCredits, mode: 'add' }),
+            });
+            const cData = await cResp.json();
+            creditsBalance = Number(cData.credits_balance ?? initialCredits);
+            creditsLifetimeAdded = Number(cData.credits_lifetime_added ?? initialCredits);
+            creditsLifetimeUsed = Number(cData.credits_lifetime_used ?? 0);
+        }
+
         const tier = resolveTierConfig(record);
 
         return adminJson(
@@ -840,12 +1348,93 @@ async function handleAdminRequest(request, env, url) {
                 key_hash: keyHash,
                 ...record,
                 plan_label: tier.label,
+                billing_mode: tier.billing_mode,
+                period_quota: tier.period_quota,
                 monthly_quota: tier.monthly_quota,
+                credits_balance: creditsBalance,
+                credits_lifetime_added: creditsLifetimeAdded,
+                credits_lifetime_used: creditsLifetimeUsed,
                 max_count_per_request: tier.max_count,
                 rate_limit_per_min: tier.rpm,
             },
             201
         );
+    }
+
+    if (path === '/v1/admin/keys/credits' && request.method === 'POST') {
+        let body;
+        try {
+            body = await request.json();
+        } catch (_) {
+            return adminError('Invalid JSON body.', 400, 'invalid_json');
+        }
+        const keyHash = String(body?.key_hash || '').trim();
+        if (!keyHash) {
+            return adminError("'key_hash' is required.", 400, 'missing_key_hash');
+        }
+        const existing = await env.API_KEYS_KV.get(`key:${keyHash}`, { type: 'json' });
+        if (!existing) {
+            return adminError('API key record not found.', 404, 'key_not_found');
+        }
+
+        let packSlug = null;
+        let adjustMode = 'add';
+        let creditDelta = 0;
+        if (body.pack !== undefined && body.pack !== null && body.pack !== '') {
+            packSlug = String(body.pack).trim().toLowerCase();
+            if (!(packSlug in CREDIT_PACKS)) {
+                return adminError(
+                    `Invalid credit pack '${packSlug}'. Choose one of: ${Object.keys(CREDIT_PACKS).join(', ')}.`,
+                    400,
+                    'invalid_credit_pack'
+                );
+            }
+            creditDelta = CREDIT_PACKS[packSlug].credits;
+            adjustMode = 'add';
+        } else if (body.delta !== undefined && body.delta !== null && body.delta !== '') {
+            const parsedDelta = Number(body.delta);
+            if (!Number.isInteger(parsedDelta)) {
+                return adminError("'delta' must be an integer.", 400, 'invalid_credit_delta');
+            }
+            adjustMode = String(body.mode || 'add').trim().toLowerCase() === 'set' ? 'set' : 'add';
+            if (adjustMode === 'set' && parsedDelta < 0) {
+                return adminError("'delta' must be >= 0 when mode is 'set'.", 400, 'invalid_credit_delta');
+            }
+            creditDelta = parsedDelta;
+        } else {
+            return adminError("Specify either 'pack' or integer 'delta'.", 400, 'missing_credit_amount');
+        }
+
+        if (!env.RATE_LIMITER) {
+            return adminError('Rate limiter service unavailable for credit wallet updates.', 503, 'rate_limiter_unavailable');
+        }
+        const stub = getKeyLimiterStub(env, keyHash);
+        const cResp = await stub.fetch('https://do/credits/adjust', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ delta: creditDelta, mode: adjustMode }),
+        });
+        const result = await cResp.json();
+
+        existing.credits_mirror = Number(result.credits_balance || 0);
+        if (body.note !== undefined) {
+            existing.last_credit_note = String(body.note).trim() || null;
+        } else if (packSlug) {
+            existing.last_credit_note = `Top-up: ${CREDIT_PACKS[packSlug].label}`;
+        }
+        existing.updated_at = new Date().toISOString();
+        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing));
+
+        return adminJson({
+            key_hash: keyHash,
+            pack: packSlug,
+            mode: adjustMode,
+            delta: creditDelta,
+            note: existing.last_credit_note || null,
+            credits_balance: Number(result.credits_balance || 0),
+            credits_lifetime_added: Number(result.credits_lifetime_added || 0),
+            credits_lifetime_used: Number(result.credits_lifetime_used || 0),
+        });
     }
 
     if (path === '/v1/admin/keys/update' && request.method === 'POST') {
@@ -874,11 +1463,33 @@ async function handleAdminRequest(request, env, url) {
         if (body.active !== undefined) {
             existing.active = Boolean(body.active);
         }
-        if (body.custom_monthly_quota !== undefined) {
-            existing.custom_monthly_quota =
-                body.custom_monthly_quota === null || body.custom_monthly_quota === ''
-                    ? null
-                    : Number(body.custom_monthly_quota);
+        const rawCustomQuota = body.custom_quota !== undefined ? body.custom_quota : body.custom_monthly_quota;
+        if (rawCustomQuota !== undefined) {
+            if (rawCustomQuota === null || rawCustomQuota === '') {
+                existing.custom_quota = null;
+                existing.custom_monthly_quota = null;
+            } else {
+                const parsedCustom = Number(rawCustomQuota);
+                if (!Number.isInteger(parsedCustom) || parsedCustom < -1) {
+                    return adminError("'custom_quota' must be an integer >= -1.", 400, 'invalid_quota');
+                }
+                existing.custom_quota = parsedCustom;
+                existing.custom_monthly_quota = parsedCustom;
+            }
+        }
+        if (body.allow_credit_overage !== undefined) {
+            existing.allow_credit_overage = Boolean(body.allow_credit_overage);
+        }
+        if (body.payg_rate_zar !== undefined) {
+            if (body.payg_rate_zar === null || body.payg_rate_zar === '') {
+                existing.payg_rate_zar = null;
+            } else {
+                const parsedRate = Number(body.payg_rate_zar);
+                if (!Number.isFinite(parsedRate) || parsedRate < 0) {
+                    return adminError("'payg_rate_zar' must be a number >= 0.", 400, 'invalid_payg_rate');
+                }
+                existing.payg_rate_zar = parsedRate;
+            }
         }
         if (body.expires_at !== undefined) {
             existing.expires_at = body.expires_at ? String(body.expires_at).trim() : null;
@@ -886,28 +1497,40 @@ async function handleAdminRequest(request, env, url) {
         existing.updated_at = new Date().toISOString();
         await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing));
 
+        const tier = resolveTierConfig(existing);
+        const periodKey = getPeriodKeyForMode(tier.billing_mode, now);
+
         if (body.reset_usage === true) {
-            await env.API_KEYS_KV.delete(`usage:${keyHash}:${monthKey}`);
+            await env.API_KEYS_KV.delete(`usage:${keyHash}:${periodKey}`);
             if (env.RATE_LIMITER) {
                 const stub = getKeyLimiterStub(env, keyHash);
                 await stub.fetch('https://do/reset', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ month_key: monthKey }),
+                    body: JSON.stringify({ period_key: periodKey }),
                 });
             }
         }
 
-        const tier = resolveTierConfig(existing);
-        const used = await getAuthoritativeUsage(env, keyHash, monthKey);
+        const state = await getAuthoritativeState(env, keyHash, periodKey, existing.credits_mirror || 0);
+        const remaining = computeRemainingForTier(tier, state.used, state.credits_balance);
+        const payg = tier.billing_mode === 'payg'
+            ? calculatePaygCost(state.used, tier.payg_rate_zar)
+            : null;
         return adminJson({
             key_hash: keyHash,
             ...existing,
             plan_label: tier.label,
+            billing_mode: tier.billing_mode,
+            period_quota: tier.period_quota,
             monthly_quota: tier.monthly_quota,
-            used,
-            remaining: tier.monthly_quota < 0 ? -1 : Math.max(0, tier.monthly_quota - used),
-            period: monthKey,
+            used: state.used,
+            remaining,
+            credits_balance: state.credits_balance,
+            credits_lifetime_added: state.credits_lifetime_added,
+            credits_lifetime_used: state.credits_lifetime_used,
+            payg,
+            period: periodKey,
         });
     }
 
@@ -925,13 +1548,14 @@ async function handleAdminRequest(request, env, url) {
         const ops = [
             env.API_KEYS_KV.delete(`key:${keyHash}`),
             env.API_KEYS_KV.delete(`usage:${keyHash}:${monthKey}`),
+            env.API_KEYS_KV.delete(`usage:${keyHash}:${weekKey}`),
         ];
         if (env.RATE_LIMITER) {
             ops.push(
                 getKeyLimiterStub(env, keyHash).fetch('https://do/reset', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({}),
+                    body: JSON.stringify({ reset_credits: true }),
                 })
             );
         }
@@ -1002,9 +1626,12 @@ async function handleFetch(request, env, ctx, reqId) {
             if (!auth.ok) {
                 return auth.response;
             }
-            const monthKey = getMonthKey();
-            const used = await getAuthoritativeUsage(env, auth.keyHash, monthKey);
-            const remaining = auth.tier.monthly_quota < 0 ? -1 : Math.max(0, auth.tier.monthly_quota - used);
+            const periodKey = getPeriodKeyForMode(auth.tier.billing_mode);
+            const state = await getAuthoritativeState(env, auth.keyHash, periodKey, auth.record.credits_mirror || 0);
+            const remaining = computeRemainingForTier(auth.tier, state.used, state.credits_balance);
+            const payg = auth.tier.billing_mode === 'payg'
+                ? calculatePaygCost(state.used, auth.tier.payg_rate_zar)
+                : null;
             return jsonResponse(
                 {
                     auth_required: true,
@@ -1012,12 +1639,19 @@ async function handleFetch(request, env, ctx, reqId) {
                     owner_name: auth.record.owner_name,
                     plan: auth.tier.plan,
                     plan_label: auth.tier.label,
+                    billing_mode: auth.tier.billing_mode,
                     active: auth.record.active !== false,
                     expires_at: auth.record.expires_at || null,
-                    period: monthKey,
+                    period: periodKey,
+                    period_quota: auth.tier.period_quota,
                     monthly_quota: auth.tier.monthly_quota,
-                    used,
+                    used: state.used,
                     remaining,
+                    credits_balance: state.credits_balance,
+                    credits_lifetime_added: state.credits_lifetime_added,
+                    credits_lifetime_used: state.credits_lifetime_used,
+                    allow_credit_overage: auth.tier.allow_credit_overage,
+                    payg,
                     max_count_per_request: auth.tier.max_count,
                     rate_limit_per_min: auth.tier.rpm,
                 },
@@ -1199,16 +1833,29 @@ async function handleFetch(request, env, ctx, reqId) {
             }
         }
 
-        const reconcileUsage = async (delta) => {
-            if (!auth || !rlState || delta === 0) return rlState ? rlState.reservedUsed : 0;
+        const reconcileUsage = async (quotaDelta, creditRefund = 0) => {
+            if (!auth || !rlState || (quotaDelta === 0 && creditRefund === 0)) {
+                return {
+                    used: rlState ? rlState.reservedUsed : 0,
+                    credits_balance: rlState ? rlState.creditsBalance : 0,
+                };
+            }
             const stub = getKeyLimiterStub(env, auth.keyHash);
             const r = await stub.fetch('https://do/reconcile', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ month_key: rlState.monthKey, delta }),
+                body: JSON.stringify({
+                    period_key: rlState.periodKey,
+                    month_key: rlState.periodKey,
+                    quota_delta: quotaDelta,
+                    credit_refund: creditRefund,
+                }),
             });
             const d = await r.json();
-            return Number(d.used || 0);
+            return {
+                used: Number(d.used || 0),
+                credits_balance: Number(d.credits_balance ?? rlState.creditsBalance ?? 0),
+            };
         };
 
         try {
@@ -1238,12 +1885,32 @@ async function handleFetch(request, env, ctx, reqId) {
                 } catch (_) {}
 
                 let finalUsed = rlState.reservedUsed;
-                if (billedCount !== requestedCount) {
-                    finalUsed = await reconcileUsage(billedCount - requestedCount);
+                let finalCreditsBalance = rlState.creditsBalance;
+                let finalCreditsCharged = rlState.chargedCredits;
+
+                if (billedCount < requestedCount) {
+                    const shortfall = Math.max(0, requestedCount - Math.max(0, billedCount));
+                    let quotaDelta = 0;
+                    let creditRefund = 0;
+                    if (auth.tier.billing_mode === 'credits') {
+                        quotaDelta = -shortfall;
+                        creditRefund = shortfall;
+                    } else if (auth.tier.billing_mode === 'payg') {
+                        quotaDelta = -shortfall;
+                        creditRefund = 0;
+                    } else {
+                        // Refund overage credits first, then period quota
+                        creditRefund = Math.min(shortfall, rlState.chargedCredits);
+                        quotaDelta = -(shortfall - creditRefund);
+                    }
+                    const recState = await reconcileUsage(quotaDelta, creditRefund);
+                    finalUsed = recState.used;
+                    finalCreditsBalance = recState.credits_balance;
+                    finalCreditsCharged = Math.max(0, rlState.chargedCredits - creditRefund);
                 }
 
                 // Async mirror to KV for admin backup observability
-                const usageKey = `usage:${auth.keyHash}:${rlState.monthKey}`;
+                const usageKey = `usage:${auth.keyHash}:${rlState.periodKey}`;
                 const mirror = env.API_KEYS_KV.put(usageKey, String(finalUsed), { expirationTtl: 65 * 86400 });
                 if (ctx && typeof ctx.waitUntil === 'function') {
                     ctx.waitUntil(mirror);
@@ -1251,17 +1918,22 @@ async function handleFetch(request, env, ctx, reqId) {
                     await mirror;
                 }
 
-                const rem = auth.tier.monthly_quota < 0 ? -1 : Math.max(0, auth.tier.monthly_quota - finalUsed);
+                const rem = computeRemainingForTier(auth.tier, finalUsed, finalCreditsBalance);
+                const hdrPeriod = auth.tier.billing_mode === 'credits' ? 'credits' : rlState.periodKey;
                 outHeaders.set('X-Plan', auth.tier.plan);
-                outHeaders.set('X-Quota-Period', rlState.monthKey);
-                outHeaders.set('X-Quota-Limit', String(auth.tier.monthly_quota));
+                outHeaders.set('X-Billing-Mode', auth.tier.billing_mode);
+                outHeaders.set('X-Quota-Period', hdrPeriod);
+                outHeaders.set('X-Quota-Limit', String(auth.tier.period_quota));
                 outHeaders.set('X-Quota-Used', String(finalUsed));
                 outHeaders.set('X-Quota-Remaining', String(rem));
+                outHeaders.set('X-Credits-Balance', String(finalCreditsBalance));
+                outHeaders.set('X-Credits-Charged', String(finalCreditsCharged));
                 outHeaders.set('X-RateLimit-Limit', String(auth.tier.rpm));
                 outHeaders.set('X-RateLimit-Remaining', String(rlState.rpmRemaining));
             } else if (auth) {
-                await reconcileUsage(-requestedCount);
+                await reconcileUsage(-rlState.chargedQuota, rlState.chargedCredits);
                 outHeaders.set('X-Plan', auth.tier.plan);
+                outHeaders.set('X-Billing-Mode', auth.tier.billing_mode);
             }
 
             return new Response(upstreamResp.body, {
@@ -1270,7 +1942,7 @@ async function handleFetch(request, env, ctx, reqId) {
             });
         } catch (err) {
             if (auth && rlState) {
-                await reconcileUsage(-requestedCount);
+                await reconcileUsage(-rlState.chargedQuota, rlState.chargedCredits);
             }
             if (err && err.isTimeout) {
                 return errorResponse(
