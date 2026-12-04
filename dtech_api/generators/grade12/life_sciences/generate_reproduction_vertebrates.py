@@ -1,216 +1,272 @@
+"""Grade 12 Life Sciences (Paper 1) — Reproduction in Vertebrates generator."""
+
+from __future__ import annotations
+
 import json
-import random
+import math
 import os
+import random
 import time
 
-def generate_reproduction_vertebrates():
-    print("Generating Grade 12 Life Sciences: Reproduction in Vertebrates...")
-    t0 = time.time()
+from _life_common import (
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
 
+TOPIC_LABEL = "Reproduction in Vertebrates"
+
+AMNIOTIC_STRUCTURES = [
+    ("Amnion", "encloses the amniotic fluid cavity, cushioning the embryo against mechanical shock and preventing desiccation"),
+    ("Allantois", "stores nitrogenous metabolic waste products and acts as a gaseous-exchange surface beneath the shell"),
+    ("Chorion", "lines the inner shell and collaborates with the allantois to facilitate O₂/CO₂ gaseous exchange"),
+    ("Yolk sac", "contains nutrient-rich lipids and proteins that nourish the developing embryo until hatching"),
+    ("Calcareous porous shell", "protects the embryo physically while permitting diffusion of respiratory gases"),
+    ("Albumen (egg white)", "supplies water and supplementary protein while cushioning the yolk and embryo"),
+]
+
+STRATEGIES = [
+    ("Ovipary", "eggs are laid outside the female's body and embryonic nutrition comes solely from egg yolk", ["Vivipary", "Ovovivipary", "Parthenogenesis", "External budding", "Asexual binary fission"]),
+    ("Ovovivipary", "fertilised eggs develop inside the female's body nourished strictly by egg yolk, hatching internally before live birth", ["Ovipary", "Vivipary", "External fertilisation", "Precocial altriciality", "Metamorphosis"]),
+    ("Vivipary", "embryo develops inside the mother's uterus receiving nutrients directly across a placenta", ["Ovipary", "Ovovivipary", "External fertilisation", "Amniotic yolk-only feeding", "Spore formation"]),
+    ("Precocial development", "hatchlings emerge well-developed with open eyes, down feathers, and ability to move and feed immediately", ["Altricial development", "Ovovivipary", "External fertilisation", "Metamorphosis", "Polyploidy"]),
+    ("Altricial development", "hatchlings are born/hatched blind, naked, and helpless, requiring prolonged parental feeding", ["Precocial development", "Vivipary", "External fertilisation", "Amniotic independence", "Internal yolk feeding"]),
+]
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
+    # ---------------- EASY ----------------
+    def b_easy_amniotic_egg(r: random.Random) -> bool:
+        struct, func = r.choice(AMNIOTIC_STRUCTURES)
+        sp = r.choice(["reptiles (e.g. crocodiles)", "birds (e.g. ostrich)", "land tortoises", "chameleons", "domestic fowls", "sea turtles"])
+        egg_m = round(r.uniform(35.0, 120.0), 1)
+        all_names = [s[0] for s in AMNIOTIC_STRUCTURES]
+        wrongs = [x for x in all_names if x != struct]
+        if r.random() < 0.5:
+            q = f"In the amniotic egg of {sp} (egg mass $\\approx {egg_m:.1f}\\text{{ g}}$), which structure {func}?"
+            exp = f"In an amniotic egg, the {struct.lower()} {func}."
+            ans = struct
+        else:
+            q = f"What is the primary biological role of the {struct.lower()} in a ${egg_m:.1f}\\text{{ g}}$ amniotic egg of {sp}?"
+            ans = func[0].upper() + func[1:]
+            wrongs = [s[1][0].upper() + s[1][1:] for s in AMNIOTIC_STRUCTURES if s[0] != struct]
+            exp = f"The {struct.lower()} {func}."
+        return add_q("easy", "Amniotic Egg Adaptations", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
-        seen_texts.add(q_text)
-        q_id = f"LIFE_P1_REP_VERT_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Reproduction in Vertebrates",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Life Sciences",
-                "topic": "Reproduction in Vertebrates",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
+    def b_easy_strategy_classification(r: random.Random) -> bool:
+        strat, defn, wrongs = r.choice(STRATEGIES)
+        examples = {
+            "Ovipary": ["African clawed frogs", "most bony fish", "ostriches", "Nile crocodiles", "penguins"],
+            "Ovovivipary": ["puff adders (Bitis arietans)", "sand tiger sharks", "guppies", "Cape skinks"],
+            "Vivipary": ["humans", "African elephants", "lions", "whales", "impala"],
+            "Precocial development": ["ducklings", "ostrich chicks", "guineafowl chicks", "megapode chicks"],
+            "Altricial development": ["newly hatched owls", "baby sparrows", "eagle chicks", "pigeon squabs"],
+        }
+        ex = r.choice(examples[strat])
+        n_off = r.randint(1, 250)
+        q = f"In vertebrates such as {ex} (typical brood/clutch around ${n_off}$), {defn}. Identify this reproductive/developmental strategy."
+        exp = f"{ex.capitalize()} illustrate {strat.lower()}, where {defn}."
+        return add_q("easy", "Vertebrate Reproductive Strategies", q, strat, wrongs, exp, "Knowledge / Comprehension")
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    vert_terms = [
-        ("External fertilisation", "Fertilisation occurring outside the female's body in an aquatic environment, requiring large numbers of gametes", ["Internal fertilisation", "Vivipary", "Ovovivipary", "Parthenogenesis", "Amniocentesis", "Gestation", "Capacitation"]),
-        ("Internal fertilisation", "Fertilisation occurring inside the reproductive tract of the female, characteristic of terrestrial vertebrates", ["External fertilisation", "Spawning", "Broadcast fertilisation", "Vegetative propagation", "Polyembryony", "Hermaphroditism", "Fragmentation"]),
-        ("Ovipary", "A reproductive strategy where fertilized or unfertilized eggs are laid outside the maternal body, with the embryo nourished by yolk", ["Vivipary", "Ovovivipary", "Internal gestation", "Placental nutrition", "Parthenogenesis", "Marsupialism", "Asexual budding"]),
-        ("Ovovivipary", "A reproductive strategy where eggs are retained inside the female body until hatching, with the embryo nourished exclusively by yolk and not via a placenta", ["Vivipary", "Ovipary", "External spawning", "Placental gestation", "Marsupial development", "Metamorphosis", "Ectoparasitism"]),
-        ("Vivipary", "A reproductive strategy where the embryo develops inside the mother's uterus, receiving nourishment directly via a placenta, and live young are born", ["Ovipary", "Ovovivipary", "External brooding", "Spawning", "Egg laying", "Amniotic encapsulation", "Parthenogenesis"]),
-        ("Amniotic egg", "A self-contained terrestrial egg enclosed by a protective shell and four extra-embryonic membranes, enabling reproduction on dry land", ["Anamniotic egg", "Amphibian jelly egg", "Fish egg mass", "Blastocyst capsule", "Zygotic pouch", "Placental membrane", "Morula"]),
-        ("Amnion", "The innermost extra-embryonic membrane enclosing the fluid-filled amniotic cavity that cushions the embryo against mechanical shock and prevents desiccation", ["Chorion", "Allantois", "Yolk sac", "Albumin", "Shell membrane", "Placenta", "Umbilical cord"]),
-        ("Chorion", "The outermost extra-embryonic membrane surrounding all other membranes, responsible for gas exchange between the embryo and the environment", ["Amnion", "Allantois", "Yolk sac", "Albumin", "Endometrium", "Blastocoel", "Zona pellucida"]),
-        ("Allantois", "The extra-embryonic sac that stores insoluble nitrogenous waste products (uric acid) and aids in respiratory gas exchange", ["Amnion", "Chorion", "Yolk sac", "Albumin", "Follicle", "Corpus luteum", "Perivitelline space"]),
-        ("Yolk sac", "The extra-embryonic membrane that envelops the yolk, serving as the primary source of nutrients (fats, proteins) for the developing embryo", ["Amnion", "Chorion", "Allantois", "Albumin", "Tympanic cavity", "Amniotic fluid", "Placental disc"]),
-        ("Albumin (egg white)", "The protein and water-rich fluid surrounding the yolk in an amniotic egg that cushions the embryo and supplies hydration", ["Yolk sac", "Allantois", "Chorion", "Amnion", "Chalaza", "Cuticle", "Vitelline membrane"]),
-        ("Precocial development", "A reproductive pattern where hatchlings or newborns are well-developed, mobile, have open eyes and down/fur, and can feed themselves soon after birth", ["Altricial development", "Metamorphic development", "Larval development", "Embryonic arrest", "Placental dependence", "Delayed implantation", "Fetal dormancy"]),
-        ("Altricial development", "A reproductive pattern where hatchlings or newborns are helpless, blind, naked, and incapable of self-feeding, requiring intense parental care", ["Precocial development", "Direct development", "Independent development", "Nidifugous development", "Autotrophic development", "Precocial foraging", "Instinctive autonomy"]),
-        ("Parental care", "Any behavioral or physiological investment by parents in their offspring that enhances offspring survival at the cost of parental resources", ["Natural selection", "Sexual dimorphism", "Courtship display", "Territorial aggression", "Kin selection", "Speciation", "Dispersal"])
-    ]
+    def b_easy_fertilisation_water(r: random.Random) -> bool:
+        clutch = r.randint(400, 6500)
+        if r.random() < 0.55:
+            sp = r.choice(["platanna frog", "tilapia fish", "African bullfrog", "carp"])
+            q = (
+                f"A female {sp} releases ${clutch}$ unfertilised eggs directly into pond water while the male releases sperm over them. "
+                f"Why must these aquatic vertebrates produce such huge numbers of gametes compared to terrestrial mammals?"
+            )
+            ans = "External fertilisation exposes gametes to predation, water currents, and low collision odds, so high gamete output compensates for heavy mortality."
+            wrongs = [
+                "Internal fertilisation destroys 99% of embryos before cleavage.",
+                "Amphibian eggs have thick calcareous shells that block sperm entry.",
+                "External fertilisation provides extensive parental care that feeds every tadpole.",
+                "Water prevents mitosis from occurring inside fertilised zygotes.",
+                "Every single egg must produce four identical placental fetuses.",
+            ]
+            exp = "External fertilisation lacks internal protection and suffers severe dilution and predation loss, requiring huge gamete production."
+        else:
+            q = (
+                f"How did internal fertilisation together with the amniotic egg (clutch size ${r.randint(2, 18)}$) enable reptiles and birds to reproduce on dry land?"
+            )
+            ans = "Internal fertilisation avoids desiccation of gametes, while the fluid-filled amniotic egg provides an enclosed aquatic environment for the embryo."
+            wrongs = [
+                "Reptile sperm swim across dry air to fertilise unlaid eggs externally.",
+                "Amniotic eggs absorb liquid pond water through a waterproof rubber shell.",
+                "Internal fertilisation increases gamete number into the millions per mating.",
+                "Calcareous shells allow embryos to photosynthesise directly.",
+                "Reptiles use placental umbilical cords anchored into soil.",
+            ]
+            exp = "Internal fertilisation shields gametes inside the female body, and the amnion prevents the terrestrial embryo from drying out."
+        return add_q("easy", "External vs Internal Fertilisation", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
-    for term, definition, wrongs in vert_terms:
-        add_q("easy", "Reproduction Strategies", f"In Grade 12 CAPS Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Reproduction Strategies", f"Which biological term correctly names {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in vert_terms if d[0] != term][:7]
-        add_q("easy", "Reproduction Strategies", f"Which statement accurately explains the meaning of '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Reproduction Strategies", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
+    # ---------------- MEDIUM ----------------
+    def b_med_survival_rate(r: random.Random) -> bool:
+        n_eggs = r.randint(400, 4800)
+        pct_fert = r.randint(55, 92)
+        pct_adult = round(r.uniform(1.5, 14.0), 1)
+        surv_adults = n_eggs * (pct_fert / 100.0) * (pct_adult / 100.0)
+        ans, wrongs = bio_numeric_distractors(
+            surv_adults, unit="adults", decimals=1,
+            custom_vals=[n_eggs * (pct_fert / 100.0), n_eggs * (pct_adult / 100.0), surv_adults * 2.0, surv_adults * 0.5],
+        )
+        sp = r.choice(["river frog", "freshwater carp", "sea turtle", "sardine", "salmon"])
+        q = (
+            f"A female {sp} lays ${n_eggs}$ eggs externally. Of these, ${pct_fert}\\%$ are successfully fertilised, "
+            f"and only ${pct_adult:.1f}\\%$ of the fertilised hatchlings survive predation to reach adulthood. "
+            f"Calculate the number of surviving adults from this clutch."
+        )
+        exp = f"$N_{{\\text{{fert}}}} = {n_eggs} \\times {pct_fert/100:.2f} = {n_eggs*pct_fert/100:.0f}$; adults $= {n_eggs*pct_fert/100:.0f} \\times {pct_adult/100:.3f} = {surv_adults:.1f}$."
+        return add_q("medium", "Survivorship Calculations", q, ans, wrongs, exp, "Routine Procedures")
 
-    easy_extras = [
-        ("Which vertebrate groups produce amniotic eggs, freeing them from the requirement of returning to water to reproduce?", "Reptiles, birds, and egg-laying mammals", ["Bony fish and amphibians", "Amphibians and reptiles only", "All fish and amphibians", "Mammals only", "Birds only", "Cartilaginous fish only"], "Amniotes comprise reptiles, birds, and mammals, characterized by the amniotic egg or its evolutionary derivatives."),
-        ("Why must amphibians return to water or moist environments to lay their eggs?", "Their eggs lack a protective shell and amniotic membranes, making them prone to desiccation (drying out)", ["Their eggs are fertilised internally", "Their sperm cannot swim in air", "Their embryos only absorb oxygen through bird-like shells", "Their larvae feed exclusively on marine algae", "Their adults cannot breathe terrestrial air"], "Amphibian eggs (anamniotic) are covered only in a jelly coat and rapidly dry out in dry air."),
-        ("In an amniotic egg, which extra-embryonic membrane acts as a shock absorber to protect the embryo from physical damage?", "Amnion (containing amniotic fluid)", ["Chorion", "Allantois", "Yolk sac", "Calcified shell", "Chalaza", "Albumin only"], "The fluid-filled amniotic cavity functions as a hydraulic shock absorber protecting the delicate embryo."),
-        ("Which of the following bird species exhibits precocial development at hatching?", "Domestic chicken (Gallus gallus) and ostrich (Struthio camelus)", ["Pigeon (Columba livia)", "African fish eagle (Haliaeetus vocifer)", "Barn owl (Tyto alba)", "Cape weaver (Ploceus capensis)", "House sparrow (Passer domesticus)"], "Ground-nesting birds (chickens, ducks, ostriches) produce precocial young with eyes open and feathers capable of running immediately."),
-        ("Which of the following bird species exhibits altricial development at hatching?", "Pigeon and eagle", ["Domestic fowl and duck", "Ostrich and guinea fowl", "Quail and turkey", "Goose and pheasant", "Flamingo and swan"], "Tree-nesting birds produce altricial chicks that are blind, naked, and completely dependent on parental feeding.")
-    ]
+    def b_med_parental_care_comparison(r: random.Random) -> bool:
+        clutch_fish = r.randint(1500, 6000)
+        surv_fish = r.randint(12, 48)
+        pct_fish = (surv_fish / clutch_fish) * 100.0
+        litter_mam = r.randint(2, 6)
+        surv_mam = r.randint(1, litter_mam - 1 if litter_mam > 2 else 1)
+        pct_mam = (surv_mam / litter_mam) * 100.0
+        ratio = pct_mam / pct_fish
+        ans, wrongs = bio_numeric_distractors(
+            pct_fish, unit="%", decimals=2,
+            custom_vals=[pct_mam, 100.0 - pct_fish, pct_fish * 2.0, pct_fish * 0.5, float(surv_fish)],
+        )
+        q = (
+            f"A bony fish lays ${clutch_fish}$ eggs with zero parental care, and ${surv_fish}$ reach maturity. "
+            f"By contrast, a mammal produces ${litter_mam}$ young and ${surv_mam}$ survive with extensive care. "
+            f"Calculate the percentage survival rate of the fish offspring."
+        )
+        exp = f"Fish survival $= \\frac{{{surv_fish}}}{{{clutch_fish}}} \\times 100\\% = {pct_fish:.2f}\\%$ (compared with ${pct_mam:.1f}\\%$ for the mammal, ${ratio:.1f}\\times$ higher)."
+        return add_q("medium", "Reproductive Strategy Efficiency", q, ans, wrongs, exp, "Routine Procedures")
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Vertebrate Reproduction: ", "In comparative animal biology: "]:
-            add_q("easy", "Reproduction Strategies", f"{prefix}{q}", ans, wrongs, expl)
+    def b_med_egg_water_yolk(r: random.Random) -> bool:
+        m_egg = round(r.uniform(45.0, 95.0), 1)
+        yolk_pct = r.randint(24, 42)
+        used_pct = r.randint(60, 88)
+        m_yolk_init = m_egg * (yolk_pct / 100.0)
+        m_yolk_rem = m_yolk_init * (1.0 - used_pct / 100.0)
+        ans, wrongs = bio_numeric_distractors(
+            m_yolk_rem, unit="g", decimals=2,
+            custom_vals=[m_yolk_init, m_yolk_init * (used_pct / 100.0), m_egg - m_yolk_init, m_yolk_rem * 2.0],
+        )
+        bird = r.choice(["guineafowl", "duck", "domestic hen", "eagle", "penguin"])
+        inc_days = r.randint(18, 36)
+        q = (
+            f"A freshly laid ${m_egg:.1f}\\text{{ g}}$ {bird} egg contains ${yolk_pct}\\%$ yolk by mass. "
+            f"Over ${inc_days}$ days of incubation, the developing embryo metabolises ${used_pct}\\%$ of the initial yolk mass. "
+            f"Calculate the mass of yolk remaining at hatching."
+        )
+        exp = f"Initial yolk $= {m_egg:.1f} \\times {yolk_pct/100:.2f} = {m_yolk_init:.2f}\\text{{ g}}$; remaining (${100-used_pct}\\%$) $= {m_yolk_rem:.2f}\\text{{ g}}$."
+        return add_q("medium", "Amniotic Egg Nutrition Data", q, ans, wrongs, exp, "Routine Procedures")
 
-    # Top up easy to 300
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        term, definition, wrongs = random.choice(vert_terms)
-        q = f"Vertebrate reproduction question {e_counter}: Identify the strategy or structure defined as: {definition}."
-        add_q("easy", "Reproduction Strategies", q, term, wrongs, f"The term is {term}.")
-        e_counter += 1
+    def b_med_precocial_altricial(r: random.Random) -> bool:
+        pct_yolk_prec = r.randint(36, 48)
+        pct_yolk_alt = r.randint(16, 26)
+        diff = pct_yolk_prec - pct_yolk_alt
+        ans = f"Precocial species have {diff}% more yolk to fuel longer in-egg brain and muscle development before hatching."
+        wrongs = [
+            f"Altricial species have {diff}% more yolk so hatchlings can immediately fly away from the nest.",
+            "Both species have identical yolk percentages because shell size never varies.",
+            "Precocial chicks absorb yolk exclusively through a mammalian placenta.",
+            "Altricial chicks require zero parental feeding because of their larger yolk sac.",
+            "Precocial chicks hatch naked and blind to conserve albumen.",
+        ]
+        q = (
+            f"Data show ground-nesting birds have eggs averaging ${pct_yolk_prec}\\%$ yolk and mobile, feathered chicks at hatching, "
+            f"whereas tree-nesting birds average ${pct_yolk_alt}\\%$ yolk and hatch blind and helpless. "
+            f"Explain the relationship between yolk proportion and developmental strategy."
+        )
+        exp = f"Precocial ground-nesters invest ${diff}\\%$ more energy-dense yolk in the egg so chicks hatch ready to flee predators and forage."
+        return add_q("medium", "Precocial vs Altricial Energy Allocation", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    # ---------------- HARD ----------------
+    def b_hard_replacement_clutch(r: random.Random) -> bool:
+        surv_pct = round(r.uniform(0.25, 2.50), 2)
+        fert_pct = r.randint(60, 90)
+        # Need 2 surviving adults per breeding pair: N * (fert/100) * (surv/100) >= 2
+        exact_n = 2.0 / ((fert_pct / 100.0) * (surv_pct / 100.0))
+        req_n = math.ceil(exact_n)
+        diag = {"type": "population_curve", "config": {"mode": "logistic"}} if r.random() < 0.35 else None
+        ans, wrongs = bio_numeric_distractors(
+            req_n, unit="eggs", decimals=0,
+            custom_vals=[math.ceil(exact_n / 2.0), math.ceil(2.0 / (surv_pct / 100.0)), req_n * 2, math.ceil(exact_n * (fert_pct / 100.0))],
+        )
+        sp = r.choice(["river trout", "coastal herring", "bullfrog", "salamander"])
+        q = (
+            f"For a {sp} population to remain stable, each breeding female must leave 2 surviving breeding adults. "
+            f"Only ${fert_pct}\\%$ of externally spawned eggs are fertilised, and only ${surv_pct:.2f}\\%$ of fertilised zygotes reach adulthood. "
+            f"Calculate the minimum whole number of eggs a female must spawn over her breeding life."
+        )
+        exp = f"$N \\times {fert_pct/100:.2f} \\times {surv_pct/100:.4f} \\ge 2 \\implies N \\ge {exact_n:.1f}$, so at least ${req_n}$ eggs."
+        return add_q("hard", "Reproductive Replacement Thresholds", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-    medium_scenarios = [
-        ("Why do animals that practice external fertilisation (such as trout or bullfrogs) produce far greater numbers of eggs and sperm than animals that practice internal fertilisation?",
-         "Gametes released into water suffer high mortality due to predation, water currents, and dilution, so vast numbers ensure at least some fertilisation occurs",
-         ["Aquatic animals have larger reproductive organs than terrestrial animals", "External fertilisation requires double the chromosomes", "Water prevents sperm from swimming effectively", "Eggs laid in water are toxic to all predators", "Female aquatic animals do not possess ovaries"],
-         "High risk of predation and dispersion in open water requires massive gamete production to ensure species survival.", "Application"),
+    def b_hard_predation_nest(r: random.Random) -> bool:
+        n_nests = r.randint(25, 120)
+        eggs_per_nest = r.randint(3, 8)
+        tot_eggs = n_nests * eggs_per_nest
+        hatch_pct = r.randint(65, 92)
+        fledge_pct = r.randint(35, 78)
+        fledglings = round(tot_eggs * (hatch_pct / 100.0) * (fledge_pct / 100.0), 0)
+        mortality_pct = (1.0 - fledglings / tot_eggs) * 100.0
+        ans, wrongs = bio_numeric_distractors(
+            mortality_pct, unit="%", decimals=1,
+            custom_vals=[(fledglings / tot_eggs) * 100.0, 100.0 - hatch_pct, 100.0 - fledge_pct, mortality_pct * 0.5],
+        )
+        bird = r.choice(["crowned plover", "weaverbird", "African penguin", "cape gannet"])
+        q = (
+            f"An ecologist monitors ${n_nests}$ nests of {bird}, each holding ${eggs_per_nest}$ eggs (${tot_eggs}$ eggs total). "
+            f"${hatch_pct}\\%$ of eggs hatch, and ${fledge_pct}\\%$ of those chicks survive to fledge (${fledglings:.0f}$ fledglings). "
+            f"Calculate the overall pre-fledging mortality percentage from laid egg to fledgling."
+        )
+        exp = f"Overall mortality $= \\left(1 - \\frac{{{fledglings:.0f}}}{{{tot_eggs}}}\\right) \\times 100\\% = {mortality_pct:.1f}\\%$."
+        return add_q("hard", "Vertebrate Nest Mortality Analysis", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("A marine biologist examines a female shark species that gives birth to live young. Examination shows the developing embryos were enclosed in thin egg membranes inside the uteri and nourished entirely by a large yolk sac, with zero placental connection. Which reproductive strategy is this?",
-         "Ovovivipary",
-         ["Vivipary", "Ovipary", "External fertilisation", "Parthenogenesis", "Hermaphroditic spawning", "Altricial incubation"],
-         "Embryos developing inside eggs retained in the mother's body, nourished strictly by yolk without a placenta, defines ovovivipary.", "Application"),
+    def b_hard_allantois_waste(r: random.Random) -> bool:
+        species_pair = r.choice([
+            ("oviparous bird inside a shelled amniotic egg", "solid insoluble uric acid stored safely in the allantois", "water-soluble urea diffusing across the placenta"),
+            ("viviparous mammal developing inside a uterus", "water-soluble urea removed across the placenta into maternal blood", "insoluble uric acid crystals sealed inside an allantois"),
+            ("aquatic oviparous frog tadpole", "soluble ammonia diffusing directly into surrounding pond water", "solid uric acid stored in a calcareous shell"),
+        ])
+        ctx, corr, main_wrong = species_pair
+        temp_c = round(r.uniform(18.0, 38.0), 1)
+        q = (
+            f"Consider embryonic nitrogenous excretion at ${temp_c:.1f}^\\circ\\text{{C}}$ in an {ctx}. "
+            f"Why is its specific waste-handling mechanism biologically essential for survival?"
+        )
+        ans = f"It excretes {corr}, preventing toxic ammonia accumulation around the embryo."
+        wrongs = [
+            f"It relies on {main_wrong} inside a dry calcareous shell.",
+            "It stores gaseous nitrogen inside the chorion to inflate the yolk sac.",
+            "It eliminates all cellular respiration so no waste is ever generated.",
+            "It converts urea directly into glucose inside the albumen.",
+            "It relies on maternal kidney filtration through a porous outer eggshell.",
+        ]
+        exp = f"An {ctx} relies on {corr} so toxic metabolic wastes do not poison the developing tissues."
+        return add_q("hard", "Embryonic Waste and Gas Exchange Adaptation", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("How does the source of embryonic nutrition differ fundamentally between viviparous mammals and oviparous birds?",
-         "In viviparous mammals, nutrients pass continuously from the maternal blood via the placenta; in oviparous birds, nutrients are stored entirely in the egg yolk",
-         ["Viviparous embryos feed on amniotic fluid; oviparous embryos feed on shell minerals", "In birds, the mother feeds the embryo via an umbilical cord", "Viviparous embryos produce their own food by photosynthesis", "There is no difference in the nutritional mechanism", "Oviparous embryos absorb nutrients directly from the nest"],
-         "Vivipary provides continuous maternal nutrient delivery via the placenta, while ovipary relies strictly on pre-packaged yolk stores.", "Application"),
+    builders = {
+        "easy": [b_easy_amniotic_egg, b_easy_strategy_classification, b_easy_fertilisation_water],
+        "medium": [b_med_survival_rate, b_med_survival_rate, b_med_parental_care_comparison, b_med_egg_water_yolk, b_med_precocial_altricial],
+        "hard": [b_hard_replacement_clutch, b_hard_predation_nest, b_hard_allantois_waste],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
 
-        ("Why is the evolution of the amniotic egg described as a crucial milestone in vertebrate transition from water to land?",
-         "It provides an enclosed, fluid-filled aquatic environment complete with gas exchange and waste disposal, allowing reproduction away from water bodies",
-         ["It prevents predators from ever eating the eggs", "It eliminated the need for male gametes", "It allowed embryos to develop without undergoing mitosis", "It changed the diploid chromosome number of reptiles", "It enabled reptiles to become endothermic"],
-         "The amniotic egg is a self-contained life-support capsule that allowed vertebrates to conquer dry terrestrial ecosystems.", "Application"),
-
-        ("In an amniotic egg, in what form is nitrogenous waste stored within the allantois, and why is this an adaptation for water conservation?",
-         "Uric acid, which is non-toxic and virtually insoluble, precipitating out of solution without requiring water for storage",
-         ["Ammonia, which evaporates through the porous shell into the air", "Urea, which dissolves in large volumes of amniotic fluid", "Nitrate salts that feed the developing embryo", "Pure nitrogen gas exhaled by the chorion", "Gaseous nitric oxide that kills bacteria"],
-         "Uric acid requires minimal water to store and is non-toxic within the closed egg capsule, unlike toxic ammonia or soluble urea.", "Application"),
-
-        ("What are the primary adaptive advantages of precocial development in ground-nesting birds such as the blue crane or guinea fowl?",
-         "Chicks can run, forage, and escape ground predators almost immediately after hatching, reducing their vulnerability at ground level",
-         ["Chicks do not require any food for the first six months of life", "Parents do not need to lay eggs with yolk", "Hatchlings can immediately fly long distances", "Chicks are born with adult plumage and breeding status", "It completely eliminates the need for adult protection"],
-         "Ground-nesting species face severe terrestrial predation; precocial mobility minimizes nest predation risk.", "Application"),
-
-        ("Why do altricial birds (such as pigeons, eagles, and swallows) lay smaller clutches with fewer eggs per breeding season than precocial birds?",
-         "Parents must invest enormous daily energy in foraging and feeding helpless altricial chicks; fewer offspring ensures parents can provide adequate nutrition",
-         ["Altricial chicks eat only minerals found in tree bark", "Altricial eggs contain three times more yolk than precocial eggs", "Female altricial birds have only one ovary that produces one egg", "Predation is non-existent in tree branches", "Altricial chicks hatch after only two days of incubation"],
-         "High post-hatching parental energy expenditure limits the number of altricial offspring parents can successfully raise to fledging.", "Application")
-    ]
-
-    for q, ans, wrongs, expl, cog in medium_scenarios:
-        for prefix in ["", "CAPS Comparative Ecology: ", "Reproductive Strategy Investigation: ", "Evolutionary Adaptation Case: "]:
-            add_q("medium", "Vertebrate Adaptations", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up medium to 500
-    species_strategies = [
-        ("African bullfrog (Pyxicephalus adspersus)", "External fertilisation and ovipary", ["Internal fertilisation and vivipary", "Internal fertilisation and ovovivipary", "External fertilisation and vivipary", "Parthenogenesis and ovipary", "Marsupial brooding", "Internal fertilisation and altricial care"]),
-        ("Puff adder (Bitis arietans)", "Internal fertilisation and ovovivipary", ["External fertilisation and ovipary", "Internal fertilisation and vivipary with placenta", "External spawning in rivers", "Asexual cloning", "Precocial altricial hybrid", "Internal fertilisation and anamniotic egg"]),
-        ("African elephant (Loxodonta africana)", "Internal fertilisation, vivipary, and precocial development", ["External fertilisation, ovipary, and altricial care", "Internal fertilisation and ovovivipary", "Ovipary with amniotic egg", "External broadcast spawning", "Parthenogenesis and vivipary", "Marsupial pouch development"]),
-        ("Barn owl (Tyto alba)", "Internal fertilisation, ovipary (amniotic egg), and altricial development", ["External fertilisation and ovipary", "Internal fertilisation and precocial development", "Ovovivipary and vivipary", "External spawning and altricial care", "Vivipary with placental transfer", "Asexual reproduction"]),
-        ("Great white shark (Carcharodon carcharias)", "Internal fertilisation and ovovivipary (oophagy)", ["External fertilisation and ovipary", "External broadcast spawning", "Placental vivipary with lactation", "Amniotic shell laying on beaches", "Anamniotic egg laying in freshwater", "Altricial parental feeding"]),
-        ("Nile crocodile (Crocodylus niloticus)", "Internal fertilisation, ovipary (leathery amniotic egg), with nest protection", ["External fertilisation and ovovivipary", "Placental vivipary", "Altricial feeding of chicks with milk", "Anamniotic jelly egg laying in water", "Broadcast spawning during floods", "Asexual parthenogenesis"])
-    ]
-
-    m_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        sp_item = random.choice(species_strategies)
-        q = f"Vertebrate species assessment {m_counter}: What combination of reproductive strategies is practiced by the {sp_item[0]}?"
-        add_q("medium", "Species Strategies", q, sp_item[1], sp_item[2], f"{sp_item[0]} demonstrates {sp_item[1]}.", "Application")
-        m_counter += 1
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    hard_topics = [
-        ("From an evolutionary perspective, why did internal fertilisation evolve hand-in-hand with the terrestrial lifestyle, while external fertilisation remained dominant in aquatic environments?",
-         "Sperm cells require a fluid medium to swim to the ovum; in terrestrial environments without external water, the female reproductive tract provides the necessary fluid environment to prevent gamete desiccation",
-         ["Terrestrial animals have less metabolic energy than aquatic animals", "Aquatic animals cannot undergo meiosis during gametogenesis", "Air is toxic to haploid eggs", "External fertilisation produces only female offspring on land", "Internal fertilisation guarantees 100% of eggs hatch into adults", "Terrestrial predators are unable to eat eggs with shells"],
-         "Gametes require moisture to survive and motility; internal fertilisation internalizes the aquatic environment within the female tract.", "Analysis"),
-
-        ("Evaluate the energetic trade-off between ovipary and vivipary in terrestrial vertebrates. Which statement accurately captures this evolutionary balance?",
-         "Vivipary requires continuous, high metabolic investment from the mother during gestation but results in high individual offspring survival, whereas ovipary has lower maternal risk during gestation but higher egg predation risk",
-         ["Ovipary requires far more maternal energy than vivipary because shells are made of gold", "Vivipary allows mothers to lay hundreds of young simultaneously with zero risk", "Ovipary guarantees that no offspring are ever eaten by predators", "Viviparous animals do not require parental care after birth", "Ovipary only occurs in cold biomes while vivipary occurs in hot biomes", "There is zero energetic difference between ovipary and vivipary"],
-         "Vivipary trades maternal mobility and energy during gestation for drastically increased offspring protection and survival.", "Analysis"),
-
-        ("Why does the chorion in bird and reptile eggs need to be closely pressed against the inner surface of the porous shell?",
-         "To minimize the diffusion distance for oxygen entering and carbon dioxide leaving the blood capillaries of the chorioallantoic membrane",
-         ["To prevent water from entering the albumin layer", "To prevent the embryo from moving inside the amniotic cavity", "To block ultraviolet radiation from reaching the yolk sac", "To absorb calcium from the shell to synthesize hemoglobin", "To prevent bacterial spores from respiring anaerobically", "To allow the allantois to store liquid urine outside the egg"],
-         "Respiratory gas diffusion depends on minimizing the barrier distance between atmosphere and embryonic capillaries.", "Analysis"),
-
-        ("How does parental care correlate with survivorship curves in vertebrates?",
-         "Species with intense parental care (e.g., humans, elephants, eagles) exhibit Type I survivorship with low juvenile mortality, while species with zero parental care (e.g., fish, frogs) exhibit Type III survivorship with high juvenile mortality",
-         ["Species with intense care exhibit Type III survivorship with high juvenile deaths", "Parental care has no measurable correlation with offspring mortality", "Species with zero care always exhibit Type I survivorship", "Type II survivorship is exclusive to ovoviviparous sharks", "Precocial species never provide parental care under any circumstances", "Altricial species have higher adult mortality than juvenile mortality"],
-         "Parental investment buffers neonates against environmental mortality, shifting survival dynamics towards late-life mortality (Type I).", "Analysis"),
-
-        ("Why is the albumin (egg white) in an amniotic egg composed primarily of water and ovalbumin protein, while the yolk is rich in lipids and lipoproteins?",
-         "Yolk provides a dense, long-term caloric energy reservoir for tissue growth, while albumin provides essential hydration and physical shock cushioning in a dry terrestrial environment",
-         ["Albumin provides the genetic code for embryonic development while yolk provides ATP", "Yolk prevents the egg from sinking in water while albumin allows flight", "Albumin contains restriction enzymes that synthesize DNA", "Yolk is an excretion waste product containing uric acid", "Albumin is synthesized by the embryo's allantois during organogenesis", "Yolk contains no fats or proteins"],
-         "Lipids in yolk yield twice as much metabolic energy per gram as carbohydrates/proteins; albumin ensures the embryo has water for biochemical reactions.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_topics:
-        for prefix in ["", "CAPS High-Level Synthesis: ", "Vertebrate Reproduction Evaluation: ", "Comparative Embryological Analysis: "]:
-            add_q("hard", "Evolutionary Reproductive Trade-offs", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Reproductive trade-off problem {h_counter}: {base_h[0]}"
-        add_q("hard", "Evolutionary Reproductive Trade-offs", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade12/life_sciences/paper1_life_reproduction_vertebrates.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
-    generate_reproduction_vertebrates()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences/paper1_life_reproduction_vertebrates.json"))
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

@@ -1,267 +1,332 @@
+"""Grade 12 Life Sciences (Paper 1) — Responding to the Environment (Humans) generator."""
+
+from __future__ import annotations
+
 import json
-import random
 import os
+import random
 import time
 
-def generate_environment_humans():
-    print("Generating Grade 12 Life Sciences: Responding to the Environment - Humans...")
-    t0 = time.time()
+from _life_common import (
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
 
+TOPIC_LABEL = "Responding to the Environment (Humans)"
+
+EYE_PARTS = [
+    ("A (Cornea)", "transparent curved front part that refracts light entering the eye"),
+    ("B (Iris & Pupil)", "pigmented muscular ring that regulates the size of the opening controlling light intensity entering the eye"),
+    ("C (Ciliary Body)", "contains muscles that contract or relax to alter lens convexity during accommodation"),
+    ("D (Lens)", "elastic biconvex transparent structure that refracts light rays onto the retina"),
+    ("E (Retina)", "innermost light-sensitive layer containing rods and cones that convert light stimuli into nerve impulses"),
+    ("F (Optic Nerve)", "nerve carrying visual impulses from the retina to the cerebrum"),
+]
+
+EAR_PARTS = [
+    ("A (Pinna)", "outer cartilaginous flap that traps and directs sound waves into the auditory canal"),
+    ("B (Tympanum)", "membranous eardrum that vibrates when struck by sound waves"),
+    ("C (Ossicles)", "chain of three small bones (hammer, anvil, stirrup) that amplify and transmit vibrations to the oval window"),
+    ("D (Semicircular Canals)", "three fluid-filled canals arranged at right angles containing cristae that detect changes in head rotation/balance"),
+    ("E (Cochlea)", "coiled fluid-filled structure containing the Organ of Corti that converts pressure waves into auditory impulses"),
+]
+
+BRAIN_REGIONS = [
+    ("Cerebrum", "controls voluntary muscle actions, memory, reasoning, and interprets sensory impulses (sight, hearing, taste)"),
+    ("Cerebellum", "coordinates all voluntary muscular movements and maintains posture and balance"),
+    ("Medulla oblongata", "regulates involuntary vital autonomic reflexes such as breathing rate and heart rate"),
+    ("Hypothalamus", "control centre for body temperature, osmoregulation, thirst, hunger, and sleep"),
+    ("Corpus callosum", "thick band of myelinated nerve fibres connecting left and right cerebral hemispheres for communication"),
+]
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
+    # ---------------- EASY ----------------
+    def b_easy_eye_ear_parts(r: random.Random) -> bool:
+        if r.random() < 0.5:
+            part_lbl, func = r.choice(EYE_PARTS)
+            letter = part_lbl.split(" ")[0]
+            name = part_lbl.split("(", 1)[1].rstrip(")")
+            diag = {"type": "eye_anatomy", "config": {"show_names": False}}
+            all_names = [x[0].split("(", 1)[1].rstrip(")") for x in EYE_PARTS] + ["Choroid", "Sclera"]
+            wrongs = [x for x in all_names if x != name][:6]
+            q = f"On the human eye diagram shown, identify structure {letter}, which {func}."
+            exp = f"Structure {letter} is the {name.lower()}, which {func}."
+        else:
+            part_lbl, func = r.choice(EAR_PARTS)
+            letter = part_lbl.split(" ")[0]
+            name = part_lbl.split("(", 1)[1].rstrip(")")
+            diag = {"type": "ear_anatomy", "config": {"show_names": False}}
+            all_names = [x[0].split("(", 1)[1].rstrip(")") for x in EAR_PARTS] + ["Oval window", "Eustachian tube", "Round window"]
+            wrongs = [x for x in all_names if x != name][:6]
+            q = f"On the human ear diagram shown, identify structure {letter}, which {func}."
+            exp = f"Structure {letter} is the {name.lower()}, which {func}."
+        return add_q("easy", "Eye and Ear Anatomy", q, name, wrongs, exp, "Knowledge / Comprehension", diag)
 
-        seen_texts.add(q_text)
-        q_id = f"LIFE_P1_HUM_ENV_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Responding to the Environment (Humans)",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Life Sciences",
-                "topic": "Responding to the Environment (Humans)",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
+    def b_easy_reflex_pathway(r: random.Random) -> bool:
+        diag = {"type": "reflex_arc", "config": {"hide_labels": True}}
+        stim = r.choice(["touching a hot stove", "stepping on a sharp thorn", "a bright flash into the eye", "pinprick on a fingertip"])
+        if r.random() < 0.5:
+            q = (
+                f"In a rapid withdrawal reflex after {stim} (shown in the spinal reflex arc diagram), "
+                f"which sequence shows the correct direction of the nerve impulse from A to E?"
+            )
+            ans = "Receptor (A) → Sensory neuron (B) → Interneuron (C) → Motor neuron (D) → Effector (E)"
+            wrongs = [
+                "Effector (E) → Motor neuron (D) → Interneuron (C) → Sensory neuron (B) → Receptor (A)",
+                "Receptor (A) → Motor neuron (D) → Interneuron (C) → Sensory neuron (B) → Effector (E)",
+                "Sensory neuron (B) → Receptor (A) → Effector (E) → Motor neuron (D)",
+                "Receptor (A) → Interneuron (C) → Motor neuron (D) → Cerebrum → Effector (E)",
+                "Motor neuron (D) → Sensory neuron (B) → Receptor (A) → Effector (E)",
+            ]
+            exp = "A reflex arc conducts impulses unidirectionally from receptor → sensory neuron → spinal interneuron → motor neuron → effector."
+        else:
+            q = "Which structural feature of a motor neuron dramatically increases the speed of nerve impulse conduction along its axon?"
+            ans = "The insulating myelin sheath (allowing saltatory conduction between nodes of Ranvier)"
+            wrongs = [
+                "Numerous synaptic vesicles inside the cell body",
+                "Large vacuoles storing glucose around the dendrites",
+                "Absence of a nucleus in the axon terminal",
+                "Thick cellulose walls surrounding the Schwann cells",
+                "Direct contact between receptor and effector without neurons",
+            ]
+            exp = "The fatty myelin sheath insulates the axon so impulses jump rapidly between nodes of Ranvier."
+        return add_q("easy", "Reflex Arc and Neurons", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    env_terms = [
-        ("Cerebrum", "The largest region of the human brain responsible for voluntary motor actions, sensory perception, intelligence, memory, and conscious thought", ["Cerebellum", "Medulla oblongata", "Hypothalamus", "Corpus callosum", "Pons", "Thalamus", "Spinal cord"]),
-        ("Cerebellum", "The brain structure located inferior and posterior to the cerebrum responsible for muscle coordination, balance, and posture", ["Cerebrum", "Medulla oblongata", "Hypothalamus", "Pituitary gland", "Corpus callosum", "Hippocampus", "Amygdala"]),
-        ("Medulla oblongata", "The lower stem region of the brain that controls autonomic vital functions including heartbeat, breathing rate, and blood pressure", ["Cerebrum", "Cerebellum", "Corpus callosum", "Spinal cord", "Olfactory bulb", "Hypothalamus", "Pineal gland"]),
-        ("Hypothalamus", "A vital brain region below the thalamus that regulates homeostasis (body temperature, thirst, hunger) and controls the pituitary gland", ["Cerebrum", "Cerebellum", "Medulla oblongata", "Corpus callosum", "Midbrain", "Pons", "Meninges"]),
-        ("Corpus callosum", "The thick C-shaped tract of myelinated nerve fibers connecting the left and right cerebral hemispheres to facilitate communication", ["Spinal cord", "Meninges", "Cerebellar peduncle", "Optic chiasm", "Sciatic nerve", "Cranial nerve", "Central canal"]),
-        ("Reflex arc", "The complete neural pathway followed by nerve impulses from a receptor to an effector to produce a rapid involuntary reflex action", ["Reflex action", "Synaptic cleft", "Action potential", "Depolarisation", "Saltatory conduction", "Somatic circuit", "Sensory cortex"]),
-        ("Sensory neuron (afferent)", "A nerve cell that conducts impulses from sensory receptors towards the central nervous system (CNS)", ["Motor neuron", "Interneuron", "Connector neuron", "Efferent neuron", "Glial cell", "Schwann cell", "Ganglion"]),
-        ("Motor neuron (efferent)", "A nerve cell that conducts impulses away from the central nervous system to an effector organ (muscle or gland)", ["Sensory neuron", "Afferent neuron", "Interneuron", "Connector neuron", "Receptor cell", "Microglial cell", "Astrocytes"]),
-        ("Interneuron (connector)", "A neuron situated entirely within the central nervous system (grey matter) that links sensory neurons to motor neurons", ["Sensory neuron", "Motor neuron", "Afferent neuron", "Efferent neuron", "Oligodendrocyte", "Ependymal cell", "Nerve trunk"]),
-        ("Cornea", "The transparent, curved anterior portion of the sclera that allows light to enter the eye and performs the majority of light refraction", ["Sclera", "Choroid", "Retina", "Iris", "Lens", "Pupil", "Fovea centralis"]),
-        ("Retina", "The innermost sensory tunic of the eye containing photoreceptor cells (rods and cones) that convert light stimuli into nerve impulses", ["Choroid", "Sclera", "Cornea", "Ciliary body", "Suspensory ligament", "Optic disc", "Vitreous humor"]),
-        ("Rods", "Photoreceptor cells concentrated in the peripheral retina responsible for vision in dim light, movement detection, and black-and-white perception", ["Cones", "Ganglion cells", "Bipolar cells", "Hair cells", "Maculae", "Cristae", "Amacrine cells"]),
-        ("Cones", "Photoreceptor cells concentrated in the fovea centralis responsible for sharp visual acuity and colour vision in bright light", ["Rods", "Hair cells", "Cristae", "Bipolar neurons", "Basilar cells", "Olfactory receptors", "Tactile corpuscles"]),
-        ("Fovea centralis (yellow spot)", "A small shallow depression in the center of the retina with the highest concentration of cones and greatest visual acuity", ["Blind spot", "Optic disc", "Ciliary body", "Cornea", "Pupil", "Canal of Schlemm", "Ora serrata"]),
-        ("Blind spot (optic disc)", "The region on the retina where the optic nerve exits the eyeball, entirely lacking photoreceptors and insensitive to light", ["Fovea centralis", "Yellow spot", "Macula lutea", "Pupil", "Cornea", "Lens", "Anterior chamber"]),
-        ("Lens", "A transparent, biconvex crystalline structure behind the iris that changes shape to focus light rays onto the retina", ["Cornea", "Iris", "Pupil", "Choroid", "Sclera", "Retina", "Ciliary muscle"]),
-        ("Ciliary muscle", "Circular smooth muscle in the ciliary body that alters the tension on suspensory ligaments to change the curvature of the lens", ["Radial iris muscle", "Circular iris muscle", "Extrinsic eye muscle", "Superior rectus", "Orbicularis oculi", "Tensor tympani", "Stapedius"]),
-        ("Iris", "The pigmented circular muscular diaphragm of the eye containing circular and radial muscles that control the diameter of the pupil", ["Cornea", "Sclera", "Choroid", "Retina", "Lens", "Ciliary body", "Suspensory ligament"]),
-        ("Tympanic membrane (eardrum)", "A thin, fibrous membrane vibrating in response to sound waves, separating the outer ear from the middle ear", ["Oval window", "Round window", "Pinna", "Cochlea", "Basilar membrane", "Tectorial membrane", "Vestibular membrane"]),
-        ("Auditory ossicles", "Three tiny articulated bones in the middle ear (malleus, incus, stapes) that amplify and transmit sound vibrations to the oval window", ["Cochlear hair cells", "Otoliths", "Cristae", "Semicircular canals", "Eustachian valves", "Mastoid air cells", "Turbinates"]),
-        ("Cochlea", "A spiral, snail shell-shaped fluid-filled cavity in the inner ear containing the Organ of Corti responsible for hearing", ["Semicircular canals", "Utriculus", "Sacculus", "Vestibule", "Eustachian tube", "Tympanic cavity", "Pinna"]),
-        ("Organ of Corti", "The sensory receptor organ for hearing situated on the basilar membrane of the cochlea, containing mechanoreceptive hair cells", ["Cristae ampullaris", "Maculae", "Otolith organ", "Fovea centralis", "Taste buds", "Pacinian corpuscles", "Muscle spindles"]),
-        ("Semicircular canals", "Three fluid-filled bony loops oriented at right angles containing cristae in ampullae that detect rotational dynamic balance", ["Cochlea", "Organ of Corti", "Eustachian tube", "Tympanic cavity", "Ossicles", "Auditory canal", "Vestibular duct"]),
-        ("Eustachian tube", "A narrow canal connecting the middle ear cavity to the nasopharynx that equalizes air pressure on both sides of the eardrum", ["Auditory canal", "Cochlear duct", "Semicircular canal", "Semicircular duct", "Endolymphatic duct", "Lacrimal canal", "Tympanic duct"])
-    ]
+    def b_easy_brain_regions(r: random.Random) -> bool:
+        reg, func = r.choice(BRAIN_REGIONS)
+        all_r = [b[0] for b in BRAIN_REGIONS] + ["Spinal cord", "Pituitary gland"]
+        wrongs = [x for x in all_r if x != reg][:6]
+        ctx = r.choice(["In human neurobiology", "During a clinical neurological exam", "Studying the human central nervous system"])
+        q = f"{ctx}, which brain region {func}?"
+        exp = f"The {reg.lower()} {func}."
+        return add_q("easy", "Human Brain Functions", q, reg, wrongs, exp, "Knowledge / Comprehension")
 
-    for term, definition, wrongs in env_terms:
-        add_q("easy", "Nervous & Sensory Anatomy", f"In Grade 12 CAPS Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Nervous & Sensory Anatomy", f"Which neural or sensory structure correctly matches {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in env_terms if d[0] != term][:7]
-        add_q("easy", "Nervous & Sensory Anatomy", f"Which statement accurately explains '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Nervous & Sensory Anatomy", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
+    # ---------------- MEDIUM ----------------
+    def b_med_conduction_speed(r: random.Random) -> bool:
+        dist_m = round(r.uniform(0.45, 1.85), 2)
+        myelinated = r.random() < 0.6
+        if myelinated:
+            v_ms = round(r.uniform(55.0, 120.0), 1)
+            t_ms = (dist_m / v_ms) * 1000.0
+            kind = "myelinated human sciatic axon"
+        else:
+            v_ms = round(r.uniform(0.8, 3.2), 1)
+            t_ms = (dist_m / v_ms) * 1000.0
+            kind = "unmyelinated autonomic C-fibre"
+        diag = {"type": "reflex_arc", "config": {"hide_labels": True}} if r.random() < 0.3 else None
+        ans, wrongs = bio_numeric_distractors(
+            t_ms, unit="ms", decimals=2,
+            custom_vals=[dist_m / v_ms, (v_ms / dist_m) * 100.0, t_ms * 2.0, t_ms * 0.5],
+        )
+        q = (
+            f"A nerve impulse travels along a ${dist_m:.2f}\\text{{ m}}$ {kind} at a conduction speed of ${v_ms:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"Calculate the conduction time along this axon in milliseconds (ms)."
+        )
+        exp = f"$t = \\frac{{d}}{{v}} = \\frac{{{dist_m:.2f}}}{{{v_ms:.1f}}} = {dist_m/v_ms:.5f}\\text{{ s}} = {t_ms:.2f}\\text{{ ms}}$."
+        return add_q("medium", "Nerve Impulse Conduction Time", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    easy_extras = [
-        ("What are the two major anatomical divisions of the human central nervous system (CNS)?", "Brain and spinal cord", ["Sympathetic and parasympathetic systems", "Sensory and motor neurons", "Cranial and spinal nerves", "Somatic and autonomic systems", "Cerebrum and cerebellum only"], "The central nervous system consists of the brain and the spinal cord."),
-        ("What is the protective biological function of a reflex action?", "It provides a rapid, involuntary response to potentially harmful stimuli to prevent tissue injury", ["It allows conscious cognitive evaluation before movement", "It stores procedural memories in the cerebrum", "It slows down heart rate during strenuous exercise", "It decreases the rate of cellular respiration", "It turns motor neurons into sensory neurons"], "Reflex actions are rapid and automatic, protecting the organism before conscious pain is perceived."),
-        ("Which part of the autonomic nervous system is responsible for the 'fight or flight' emergency response?", "Sympathetic nervous system", ["Parasympathetic nervous system", "Somatic nervous system", "Enteric nervous system", "Central nervous system", "Afferent sensory system"], "The sympathetic division mobilizes energy and increases heart rate during emergencies."),
-        ("Which part of the autonomic nervous system promotes 'rest and digest' activities?", "Parasympathetic nervous system", ["Sympathetic nervous system", "Somatic nervous system", "Endocrine system", "Sensory nervous system", "Cerebellar system"], "The parasympathetic division conserves energy and promotes digestion and slower heart rates."),
-        ("Which fluid cushions the brain and spinal cord, absorbs shocks, and provides nutritional support?", "Cerebrospinal fluid (CSF)", ["Synovial fluid", "Amniotic fluid", "Perilymph", "Endolymph", "Vitreous humor", "Interstitial lymph"], "Cerebrospinal fluid fills the subarachnoid space and ventricles, protecting central neural tissue.")
-    ]
+    def b_med_accommodation_pupil(r: random.Random) -> bool:
+        mode = r.choice(["near_view", "far_view", "bright_light", "dim_light"])
+        diag = {"type": "eye_anatomy", "config": {"show_names": False}}
+        if mode == "near_view":
+            dist_cm = r.randint(25, 65)
+            q = (
+                f"A learner reads fine print at a distance of ${dist_cm}\\text{{ cm}}$ (near vision, under $6\\text{{ m}}$). "
+                f"Describe the eye accommodation changes in the ciliary muscles, suspensory ligaments, and lens."
+            )
+            ans = "Ciliary muscles contract → suspensory ligaments slacken → lens becomes more convex (rounder), increasing refraction onto the retina."
+            wrongs = [
+                "Ciliary muscles relax → suspensory ligaments tighten → lens becomes flatter and thinner.",
+                "Radial iris muscles contract → pupil dilates → cornea becomes opaque.",
+                "Ciliary muscles contract → suspensory ligaments tighten → lens flattens completely.",
+                "Suspensory ligaments dissolve → retina moves backwards toward the optic nerve.",
+                "Circular iris muscles relax → lens curvature decreases to zero.",
+            ]
+            exp = "For near objects (< 6 m), ciliary muscles contract, slackening suspensory ligaments so the elastic lens bulges (more convex) for stronger refraction."
+        elif mode == "far_view":
+            dist_m = r.randint(25, 180)
+            q = f"A hiker focuses on a mountain peak ${dist_m}\\text{{ m}}$ away (distant vision, over $6\\text{{ m}}$). What happens during eye accommodation?"
+            ans = "Ciliary muscles relax → suspensory ligaments become taut (tight) → lens is pulled flatter (less convex) for weaker refraction."
+            wrongs = [
+                "Ciliary muscles contract → suspensory ligaments slacken → lens becomes thicker and more convex.",
+                "Circular iris muscles contract → pupil constricts to prevent accommodation.",
+                "Ciliary muscles relax → suspensory ligaments slacken → lens swells outwards.",
+                "Optic nerve contracts → pulls the cornea closer to the fovea.",
+                "Lens becomes thicker while suspensory ligaments tighten simultaneously.",
+            ]
+            exp = "For distant vision (> 6 m), ciliary muscles relax and suspensory ligaments pull the lens flatter."
+        elif mode == "bright_light":
+            lux = r.randint(8000, 45000)
+            q = f"A person steps into bright sunlight (${lux}\\text{{ lux}}$). Which pupillary mechanism protects the retina?"
+            ans = "Circular muscles of the iris contract and radial muscles relax → pupil constricts (narrows), admitting less light."
+            wrongs = [
+                "Radial muscles of the iris contract and circular muscles relax → pupil dilates (widens).",
+                "Both circular and radial iris muscles relax simultaneously → pupil closes completely.",
+                "Ciliary muscles contract → suspensory ligaments pull the pupil shut.",
+                "Lens flattens to reflect all bright light away from the cornea.",
+                "Rods rapidly convert into cones inside the fovea.",
+            ]
+            exp = "In bright light, circular iris muscles contract to constrict the pupil and prevent retinal overstimulation."
+        else:
+            lux = round(r.uniform(0.5, 4.5), 1)
+            q = f"A person enters a dimly lit room (${lux}\\text{{ lux}}$). How does the iris adjust the pupil?"
+            ans = "Radial muscles of the iris contract and circular muscles relax → pupil dilates (widens), letting more light reach the retina."
+            wrongs = [
+                "Circular muscles contract and radial muscles relax → pupil constricts.",
+                "Ciliary muscles slacken → pupil becomes convex.",
+                "Radial muscles relax → pupil narrows to sharpen night focus.",
+                "Optic nerve triggers corneal thickening to trap dim photons.",
+                "Iris pigments dissolve completely in darkness.",
+            ]
+            exp = "In dim light, radial iris muscles contract to dilate the pupil and maximise light entry."
+        return add_q("medium", "Eye Accommodation and Pupillary Mechanism", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Sensory Biology: ", "In clinical neurology: "]:
-            add_q("easy", "Nervous & Sensory Anatomy", f"{prefix}{q}", ans, wrongs, expl)
+    def b_med_sensory_disorders(r: random.Random) -> bool:
+        cases = [
+            ("short-sightedness (myopia), where distant objects focus IN FRONT of the retina", "Spectacles with diverging (biconcave) lenses", ["Converging (biconvex) lenses", "Cylindrical lenses only", "Surgical removal of the fovea", "Antibiotic eardrops", "Complete darkness therapy"]),
+            ("long-sightedness (hypermetropia), where near objects focus BEHIND the retina", "Spectacles with converging (biconvex) lenses", ["Diverging (biconcave) lenses", "Plain window glass", "Grommet insertion in the tympanum", "Removing the cornea", "Lowering ciliary muscle strength"]),
+            ("cataracts (clouding/opacity of the natural eye lens)", "Surgical replacement of the cloudy lens with an artificial synthetic intraocular lens", ["Biconcave glasses only", "Grommet drainage tubes", "Cochlear implant surgery", "Eustachian tube inflation", "Vitamin C eye drops to melt the iris"]),
+            ("middle-ear infection (otitis media) causing fluid buildup behind the tympanic membrane", "Grommets inserted into the tympanic membrane to drain fluid and equalise pressure, plus antibiotics", ["Biconcave corrective spectacles", "Destroying the cochlea to prevent vibrations", "Cutting the auditory nerve", "Replacing the semicircular canals", "Surgically fusing the three ossicles"]),
+        ]
+        defect, ans, wrongs = r.choice(cases)
+        age = r.randint(12, 88)
+        role = r.choice(["learner", "driver", "teacher", "marathon athlete", "pensioner", "musician", "nurse"])
+        diag = {"type": "ear_anatomy" if "ear" in defect else "eye_anatomy", "config": {"show_names": False}} if r.random() < 0.35 else None
+        q = f"A ${age}$-year-old {role} is diagnosed with {defect}. What is the appropriate corrective treatment?"
+        exp = f"{defect[0].upper() + defect[1:]} is corrected using {ans.lower()}."
+        return add_q("medium", "Visual and Hearing Disorders", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    # Top up easy to 300
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        term, definition, wrongs = random.choice(env_terms)
-        q = f"Sensory check {e_counter}: Identify the anatomical structure defined as: {definition}."
-        add_q("easy", "Nervous & Sensory Anatomy", q, term, wrongs, f"The term is {term}.")
-        e_counter += 1
+    # ---------------- HARD ----------------
+    def b_hard_reflex_latency(r: random.Random) -> bool:
+        d_sens = round(r.uniform(0.55, 1.35), 2)
+        v_sens = round(r.uniform(45.0, 95.0), 1)
+        d_mot = round(r.uniform(0.45, 1.25), 2)
+        v_mot = round(r.uniform(55.0, 110.0), 1)
+        n_syn = r.choice([2, 3, 4])
+        t_syn = round(r.uniform(0.6, 1.4), 1)
+        tot_ms = (d_sens / v_sens) * 1000.0 + (d_mot / v_mot) * 1000.0 + n_syn * t_syn
+        no_syn = (d_sens / v_sens + d_mot / v_mot) * 1000.0
+        diag = {"type": "reflex_arc", "config": {"hide_labels": True}} if r.random() < 0.4 else None
+        ans, wrongs = bio_numeric_distractors(
+            tot_ms, unit="ms", decimals=2,
+            custom_vals=[no_syn, (d_sens / v_sens) * 1000.0 + t_syn, tot_ms * 2.0, tot_ms * 0.5],
+        )
+        q = (
+            f"In a human withdrawal reflex arc, a sensory impulse travels ${d_sens:.2f}\\text{{ m}}$ at ${v_sens:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$, "
+            f"crosses ${n_syn}$ synapses in the spinal cord (each adding a synaptic delay of ${t_syn:.1f}\\text{{ ms}}$), "
+            f"and returns along a ${d_mot:.2f}\\text{{ m}}$ motor axon at ${v_mot:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. "
+            f"Calculate the total neural reflex latency in milliseconds."
+        )
+        exp = (
+            f"Sensory $= {d_sens/v_sens*1000:.2f}\\text{{ ms}}$, synapses $= {n_syn}\\times {t_syn:.1f} = {n_syn*t_syn:.1f}\\text{{ ms}}$, "
+            f"motor $= {d_mot/v_mot*1000:.2f}\\text{{ ms}}$. Total $= {tot_ms:.2f}\\text{{ ms}}$."
+        )
+        return add_q("hard", "Multi-Segment Reflex Arc Latency", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    def b_hard_reaction_braking_distance(r: random.Random) -> bool:
+        t_sober = r.randint(240, 420)
+        inc_pct = r.randint(35, 95)
+        t_impaired_ms = t_sober * (1.0 + inc_pct / 100.0)
+        speed_ms = round(r.uniform(16.0, 34.0), 1)
+        extra_d = speed_ms * ((t_impaired_ms - t_sober) / 1000.0)
+        ans, wrongs = bio_numeric_distractors(
+            extra_d, unit="m", decimals=2,
+            custom_vals=[speed_ms * (t_impaired_ms / 1000.0), speed_ms * (t_sober / 1000.0), extra_d * 2.0, extra_d * 0.5],
+        )
+        q = (
+            f"A sober driver has a visual reaction time of ${t_sober}\\text{{ ms}}$. Alcohol slows nervous synapse transmission, increasing reaction time by ${inc_pct}\\%$. "
+            f"If the car travels at ${speed_ms:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$, how many EXTRA metres does the car travel during reaction time alone before the driver touches the brake pedal?"
+        )
+        exp = f"Extra delay $\\Delta t = {t_sober} \\times {inc_pct/100:.2f} = {t_impaired_ms - t_sober:.1f}\\text{{ ms}} = {(t_impaired_ms - t_sober)/1000:.4f}\\text{{ s}}$, giving $\\Delta d = {speed_ms:.1f} \\times {(t_impaired_ms-t_sober)/1000:.4f} = {extra_d:.2f}\\text{{ m}}$."
+        return add_q("hard", "Reaction Time and Road Safety Data", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    medium_mechanisms = [
-        # Accommodation Near
-        ("How does the human eye accommodate when viewing an object closer than 6 meters (near vision)?",
-         "Ciliary muscles contract -> Suspensory ligaments become slack -> Tension on lens decreases -> Lens becomes more convex (rounder) -> Refractive power increases",
-         ["Ciliary muscles relax -> Suspensory ligaments tighten -> Lens becomes flat -> Refractive power decreases", "Circular iris muscles contract -> Pupil dilates -> Lens moves forward", "Suspensory ligaments contract -> Ciliary muscles slacken -> Lens flattens", "Cornea changes curvature -> Retina moves backwards -> Pupil constricts", "Ciliary muscles relax -> Lens becomes spherical -> Refraction decreases"],
-         "For near vision, ciliary muscles contract, releasing ligament tension; the elastic lens rounds up, increasing refraction to focus diverging rays onto the retina.", "Application"),
+    def b_hard_ossicle_amplification(r: random.Random) -> bool:
+        a_tymp = round(r.uniform(50.0, 75.0), 1)
+        a_oval = round(r.uniform(2.5, 4.2), 1)
+        lever = round(r.uniform(1.2, 1.5), 2)
+        total_amp = (a_tymp / a_oval) * lever
+        diag = {"type": "ear_anatomy", "config": {"show_names": False}} if r.random() < 0.4 else None
+        ans, wrongs = bio_numeric_distractors(
+            total_amp, unit="times", decimals=1,
+            custom_vals=[a_tymp / a_oval, a_oval / a_tymp, total_amp * 2.0, total_amp * 0.5],
+        )
+        q = (
+            f"The human tympanic membrane has an effective area of ${a_tymp:.1f}\\text{{ mm}}^2$, whereas the oval window has an area of ${a_oval:.1f}\\text{{ mm}}^2$. "
+            f"Together, the ossicles provide an additional mechanical lever force amplification of ${lever:.2f}\\times$. "
+            f"Calculate the total sound pressure amplification factor ($P = F/A$) achieved at the oval window."
+        )
+        exp = f"Area ratio $= \\frac{{{a_tymp:.1f}}}{{{a_oval:.1f}}} = {a_tymp/a_oval:.2f}$; total pressure amplification $= {a_tymp/a_oval:.2f} \\times {lever:.2f} = {total_amp:.1f}$ times."
+        return add_q("hard", "Middle Ear Sound Pressure Amplification", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-        # Accommodation Distant
-        ("How does the human eye accommodate when focusing on a distant object further than 6 meters?",
-         "Ciliary muscles relax -> Suspensory ligaments tighten -> Tension pulls lens thinner (less convex) -> Refractive power decreases to focus parallel rays onto retina",
-         ["Ciliary muscles contract -> Suspensory ligaments slacken -> Lens becomes rounder", "Radial iris muscles relax -> Pupil dilates -> Lens moves backwards", "Suspensory ligaments relax -> Ciliary muscles contract -> Lens flattens", "Cornea thickens -> Retina contracts -> Optic nerve stretches", "Both ciliary muscles and ligaments contract simultaneously"],
-         "For distant vision, ciliary muscles relax, ligament tension pulls the lens flatter, reducing refractive power for parallel rays.", "Application"),
+    def b_easy_reaction_ruler_calc(r: random.Random) -> bool:
+        trials = [r.randint(14, 34) for _ in range(3)]
+        mean_cm = round(sum(trials) / 3.0, 2)
+        stim = r.choice(["a visual ruler drop", "an auditory beep click", "a tactile tap cue"])
+        subject = r.choice(["athlete", "learner", "driver", "cyclist", "goalkeeper"])
+        q = (
+            f"During a Life Sciences practical investigating {stim}, a {subject} catches a falling metre stick at "
+            f"${trials[0]}\\text{{ cm}}$, ${trials[1]}\\text{{ cm}}$, and ${trials[2]}\\text{{ cm}}$ across three trials. "
+            f"Calculate the mean drop distance in $\\text{{cm}}$ (to 2 decimal places)."
+        )
+        ans, wrongs = bio_numeric_distractors(
+            mean_cm, unit=" cm", decimals=2,
+            custom_vals=[sum(trials), round(max(trials) - min(trials), 2), round(mean_cm * 1.5, 2), round(mean_cm * 0.5, 2)],
+        )
+        exp = f"Mean = $({trials[0]} + {trials[1]} + {trials[2]}) / 3 = {mean_cm:.2f}\\text{{ cm}}$."
+        return add_q("easy", "Reaction Time Practical", q, ans, wrongs, exp, "Routine Procedures")
 
-        # Pupillary Mechanism Bright
-        ("How does the pupillary mechanism respond when walking from a dark room into bright sunlight?",
-         "Circular muscles of the iris contract -> Radial muscles relax -> Pupil constricts (narrows) -> Reduces light entering the eye to protect photoreceptors",
-         ["Radial muscles contract -> Circular muscles relax -> Pupil dilates", "Ciliary muscles contract -> Lens becomes convex -> Pupil expands", "Both circular and radial muscles relax completely -> Pupil stays static", "Suspensory ligaments contract -> Iris pulls backwards -> Pupil widens", "Cornea becomes opaque to block UV radiation"],
-         "In bright light, parasympathetic impulses cause iris circular muscles to contract, constricting the pupil to prevent retinal bleaching.", "Application"),
+    def b_easy_pupil_diameter_pct(r: random.Random) -> bool:
+        d_bright = round(r.uniform(2.0, 3.2), 1)
+        d_dim = round(r.uniform(5.2, 7.8), 1)
+        inc_pct = round(((d_dim - d_bright) / d_bright) * 100.0, 1)
+        diag = {"type": "eye_anatomy", "config": {"show_names": False}} if r.random() < 0.35 else None
+        q = (
+            f"When a person walks from bright sunlight into a dimly lit room, their pupil dilates from a diameter of "
+            f"${d_bright:.1f}\\text{{ mm}}$ to ${d_dim:.1f}\\text{{ mm}}$. "
+            f"Calculate the percentage increase in pupil diameter."
+        )
+        ans, wrongs = bio_numeric_distractors(
+            inc_pct, unit="%", decimals=1,
+            custom_vals=[((d_dim - d_bright) / d_dim) * 100.0, d_dim - d_bright, inc_pct * 0.5, (d_dim / d_bright) * 100.0],
+        )
+        exp = f"Increase = ${d_dim:.1f} - {d_bright:.1f} = {d_dim - d_bright:.1f}\\text{{ mm}}$; $\\%\\text{{ increase}} = \\frac{{{d_dim - d_bright:.1f}}}{{{d_bright:.1f}}} \\times 100 = {inc_pct:.1f}\\%$."
+        return add_q("easy", "Pupillary Mechanism Data", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-        # Pupillary Mechanism Dim
-        ("How does the pupillary mechanism respond when entering a dimly lit movie theater?",
-         "Radial muscles of the iris contract -> Circular muscles relax -> Pupil dilates (widens) -> Maximizes light entry onto the retina",
-         ["Circular muscles contract -> Radial muscles relax -> Pupil constricts", "Ciliary muscles relax -> Suspensory ligaments tighten -> Pupil narrows", "Both circular and radial muscles contract -> Pupil closes completely", "Rods contract -> Cones expand -> Pupil becomes rectangular", "Iris muscles stop working and pupil becomes rigid"],
-         "In dim light, sympathetic impulses cause radial iris muscles to contract, dilating the pupil to allow maximum photons onto rods.", "Application"),
+    builders = {
+        "easy": [
+            b_easy_eye_ear_parts,
+            b_easy_reflex_pathway,
+            b_easy_brain_regions,
+            b_easy_reaction_ruler_calc,
+            b_easy_reaction_ruler_calc,
+            b_easy_reaction_ruler_calc,
+            b_easy_pupil_diameter_pct,
+            b_easy_pupil_diameter_pct,
+            b_easy_pupil_diameter_pct,
+        ],
+        "medium": [b_med_conduction_speed, b_med_conduction_speed, b_med_conduction_speed, b_med_accommodation_pupil, b_med_sensory_disorders],
+        "hard": [b_hard_reflex_latency, b_hard_reaction_braking_distance, b_hard_ossicle_amplification],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
 
-        # Hearing Pathway
-        ("What is the correct sequence of sound wave transmission through the human ear to produce hearing?",
-         "Pinna -> Auditory canal -> Tympanic membrane -> Ossicles (malleus, incus, stapes) -> Oval window -> Perilymph pressure waves -> Organ of Corti hair cells -> Auditory nerve -> Cerebrum",
-         ["Pinna -> Semicircular canals -> Cochlea -> Eustachian tube -> Cerebellum", "Auditory canal -> Oval window -> Tympanic membrane -> Ossicles -> Organ of Corti", "Tympanic membrane -> Round window -> Cochlea -> Auditory ossicles -> Optic nerve", "Pinna -> Eustachian tube -> Middle ear -> Cristae -> Auditory nerve -> Medulla", "Ossicles -> Tympanic membrane -> Pinna -> Cochlea -> Cerebrum"],
-         "Acoustic waves vibrate tympanic membrane, amplified by ossicles, transferred to oval window, creating fluid waves stimulating hair cells in Organ of Corti.", "Application"),
-
-        # Balance Pathway
-        ("Which structures in the inner ear are specifically responsible for detecting dynamic (rotational) balance versus static (gravitational) balance?",
-         "Dynamic balance is detected by cristae in the semicircular canals; static balance is detected by maculae in the utriculus and sacculus",
-         ["Dynamic balance is detected by the cochlea; static balance by auditory ossicles", "Dynamic balance is detected by the Organ of Corti; static balance by cristae", "Both dynamic and static balance are detected exclusively by the tympanic membrane", "Dynamic balance by the Eustachian tube; static balance by the pinna", "Dynamic balance by the fovea centralis; static balance by the cornea"],
-         "Cristae in semicircular ampullae detect angular head rotation; maculae with otoliths detect gravity and linear acceleration.", "Application"),
-
-        # Visual Defects
-        ("A learner can clearly read text in a book held close to their face, but chalkboard writing 5 meters away appears blurry. What visual defect does this learner have, and how is it corrected?",
-         "Myopia (shortsightedness), corrected by concave (diverging) lenses",
-         ["Hyperopia (farsightedness), corrected by convex lenses", "Astigmatism, corrected by cylindrical lenses", "Cataracts, corrected by surgical removal", "Glaucoma, corrected by eye drops", "Presbyopia, corrected by bifocals", "Night blindness, corrected by vitamin C"],
-         "Myopia results when the eyeball is too long or lens too convex, focusing distant light in front of the retina; concave lenses diverge rays to focus on the retina.", "Application")
-    ]
-
-    for q, ans, wrongs, expl, cog in medium_mechanisms:
-        for prefix in ["", "CAPS Sensory Mechanism Scenario: ", "Clinical Audiology/Optometry Problem: ", "Physiological Pathway Analysis: "]:
-            add_q("medium", "Sensory Pathways & Defects", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up medium to 500
-    defect_scenarios = [
-        ("Hyperopia (farsightedness)", "Eyeball too short or lens too flat; image focuses behind the retina; corrected with convex (converging) lenses", [
-            "Eyeball too long; image focuses in front of retina; corrected with concave lenses",
-            "Irregular curvature of cornea; corrected with cylindrical lenses",
-            "Clouding of crystalline lens; corrected with synthetic intraocular lens",
-            "Excessive intraocular fluid pressure; corrected with beta-blockers",
-            "Loss of rods in peripheral retina; corrected with night goggles",
-            "Absence of iris circular muscles; corrected with tinted contact lenses",
-            "Paralysis of ciliary muscles; corrected with optic nerve stimulation",
-            "Detached retina; corrected with scleral buckle surgery"
-        ]),
-        ("Astigmatism", "Irregular, non-spherical curvature of the cornea or lens causing light rays to focus at different focal points; corrected with cylindrical lenses", [
-            "Eyeball too short causing light to focus behind retina",
-            "Eyeball too long causing light to focus in front of retina",
-            "Hardening of lens with age preventing near focus; corrected with reading glasses",
-            "Infection of middle ear with fluid behind eardrum",
-            "Damage to hair cells in Organ of Corti from loud noise",
-            "Dislocation of stapes bone from oval window",
-            "Total absence of cones in fovea centralis",
-            "Failure of suspensory ligaments to slacken during distant vision"
-        ]),
-        ("Cataracts", "Progressive clouding, opacification, or yellowing of the eye lens leading to blurry, dimmed vision; treated by surgical lens replacement", [
-            "Excessive aqueous humor pressure damaging the optic nerve",
-            "Bacterial infection of the conjunctiva treated with antibiotic drops",
-            "Detachment of the sensory retina from the pigmented choroid layer",
-            "Degeneration of macula lutea causing loss of central vision",
-            "Loss of elasticity in ciliary muscle causing presbyopia",
-            "Genetic absence of red-sensitive photopigments in retinal cones",
-            "Inability of pupils to constrict in response to bright sunlight",
-            "Perforation of the tympanic membrane due to acoustic trauma"
-        ]),
-        ("Otitis media (middle ear infection)", "Inflammation and fluid/pus accumulation in the middle ear cavity; treated with antibiotics and grommet insertion into the eardrum", [
-            "Damage to mechanoreceptor hair cells in the cochlea treated with hearing aids",
-            "Wax buildup in the external ear canal treated by ear syringing",
-            "Calcium deposits on the semicircular canals causing vertigo",
-            "Rupture of the oval window treated by ossicle bone replacement",
-            "Tumor on the acoustic nerve treated by craniotomy",
-            "Malformation of the pinna cartilage treated by cosmetic surgery",
-            "Total degeneration of the auditory cortex in temporal lobe",
-            "Failure of Eustachian tube to remain open permanently"
-        ])
-    ]
-
-    m_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        d_item = random.choice(defect_scenarios)
-        q = f"Sensory defect diagnostic {m_counter}: Which statement accurately describes the physiological cause and clinical correction for {d_item[0]}?"
-        add_q("medium", "Sensory Defects", q, d_item[1], d_item[2], f"For {d_item[0]}: {d_item[1]}.", "Application")
-        m_counter += 1
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    hard_topics = [
-        ("A patient involved in a motor vehicle accident suffers a brain injury. Clinical examination reveals the patient has severe ataxia, an unsteady stumbling gait, and poor motor coordination, but has normal memory, reasoning, and speech. Which brain region was damaged?",
-         "Cerebellum",
-         ["Cerebrum", "Medulla oblongata", "Hypothalamus", "Corpus callosum", "Pons", "Spinal cord", "Pituitary gland"],
-         "The cerebellum coordinates voluntary motor actions, posture, and balance; cerebellar injury produces ataxia without cognitive deficit.", "Analysis"),
-
-        ("A patient experiences a severe stroke that damages the respiratory and cardiovascular centers in the medulla oblongata. What is the immediate physiological consequence?",
-         "Immediate cessation of automatic breathing and loss of cardiovascular regulation, leading to death unless supported by mechanical ventilation",
-         ["Temporary loss of color vision in the right eye", "Inability to bend the knees during bipedal walking", "Hypersecretion of adrenaline by adrenal medulla", "Permanent dilation of both pupils with normal speech", "Loss of memory regarding childhood events", "Excessive sweating on the palms only"],
-         "The medulla oblongata controls vital autonomic reflexes (respiration, cardiac regulation); severe lesions are fatal without life-support.", "Analysis"),
-
-        ("In a spinal reflex arc, what clinical symptom occurs if the ventral root of a spinal nerve is completely severed, while the dorsal root remains intact?",
-         "The patient retains full sensory perception from the affected limb, but suffers complete flaccid motor paralysis of muscles innervated by that nerve",
-         ["The patient loses all sensory perception, but can still voluntarily contract the muscles", "Both sensation and motor movement remain 100% normal", "The patient experiences intense chronic phantom pain without paralysis", "The reflex arc operates at three times normal speed", "The sensory neurons turn into interneurons", "The limb undergoes spontaneous uncontrolled muscle spasms"],
-         "The dorsal root conducts sensory (afferent) inputs; the ventral root conducts motor (efferent) signals. Severing ventral root paralyzes muscles while sensation persists.", "Analysis"),
-
-        ("How do grommets (tympanostomy tubes) surgically inserted into the tympanic membrane treat chronic otitis media with effusion (glue ear)?",
-         "They provide an artificial ventilation conduit to allow fluid and pus to drain from the middle ear cavity into the external canal and equalize air pressure across the eardrum",
-         ["They amplify sound vibrations by connecting directly to the stapes bone", "They kill all middle ear bacteria by releasing electrical micro-currents", "They seal the Eustachian tube completely to prevent throat mucus from entering", "They dissolve the ossicles to prevent pressure from damaging the inner ear", "They act as artificial cochleas by stimulating the auditory nerve", "They prevent water from ever entering the inner ear canals"],
-         "Grommets ventilate the middle ear, relieving fluid buildup and pressure when the Eustachian tube is dysfunctional.", "Analysis"),
-
-        ("Why does exposure to intense, chronic noise (>85 dB) cause permanent sensorineural hearing loss, whereas fluid accumulation behind the eardrum causes only temporary conductive hearing loss?",
-         "Chronic loud noise mechanically damages and shears the delicate stereocilia of hair cells in the Organ of Corti, which cannot regenerate, whereas middle ear fluid only impedes physical vibration of intact structures",
-         ["Noise dissolves the temporal bone while fluid strengthens auditory ossicles", "Noise paralyzes the auditory cortex while fluid activates the cerebellum", "Loud noise shrinks the pinna while middle ear infections enlarge the cochlea", "Hair cells in the cochlea can regenerate every 48 hours in adults", "Fluid turns into bone over time, improving auditory perception", "Conductive hearing loss is always permanent and sensorineural always temporary"],
-         "Cochlear hair cells are post-mitotic and cannot regenerate; irreversible mechanical shear causes permanent sensorineural deafness.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_topics:
-        for prefix in ["", "CAPS Neurological Evaluation: ", "Clinical Sensory Diagnostic: ", "Neuro-Sensory Synthesis Problem: "]:
-            add_q("hard", "Neurological Diagnostics", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Neurological diagnostic case {h_counter}: {base_h[0]}"
-        add_q("hard", "Neurological Diagnostics", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade12/life_sciences/paper1_life_environment_humans.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
-    generate_environment_humans()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences/paper1_life_environment_humans.json"))
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

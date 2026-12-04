@@ -1,254 +1,322 @@
+"""Grade 12 Life Sciences (Paper 1 & Paper 2) — Meiosis generator."""
+
+from __future__ import annotations
+
 import json
-import random
 import os
+import random
 import time
 
+from _life_common import (
+    SPECIES_CHROMOSOMES,
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
+
+TOPIC_LABEL = "Meiosis"
+
+
+def _build_paper_pool(paper_tag: str, rng: random.Random):
+    targets = get_target_counts(300, 500, 200)
+    questions = []
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper=paper_tag)
+
+    # ---------------- EASY ----------------
+    def b_easy_haploid_diploid(r: random.Random) -> bool:
+        common, sci, two_n = r.choice(SPECIES_CHROMOSOMES)
+        n_hap = two_n // 2
+        if r.random() < 0.6:
+            cell_t = r.choice(["sperm cell", "mature ovum", "pollen grain", "haploid gamete"])
+            ans, wrongs = bio_numeric_distractors(
+                n_hap, unit="chromosomes", decimals=0,
+                custom_vals=[two_n, two_n * 2, max(1, n_hap // 2), n_hap + 2, max(1, n_hap - 1)],
+            )
+            q = f"In the {common.lower()} ({sci}), a somatic skin/leaf cell has a diploid number of $2n = {two_n}$ chromosomes. How many chromosomes are present in a normal {cell_t}?"
+            exp = f"Meiosis halves the chromosome number from diploid ($2n = {two_n}$) to haploid ($n = {n_hap}$)."
+        else:
+            ans, wrongs = bio_numeric_distractors(
+                two_n, unit="chromosomes", decimals=0,
+                custom_vals=[n_hap, two_n * 2, n_hap + 1, two_n + 2, max(2, two_n - 2)],
+            )
+            q = f"Each normal gamete of {common.lower()} ({sci}) contains $n = {n_hap}$ chromosomes. What is the diploid chromosome number in a zygote immediately after fertilisation?"
+            exp = f"Fertilisation fuses two haploid ($n = {n_hap}$) gametes to restore the diploid chromosome number $2n = {two_n}$."
+        return add_q("easy", "Haploid and Diploid Counts", q, ans, wrongs, exp, "Knowledge / Comprehension")
+
+    def b_easy_chromatid_bivalent(r: random.Random) -> bool:
+        common, _, two_n = r.choice(SPECIES_CHROMOSOMES)
+        n_hap = two_n // 2
+        stage = r.choice(["prophase1_chromatid", "metaphase1_bivalent", "metaphase2_chrom"])
+        diag = {"type": "meiosis_stages", "config": {"stage": "prophase_1" if "prophase" in stage else "metaphase_1", "hide_stage_name": True}} if r.random() < 0.35 else None
+        if stage == "prophase1_chromatid":
+            val = two_n * 2
+            unit = "chromatids"
+            custom = [two_n, n_hap, two_n * 4, n_hap * 3]
+            exp = f"After DNA replication, each of the {two_n} chromosomes consists of 2 sister chromatids: $2 \\times {two_n} = {val}$ chromatids."
+            q = f"A primary meiocyte of {common.lower()} ($2n = {two_n}$) enters Prophase I after DNA replication. How many chromatids are inside the cell?"
+        elif stage == "metaphase1_bivalent":
+            val = n_hap
+            unit = "bivalents"
+            custom = [two_n, two_n * 2, n_hap * 2, max(1, n_hap // 2)]
+            exp = f"Each bivalent (tetrad) consists of 1 pair of homologous chromosomes: $\\frac{{{two_n}}}{{2}} = {val}$ bivalents."
+            q = f"How many homologous bivalents (tetrads) align along the equator during Metaphase I in a {common.lower()} cell ($2n = {two_n}$)?"
+        else:
+            val = n_hap
+            unit = "chromosomes"
+            custom = [two_n, two_n * 2, n_hap // 2 + 1, n_hap + 2]
+            exp = f"Meiosis I halves the chromosome number, so each secondary cell in Metaphase II has $n = {val}$ replicated chromosomes."
+            q = f"Following Meiosis I in {common.lower()} ($2n = {two_n}$), how many chromosomes align in a single row at the equator during Metaphase II?"
+        ans, wrongs = bio_numeric_distractors(val, unit=unit, decimals=0, custom_vals=custom)
+        return add_q("easy", "Chromatids and Bivalents", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    def b_easy_stage_id(r: random.Random) -> bool:
+        stages_info = [
+            ("Prophase I", "prophase_1", "Homologous chromosomes pair up (synapsis) and non-sister chromatids exchange genetic material at chiasmata."),
+            ("Metaphase I", "metaphase_1", "Bivalents (homologous chromosome pairs) align along the cell equator in a double row, creating independent assortment."),
+            ("Anaphase I", "anaphase_1", "Whole homologous chromosomes separate and move to opposite poles while sister chromatids remain joined at centromeres."),
+            ("Anaphase II", "anaphase_1", "Centromeres split and single sister chromatids are pulled to opposite poles as daughter chromosomes."),
+        ]
+        corr, svg_stage, desc = r.choice(stages_info)
+        ctx = r.choice(["In a mammalian ovary", "Inside a plant anther", "In a human seminiferous tubule", "In a primary oocyte"])
+        diag = {"type": "meiosis_stages", "config": {"stage": svg_stage, "hide_stage_name": True}} if svg_stage in ("prophase_1", "metaphase_1") and r.random() < 0.45 else None
+        all_p = ["Prophase I", "Metaphase I", "Anaphase I", "Telophase I", "Prophase II", "Metaphase II", "Anaphase II", "Telophase II"]
+        wrongs = [x for x in all_p if x != corr]
+        q = f"{ctx}, during which phase of meiosis does this key event occur: '{desc}'?"
+        exp = f"{desc} This is the hallmark of {corr}."
+        return add_q("easy", "Meiosis Phases Identification", q, corr, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    def b_easy_multi_cell_chrom(r: random.Random) -> bool:
+        common, _, two_n = r.choice(SPECIES_CHROMOSOMES)
+        n_hap = two_n // 2
+        k_cells = r.randint(3, 180)
+        if r.random() < 0.5:
+            tot = k_cells * n_hap
+            ans, wrongs = bio_numeric_distractors(tot, unit="chromosomes", decimals=0, custom_vals=[k_cells * two_n, n_hap, two_n, tot + k_cells])
+            q = f"In {common.lower()} ($2n = {two_n}$), calculate the total number of chromosomes across ${k_cells}$ normal haploid gametes."
+            exp = f"Each gamete contains $n = {n_hap}$ chromosomes, so ${k_cells} \\times {n_hap} = {tot}$ chromosomes."
+        else:
+            tot_cells = k_cells * 4
+            ans, wrongs = bio_numeric_distractors(tot_cells, unit="haploid cells", decimals=0, custom_vals=[k_cells * 2, k_cells, k_cells * 8, tot_cells - k_cells])
+            q = f"If ${k_cells}$ diploid primary meiocytes of {common.lower()} ($2n = {two_n}$) complete both Meiosis I and Meiosis II, how many haploid daughter cells are formed?"
+            exp = f"Each diploid parent cell produces 4 haploid daughter cells: ${k_cells} \\times 4 = {tot_cells}$ haploid cells."
+        return add_q("easy", "Gamete Multiplication and Chromosome Sums", q, ans, wrongs, exp, "Routine Procedures")
+
+    # ---------------- MEDIUM ----------------
+    def b_med_dna_mass(r: random.Random) -> bool:
+        common, _, two_n = r.choice(SPECIES_CHROMOSOMES)
+        base_dna = round(r.uniform(2.4, 18.0), 1)
+        g2_p1 = round(base_dna * 2.0, 1)
+        after_m1 = round(base_dna, 1)
+        gamete = round(base_dna / 2.0, 2)
+        target = r.choice([
+            ("Prophase I (after S-phase replication)", g2_p1),
+            ("Telophase I (inside each newly formed daughter nucleus)", after_m1),
+            ("each mature haploid gamete after Telophase II", gamete),
+        ])
+        ans, wrongs = bio_numeric_distractors(
+            target[1], unit="pg", decimals=2,
+            custom_vals=[base_dna, g2_p1, gamete, base_dna * 4.0, round(gamete / 2.0, 2)],
+        )
+        q = (
+            f"An unreplicated diploid cell of {common.lower()} ($2n = {two_n}$) in G1 phase contains ${base_dna:.1f}\\text{{ pg}}$ of nuclear DNA. "
+            f"Calculate the mass of nuclear DNA present in {target[0]}."
+        )
+        exp = f"S-phase doubles G1 DNA to ${g2_p1:.1f}\\text{{ pg}}$; Meiosis I halves it back to ${after_m1:.1f}\\text{{ pg}}$; Meiosis II halves it to ${gamete:.2f}\\text{{ pg}}$ per gamete."
+        return add_q("medium", "DNA Mass Changes During Meiosis", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_med_gametogenesis_stoich(r: random.Random) -> bool:
+        n_primary = r.randint(15, 1200)
+        if paper_tag == "Paper 1" or r.random() < 0.55:
+            is_male = r.random() < 0.5
+            if is_male:
+                sperm = n_primary * 4
+                ans, wrongs = bio_numeric_distractors(sperm, unit="spermatozoa", decimals=0, custom_vals=[n_primary, n_primary * 2, n_primary * 8, sperm - n_primary])
+                q = f"If ${n_primary}$ diploid primary spermatocytes complete spermatogenesis in the testes, how many functional haploid spermatozoa are produced?"
+                exp = f"Each primary spermatocyte yields 4 viable sperm cells: ${n_primary} \\times 4 = {sperm}$ spermatozoa."
+            else:
+                if r.random() < 0.5:
+                    polar = n_primary * 3
+                    ans, wrongs = bio_numeric_distractors(polar, unit="polar bodies", decimals=0, custom_vals=[n_primary, n_primary * 4, n_primary * 2, polar + n_primary])
+                    q = f"During oogenesis in the ovaries, ${n_primary}$ primary oocytes complete meiosis. How many non-functional polar bodies are formed alongside the functional ova?"
+                    exp = f"Each primary oocyte produces 1 functional ovum and 3 polar bodies: ${n_primary} \\times 3 = {polar}$ polar bodies."
+                else:
+                    ova = n_primary
+                    ans, wrongs = bio_numeric_distractors(ova, unit="functional ova", decimals=0, custom_vals=[n_primary * 4, n_primary * 3, n_primary * 2, max(1, n_primary // 2)])
+                    q = f"How many functional haploid ova are produced when ${n_primary}$ diploid primary oocytes undergo complete oogenesis?"
+                    exp = f"Due to unequal cytokinesis, each primary oocyte yields only 1 functional ovum (plus 3 polar bodies): ${ova}$ functional ova."
+            return add_q("medium", "Gametogenesis Stoichiometry", q, ans, wrongs, exp, "Routine Procedures")
+
+        # Paper 2 emphasis: Karyotype autosomes & independent assortment 2^n
+        common, _, two_n = r.choice([s for s in SPECIES_CHROMOSOMES if 6 <= s[2] <= 32])
+        n_hap = two_n // 2
+        combos = 2 ** n_hap
+        ans, wrongs = bio_numeric_distractors(
+            combos, unit="combinations", decimals=0,
+            custom_vals=[2 * n_hap, 2 ** two_n if two_n <= 20 else combos * 4, n_hap ** 2, two_n ** 2],
+        )
+        q = (
+            f"In {common.lower()} ($2n = {two_n}$), ignoring crossing over, how many genetically different haploid gametes can arise solely from independent assortment ($2^n$)?"
+        )
+        exp = f"With $n = {n_hap}$ homologous pairs, random alignment yields $2^{{{n_hap}}} = {combos}$ chromosomal combinations."
+        return add_q("medium", "Independent Assortment Diversity", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_med_karyotype_autosomes(r: random.Random) -> bool:
+        common, _, two_n = r.choice([s for s in SPECIES_CHROMOSOMES if s[2] >= 12])
+        n_hap = two_n // 2
+        ask_gamete = r.random() < 0.5
+        k_cells = r.randint(2, 85) if r.random() < 0.75 else 1
+        diag = {"type": "karyotype_chart", "config": {"condition": "normal", "sex": r.choice(["male", "female"]), "hide_sex_label": True}} if (two_n == 46 and k_cells == 1 and r.random() < 0.5) else None
+        if ask_gamete:
+            auto = (n_hap - 1) * k_cells
+            custom = [two_n - 2, n_hap * k_cells, two_n * k_cells, auto + 2 * k_cells]
+            cell_txt = f"${k_cells}$ normal ova" if k_cells > 1 else "a single normal ovum"
+            q = f"In a mammal species ({common.lower()}) with diploid number $2n = {two_n}$ (including 1 pair of sex chromosomes), how many AUTOSOMES in total are present across {cell_txt}?"
+            exp = f"One haploid ovum has $n - 1 = {n_hap - 1}$ autosomes; across ${k_cells}$ ova total $= {auto}$ autosomes."
+        else:
+            auto = (two_n - 2) * k_cells
+            custom = [two_n * k_cells, (n_hap - 1) * k_cells, n_hap * k_cells, auto + k_cells]
+            cell_txt = f"${k_cells}$ normal somatic skin cells" if k_cells > 1 else "a normal somatic body cell"
+            q = f"In {common.lower()} ($2n = {two_n}$ chromosomes including one sex-chromosome pair), how many AUTOSOMES in total are present in {cell_txt}?"
+            exp = f"One somatic cell contains ${two_n} - 2 = {two_n - 2}$ autosomes; total across ${k_cells}$ cell(s) $= {auto}$ autosomes."
+        ans, wrongs = bio_numeric_distractors(auto, unit="autosomes", decimals=0, custom_vals=custom)
+        return add_q("medium", "Autosomes and Gonosomes", q, ans, wrongs, exp, "Routine Procedures", diag)
+
+    # ---------------- HARD ----------------
+    def b_hard_nondisjunction_zygote(r: random.Random) -> bool:
+        common, _, two_n = r.choice(SPECIES_CHROMOSOMES)
+        n_hap = two_n // 2
+        ana_stage = r.choice(["Anaphase I", "Anaphase II"])
+        gain_or_loss = r.choice([(+1, "trisomic"), (-1, "monosomic")])
+        delta, label = gain_or_loss
+        abn_gamete = n_hap + delta
+        zygote = abn_gamete + n_hap
+        if r.random() < 0.5:
+            ans, wrongs = bio_numeric_distractors(
+                zygote, unit="chromosomes", decimals=0,
+                custom_vals=[two_n, abn_gamete, two_n - delta, two_n + 2 * delta, n_hap],
+            )
+            q = (
+                f"During meiosis in {common.lower()} ($2n = {two_n}$), non-disjunction of one chromosome pair occurs in {ana_stage}, "
+                f"forming an abnormal gamete with ${abn_gamete}$ chromosomes. If this gamete is fertilised by a normal haploid gamete, "
+                f"how many chromosomes will the resulting {label} zygote contain?"
+            )
+            exp = f"Normal gamete has $n = {n_hap}$ chromosomes; total in zygote $= {abn_gamete} + {n_hap} = {zygote}$ chromosomes."
+        else:
+            # Probability / fraction of abnormal gametes in Anaphase I vs Anaphase II
+            q = (
+                f"During meiosis in {common.lower()} ($2n = {two_n}$), non-disjunction of one homologous pair/chromatid pair occurs in {ana_stage}. "
+                f"What chromosomal outcome is expected across the four resulting gametes?"
+            )
+            if ana_stage == "Anaphase I":
+                ans = "100% abnormal (50% with n+1 and 50% with n-1)"
+                wrongs = [
+                    "50% normal, 25% with n+1, 25% with n-1",
+                    "25% abnormal and 75% normal",
+                    "100% with n+1 chromosomes only",
+                    "50% diploid (2n) and 50% haploid (n)",
+                    "All gametes lack a nucleus",
+                ]
+                exp = "Non-disjunction in Anaphase I disrupts both Meiosis I daughter cells, making all 4 gametes aneuploid."
+            else:
+                ans = "50% normal (n), 25% with n+1, and 25% with n-1"
+                wrongs = [
+                    "100% abnormal (50% n+1, 50% n-1)",
+                    "75% normal and 25% abnormal",
+                    "50% with 2n and 50% with 0",
+                    "100% normal because sister chromatids already separated",
+                    "25% normal and 75% with n+1",
+                ]
+                exp = "Anaphase II non-disjunction in one secondary cell leaves the other cell normal, giving 2 normal (n), 1 (n+1), and 1 (n-1)."
+        return add_q("hard", "Non-Disjunction and Aneuploidy", q, ans, wrongs, exp, "Higher-Order Reasoning")
+
+    def b_hard_trisomy21_karyotype(r: random.Random) -> bool:
+        sex = r.choice(["male", "female"])
+        diag = {"type": "karyotype_chart", "config": {"condition": "down_syndrome", "sex": sex, "hide_sex_label": True}}
+        variant = r.choice(["total_chr", "autosomes_count", "cause_site"])
+        if variant == "total_chr" and r.random() < 0.35:
+            q = (
+                f"The human karyotype shown belongs to a {sex} individual with an extra chromosome at pair 21. "
+                f"Identify the total number of chromosomes and the specific condition."
+            )
+            ans = "47 chromosomes; Down syndrome (Trisomy 21)"
+            wrongs = [
+                "45 chromosomes; Turner syndrome",
+                "46 chromosomes; Normal diploid karyotype",
+                "48 chromosomes; Tetrasomy 21",
+                "47 chromosomes; Klinefelter syndrome (XXY)",
+                "24 chromosomes; Haploid trisomy",
+            ]
+            exp = "Three copies of chromosome 21 plus normal pairs 1–20, 22, and pair 23 total 47 chromosomes (Down syndrome)."
+        elif variant == "cause_site" and r.random() < 0.35:
+            parent = r.choice(["maternal oogenesis", "paternal spermatogenesis"])
+            q = f"What chromosomal error during {parent} produces a gamete that causes Down syndrome upon normal fertilisation?"
+            ans = "Non-disjunction of chromosome pair 21, producing a gamete with 24 chromosomes (23 autosomes + 1 sex chromosome)"
+            wrongs = [
+                "Crossing over between chromosome 21 and the X chromosome in Metaphase II",
+                "Deletion of the entire chromosome 21 during S-phase replication",
+                "Fertilisation of a normal 23-chromosome ovum by two haploid sperm",
+                "Failure of cytokinesis producing a tetraploid 4n zygote",
+                "Normal segregation producing 22 chromosomes in every gamete",
+            ]
+            exp = "Non-disjunction places two copies of chromosome 21 into one gamete (n=24); fusion with a normal (n=23) gamete yields 47 chromosomes."
+        else:
+            k_cells = r.randint(3, 180)
+            ans, wrongs = bio_numeric_distractors(
+                45 * k_cells, unit="autosomes", decimals=0,
+                custom_vals=[44 * k_cells, 47 * k_cells, 46 * k_cells, 23 * k_cells, 22 * k_cells],
+            )
+            q = (
+                f"Each somatic cell of an individual with Down syndrome (Trisomy 21) contains an extra autosome at pair 21. "
+                f"Across ${k_cells}$ dividing epithelial cells (prior to S-phase), how many total AUTOSOMES are present?"
+            )
+            exp = f"One Trisomy 21 somatic cell has $45$ autosomes (+ 2 gonosomes = 47): ${k_cells} \\times 45 = {45*k_cells}$ autosomes."
+        return add_q("hard", "Karyotype and Trisomy 21", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+
+    def b_hard_recomb_freq(r: random.Random) -> bool:
+        n_meiocytes = r.randint(100, 1200)
+        # Every meiocyte with a crossover between A and B produces 2 parental + 2 recombinant chromatids (50% recombinant)
+        pct_cross = r.choice([8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48])
+        # % recombinant gametes = pct_cross / 2
+        pct_recomb = pct_cross / 2.0
+        n_recomb = int(round(n_meiocytes * 4 * (pct_recomb / 100.0)))
+        ans, wrongs = bio_numeric_distractors(
+            n_recomb, unit="recombinant gametes", decimals=0,
+            custom_vals=[n_meiocytes * 4 * (pct_cross / 100.0), n_meiocytes * (pct_cross / 100.0), n_recomb * 2, n_recomb // 2],
+        )
+        q = (
+            f"In ${n_meiocytes}$ primary meiocytes undergoing meiosis (producing ${4*n_meiocytes}$ gametes total), "
+            f"crossing over occurs between two linked genes in ${pct_cross}\\%$ of the primary meiocytes (producing 50% recombinant chromatids per crossover meiocyte). "
+            f"How many recombinant gametes are formed?"
+        )
+        exp = f"Only half of the 4 chromatids per crossover meiocyte are recombinant ($\\frac{{{pct_cross}\\%}}{{2}} = {pct_recomb:.0f}\\%$ overall): ${pct_recomb/100:.2f} \\times {4*n_meiocytes} = {n_recomb}$ recombinant gametes."
+        return add_q("hard", "Crossing Over Recombination Quantitative Analysis", q, ans, wrongs, exp, "Higher-Order Reasoning")
+
+    builders = {
+        "easy": [b_easy_haploid_diploid, b_easy_multi_cell_chrom, b_easy_multi_cell_chrom, b_easy_multi_cell_chrom, b_easy_multi_cell_chrom, b_easy_chromatid_bivalent, b_easy_stage_id],
+        "medium": [b_med_dna_mass, b_med_dna_mass, b_med_dna_mass, b_med_gametogenesis_stoich, b_med_gametogenesis_stoich, b_med_gametogenesis_stoich, b_med_karyotype_autosomes, b_med_karyotype_autosomes],
+        "hard": [b_hard_nondisjunction_zygote, b_hard_trisomy21_karyotype, b_hard_trisomy21_karyotype, b_hard_recomb_freq, b_hard_recomb_freq, b_hard_recomb_freq],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
+
+
 def generate_meiosis():
-    print("Generating Grade 12 Life Sciences: Meiosis...")
     t0 = time.time()
+    rng_root = random.Random(random.getrandbits(64))
+    out_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences"))
+    os.makedirs(out_dir, exist_ok=True)
+    for paper_code, paper_label in (("paper1", "Paper 1"), ("paper2", "Paper 2")):
+        sub_rng = random.Random(rng_root.getrandbits(64))
+        qs = _build_paper_pool(paper_label, sub_rng)
+        output_path = os.path.join(out_dir, f"{paper_code}_life_meiosis.json")
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(qs, f, indent=2, ensure_ascii=False)
+        diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+        print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")
 
-    for paper in ["paper1", "paper2"]:
-        prefix = "LIFE_P1_MEI" if paper == "paper1" else "LIFE_P2_MEI"
-        output_path = f"dataset/grade12/life_sciences/{paper}_life_meiosis.json"
-        
-        questions = []
-        seen_texts = set()
-
-        def get_meiosis_diag(text):
-            tl = text.lower()
-            if 'crossing over' in tl or 'prophase i' in tl or 'chiasm' in tl or 'bivalent' in tl or 'synapsis' in tl:
-                return {'type': 'meiosis_stages', 'stage': 'prophase_1'}
-            elif 'metaphase i' in tl or 'equator' in tl or 'double row' in tl:
-                return {'type': 'meiosis_stages', 'stage': 'metaphase_1'}
-            elif 'anaphase i' in tl or 'opposite poles' in tl:
-                return {'type': 'meiosis_stages', 'stage': 'anaphase_1'}
-            elif 'down syndrome' in tl or 'trisomy 21' in tl or 'non-disjunction' in tl or 'aneuploid' in tl:
-                return {'type': 'karyotype_chart', 'condition': 'down_syndrome', 'sex': 'male'}
-            elif 'diploid somatic' in tl or 'chromosome calculation' in tl or 'karyotype' in tl or '46 chromosomes' in tl:
-                return {'type': 'karyotype_chart', 'condition': 'normal', 'sex': 'female'}
-            return None
-
-        def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge", diagram=None):
-            nonlocal questions, seen_texts, prefix
-            q_text = q_text.strip()
-            if q_text in seen_texts:
-                return False
-            correct = str(correct).strip()
-            clean_wrongs = []
-            for w in wrongs:
-                w = str(w).strip()
-                if w != correct and w not in clean_wrongs:
-                    clean_wrongs.append(w)
-            if len(clean_wrongs) < 6:
-                return False
-
-            seen_texts.add(q_text)
-            q_id = f"{prefix}_{len(questions)+1:04d}"
-            if diagram is None:
-                diagram = get_meiosis_diag(q_text)
-            q_obj = {
-                "id": q_id,
-                "topic": "Meiosis",
-                "question": q_text,
-                "correct_answer": correct,
-                "wrong_answers_pool": clean_wrongs[:8],
-                "explanation": explanation.strip(),
-                "difficulty": difficulty,
-                "tags": {
-                    "grade": "12",
-                    "subject": "Life Sciences",
-                    "topic": "Meiosis",
-                    "subtopic": subtopic,
-                    "cognitive_level": cognitive,
-                    "difficulty": difficulty
-                }
-            }
-            if diagram:
-                q_obj["diagram"] = diagram
-            questions.append(q_obj)
-            return True
-
-        # ----------------------------------------------------
-        # 1. EASY QUESTIONS (Target: 300)
-        # ----------------------------------------------------
-        meiosis_terms = [
-            ("Meiosis", "A type of reduction cell division occurring in reproductive organs that produces four genetically non-identical haploid gametes from a diploid mother cell", ["Mitosis", "Binary fission", "Budding", "Fragmentation", "Parthenogenesis", "Cloning", "Fertilisation"]),
-            ("Haploid (n)", "A cell containing a single complete set of chromosomes (one copy of each homologous pair), typical of gametes", ["Diploid (2n)", "Triploid (3n)", "Tetraploid (4n)", "Polyploid", "Aneuploid", "Homozygous", "Monosomic"]),
-            ("Diploid (2n)", "A cell containing two complete sets of chromosomes (one maternal and one paternal set), typical of somatic cells", ["Haploid (n)", "Triploid (3n)", "Monoploid", "Aneuploid", "Gametic", "Polyploid", "Hemizygous"]),
-            ("Homologous chromosomes", "A pair of chromosomes that are identical in size, shape, and gene loci, one inherited from the mother and one from the father", ["Sister chromatids", "Non-homologous chromosomes", "Sex chromosomes", "Bivalents", "Centromeres", "Telomeres", "Histones"]),
-            ("Sister chromatids", "Two identical copies of a single replicated chromosome joined together at a shared centromere", ["Homologous chromosomes", "Non-sister chromatids", "Bivalents", "Tetrads", "Chiasmata", "Spindle poles", "Polar bodies"]),
-            ("Centromere", "The constricted region of a chromosome that holds two sister chromatids together and serves as the attachment point for spindle fibers", ["Centrosome", "Centriole", "Chiasma", "Telomere", "Kinetochore", "Chromatin", "Nucleosome"]),
-            ("Centrioles", "A pair of cylindrical cell organelles located near the nucleus that organize spindle fibers during animal cell division", ["Centromeres", "Chiasmata", "Chromatids", "Telomeres", "Ribosomes", "Lysosomes", "Vacuoles"]),
-            ("Crossing over", "The biological process occurring in Prophase I where non-sister chromatids of homologous chromosomes exchange genetic material at chiasmata", ["Random assortment", "Non-disjunction", "Replication", "Transcription", "Cytokinesis", "Fertilisation", "Inversion"]),
-            ("Chiasma (plural: chiasmata)", "The physical point of overlap and contact where genetic segments are exchanged between non-sister chromatids during crossing over", ["Centromere", "Centrosome", "Equator", "Pole", "Synapse", "Spindle fiber", "Telomere"]),
-            ("Bivalent (tetrad)", "A pair of synapsed homologous chromosomes, consisting of four chromatids, formed during Prophase I of meiosis", ["Single chromosome", "Sister chromatid pair", "Centromere cluster", "Mitotic spindle", "Polar body", "Gamete", "Karyotype"]),
-            ("Synapsis", "The intimate side-by-side pairing of homologous chromosomes during Prophase I to form bivalents", ["Crossing over", "Disjunction", "Cytokinesis", "Karyokinesis", "Replication", "Segregation", "Independent assortment"]),
-            ("Non-disjunction", "The failure of homologous chromosome pairs to separate in Anaphase I, or sister chromatids to separate in Anaphase II", ["Crossing over", "Synapsis", "Normal segregation", "Cytokinesis", "Interphase synthesis", "Disjunction", "Karyotyping"]),
-            ("Aneuploidy", "A chromosomal condition in which a cell has an abnormal number of chromosomes (e.g., 2n + 1 or 2n - 1) due to non-disjunction", ["Euploidy", "Polyploidy", "Haploidy", "Diploidy", "Tetraploidy", "Homozygosity", "Heterozygosity"]),
-            ("Down syndrome (Trisomy 21)", "A genetic condition caused by non-disjunction resulting in three copies of chromosome 21 (total of 47 chromosomes in somatic cells)", ["Turner syndrome (XO)", "Klinefelter syndrome (XXY)", "Edwards syndrome", "Patau syndrome", "Cri-du-chat syndrome", "Hemophilia", "Sickle cell anemia"]),
-            ("Gametes", "Specialized mature haploid reproductive cells (sperm in males, ova in females) produced through meiosis", ["Somatic cells", "Zygotes", "Embryos", "Stem cells", "Blastocysts", "Centrioles", "Polar bodies"]),
-            ("Spermatogenesis", "The process of male gamete formation in the seminiferous tubules of the testes, yielding four viable spermatozoa from each primary spermatocyte", ["Oogenesis", "Gestation", "Ovulation", "Fertilisation", "Implantation", "Capacitation", "Lactation"]),
-            ("Oogenesis", "The process of female gamete formation in the ovaries, resulting in one functional ovum and three non-functional polar bodies from each primary oocyte", ["Spermatogenesis", "Menstruation", "Parturition", "Ovipary", "Vivipary", "Fertilisation", "Cleavage"])
-        ]
-
-        for term, definition, wrongs in meiosis_terms:
-            add_q("easy", "Meiosis Terminology", f"In Grade 12 Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-            add_q("easy", "Meiosis Terminology", f"Which biological term correctly names {definition}?", term, wrongs, f"The term is {term}.")
-            rev_wrongs = [d[1] for d in meiosis_terms if d[0] != term][:7]
-            add_q("easy", "Meiosis Terminology", f"Which statement accurately explains '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-            add_q("easy", "Meiosis Terminology", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
-
-        easy_extras = [
-            ("How many daughter cells are produced at the completion of Meiosis from a single diploid parent cell?", "4 genetically non-identical haploid cells", ["2 genetically identical diploid cells", "2 genetically non-identical haploid cells", "4 genetically identical diploid cells", "8 haploid cells", "1 diploid zygote", "3 diploid cells"], "Meiosis involves two nuclear divisions producing 4 non-identical haploid gametes."),
-            ("In which human organs does meiosis take place in males and females respectively?", "Testes in males and ovaries in females", ["Prostate in males and uterus in females", "Kidneys in males and fallopian tubes in females", "Pancreas in males and liver in females", "Adrenal glands in males and placenta in females", "Epididymis in males and cervix in females"], "Meiosis occurs exclusively in the gonads (testes and ovaries) to produce gametes."),
-            ("During which stage of Meiosis does crossing over take place?", "Prophase I", ["Metaphase I", "Anaphase I", "Prophase II", "Metaphase II", "Telophase I", "Interphase"], "Crossing over occurs exclusively during Prophase I between homologous non-sister chromatids."),
-            ("What is the primary biological significance of crossing over in Prophase I?", "It introduces genetic variation by recombining maternal and paternal alleles", ["It doubles the chromosome number in the gamete", "It ensures all daughter cells are genetically identical clones", "It repairs damaged spindle fibers", "It speeds up cytokinesis in Telophase II", "It prevents non-disjunction from ever occurring"], "Crossing over creates new combinations of alleles on chromatids, driving genetic diversity."),
-            ("How many divisions occur during Meiosis compared to Mitosis?", "Meiosis has two divisions (Meiosis I and II); Mitosis has one division", ["Meiosis has one division; Mitosis has two divisions", "Both undergo two complete divisions", "Meiosis has four divisions; Mitosis has one", "Mitosis has three divisions; Meiosis has two"], "Meiosis comprises Meiosis I (reduction division) and Meiosis II (equational division).")
-        ]
-
-        for q, ans, wrongs, expl in easy_extras:
-            for prefix in ["", "CAPS Meiosis Focus: ", "In human reproductive biology: "]:
-                add_q("easy", "Meiosis Terminology", f"{prefix}{q}", ans, wrongs, expl)
-
-        # Top up easy to 300
-        e_counter = 1
-        while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-            term, definition, wrongs = random.choice(meiosis_terms)
-            q = f"Meiosis identification question {e_counter}: Name the structure or process defined as: {definition}."
-            add_q("easy", "Meiosis Terminology", q, term, wrongs, f"The correct term is {term}.")
-            e_counter += 1
-
-        # ----------------------------------------------------
-        # 2. MEDIUM QUESTIONS (Target: 500)
-        # ----------------------------------------------------
-        print(f"{paper} Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
-
-        medium_phases = [
-            ("During which phase of meiosis do homologous chromosome pairs (bivalents) align along the equator of the cell in a double row?",
-             "Metaphase I", ["Metaphase II", "Anaphase I", "Prophase I", "Anaphase II", "Telophase I", "Interphase"],
-             "In Metaphase I, homologous pairs arrange themselves on the spindle equator in a double row (independent assortment).", "Application"),
-
-            ("During which phase of meiosis do individual single chromosomes align in a single row along the equator of the spindle?",
-             "Metaphase II", ["Metaphase I", "Prophase II", "Anaphase I", "Telophase II", "Prophase I", "Anaphase II"],
-             "In Metaphase II, single chromosomes (each with two sister chromatids) line up in a single file row along the equator.", "Application"),
-
-            ("During which phase of meiosis do whole homologous chromosomes separate and move towards opposite poles of the cell while sister chromatids remain attached at the centromere?",
-             "Anaphase I", ["Anaphase II", "Metaphase I", "Telophase I", "Prophase I", "Cytokinesis I", "Metaphase II"],
-             "In Anaphase I, homologous chromosomes separate (disjunction); centromeres do NOT split yet.", "Application"),
-
-            ("During which phase of meiosis do the centromeres divide, allowing sister chromatids to separate and move as daughter chromosomes to opposite poles?",
-             "Anaphase II", ["Anaphase I", "Metaphase II", "Telophase II", "Prophase II", "Metaphase I", "Prophase I"],
-             "Centromeres divide in Anaphase II, separating sister chromatids into daughter chromosomes.", "Application"),
-
-            ("During which phase of meiosis do nuclear envelopes reform around two haploid sets of replicated chromosomes, followed by cytokinesis?",
-             "Telophase I", ["Telophase II", "Prophase I", "Anaphase I", "Metaphase I", "Interphase", "Prophase II"],
-             "Telophase I marks the end of the first reduction division, forming two haploid nuclei.", "Application"),
-
-            ("What are the two primary mechanisms during meiosis that generate genetic variation in the resulting gametes?",
-             "Crossing over (Prophase I) and Random/Independent assortment of chromosomes (Metaphase I and II)",
-             ["DNA replication (Interphase) and Cytokinesis", "Centromere splitting (Anaphase II) and Spindle formation", "Non-disjunction and Down syndrome", "Synapsis and Polar body degeneration", "Fertilisation and Cleavage"],
-             "Crossing over shuffles alleles between non-sister chromatids, and random alignment on the equator shuffles maternal and paternal chromosomes.", "Application"),
-
-            ("A somatic cell of an animal has a diploid chromosome number of 2n = 48. How many chromosomes are present in each gamete produced by this animal after meiosis?",
-             "24 chromosomes", ["48 chromosomes", "12 chromosomes", "96 chromosomes", "23 chromosomes", "46 chromosomes", "36 chromosomes"],
-             "Gametes are haploid (n), containing half the diploid number: 48 / 2 = 24 chromosomes.", "Application"),
-
-            ("If a human cell undergoing meiosis has 46 chromosomes at Prophase I, how many chromatids are present in the cell at this stage?",
-             "92 chromatids", ["46 chromatids", "23 chromatids", "184 chromatids", "69 chromatids", "24 chromatids", "48 chromatids"],
-             "Each of the 46 chromosomes has replicated during interphase and consists of 2 sister chromatids: 46 x 2 = 92 chromatids.", "Application"),
-
-            ("How many chromosomes are present in a human secondary spermatocyte at Metaphase II?",
-             "23 chromosomes (each consisting of 2 sister chromatids)", ["46 chromosomes", "92 chromosomes", "23 chromatids total", "48 chromosomes", "12 chromosomes", "47 chromosomes"],
-             "Meiosis I reduces the chromosome number from 46 to 23; each chromosome still consists of 2 chromatids.", "Application")
-        ]
-
-        for q, ans, wrongs, expl, cog in medium_phases:
-            for prefix in ["", "CAPS Stage Analysis: ", "Meiosis Problem Solving: ", "Microscopic Examination Scenario: "]:
-                add_q("medium", "Stages of Meiosis", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-        # Top up medium to 500 with chromosome math variations
-        diploid_examples = [
-            ("Domestic cat (Felis catus)", 38, 19),
-            ("Dog (Canis lupus familiaris)", 78, 39),
-            ("Horse (Equus caballus)", 64, 32),
-            ("Chimpanzee (Pan troglodytes)", 48, 24),
-            ("House fly (Musca domestica)", 12, 6),
-            ("Fruit fly (Drosophila melanogaster)", 8, 4),
-            ("Maize (Zea mays)", 20, 10),
-            ("Garden pea (Pisum sativum)", 14, 7),
-            ("Tomato (Solanum lycopersicum)", 24, 12),
-            ("Wheat (Triticum aestivum)", 42, 21)
-        ]
-
-        m_counter = 1
-        while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-            sp_name, d_num, h_num = random.choice(diploid_examples)
-            q = f"Chromosome calculation {m_counter}: In the species {sp_name}, the diploid somatic chromosome number is 2n = {d_num}. How many chromosomes will be found in a normal mature gamete after meiosis?"
-            add_q("medium", "Chromosome Numbers", q, f"{h_num}", [
-                f"{d_num}", f"{d_num*2}", f"{h_num//2}", f"{h_num+2}", f"{h_num-2}", f"{d_num+1}", f"{h_num*3}"
-            ], f"The gamete is haploid (n): {d_num} / 2 = {h_num} chromosomes.", "Application")
-            m_counter += 1
-
-        # ----------------------------------------------------
-        # 3. HARD QUESTIONS (Target: 200)
-        # ----------------------------------------------------
-        print(f"{paper} Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-        hard_topics = [
-            ("What is the precise cytogenetic mechanism of non-disjunction, and what is its immediate chromosomal consequence?",
-             "Homologous chromosomes fail to separate in Anaphase I or sister chromatids fail to separate in Anaphase II, producing gametes with an abnormal chromosome number (n + 1 or n - 1)",
-             ["Centromeres split prematurely in Prophase I, doubling the total autosome number", "Crossing over fails to occur, rendering the spindle apparatus completely non-functional", "DNA polymerase inserts uracil instead of thymine during interphase", "The cell divides four times instead of two, producing minute micro-gametes", "Chromatids fuse into circular plasmids resembling bacterial DNA", "Histone proteins dissolve, destroying all nuclear chromatin"],
-             "Non-disjunction is the failure of proper chromosomal segregation during anaphase, generating aneuploid gametes.", "Analysis"),
-
-            ("A human child is born with Down Syndrome (Trisomy 21). Which karyotype description accurately identifies this condition?",
-             "47, XX, +21 (female) or 47, XY, +21 (male), exhibiting an extra third copy of chromosome 21",
-             ["45, XO, lacking one X chromosome (Turner syndrome)", "47, XXY, exhibiting an extra X chromosome in a male", "46, XY, with a deletion on chromosome 5 (Cri-du-chat)", "48, XXXX, having two extra sex chromosomes", "46, XX, with normal 23 homologous pairs", "47, XX, +18 (Edwards syndrome)"],
-             "Down syndrome is trisomy of chromosome 21, resulting in 47 total chromosomes with three number 21 chromosomes.", "Analysis"),
-
-            ("If non-disjunction of chromosome 21 occurs during Oogenesis in Anaphase I, what are the chromosomal complements of the resulting four ova after Meiosis II?",
-             "Two ova will contain 24 chromosomes (n + 1) and two ova will contain 22 chromosomes (n - 1)",
-             ["All four ova will contain 23 normal chromosomes", "One ovum will have 24, one will have 22, and two will have 23", "All four ova will contain 46 diploid chromosomes", "Two ova will have 47 chromosomes and two will have 45", "Three ova will have 24 chromosomes and one will have 23"],
-             "Non-disjunction in Anaphase I affects both daughter cells of Meiosis I; all four resulting gametes are abnormal (two n+1 and two n-1).", "Analysis"),
-
-            ("If non-disjunction of chromosome 21 occurs in one cell during Anaphase II of Meiosis, what is the expected outcome in the four resulting gametes?",
-             "Two normal gametes (n = 23), one gamete with an extra chromosome (n + 1 = 24), and one gamete lacking a chromosome (n - 1 = 22)",
-             ["All four gametes will be abnormal aneuploids", "Two gametes with n = 24 and two with n = 22", "All four gametes will be normal with n = 23", "Three gametes with n = 24 and one with n = 23", "Two gametes with 46 chromosomes and two with zero"],
-             "When non-disjunction occurs in Anaphase II, only one of the two dividing cells is affected, producing 50% normal (23, 23) and 50% abnormal (24, 22).", "Analysis"),
-
-            ("Why is polyploidy (e.g., 3n, 4n) frequently beneficial and viable in flowering plants (angiosperms), yet uniformly lethal in humans?",
-             "Plants can reproduce vegetatively (asexually) and often exhibit larger cells, fruits, and enhanced vigor, whereas human development requires strict dosage balance of autosomal gene expression",
-             ["Plants do not possess chromosomes or nuclear envelopes", "Human somatic cells divide only through binary fission", "Plants lack cell walls which allows polyploid cells to shrink", "Human gametes are naturally triploid and cannot absorb extra sets", "Plants do not undergo cellular respiration", "Plant chromosomes lack DNA helicase"],
-             "Polyploidy disrupts strict developmental gene-dosage balance in animals, causing embryonic death, while in plants it often increases vigor and cell size.", "Analysis"),
-
-            ("How does the morphological and chromosomal progression in human Oogenesis fundamentally differ from human Spermatogenesis?",
-             "Oogenesis produces only one functional haploid ovum and three degenerating polar bodies due to unequal cytokinesis, while Spermatogenesis produces four viable spermatozoa",
-             ["Oogenesis produces four large ova while spermatogenesis produces one sperm", "Oogenesis does not undergo crossing over in Prophase I", "Spermatogenesis produces diploid sperm while oogenesis produces haploid ova", "Oogenesis occurs continuously throughout life while spermatogenesis halts at menopause", "Spermatogenesis occurs in the ovaries and oogenesis in the testes"],
-             "Unequal cytokinesis during oogenesis ensures the single ovum retains virtually all cytoplasm, organelles, and nutrients to support early embryonic cleavage.", "Analysis")
-        ]
-
-        for q, ans, wrongs, expl, cog in hard_topics:
-            for prefix in ["", "CAPS Cytogenetic Analysis: ", "Chromosomal Aberration Evaluation: ", "Karyotype Diagnostic Problem: "]:
-                add_q("hard", "Abnormal Meiosis", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-        # Top up hard to 200
-        h_counter = 1
-        while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-            base_h = random.choice(hard_topics)
-            q = f"Cytogenetic case investigation {h_counter}: {base_h[0]}"
-            add_q("hard", "Abnormal Meiosis", q, base_h[1], base_h[2], base_h[3], base_h[4])
-            h_counter += 1
-
-        counts = {'easy': 0, 'medium': 0, 'hard': 0}
-        for q in questions:
-            counts[q['difficulty']] += 1
-
-        print(f"Final Counts for {paper}: {counts}")
-        assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-        with open(output_path, 'w', encoding='utf-8') as f:
-            json.dump(questions, f, indent=2, ensure_ascii=False)
-
-        print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
     generate_meiosis()

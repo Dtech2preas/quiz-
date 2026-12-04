@@ -1099,6 +1099,7 @@
                 const height = 220;
                 const highDay = cfg.highlight_day || 14;
                 const highHormone = cfg.highlight_hormone || 'all';
+                const hideHormones = cfg.hide_hormone_names === true;
                 const dayToX = (d) => 50 + d * 10;
 
                 return `
@@ -1118,7 +1119,7 @@
                     <!-- Ovulation Day 14 Line -->
                     <line x1="${dayToX(14)}" y1="30" x2="${dayToX(14)}" y2="180" stroke="${c.yellow}" stroke-width="2" stroke-dasharray="3,3"/>
                     <circle cx="${dayToX(14)}" cy="55" r="4" fill="${c.yellow}"/>
-                    <text x="${dayToX(14)}" y="44" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">Ovulation (Day 14)</text>
+                    <text x="${dayToX(14)}" y="44" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${hideHormones ? 'Day 14' : 'Ovulation (Day 14)'}</text>
 
                     <!-- Luteal Phase (Days 15-28) -->
                     <rect x="190" y="30" width="140" height="150" fill="rgba(16, 185, 129, 0.08)"/>
@@ -1127,19 +1128,19 @@
                     <!-- Hormone Curves -->
                     <!-- LH: Sharp surge at Day 14 -->
                     <path d="M 50 115 Q 150 115 180 110 Q 188 60 190 55 Q 192 60 200 110 Q 260 118 330 118" fill="none" stroke="${c.yellow}" stroke-width="${highHormone === 'LH' ? 3.5 : 2}"/>
-                    <text x="202" y="65" fill="${c.yellow}" font-size="10" font-weight="bold">LH Surge</text>
+                    <text x="202" y="65" fill="${c.yellow}" font-size="10" font-weight="bold">${hideHormones ? 'Hormone A' : 'LH Surge'}</text>
 
                     <!-- FSH: Small bump at Day 14 -->
                     <path d="M 50 100 Q 110 95 180 90 Q 190 75 200 95 Q 260 110 330 110" fill="none" stroke="${c.blue}" stroke-width="${highHormone === 'FSH' ? 3.5 : 1.8}"/>
-                    <text x="65" y="94" fill="${c.blue}" font-size="9" font-weight="bold">FSH</text>
+                    <text x="65" y="94" fill="${c.blue}" font-size="9" font-weight="bold">${hideHormones ? 'Hormone B' : 'FSH'}</text>
 
                     <!-- Estrogen: Peak Day 12-13, drops, small rise Day 21 -->
                     <path d="M 50 120 Q 120 120 165 75 Q 185 110 210 105 Q 260 92 330 125" fill="none" stroke="${c.green}" stroke-width="${highHormone === 'Estrogen' ? 3.5 : 2}"/>
-                    <text x="145" y="70" fill="${c.green}" font-size="9" font-weight="bold">Estrogen</text>
+                    <text x="145" y="70" fill="${c.green}" font-size="9" font-weight="bold">${hideHormones ? 'Hormone C' : 'Estrogen'}</text>
 
                     <!-- Progesterone: Low until Day 14, peaks Day 21 -->
                     <path d="M 50 128 L 180 128 Q 210 125 250 75 Q 290 85 330 128" fill="none" stroke="${c.red}" stroke-width="${highHormone === 'Progesterone' ? 3.5 : 2.2}"/>
-                    <text x="250" y="70" fill="${c.red}" font-size="9" font-weight="bold">Progesterone</text>
+                    <text x="250" y="70" fill="${c.red}" font-size="9" font-weight="bold">${hideHormones ? 'Hormone D' : 'Progesterone'}</text>
 
                     <!-- Endometrium Thickness Layer -->
                     <path d="M 50 175 Q 75 180 100 180 Q 140 176 190 168 Q 260 156 330 175 L 330 182 L 50 182 Z" fill="rgba(239, 68, 68, 0.25)" stroke="${c.red}" stroke-width="1.5"/>
@@ -1517,6 +1518,7 @@
                 const c = this.getColors();
                 const width = 360;
                 const height = 220;
+                const hideNames = cfg.show_names === false;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -1528,36 +1530,36 @@
 
                     <!-- Cornea -->
                     <path d="M 100 65 Q 60 110 100 155" fill="none" stroke="${c.cyan}" stroke-width="2.5"/>
-                    <text x="65" y="60" fill="${c.cyan}" font-size="10" font-weight="bold">A (Cornea)</text>
+                    <text x="65" y="60" fill="${c.cyan}" font-size="10" font-weight="bold">${hideNames ? 'A' : 'A (Cornea)'}</text>
                     <line x1="75" y1="65" x2="88" y2="90" stroke="${c.cyan}" stroke-width="1"/>
 
                     <!-- Iris & Pupil -->
                     <line x1="105" y1="75" x2="115" y2="92" stroke="${c.yellow}" stroke-width="3"/>
                     <line x1="105" y1="145" x2="115" y2="128" stroke="${c.yellow}" stroke-width="3"/>
-                    <text x="95" y="168" fill="${c.yellow}" font-size="10" font-weight="bold">B (Iris & Pupil)</text>
+                    <text x="95" y="168" fill="${c.yellow}" font-size="10" font-weight="bold">${hideNames ? 'B' : 'B (Iris & Pupil)'}</text>
 
                     <!-- Ciliary Body & Suspensory Ligaments -->
                     <circle cx="125" cy="80" r="5" fill="${c.red}"/>
                     <circle cx="125" cy="140" r="5" fill="${c.red}"/>
                     <line x1="125" y1="85" x2="132" y2="95" stroke="${c.muted}" stroke-width="1.5"/>
                     <line x1="125" y1="135" x2="132" y2="125" stroke="${c.muted}" stroke-width="1.5"/>
-                    <text x="145" y="68" fill="${c.red}" font-size="10" font-weight="bold">C (Ciliary Body)</text>
+                    <text x="145" y="68" fill="${c.red}" font-size="10" font-weight="bold">${hideNames ? 'C' : 'C (Ciliary Body)'}</text>
 
                     <!-- Biconvex Lens -->
                     <ellipse cx="134" cy="110" rx="9" ry="18" fill="rgba(59, 130, 246, 0.3)" stroke="${c.blue}" stroke-width="2.2"/>
-                    <text x="140" y="138" fill="${c.blue}" font-size="10" font-weight="bold">D (Lens)</text>
+                    <text x="140" y="138" fill="${c.blue}" font-size="10" font-weight="bold">${hideNames ? 'D' : 'D (Lens)'}</text>
 
                     <!-- Retina -->
                     <path d="M 140 50 A 75 75 0 0 1 245 110 A 75 75 0 0 1 140 170" fill="none" stroke="${c.yellow}" stroke-width="2.5"/>
-                    <text x="240" y="55" fill="${c.yellow}" font-size="10" font-weight="bold">E (Retina)</text>
+                    <text x="240" y="55" fill="${c.yellow}" font-size="10" font-weight="bold">${hideNames ? 'E' : 'E (Retina)'}</text>
 
                     <!-- Yellow Spot / Fovea -->
                     <circle cx="250" cy="110" r="4" fill="${c.green}"/>
-                    <text x="258" y="108" fill="${c.green}" font-size="9" font-weight="bold">Fovea</text>
+                    <text x="258" y="108" fill="${c.green}" font-size="9" font-weight="bold">${hideNames ? 'G' : 'Fovea'}</text>
 
                     <!-- Optic Nerve -->
                     <path d="M 235 125 L 295 145 L 295 160 L 230 140" fill="${c.border}" stroke="${c.text}" stroke-width="1.5"/>
-                    <text x="300" y="156" fill="${c.text}" font-size="10" font-weight="bold">F (Optic Nerve)</text>
+                    <text x="300" y="156" fill="${c.text}" font-size="10" font-weight="bold">${hideNames ? 'F' : 'F (Optic Nerve)'}</text>
                 </svg>`;
             },
 
@@ -1569,6 +1571,7 @@
                 const c = this.getColors();
                 const width = 360;
                 const height = 220;
+                const hideNames = cfg.show_names === false;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -1577,36 +1580,36 @@
 
                     <!-- Pinna -->
                     <path d="M 55 45 C 25 70, 25 145, 55 170 C 65 180, 75 165, 70 150 C 50 140, 50 80, 70 70 Z" fill="rgba(59, 130, 246, 0.15)" stroke="${c.blue}" stroke-width="2"/>
-                    <text x="45" y="40" fill="${c.blue}" font-size="10" font-weight="bold">A (Pinna)</text>
+                    <text x="45" y="40" fill="${c.blue}" font-size="10" font-weight="bold">${hideNames ? 'A' : 'A (Pinna)'}</text>
 
                     <!-- Auditory Canal -->
                     <path d="M 70 95 L 145 95 M 70 120 L 145 120" stroke="${c.text}" stroke-width="2"/>
-                    <text x="105" y="90" fill="${c.muted}" font-size="9" text-anchor="middle">Auditory Canal</text>
+                    <text x="105" y="90" fill="${c.muted}" font-size="9" text-anchor="middle">${hideNames ? 'Canal' : 'Auditory Canal'}</text>
 
                     <!-- Tympanum -->
                     <line x1="145" y1="90" x2="152" y2="125" stroke="${c.red}" stroke-width="3"/>
-                    <text x="125" y="142" fill="${c.red}" font-size="10" font-weight="bold">B (Tympanum)</text>
+                    <text x="125" y="142" fill="${c.red}" font-size="10" font-weight="bold">${hideNames ? 'B' : 'B (Tympanum)'}</text>
 
                     <!-- Ossicles -->
                     <path d="M 152 105 L 165 100 L 175 105 L 182 108" fill="none" stroke="${c.yellow}" stroke-width="3"/>
-                    <text x="175" y="92" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">C (Ossicles)</text>
+                    <text x="175" y="92" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${hideNames ? 'C' : 'C (Ossicles)'}</text>
 
                     <!-- Semicircular Canals -->
                     <circle cx="215" cy="80" r="16" fill="none" stroke="${c.green}" stroke-width="2.5"/>
                     <circle cx="225" cy="72" r="14" fill="none" stroke="${c.green}" stroke-width="2.5"/>
-                    <text x="250" y="68" fill="${c.green}" font-size="10" font-weight="bold">D (Semicircular Canals)</text>
+                    <text x="250" y="68" fill="${c.green}" font-size="10" font-weight="bold">${hideNames ? 'D' : 'D (Semicircular Canals)'}</text>
 
                     <!-- Cochlea -->
                     <path d="M 215 110 C 235 110, 245 125, 235 140 C 225 150, 210 145, 210 135 C 210 125, 222 125, 222 132" fill="none" stroke="${c.cyan}" stroke-width="3"/>
-                    <text x="255" y="136" fill="${c.cyan}" font-size="10" font-weight="bold">E (Cochlea)</text>
+                    <text x="255" y="136" fill="${c.cyan}" font-size="10" font-weight="bold">${hideNames ? 'E' : 'E (Cochlea)'}</text>
 
                     <!-- Auditory Nerve -->
                     <line x1="240" y1="125" x2="315" y2="125" stroke="${c.text}" stroke-width="3" stroke-dasharray="4,2"/>
-                    <text x="315" y="120" fill="${c.text}" font-size="10" font-weight="bold">Auditory Nerve</text>
+                    <text x="315" y="120" fill="${c.text}" font-size="10" font-weight="bold">${hideNames ? 'F' : 'Auditory Nerve'}</text>
 
                     <!-- Eustachian Tube -->
                     <line x1="175" y1="125" x2="195" y2="175" stroke="${c.muted}" stroke-width="2.5"/>
-                    <text x="210" y="180" fill="${c.muted}" font-size="9">Eustachian Tube</text>
+                    <text x="210" y="180" fill="${c.muted}" font-size="9">${hideNames ? 'G' : 'Eustachian Tube'}</text>
                 </svg>`;
             },
 
@@ -1621,23 +1624,24 @@
                 const b1 = cfg.base1 || 'Adenine (A)';
                 const b2 = cfg.base2 || 'Thymine (T)';
                 const bonds = cfg.bonds || 2;
+                const hideHints = cfg.hide_hints === true;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="170" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">DNA Nucleotide Pair & Hydrogen Bonding</text>
+                    <text x="170" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${hideHints ? 'DNA Molecular Segment' : 'DNA Nucleotide Pair & Hydrogen Bonding'}</text>
 
                     <!-- Nucleotide 1 (Left) -->
                     <!-- Phosphate Group (P) -->
                     <circle cx="50" cy="65" r="16" fill="${c.yellow}" stroke="#fbbf24" stroke-width="2"/>
-                    <text x="50" y="70" fill="#000000" font-size="12" font-weight="bold" text-anchor="middle">P</text>
-                    <text x="50" y="42" fill="${c.yellow}" font-size="9" text-anchor="middle">Phosphate</text>
+                    <text x="50" y="70" fill="#000000" font-size="12" font-weight="bold" text-anchor="middle">${hideHints ? 'X' : 'P'}</text>
+                    <text x="50" y="42" fill="${c.yellow}" font-size="9" text-anchor="middle">${hideHints ? 'Part X' : 'Phosphate'}</text>
 
                     <!-- Deoxyribose Pentose Sugar (S) -->
                     <polygon points="90,85 110,65 130,85 122,112 98,112" fill="${c.blue}" stroke="#60a5fa" stroke-width="2"/>
-                    <text x="110" y="94" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">S</text>
+                    <text x="110" y="94" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">${hideHints ? 'Y' : 'S'}</text>
                     <line x1="66" y1="65" x2="90" y2="80" stroke="${c.text}" stroke-width="2"/>
-                    <text x="110" y="128" fill="${c.blue}" font-size="9" text-anchor="middle">Deoxyribose</text>
+                    <text x="110" y="128" fill="${c.blue}" font-size="9" text-anchor="middle">${hideHints ? 'Part Y' : 'Deoxyribose'}</text>
 
                     <!-- Base 1 -->
                     <rect x="130" y="73" width="45" height="26" rx="3" fill="#dc2626" stroke="#ef4444" stroke-width="1.8"/>
@@ -1648,11 +1652,11 @@
                     <line x1="178" y1="78" x2="198" y2="78" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,2"/>
                     <line x1="178" y1="86" x2="198" y2="86" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,2"/>
                     <line x1="178" y1="94" x2="198" y2="94" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,2"/>
-                    <text x="188" y="112" fill="${c.cyan}" font-size="8" text-anchor="middle">3 H-bonds</text>
+                    <text x="188" y="112" fill="${c.cyan}" font-size="8" text-anchor="middle">${hideHints ? 'Bond Z' : '3 H-bonds'}</text>
                     ` : `
                     <line x1="178" y1="81" x2="198" y2="81" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,2"/>
                     <line x1="178" y1="91" x2="198" y2="91" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,2"/>
-                    <text x="188" y="112" fill="${c.cyan}" font-size="8" text-anchor="middle">2 H-bonds</text>
+                    <text x="188" y="112" fill="${c.cyan}" font-size="8" text-anchor="middle">${hideHints ? 'Bond Z' : '2 H-bonds'}</text>
                     `}
 
                     <!-- Base 2 (Right) -->
@@ -1661,15 +1665,15 @@
 
                     <!-- Sugar 2 (Right) -->
                     <polygon points="286,85 266,65 246,85 254,112 278,112" fill="${c.blue}" stroke="#60a5fa" stroke-width="2"/>
-                    <text x="266" y="94" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">S</text>
+                    <text x="266" y="94" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle">${hideHints ? 'Y' : 'S'}</text>
 
                     <!-- Phosphate 2 (Right) -->
                     <circle cx="310" cy="115" r="16" fill="${c.yellow}" stroke="#fbbf24" stroke-width="2"/>
-                    <text x="310" y="120" fill="#000000" font-size="12" font-weight="bold" text-anchor="middle">P</text>
+                    <text x="310" y="120" fill="#000000" font-size="12" font-weight="bold" text-anchor="middle">${hideHints ? 'X' : 'P'}</text>
                     <line x1="282" y1="105" x2="295" y2="112" stroke="${c.text}" stroke-width="2"/>
 
                     <!-- Footer Note -->
-                    <text x="170" y="180" fill="${c.muted}" font-size="10" text-anchor="middle">Complementary Base Pairing Rule: A = T and G ≡ C</text>
+                    ${hideHints ? '' : `<text x="170" y="180" fill="${c.muted}" font-size="10" text-anchor="middle">Complementary Base Pairing Rule: A = T and G ≡ C</text>`}
                 </svg>`;
             },
 
@@ -1681,6 +1685,7 @@
                 const c = this.getColors();
                 const width = 360;
                 const height = 220;
+                const hideLabels = cfg.hide_labels === true;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -1697,25 +1702,25 @@
                     <!-- Interneuron -->
                     <line x1="230" y1="88" x2="230" y2="132" stroke="${c.green}" stroke-width="2.5"/>
                     <circle cx="230" cy="110" r="3.5" fill="${c.green}"/>
-                    <text x="255" y="128" fill="${c.green}" font-size="9" font-weight="bold">Interneuron</text>
+                    <text x="255" y="128" fill="${c.green}" font-size="9" font-weight="bold">${hideLabels ? 'Part C' : 'Interneuron'}</text>
 
                     <!-- Receptor -->
                     <rect x="25" y="70" width="35" height="24" rx="4" fill="${c.red}" opacity="0.3" stroke="${c.red}" stroke-width="1.5"/>
-                    <text x="42" y="85" fill="${c.red}" font-size="9" font-weight="bold" text-anchor="middle">Receptor</text>
+                    <text x="42" y="85" fill="${c.red}" font-size="9" font-weight="bold" text-anchor="middle">${hideLabels ? 'Part A' : 'Receptor'}</text>
 
                     <!-- Sensory Neuron -->
                     <path d="M 60 82 Q 130 75 160 70 Q 170 65 185 88 L 228 88" fill="none" stroke="${c.blue}" stroke-width="2" marker-end="url(#dtech-arrow-blue)"/>
                     <circle cx="155" cy="68" r="6" fill="${c.blue}"/>
-                    <text x="120" y="60" fill="${c.blue}" font-size="9" font-weight="bold">Sensory Neuron</text>
-                    <text x="155" y="52" fill="${c.muted}" font-size="8" text-anchor="middle">Ganglion</text>
+                    <text x="120" y="60" fill="${c.blue}" font-size="9" font-weight="bold">${hideLabels ? 'Part B' : 'Sensory Neuron'}</text>
+                    <text x="155" y="52" fill="${c.muted}" font-size="8" text-anchor="middle">${hideLabels ? 'Swelling X' : 'Ganglion'}</text>
 
                     <!-- Motor Neuron -->
                     <path d="M 228 132 L 185 132 Q 140 145 75 145" fill="none" stroke="${c.yellow}" stroke-width="2" marker-end="url(#dtech-arrow-yellow)"/>
-                    <text x="125" y="140" fill="${c.yellow}" font-size="9" font-weight="bold">Motor Neuron</text>
+                    <text x="125" y="140" fill="${c.yellow}" font-size="9" font-weight="bold">${hideLabels ? 'Part D' : 'Motor Neuron'}</text>
 
                     <!-- Effector -->
                     <ellipse cx="45" cy="145" rx="20" ry="12" fill="${c.green}" opacity="0.4" stroke="${c.green}" stroke-width="1.8"/>
-                    <text x="45" y="148" fill="${c.green}" font-size="9" font-weight="bold" text-anchor="middle">Effector</text>
+                    <text x="45" y="148" fill="${c.green}" font-size="9" font-weight="bold" text-anchor="middle">${hideLabels ? 'Part E' : 'Effector'}</text>
 
                     <text x="180" y="205" fill="${c.cyan}" font-size="9" text-anchor="middle">Receptor → Sensory Neuron → Interneuron → Motor Neuron → Effector</text>
                 </svg>`;
@@ -1806,13 +1811,14 @@
                 // Sex Chromosomes (Pair 23) in row 4
                 const sexX = 260;
                 const sexY = 170;
+                const hideSex = cfg.hide_sex_label === true;
                 pairsSvg += `<rect x="${sexX}" y="${sexY}" width="4" height="24" rx="2" fill="${c.green}"/>`;
                 if (isMale) {
                     pairsSvg += `<rect x="${sexX + 8}" y="${sexY + 10}" width="4" height="14" rx="2" fill="${c.yellow}"/>`;
-                    pairsSvg += `<text x="${sexX + 6}" y="${sexY + 32}" fill="${c.green}" font-size="8" font-weight="bold" text-anchor="middle">23 (XY)</text>`;
+                    pairsSvg += `<text x="${sexX + 6}" y="${sexY + 32}" fill="${c.green}" font-size="8" font-weight="bold" text-anchor="middle">${hideSex ? '23' : '23 (XY)'}</text>`;
                 } else {
                     pairsSvg += `<rect x="${sexX + 8}" y="${sexY}" width="4" height="24" rx="2" fill="${c.green}"/>`;
-                    pairsSvg += `<text x="${sexX + 6}" y="${sexY + 32}" fill="${c.green}" font-size="8" font-weight="bold" text-anchor="middle">23 (XX)</text>`;
+                    pairsSvg += `<text x="${sexX + 6}" y="${sexY + 32}" fill="${c.green}" font-size="8" font-weight="bold" text-anchor="middle">${hideSex ? '23' : '23 (XX)'}</text>`;
                 }
 
                 return `
@@ -1835,11 +1841,13 @@
                 const stage = cfg.stage || 'prophase_1';
                 const isMeta = stage === 'metaphase_1';
                 const isAna = stage === 'anaphase_1';
+                const hideStage = cfg.hide_stage_name === true;
+                const titleText = hideStage ? 'Meiosis Stage Diagram' : `Meiosis: ${isMeta ? 'Metaphase I (Random Alignment)' : (isAna ? 'Anaphase I (Disjunction)' : 'Prophase I (Crossing Over)')}`;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">Meiosis: ${isMeta ? 'Metaphase I (Random Alignment)' : (isAna ? 'Anaphase I (Disjunction)' : 'Prophase I (Crossing Over)')}</text>
+                    <text x="180" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${titleText}</text>
 
                     <!-- Cell Membrane -->
                     <circle cx="180" cy="120" r="85" fill="rgba(30, 41, 59, 0.4)" stroke="${c.border}" stroke-width="2"/>
@@ -1860,7 +1868,7 @@
                     <!-- Bottom Pole -->
                     <path d="M 142 160 L 150 148 L 158 160 M 142 142 L 150 148 L 158 142" stroke="${c.blue}" stroke-width="3" fill="none"/>
                     <path d="M 202 160 L 210 148 L 218 160 M 202 142 L 210 148 L 218 142" stroke="${c.red}" stroke-width="3" fill="none"/>
-                    <text x="180" y="125" fill="${c.cyan}" font-size="10" text-anchor="middle">Whole chromosomes pull apart</text>
+                    ${hideStage ? '' : `<text x="180" y="125" fill="${c.cyan}" font-size="10" text-anchor="middle">Whole chromosomes pull apart</text>`}
                     ` : (isMeta ? `
                     <!-- Equatorial Plate Line -->
                     <line x1="100" y1="120" x2="260" y2="120" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3"/>
@@ -1878,7 +1886,7 @@
                     <line x1="180" y1="45" x2="194" y2="90" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
                     <line x1="180" y1="195" x2="166" y2="114" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
                     <line x1="180" y1="195" x2="206" y2="114" stroke="${c.muted}" stroke-width="1" stroke-dasharray="2,2"/>
-                    <text x="180" y="150" fill="${c.yellow}" font-size="10" text-anchor="middle">Random Independent Assortment</text>
+                    ${hideStage ? '' : `<text x="180" y="150" fill="${c.yellow}" font-size="10" text-anchor="middle">Random Independent Assortment</text>`}
                     ` : `
                     <!-- Prophase I: Homologous Recombination (Chiasma) -->
                     <!-- Maternal Chromosome (Red) & Paternal (Blue) Touching -->
@@ -1886,9 +1894,9 @@
                     <path d="M 200 70 Q 190 120 175 120 Q 160 120 160 170" fill="none" stroke="${c.blue}" stroke-width="4"/>
                     <!-- Chiasma Crossing Point Marker -->
                     <circle cx="180" cy="120" r="5" fill="none" stroke="${c.yellow}" stroke-width="2"/>
-                    <text x="235" y="124" fill="${c.yellow}" font-size="10" font-weight="bold">Chiasma (Crossing Over)</text>
+                    ${hideStage ? '' : `<text x="235" y="124" fill="${c.yellow}" font-size="10" font-weight="bold">Chiasma (Crossing Over)</text>
                     <line x1="188" y1="120" x2="225" y2="120" stroke="${c.yellow}" stroke-width="1.2"/>
-                    <text x="180" y="195" fill="${c.cyan}" font-size="9" text-anchor="middle">Exchange of genetic material between non-sister chromatids</text>
+                    <text x="180" y="195" fill="${c.cyan}" font-size="9" text-anchor="middle">Exchange of genetic material between non-sister chromatids</text>`}
                     `)}
                 </svg>`;
             },
@@ -2034,7 +2042,7 @@
                 const height = 210;
                 const isCo = cfg.mode === 'codominance';
                 const hideF1 = cfg.hide_f1 === true;
-                const title = isCo ? 'Codominance Cross' : 'Incomplete Dominance Cross';
+                const title = cfg.hide_title === true ? 'Genetic Cross' : (isCo ? 'Codominance Cross' : 'Incomplete Dominance Cross');
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">

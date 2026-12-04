@@ -1,434 +1,479 @@
+"""Grade 12 Life Sciences (Paper 2) — Genetics and Inheritance generator."""
+
+from __future__ import annotations
+
 import json
-import random
 import os
+import random
 import time
 
-def generate_genetics():
-    print("Generating Grade 12 Life Sciences: Genetics and Inheritance (Rich & Diverse)...")
-    t0 = time.time()
+from _life_common import (
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
 
+TOPIC_LABEL = "Genetics and Inheritance"
+
+MONOHYBRID_TRAITS = [
+    ("pea stem height", "Tall", "Dwarf", "T", "t"),
+    ("pea seed shape", "Round", "Wrinkled", "R", "r"),
+    ("pea pod colour", "Green", "Yellow", "G", "g"),
+    ("coat colour in mice", "Black", "White", "B", "b"),
+    ("wing length in fruit flies", "Long wings", "Vestigial wings", "L", "l"),
+    ("human tongue rolling", "Roller", "Non-roller", "R", "r"),
+    ("human earlobe attachment", "Free earlobes", "Attached earlobes", "E", "e"),
+    ("horn condition in cattle", "Polled", "Horned", "P", "p"),
+    ("flower colour in sweet peas", "Purple", "White", "P", "p"),
+    ("seed coat colour in beans", "Dark", "Light", "D", "d"),
+    ("stem hairiness in tomatoes", "Hairy", "Smooth", "H", "h"),
+    ("beak colour in finches", "Black", "Yellow", "B", "b"),
+]
+
+ABO_BLOODS = {
+    ("I^A I^A", "I^A I^A"): (["A"], {"A": 1.0, "B": 0.0, "AB": 0.0, "O": 0.0}),
+    ("I^A i", "I^A i"): (["A", "O"], {"A": 0.75, "B": 0.0, "AB": 0.0, "O": 0.25}),
+    ("I^B i", "I^B i"): (["B", "O"], {"A": 0.0, "B": 0.75, "AB": 0.0, "O": 0.25}),
+    ("I^A i", "I^B i"): (["A", "B", "AB", "O"], {"A": 0.25, "B": 0.25, "AB": 0.25, "O": 0.25}),
+    ("I^A I^B", "ii"): (["A", "B"], {"A": 0.50, "B": 0.50, "AB": 0.0, "O": 0.0}),
+    ("I^A I^B", "I^A i"): (["A", "B", "AB"], {"A": 0.50, "B": 0.25, "AB": 0.25, "O": 0.0}),
+    ("I^A I^B", "I^B i"): (["A", "B", "AB"], {"A": 0.25, "B": 0.50, "AB": 0.25, "O": 0.0}),
+    ("I^A I^B", "I^A I^B"): (["A", "B", "AB"], {"A": 0.25, "B": 0.25, "AB": 0.50, "O": 0.0}),
+    ("I^A i", "ii"): (["A", "O"], {"A": 0.50, "B": 0.0, "AB": 0.0, "O": 0.50}),
+    ("I^B i", "ii"): (["B", "O"], {"A": 0.0, "B": 0.50, "AB": 0.0, "O": 0.50}),
+}
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 2")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge", diagram=None):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
+    # ---------------- EASY ----------------
+    def b_easy_monohybrid_pct(r: random.Random) -> bool:
+        trait, dom_p, rec_p, D, d = r.choice(MONOHYBRID_TRAITS)
+        crosses = [
+            (f"{D}{d}", f"{D}{d}", "both heterozygous", 75.0, 25.0),
+            (f"{D}{d}", f"{d}{d}", "heterozygous crossed with homozygous recessive", 50.0, 50.0),
+            (f"{D}{D}", f"{d}{d}", "homozygous dominant crossed with homozygous recessive", 100.0, 0.0),
+            (f"{D}{D}", f"{D}{d}", "homozygous dominant crossed with heterozygous", 100.0, 0.0),
+        ]
+        g1, g2, desc, pct_dom, pct_rec = r.choice(crosses)
+        ask_dom = r.random() < 0.5
+        target_p = dom_p if ask_dom else rec_p
+        val = pct_dom if ask_dom else pct_rec
+        diag = {
+            "type": "monohybrid_mendel",
+            "config": {"trait": trait.title(), "p1": [g1[0], g1[1]], "p2": [g2[0], g2[1]], "hide_offspring": True},
+        } if r.random() < 0.35 else None
+        n_prog = r.randint(20, 4000)
+        if r.random() < 0.90:
+            exp_cnt = round(n_prog * (val / 100.0), 0)
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="offspring", decimals=0,
+                custom_vals=[n_prog - exp_cnt, n_prog * 0.25, n_prog * 0.5, n_prog * 0.75, float(n_prog)],
+            )
+            q = (
+                f"In {trait}, {dom_p} (${D}$) is completely dominant over {rec_p} (${d}$). "
+                f"From a cross ${g1} \\times {g2}$ ({desc}) producing ${n_prog}$ offspring, how many are expected to show the {target_p.lower()} phenotype?"
+            )
+            exp = f"From ${g1} \\times {g2}$, ${val:.0f}\\%$ exhibit {target_p.lower()}: ${val/100:.2f} \\times {n_prog} = {exp_cnt:.0f}$ offspring."
+        else:
+            ans, wrongs = bio_numeric_distractors(val, unit="%", decimals=0, custom_vals=[0, 25, 50, 75, 100, 33, 67])
+            q = (
+                f"In {trait}, {dom_p} (${D}$) is completely dominant over {rec_p} (${d}$). "
+                f"What percentage of offspring from ${g1} \\times {g2}$ ({desc}) will show the {target_p.lower()} phenotype?"
+            )
+            exp = f"Punnett square of ${g1} \\times {g2}$ gives ${val:.0f}\\%$ {target_p.lower()}."
+        return add_q("easy", "Monohybrid Crosses", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-        seen_texts.add(q_text)
-        q_id = f"LIFE_P2_GENETICS_{len(questions)+1:04d}"
-        q_obj = {
-            "id": q_id,
-            "topic": "Genetics and Inheritance",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Life Sciences",
-                "topic": "Genetics and Inheritance",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        }
-        if diagram:
-            q_obj["diagram"] = diagram
-        questions.append(q_obj)
-        return True
+    def b_easy_abo_blood(r: random.Random) -> bool:
+        (p1, p2), (possible_groups, probs) = r.choice(list(ABO_BLOODS.items()))
+        target_g = r.choice(["A", "B", "AB", "O"])
+        prob_pct = probs[target_g] * 100.0
+        n_fam = r.randint(1, 5)
+        diag = {
+            "type": "punnett_square",
+            "config": {"p1": p1.split(" ") if " " in p1 else [p1[0:2], p1[2:]], "p2": p2.split(" ") if " " in p2 else [p2[0:2], p2[2:]], "cross_label": f"{p1} × {p2}", "hide_offspring": True},
+        } if r.random() < 0.35 else None
+        n_births = r.randint(24, 3500)
+        if probs[target_g] > 0 and r.random() < 0.90:
+            exp_cnt = round(n_births * probs[target_g], 0)
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="children", decimals=0,
+                custom_vals=[n_births - exp_cnt, n_births * 0.25, n_births * 0.5, n_births * 0.75, float(n_births)],
+            )
+            q = (
+                f"Across ${n_births}$ births to couples with ABO blood genotypes ${p1}$ and ${p2}$, "
+                f"how many children are expected to have blood group {target_g}?"
+            )
+            exp = f"Crossing ${p1} \\times {p2}$ gives probability ${prob_pct:.0f}\\%$ for group {target_g}: ${probs[target_g]:.2f} \\times {n_births} = {exp_cnt:.0f}$ children."
+        else:
+            ans, wrongs = bio_numeric_distractors(prob_pct, unit="%", decimals=0, custom_vals=[0, 25, 50, 75, 100, 12.5, 33])
+            q = (
+                f"In a family with ${n_births % 5 + 1}$ children, one parent has blood genotype ${p1}$ and the other has ${p2}$. "
+                f"What is the probability that their next child will have blood group {target_g}?"
+            )
+            exp = f"Crossing ${p1} \\times {p2}$ produces blood group {target_g} with probability ${prob_pct:.0f}\\%$."
+        return add_q("easy", "ABO Multiple Alleles", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    genetics_terms = [
-        ("Gene", "A segment of DNA on a chromosome that codes for a specific protein and determines a particular inherited characteristic", ["Allele", "Locus", "Chromatid", "Centromere", "Histone", "Karyotype", "Codon"]),
-        ("Allele", "Alternative forms of a gene located at the identical locus on homologous chromosomes", ["Gene", "Genome", "Gamete", "Chiasma", "Zygote", "Nucleosome", "Ribosome"]),
-        ("Homozygous", "A genotype containing two identical alleles for a specific trait (e.g., BB or bb)", ["Heterozygous", "Hemizygous", "Polyploid", "Aneuploid", "Co-dominant", "Dihybrid", "Recessive"]),
-        ("Heterozygous", "A genotype containing two different alleles for a specific trait (e.g., Bb)", ["Homozygous", "Hemizygous", "Pure breeding", "Monoploid", "Polygenic", "Recessive", "Incomplete"]),
-        ("Dominant allele", "An allele that is expressed in the phenotype when present in either homozygous or heterozygous state", ["Recessive allele", "Codominant allele", "Incomplete allele", "Lethal allele", "Epistatic allele", "Silent allele", "Mutant allele"]),
-        ("Recessive allele", "An allele that is only expressed in the phenotype when in the homozygous condition (masked by a dominant allele)", ["Dominant allele", "Codominant allele", "Epistatic allele", "Sex-linked allele", "Multiple allele", "Wild-type allele", "Active allele"]),
-        ("Genotype", "The complete genetic composition or allele combination of an organism represented by letters (e.g., Bb)", ["Phenotype", "Karyotype", "Pedigree", "Genome", "Epigenome", "Proteome", "Locus"]),
-        ("Phenotype", "The physical appearance or observable biological characteristics of an organism determined by its genotype and environment", ["Genotype", "Karyotype", "Genome", "Allele", "Pedigree", "Proteome", "Locus"]),
-        ("Complete dominance", "A pattern of inheritance where the dominant allele completely masks the expression of the recessive allele in the heterozygote", ["Incomplete dominance", "Co-dominance", "Polygenic inheritance", "Multiple alleles", "Sex linkage", "Epistasis", "Pleiotropy"]),
-        ("Incomplete dominance", "A pattern of inheritance where neither allele is dominant, producing an intermediate or blended phenotype in the heterozygote", ["Complete dominance", "Co-dominance", "Multiple alleles", "Sex-linked inheritance", "Polygenic inheritance", "Epistasis", "Dihybrid dominance"]),
-        ("Co-dominance", "A pattern of inheritance where both alleles are equally expressed simultaneously in the phenotype of the heterozygote without blending", ["Incomplete dominance", "Complete dominance", "Polygenic inheritance", "Epistasis", "Continuous variation", "Recessive masking", "Dihybrid linkage"]),
-        ("Multiple alleles", "A condition where more than two alternative alleles control a single genetic trait within a population (e.g., ABO blood groups)", ["Polygenic inheritance", "Co-dominance", "Incomplete dominance", "Dihybrid inheritance", "Sex-linked alleles", "Epistasis", "Gene duplication"]),
-        ("Polygenic inheritance", "A characteristic controlled by the additive effects of multiple independent genes, producing continuous phenotypic variation (e.g., human skin colour, height)", ["Multiple alleles", "Monohybrid inheritance", "Co-dominance", "Incomplete dominance", "Sex linkage", "Complete dominance", "Single gene inheritance"]),
-        ("Autosomes", "All chromosomes other than sex chromosomes (pairs 1 to 22 in human somatic cells)", ["Gonosomes", "Sex chromosomes", "Centrosomes", "Chromatids", "Histones", "Plasmids", "Gametes"]),
-        ("Gonosomes", "The sex chromosomes that determine the biological sex of an organism (the 23rd pair: XX in human females, XY in males)", ["Autosomes", "Centromeres", "Telomeres", "Chromatids", "Nucleosomes", "Histones", "Lysosomes"]),
-        ("Sex-linked trait", "A genetic characteristic controlled by a gene located on one of the sex chromosomes, typically on the non-homologous region of the X chromosome", ["Autosomal trait", "Polygenic trait", "Co-dominant trait", "Mitochondrial trait", "Epistatic trait", "Cytoplasmic trait", "Monohybrid trait"]),
-        ("Karyotype", "A standardized chart or diagram showing the complete set of chromosomes of an organism arranged in homologous pairs according to size, shape, and centromere position", ["Pedigree chart", "Punnett square", "DNA profile", "Phylogenetic tree", "Restriction map", "Electropherogram", "Linkage map"]),
-        ("Pedigree chart", "A family tree diagram using standard symbols to trace the inheritance of a specific trait or disorder across successive generations", ["Karyotype", "Punnett square", "Cladogram", "DNA fingerprint", "Cytogenetic spread", "Phylogeny", "Genetic cross diagram"]),
-        ("Cloning", "The production of genetically identical cells, tissues, or whole organisms from a single progenitor cell", ["Genetic modification", "Selective breeding", "Polymerase chain reaction", "Gel electrophoresis", "Crossing over", "In vitro fertilisation", "Transfection"]),
-        ("Stem cells", "Undifferentiated biological cells that can differentiate into specialized cell types and divide indefinitely through mitosis", ["Somatic cells", "Gametes", "Zygotes", "Erythrocytes", "Neurons", "Histones", "Epithelial cells"])
-    ]
+    def b_easy_incomplete_codom(r: random.Random) -> bool:
+        mode = r.choice(["incomplete", "codominance"])
+        if mode == "incomplete":
+            sp = r.choice([("snapdragon", "Red (RR)", "Pink (RW)", "White (WW)"), ("four-o'clock", "Red (RR)", "Pink (RW)", "White (WW)")])
+            cross = r.choice([
+                ("RR", "WW", 0, 100, 0),
+                ("RW", "RW", 25, 50, 25),
+                ("RR", "RW", 50, 50, 0),
+                ("WW", "RW", 0, 50, 50),
+            ])
+            g1, g2, p_r, p_p, p_w = cross
+            ask = r.choice([(sp[1], p_r), (sp[2], p_p), (sp[3], p_w)])
+            n_plants = r.randint(24, 2400)
+            cnt = round(n_plants * (ask[1] / 100.0), 0)
+            ans, wrongs = bio_numeric_distractors(cnt, unit="plants", decimals=0, custom_vals=[n_plants * 0.25, n_plants * 0.5, n_plants * 0.75, float(n_plants), n_plants - cnt])
+            q = (
+                f"In {sp[0]} plants showing incomplete dominance, a cross ${g1} \\times {g2}$ yields ${n_plants}$ offspring. "
+                f"How many offspring are expected to be {ask[0]}?"
+            )
+            exp = f"${g1} \\times {g2}$ gives ${ask[1]}\\%$ {ask[0]}: ${ask[1]/100:.2f} \\times {n_plants} = {cnt:.0f}$ plants."
+        else:
+            cross = r.choice([
+                ("C^RC^R", "C^WC^W", 0, 100, 0),
+                ("C^RC^W", "C^RC^W", 25, 50, 25),
+                ("C^RC^R", "C^RC^W", 50, 50, 0),
+            ])
+            g1, g2, p_r, p_roan, p_w = cross
+            ask = r.choice([("Red coat", p_r), ("Roan (spotted red & white)", p_roan), ("White coat", p_w)])
+            n_calves = r.randint(16, 2400)
+            cnt = round(n_calves * (ask[1] / 100.0), 0)
+            ans, wrongs = bio_numeric_distractors(cnt, unit="calves", decimals=0, custom_vals=[n_calves * 0.25, n_calves * 0.5, n_calves * 0.75, float(n_calves), n_calves - cnt])
+            q = (
+                f"Coat colour in Shorthorn cattle shows codominance ($C^R$ red, $C^W$ white, $C^RC^W$ roan). "
+                f"If ${n_calves}$ calves result from ${g1} \\times {g2}$, how many calves are expected to have {ask[0]}?"
+            )
+            exp = f"${g1} \\times {g2}$ produces ${ask[1]}\\%$ {ask[0]}: ${ask[1]/100:.2f} \\times {n_calves} = {cnt:.0f}$ calves."
+        diag = {"type": "incomplete_codominance", "config": {"mode": mode, "hide_f1": True, "hide_title": True}} if r.random() < 0.35 else None
+        return add_q("easy", "Incomplete Dominance and Codominance", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    for term, definition, wrongs in genetics_terms:
-        add_q("easy", "Genetics Terminology", f"In CAPS Grade 12 Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Genetics Terminology", f"Which biological term correctly identifies {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in genetics_terms if d[0] != term][:7]
-        add_q("easy", "Genetics Terminology", f"Which statement provides the accurate definition of '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Genetics Terminology", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The correct statement is that {term} is {definition}.")
+    def b_easy_sex_det(r: random.Random) -> bool:
+        n_sons = r.randint(1, 10)
+        diag = {"type": "sex_determination", "config": {"hide_offspring": True}} if r.random() < 0.45 else None
+        target_sex = r.choice(["baby boy (XY)", "baby girl (XX)"])
+        if r.random() < 0.90:
+            n_births = r.randint(40, 4000)
+            exp_cnt = round(n_births * 0.5, 0)
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="babies", decimals=0,
+                custom_vals=[n_births * 0.25, n_births * 0.75, float(n_births), n_births * 0.33, n_births * 0.125],
+            )
+            q = f"Across ${n_births}$ independent single-fetus births in a regional hospital, how many newborn infants are statistically expected to be a {target_sex}?"
+            exp = f"Human sex determination is a $1:1$ ($50\\%$) cross $XX \\times XY$, giving $0.50 \\times {n_births} = {exp_cnt:.0f}$ babies."
+            return add_q("easy", "Sex Determination", q, ans, wrongs, exp, "Routine Procedures", diag)
+        ans = "50%"
+        wrongs = ["25%", "75%", "100%", "0%", "12.5%", "33%"]
+        q = (
+            f"A human couple already has ${n_sons}$ {'boy' if n_sons == 1 else 'boys'}. "
+            f"What is the biological probability that their next child will be a {target_sex}?"
+        )
+        exp = "Each fertilisation is an independent event: the father produces 50% X-bearing sperm and 50% Y-bearing sperm, giving a constant 50% chance."
+        return add_q("easy", "Sex Determination", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
-    easy_extras = [
-        ("How many total chromosomes are found in the somatic nucleus of a healthy human being?", "46 chromosomes (23 homologous pairs)", ["23 single chromosomes", "48 chromosomes", "44 chromosomes", "92 chromosomes", "47 chromosomes", "32 chromosomes"], "Human somatic cells are diploid with 46 chromosomes (2n = 46)."),
-        ("How many autosome pairs are present in human somatic cells?", "22 pairs of autosomes (44 total)", ["23 pairs", "1 pair", "21 pairs", "46 pairs", "20 pairs", "24 pairs"], "Pairs 1 to 22 are autosomes; pair 23 comprises the sex chromosomes."),
-        ("Which pair of chromosomes determines biological sex in humans?", "Pair 23 (Gonosomes / Sex chromosomes)", ["Pair 1", "Pair 21", "Pair 22", "Pair 13", "Pair 7", "Pair 18"], "Pair 23 consists of XX in females and XY in males."),
-        ("What genetic term describes an individual possessing two identical recessive alleles (e.g., tt or bb)?", "Homozygous recessive", ["Heterozygous", "Homozygous dominant", "Hemizygous", "Co-dominant", "Polygenic", "Aneuploid"], "Homozygous recessive refers to possessing two copies of the recessive allele."),
-        ("Gregor Mendel conducted his pioneering hybridization experiments on which organism?", "Garden pea (Pisum sativum)", ["Fruit fly (Drosophila melanogaster)", "Bread mold (Neurospora crassa)", "Bacteriophage T4", "White mice (Mus musculus)", "Arabidopsis thaliana", "Corn (Zea mays)"], "Mendel worked with the garden pea plant Pisum sativum."),
-        ("In ABO blood group inheritance, how many alleles control the trait in the human population?", "3 alleles (IA, IB, and i)", ["2 alleles", "4 alleles", "6 alleles", "1 allele", "8 alleles", "23 alleles"], "The three alleles are IA, IB (codominant to each other) and i (recessive)."),
-        ("Which ABO blood group represents the universal donor for red blood cells?", "Blood group O (genotype ii)", ["Blood group AB", "Blood group A", "Blood group B", "Blood group Rh+", "Blood group A1", "Blood group B2"], "Red blood cells of group O have neither A nor B antigens on their surface."),
-        ("Which ABO blood group represents the universal recipient for red blood cell transfusions?", "Blood group AB (genotype IAIB)", ["Blood group O", "Blood group A", "Blood group B", "Blood group ii", "Blood group Rh-", "Blood group Bombay"], "Individuals with blood group AB produce neither anti-A nor anti-B antibodies."),
-        ("What term describes a chart illustrating the complete set of stained metaphase chromosomes arranged in numbered pairs?", "Karyotype", ["Pedigree chart", "Punnett square", "Linkage map", "Restriction map", "DNA electropherogram", "Gel blot"], "A karyotype shows the full chromosome complement arranged by size and centromere location."),
-        ("What chromosomal abnormality causes Down syndrome?", "Trisomy 21 (three copies of chromosome 21)", ["Monosomy X (Turner syndrome)", "Trisomy 18 (Edwards syndrome)", "XXY (Klinefelter syndrome)", "Deletion on chromosome 5", "Translocation of chromosome 9", "Polyploidy"], "Down syndrome is caused by non-disjunction of chromosome pair 21, resulting in 47 chromosomes.")
-    ]
+    # ---------------- MEDIUM ----------------
+    def b_med_xlinked_recessive(r: random.Random) -> bool:
+        cond, allele_d, allele_r = r.choice([
+            ("haemophilia", "X^H", "X^h"),
+            ("red-green colour blindness", "X^D", "X^d"),
+        ])
+        cases = [
+            (f"{allele_d}{allele_r}", f"{allele_d}Y", "carrier mother and unaffected father",
+             [("child with " + cond, 25.0), ("son with " + cond, 50.0), ("carrier daughter", 25.0), ("unaffected son", 25.0)]),
+            (f"{allele_d}{allele_r}", f"{allele_r}Y", "carrier mother and affected father",
+             [("child with " + cond, 50.0), ("affected daughter", 25.0), ("unaffected daughter (carrier)", 25.0), ("affected son", 50.0)]),
+            (f"{allele_r}{allele_r}", f"{allele_d}Y", "affected mother and unaffected father",
+             [("affected son (out of all children)", 50.0), ("carrier daughter (out of all children)", 50.0), ("affected daughter", 0.0)]),
+            (f"{allele_d}{allele_d}", f"{allele_r}Y", "homozygous unaffected mother and affected father",
+             [("affected child", 0.0), ("carrier daughter (out of all children)", 50.0), ("affected son", 0.0)]),
+        ]
+        m_g, f_g, desc, targets_list = r.choice(cases)
+        tgt_desc, pct = r.choice(targets_list)
+        if r.random() < 0.90 and pct > 0:
+            n_boys_or_kids = r.randint(24, 3500)
+            expected = round(n_boys_or_kids * (pct / 100.0), 0)
+            ans, wrongs = bio_numeric_distractors(
+                expected, unit="offspring", decimals=0,
+                custom_vals=[n_boys_or_kids * 0.25, n_boys_or_kids * 0.5, n_boys_or_kids * 0.75, n_boys_or_kids - expected, float(n_boys_or_kids)],
+            )
+            q = (
+                f"In a genetic survey of X-linked recessive {cond} (${m_g} \\times {f_g}$, {desc}) over ${n_boys_or_kids}$ births, "
+                f"how many individuals are expected to be: {tgt_desc}?"
+            )
+            exp = f"The probability is ${pct:.0f}\\%$, giving ${pct/100:.2f} \\times {n_boys_or_kids} = {expected:.0f}$ individuals."
+        else:
+            ans, wrongs = bio_numeric_distractors(pct, unit="%", decimals=0, custom_vals=[0, 25, 50, 75, 100, 12.5])
+            q = (
+                f"Consider X-linked recessive {cond} in a cross between a {desc} (${m_g} \\times {f_g}$). "
+                f"What is the probability of obtaining a {tgt_desc}?"
+            )
+            exp = f"Setting up the Punnett grid for ${m_g} \\times {f_g}$ gives ${pct:.0f}\\%$ for {tgt_desc}."
+        return add_q("medium", "Sex-Linked Inheritance", q, ans, wrongs, exp, "Routine Procedures")
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Genetics Fact: ", "Fundamental Concept: "]:
-            add_q("easy", "Genetics Fundamentals", f"{prefix}{q}", ans, wrongs, expl)
+    def b_med_dihybrid_ratios(r: random.Random) -> bool:
+        n_prog = r.randint(10, 450) * 16
+        cross_type = r.choice(["double_het", "test_cross"])
+        diag = {"type": "dihybrid_cross", "config": {"p1": ["RY", "Ry", "rY", "ry"], "p2": ["RY", "Ry", "rY", "ry"]}} if (cross_type == "double_het" and r.random() < 0.45) else None
+        if cross_type == "double_het":
+            targets_d = [
+                ("both dominant traits (e.g. Round Yellow)", 9.0 / 16.0),
+                ("first trait dominant, second trait recessive (e.g. Round Green)", 3.0 / 16.0),
+                ("first trait recessive, second trait dominant (e.g. Wrinkled Yellow)", 3.0 / 16.0),
+                ("double homozygous recessive (e.g. Wrinkled Green)", 1.0 / 16.0),
+            ]
+            desc_t, frac = r.choice(targets_d)
+            exp_cnt = n_prog * frac
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="plants", decimals=0,
+                custom_vals=[n_prog * 9 / 16, n_prog * 3 / 16, n_prog * 1 / 16, n_prog * 0.25, n_prog * 0.5],
+            )
+            q = (
+                f"In a classic Mendelian dihybrid cross ($RrYy \\times RrYy$) obeying independent assortment, "
+                f"${n_prog}$ F2 pea plants are grown. How many plants are expected to display {desc_t}?"
+            )
+            exp = f"The 9:3:3:1 dihybrid F2 ratio gives fraction $\\frac{{{int(frac*16)}}}{{16}}$, so $\\frac{{{int(frac*16)}}}{{16}} \\times {n_prog} = {exp_cnt:.0f}$ plants."
+        else:
+            exp_cnt = n_prog * 0.25
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="plants", decimals=0,
+                custom_vals=[n_prog * 0.5, n_prog * 9 / 16, n_prog * 1 / 16, n_prog * 0.75, float(n_prog)],
+            )
+            q = (
+                f"A double-heterozygous F1 pea plant ($RrYy$) is test-crossed with a homozygous recessive plant ($rryy$), producing ${n_prog}$ offspring. "
+                f"How many offspring are expected to be double recessive (wrinkled green, $rryy$)?"
+            )
+            exp = f"$RrYy \\times rryy$ gives a $1:1:1:1$ phenotypic ratio ($25\\%$ each): $0.25 \\times {n_prog} = {exp_cnt:.0f}$ plants."
+        return add_q("medium", "Dihybrid Crosses", q, ans, wrongs, exp, "Routine Procedures", diag)
 
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        base_t = random.choice(genetics_terms)
-        q = f"Genetics terminology review {e_counter}: In biological science, '{base_t[0]}' refers to:"
-        add_q("easy", "Genetics Terminology", q, base_t[1], [d[1] for d in genetics_terms if d[0] != base_t[0]][:7], f"{base_t[0]} means {base_t[1]}.")
-        e_counter += 1
+    def b_med_pedigree_deduce(r: random.Random) -> bool:
+        trait = r.choice(["cystic fibrosis", "albinism", "Tay-Sachs disease", "sickle-cell trait", "attached earlobes"])
+        # Autosomal recessive: I-1 and I-2 unaffected, child II-2 affected -> both parents Aa; OR I-1 affected, I-2 unaffected
+        n_fam = r.randint(15, 1200)
+        mode = r.choice(["both_unaff_child_aff", "one_aff_dominant"])
+        if mode == "both_unaff_child_aff":
+            diag = {"type": "pedigree", "config": {"affected": ["II-2"]}}
+            exp_aff = round(n_fam * 0.25, 1)
+            if r.random() < 0.72:
+                ans, wrongs = bio_numeric_distractors(
+                    exp_aff, unit="children", decimals=1,
+                    custom_vals=[n_fam * 0.5, n_fam * 0.75, float(n_fam), n_fam * 0.125],
+                )
+                q = (
+                    f"Across ${n_fam}$ children born to carrier parents (like I-1 and I-2 in the pedigree who have affected child II-2) "
+                    f"for autosomal recessive {trait}, how many are expected to inherit the condition?"
+                )
+                exp = f"Both parents are heterozygous carriers ($Aa \\times Aa$), giving $25\\%$ affected: $0.25 \\times {n_fam} = {exp_aff:.1f}$ children."
+                return add_q("medium", "Pedigree Analysis", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+            q = (
+                f"In the pedigree for autosomal recessive {trait}, unaffected parents I-1 and I-2 have an affected son II-2. "
+                f"What are the genotypes of I-1, I-2, and the probability that their next child (II-5) is ALSO affected?"
+            )
+            ans = "Both parents are heterozygous (Aa); probability is 25%"
+            wrongs = [
+                "Both parents are homozygous recessive (aa); probability is 100%",
+                "One parent is AA and one is Aa; probability is 50%",
+                "Both parents are homozygous dominant (AA); probability is 0%",
+                "Both parents are Aa; probability is 75%",
+                "Mother is X^A X^a and father is X^a Y; probability is 50%",
+            ]
+            exp = "Two unaffected parents producing an affected recessive child MUST both be heterozygous carriers ($Aa \\times Aa$), giving 25% $aa$."
+        else:
+            diag = {"type": "pedigree", "config": {"affected": ["I-1", "II-2", "III-1"]}}
+            q = (
+                "In the pedigree shown, affected male I-1 and unaffected female I-2 produce affected son II-2 and unaffected children II-1 and II-4. "
+                "If the condition is autosomal dominant (A = affected, a = unaffected), what MUST the genotype of I-1 be?"
+            )
+            ans = "Heterozygous (Aa)"
+            wrongs = [
+                "Homozygous dominant (AA)",
+                "Homozygous recessive (aa)",
+                "Hemizygous recessive (X^a Y)",
+                "Co-dominant heterozygous (AB)",
+                "Cannot be determined without DNA profiling",
+            ]
+            exp = "Because I-1 has unaffected children (II-1, II-4 = $aa$), I-1 must carry a recessive $a$ allele and therefore be heterozygous $Aa$."
+        return add_q("medium", "Pedigree Analysis", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    def b_med_monohybrid_backsolve(r: random.Random) -> bool:
+        trait, dom_p, rec_p, D, d = r.choice(MONOHYBRID_TRAITS)
+        k = r.randint(15, 95)
+        n_dom = 3 * k + r.randint(-2, 2)
+        n_rec = k
+        tot = n_dom + n_rec
+        q = (
+            f"Two plants showing the dominant {dom_p.lower()} phenotype in {trait} are crossed and yield ${n_dom}$ {dom_p.lower()} offspring "
+            f"and ${n_rec}$ {rec_p.lower()} offspring (total ${tot}$). Deduce the genotypes of the two parent plants."
+        )
+        ans = f"Both parents are heterozygous ({D}{d} × {D}{d})"
+        wrongs = [
+            f"One parent is {D}{D} and the other is {D}{d}",
+            f"One parent is {D}{d} and the other is {d}{d}",
+            f"Both parents are homozygous dominant ({D}{D} × {D}{D})",
+            f"Both parents are homozygous recessive ({d}{d} × {d}{d})",
+            f"One parent is {D}{D} and the other is {d}{d}",
+        ]
+        exp = f"The offspring ratio is roughly $3:1$ (${n_dom}:{n_rec}$), which only occurs when crossing two heterozygotes (${D}{d} \\times {D}{d}$)."
+        return add_q("medium", "Deducing Parental Genotypes", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # Rich variety: Mendel peas, Incomplete, Codominance,
-    # Sex determination, Dihybrid, Karyotypes, Varied Blood
-    # ----------------------------------------------------
-    medium_scenarios = [
-        # --- A. Monohybrid Mendel Pea Crosses ---
-        {
-            "subtopic": "Mendelian Genetics",
-            "q": "In pea plants, tall stem (T) is dominant over short stem (t). If two heterozygous tall pea plants (Tt × Tt) are crossed, what is the expected phenotypic ratio of their offspring?",
-            "ans": "3 tall : 1 short",
-            "wrongs": ["1 tall : 1 short", "1 tall : 3 short", "100% tall", "100% short", "1 tall : 2 medium : 1 short", "9 tall : 7 short"],
-            "expl": "A monohybrid cross between two heterozygotes (Tt × Tt) yields 1 TT (tall), 2 Tt (tall), and 1 tt (short), producing a 3 tall : 1 short phenotypic ratio.",
-            "diag": {"type": "monohybrid_mendel", "trait": "Stem Height", "p1": ["T", "t"], "p2": ["T", "t"], "hide_offspring": True}
-        },
-        {
-            "subtopic": "Mendelian Genetics",
-            "q": "A heterozygous tall pea plant (Tt) is test-crossed with a homozygous recessive short pea plant (tt). What is the expected phenotypic ratio among their offspring?",
-            "ans": "1 tall : 1 short (50% tall, 50% short)",
-            "wrongs": ["3 tall : 1 short", "100% tall", "100% short", "3 short : 1 tall", "1 tall : 2 short", "75% short, 25% tall"],
-            "expl": "A test cross (Tt × tt) yields 50% Tt (tall) and 50% tt (short), confirming a 1 : 1 phenotypic ratio.",
-            "diag": {"type": "monohybrid_mendel", "trait": "Stem Height", "p1": ["T", "t"], "p2": ["t", "t"], "hide_offspring": True}
-        },
-        {
-            "subtopic": "Mendelian Genetics",
-            "q": "In pea plants, round seed shape (R) is dominant over wrinkled seed shape (r). If two heterozygous plants (Rr × Rr) are crossed, what percentage of the offspring is expected to have round seeds?",
-            "ans": "75% (3 in 4)",
-            "wrongs": ["25% (1 in 4)", "50% (1 in 2)", "100%", "33.3%", "66.7%", "0%"],
-            "expl": "Offspring genotypes are 1 RR : 2 Rr : 1 rr. Both RR and Rr display round seeds: 3/4 = 75%.",
-            "diag": {"type": "monohybrid_mendel", "trait": "Seed Shape", "p1": ["R", "r"], "p2": ["R", "r"], "hide_offspring": True}
-        },
-        {
-            "subtopic": "Mendelian Genetics",
-            "q": "In pea plants, purple flowers (P) are dominant over white flowers (p). What is the expected genotypic ratio from a cross between two heterozygous plants (Pp × Pp)?",
-            "ans": "1 PP : 2 Pp : 1 pp",
-            "wrongs": ["3 PP : 1 pp", "1 PP : 1 pp", "100% Pp", "2 PP : 1 Pp : 1 pp", "3 Pp : 1 pp", "1 PP : 3 pp"],
-            "expl": "The genotypic ratio of a monohybrid heterozygous cross is 1 homozygous dominant (PP) : 2 heterozygous (Pp) : 1 homozygous recessive (pp).",
-            "diag": {"type": "monohybrid_mendel", "trait": "Flower Colour", "p1": ["P", "p"], "p2": ["P", "p"], "hide_offspring": True}
-        },
-        {
-            "subtopic": "Mendelian Genetics",
-            "q": "In pea plants, yellow seeds (Y) are dominant over green seeds (y). A homozygous yellow plant (YY) is crossed with a green-seeded plant (yy). What will be the phenotype of the F1 generation?",
-            "ans": "100% yellow seeds (genotype Yy)",
-            "wrongs": ["50% yellow, 50% green", "100% green seeds", "75% yellow, 25% green", "25% yellow, 75% green", "Yellow with green spots", "50% homozygous yellow, 50% green"],
-            "expl": "YY × yy produces 100% heterozygous offspring (Yy), all displaying the dominant yellow phenotype.",
-            "diag": {"type": "monohybrid_mendel", "trait": "Seed Colour", "p1": ["Y", "Y"], "p2": ["y", "y"], "hide_offspring": True}
-        },
+    # ---------------- HARD ----------------
+    def b_hard_pedigree_multigen(r: random.Random) -> bool:
+        cond = r.choice(["phenylketonuria (PKU)", "cystic fibrosis", "albinism", "galactosaemia", "thalassaemia"])
+        n_sibs = r.randint(2, 6)
+        # III-1 is affected (aa) -> parents II-2 (affected? No let's vary pedigree!)
+        # Case: I-1 & I-2 unaffected, II-1 affected (aa) => II-2 is unaffected sibling of II-1 -> prob II-2 is carrier (Aa) = 2/3!
+        # Or II-2 is affected (aa) and II-3 is unaffected carrier (Aa) -> prob III-1 affected = 50% (already shown!), prob III-3 = 50%
+        mode = r.choice(["affected_plus_carrier", "both_unaff_sib_carrier"])
+        if r.random() < 0.72:
+            n_fam = r.randint(36, 960)
+            if mode == "affected_plus_carrier":
+                diag = {"type": "pedigree", "config": {"affected": ["I-1", "II-2", "III-1"]}}
+                exp_aff = round(n_fam * 0.5, 1)
+                ans, wrongs = bio_numeric_distractors(
+                    exp_aff, unit="children", decimals=1,
+                    custom_vals=[n_fam * 0.25, n_fam * 0.75, n_fam * 2 / 3, float(n_fam)],
+                )
+                q = (
+                    f"Across ${n_fam}$ births recorded in pedigrees for autosomal recessive {cond} where one parent is affected ($aa$) "
+                    f"and the unaffected partner already has an affected child ($Aa$), how many children are expected to have {cond}?"
+                )
+                exp = f"Crossing $aa \\times Aa$ gives a $50\\%$ chance per birth: $0.50 \\times {n_fam} = {exp_aff:.1f}$ children."
+            else:
+                diag = {"type": "pedigree", "config": {"affected": ["II-1"]}}
+                exp_car = round(n_fam * (2.0 / 3.0), 1)
+                ans, wrongs = bio_numeric_distractors(
+                    exp_car, unit="carriers", decimals=1,
+                    custom_vals=[n_fam * 0.5, n_fam * 0.25, n_fam * 0.75, float(n_fam)],
+                )
+                q = (
+                    f"In a screening study of ${n_fam}$ phenotypically unaffected siblings whose unaffected parents ($Aa \\times Aa$) previously had a child with autosomal recessive {cond}, "
+                    f"how many of these unaffected siblings are statistically expected to be heterozygous carriers ($Aa$)?"
+                )
+                exp = f"Among unaffected offspring of $Aa \\times Aa$ ($1 AA : 2 Aa$), $2/3$ are carriers: $(2/3) \\times {n_fam} = {exp_car:.1f}$ carriers."
+            return add_q("hard", "Multi-Generation Pedigree Probability", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+        if mode == "affected_plus_carrier":
+            diag = {"type": "pedigree", "config": {"affected": ["I-1", "II-2", "III-1"]}}
+            q = (
+                f"The pedigree traces autosomal recessive {cond} (A = normal, a = affected). "
+                f"Individual II-2 is affected, II-3 is unaffected, and their first child III-1 is affected while III-2 is unaffected. "
+                f"What is the exact percentage chance that their {n_sibs + 1}th child will also have {cond}?"
+            )
+            ans = "50%"
+            wrongs = ["25%", "75%", "100%", "0%", "12.5%", "33%"]
+            exp = "II-2 is $aa$ and II-3 is an obligate carrier $Aa$ (since III-1 is $aa$). Crossing $aa \\times Aa$ gives a 50% chance per pregnancy."
+        else:
+            diag = {"type": "pedigree", "config": {"affected": ["II-1"]}}
+            q = (
+                f"In a pedigree for autosomal recessive {cond}, unaffected parents I-1 and I-2 have an affected child II-1 and an unaffected daughter II-4. "
+                f"What is the probability that unaffected daughter II-4 is a heterozygous carrier (Aa)?"
+            )
+            ans = "2/3 (66.7%)"
+            wrongs = ["1/2 (50.0%)", "1/4 (25.0%)", "3/4 (75.0%)", "100%", "1/3 (33.3%)"]
+            exp = "Parents are $Aa \\times Aa$, yielding $1 AA : 2 Aa : 1 aa$. Given II-4 is NOT $aa$, 2 of the remaining 3 genotypes ($AA, Aa, Aa$) are carriers: $2/3$."
+        return add_q("hard", "Multi-Generation Pedigree Probability", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-        # --- B. Incomplete Dominance ---
-        {
-            "subtopic": "Incomplete Dominance",
-            "q": "In snapdragon flowers, red colour (R) is incompletely dominant over white colour (W). If a red snapdragon (RR) is crossed with a white snapdragon (WW), what is the phenotype of the F1 generation?",
-            "ans": "100% pink flowers (genotype RW)",
-            "wrongs": ["100% red flowers", "100% white flowers", "50% red, 50% white", "Red and white spotted flowers", "75% pink, 25% white", "50% pink, 50% red"],
-            "expl": "Incomplete dominance produces an intermediate blended phenotype (pink) in the heterozygote RW.",
-            "diag": {"type": "incomplete_codominance", "mode": "incomplete", "hide_f1": True}
-        },
-        {
-            "subtopic": "Incomplete Dominance",
-            "q": "Two pink snapdragon flowers (RW × RW) are cross-pollinated. What is the expected phenotypic ratio among their offspring?",
-            "ans": "1 red : 2 pink : 1 white",
-            "wrongs": ["3 pink : 1 white", "3 red : 1 white", "1 red : 1 white", "100% pink", "2 red : 1 pink : 1 white", "1 red : 3 pink"],
-            "expl": "Cross RW × RW yields 1 RR (red) : 2 RW (pink) : 1 WW (white), where the genotypic and phenotypic ratios are identical.",
-            "diag": {"type": "incomplete_codominance", "mode": "incomplete", "hide_f1": True}
-        },
-        {
-            "subtopic": "Incomplete Dominance",
-            "q": "A pink snapdragon (RW) is crossed with a white snapdragon (WW). What percentage of their offspring is expected to have pink flowers?",
-            "ans": "50% (1 in 2)",
-            "wrongs": ["25% (1 in 4)", "75% (3 in 4)", "100%", "0%", "33.3%", "66.7%"],
-            "expl": "Cross RW × WW yields 50% RW (pink) and 50% WW (white).",
-            "diag": {"type": "incomplete_codominance", "mode": "incomplete", "hide_f1": True}
-        },
+    def b_hard_combined_prob(r: random.Random) -> bool:
+        (p1, p2), (_, abo_probs) = r.choice([p for p in ABO_BLOODS.items() if p[0] != ("I^A I^A", "I^A I^A")])
+        bg = r.choice([g for g, v in abo_probs.items() if v > 0])
+        p_bg = abo_probs[bg]
+        x_cases = [
+            ("carrier mother (X^H X^h) and unaffected father (X^H Y)", "haemophilic boy (X^h Y)", 0.25),
+            ("carrier mother (X^H X^h) and affected father (X^h Y)", "affected girl (X^h X^h)", 0.25),
+            ("carrier mother (X^H X^h) and unaffected father (X^H Y)", "unaffected girl (XX)", 0.50),
+        ]
+        x_desc, x_tgt, p_x = r.choice(x_cases)
+        comb_pct = p_bg * p_x * 100.0
+        if r.random() < 0.70:
+            n_fam = r.randint(48, 960)
+            exp_cnt = round(n_fam * p_bg * p_x, 1)
+            ans, wrongs = bio_numeric_distractors(
+                exp_cnt, unit="children", decimals=1,
+                custom_vals=[n_fam * p_bg, n_fam * p_x, n_fam * 0.25, n_fam * 0.5, float(n_fam)],
+            )
+            q = (
+                f"In a genetic cohort of ${n_fam}$ children born to couples with ABO blood genotypes ${p1}$ and ${p2}$ and X-linked haemophilia parents ({x_desc}), "
+                f"how many children are expected to have BOTH blood group {bg} AND be a {x_tgt}?"
+            )
+            exp = f"Joint probability $= ({p_bg:.2f})({p_x:.2f}) = {p_bg*p_x:.4f}$, giving ${p_bg*p_x:.4f} \\times {n_fam} = {exp_cnt:.1f}$ children."
+            return add_q("hard", "Combined Two-Locus Probability", q, ans, wrongs, exp, "Higher-Order Reasoning")
+        ans, wrongs = bio_numeric_distractors(
+            comb_pct, unit="%", decimals=2,
+            custom_vals=[p_bg * 100.0, p_x * 100.0, (p_bg + p_x) * 100.0, 50.0, 25.0, comb_pct * 2.0],
+        )
+        q = (
+            f"A couple have ABO blood genotypes ${p1}$ and ${p2}$, and for X-linked haemophilia are a {x_desc}. "
+            f"Assuming independent assortment, calculate the percentage probability that a child conceived by them will have BOTH blood group {bg} AND be a {x_tgt}."
+        )
+        exp = f"By the product rule for independent genes: $P = P(\\text{{group {bg}}}) \\times P(\\text{{{x_tgt}}}) = ({p_bg:.2f})({p_x:.2f}) = {comb_pct:.2f}\\%$."
+        return add_q("hard", "Combined Two-Locus Probability", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        # --- C. Codominance ---
-        {
-            "subtopic": "Codominance",
-            "q": "In shorthorn cattle, coat colour is co-dominant: CRCR produces red, CWCW produces white, and CRCW produces roan. A red bull (CRCR) is mated with a white cow (CWCW). What coat colour will their calves have?",
-            "ans": "100% roan (CRCW)",
-            "wrongs": ["100% red", "100% white", "50% red, 50% white", "75% roan, 25% red", "Pink coat", "50% roan, 50% white"],
-            "expl": "In codominance, both red and white hair alleles are simultaneously and fully expressed in the heterozygote CRCW, producing a roan coat.",
-            "diag": {"type": "incomplete_codominance", "mode": "codominance", "hide_f1": True}
-        },
-        {
-            "subtopic": "Codominance",
-            "q": "A roan bull (CRCW) is mated with a roan cow (CRCW). What is the expected phenotypic ratio among their offspring?",
-            "ans": "1 red : 2 roan : 1 white",
-            "wrongs": ["3 roan : 1 white", "100% roan", "3 red : 1 white", "1 red : 1 white", "2 red : 1 roan : 1 white", "1 red : 3 roan"],
-            "expl": "Cross CRCW × CRCW produces 1 CRCR (red) : 2 CRCW (roan) : 1 CWCW (white).",
-            "diag": {"type": "incomplete_codominance", "mode": "codominance", "hide_f1": True}
-        },
-        {
-            "subtopic": "Codominance",
-            "q": "A roan bull (CRCW) is mated with a red cow (CRCR). What proportion of their calves is expected to be roan?",
-            "ans": "50% (1 in 2)",
-            "wrongs": ["25% (1 in 4)", "75% (3 in 4)", "100%", "0%", "33.3%", "12.5%"],
-            "expl": "Cross CRCW × CRCR yields 50% CRCR (red) and 50% CRCW (roan).",
-            "diag": {"type": "incomplete_codominance", "mode": "codominance", "hide_f1": True}
-        },
+    def b_hard_gm_yield_comparison(r: random.Random) -> bool:
+        area_ha = round(r.uniform(12.0, 85.0), 1)
+        conv_yield = round(r.uniform(3.2, 6.0), 2)
+        gain_pct = r.randint(15, 42)
+        gm_yield = conv_yield * (1.0 + gain_pct / 100.0)
+        extra_tonnes = (gm_yield - conv_yield) * area_ha
+        ans, wrongs = bio_numeric_distractors(
+            extra_tonnes, unit="tonnes", decimals=2,
+            custom_vals=[gm_yield * area_ha, conv_yield * area_ha, extra_tonnes * 0.5, extra_tonnes * 2.0],
+        )
+        crop = r.choice(["Bt maize", "herbicide-tolerant soya", "pest-resistant cotton"])
+        q = (
+            f"A South African farm of ${area_ha:.1f}\\text{{ hectares}}$ switches from a conventional variety yielding ${conv_yield:.2f}\\text{{ tonnes/ha}}$ "
+            f"to genetically modified {crop}, which increases yield per hectare by ${gain_pct}\\%$. "
+            f"Calculate the total additional harvest gained across the entire farm in tonnes."
+        )
+        exp = f"Gain per hectare $= {conv_yield:.2f} \\times {gain_pct/100:.2f} = {gm_yield - conv_yield:.3f}\\text{{ t/ha}}$; total extra $= {area_ha:.1f} \\times {gm_yield - conv_yield:.3f} = {extra_tonnes:.2f}\\text{{ tonnes}}$."
+        return add_q("hard", "Biotechnology Crop Yield Analysis", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        # --- D. Human Sex Determination ---
-        {
-            "subtopic": "Sex Determination",
-            "q": "What is the statistical probability of a human couple having a female baby (XX) at each fertilisation event?",
-            "ans": "50% (1 in 2)",
-            "wrongs": ["25% (1 in 4)", "75% (3 in 4)", "100%", "Dependent on the number of previous sons", "66.7%", "33.3%"],
-            "expl": "Mother produces X eggs; father produces 50% X sperm and 50% Y sperm. Conception always has a 50% chance of XX and 50% chance of XY.",
-            "diag": {"type": "sex_determination", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Sex Determination",
-            "q": "In humans, which parent gamete determines the biological sex of the offspring?",
-            "ans": "The father's sperm, because sperm carries either an X or a Y chromosome",
-            "wrongs": ["The mother's ovum, because it carries two X chromosomes", "Both gametes contribute equally to sex determination", "The environment in the uterus determines sex", "The maternal mitochondria determine sex", "The placenta determines sex", "Random somatic mutation determines sex"],
-            "expl": "Females are homogametic (XX) producing only X gametes; males are heterogametic (XY) producing X and Y gametes.",
-            "diag": {"type": "sex_determination", "hide_offspring": True}
-        },
+    def b_hard_dihybrid_partial(r: random.Random) -> bool:
+        # Di-hybrid where one locus is incomplete dominance (1:2:1) and one is complete dominance (3:1)
+        n_prog = r.randint(10, 600) * 16
+        frac_opts = [
+            ("tall (T_) with pink flowers (RW)", 3.0 / 4.0 * 2.0 / 4.0, "3/4 × 2/4 = 6/16"),
+            ("dwarf (tt) with pink flowers (RW)", 1.0 / 4.0 * 2.0 / 4.0, "1/4 × 2/4 = 2/16"),
+            ("tall (T_) with red flowers (RR)", 3.0 / 4.0 * 1.0 / 4.0, "3/4 × 1/4 = 3/16"),
+            ("dwarf (tt) with white flowers (WW)", 1.0 / 4.0 * 1.0 / 4.0, "1/4 × 1/4 = 1/16"),
+        ]
+        desc, frac, frac_txt = r.choice(frac_opts)
+        exp_cnt = n_prog * frac
+        ans, wrongs = bio_numeric_distractors(
+            exp_cnt, unit="plants", decimals=0,
+            custom_vals=[n_prog * 9 / 16, n_prog * 3 / 16, n_prog * 6 / 16, n_prog * 1 / 16, n_prog * 2 / 16],
+        )
+        q = (
+            f"In garden plants, tall ($T$) is completely dominant over dwarf ($t$), while flower colour shows incomplete dominance ($RR$ red, $RW$ pink, $WW$ white). "
+            f"From a cross $TtRW \\times TtRW$ yielding ${n_prog}$ seedlings, how many seedlings are expected to be {desc}?"
+        )
+        exp = f"Multiplying independent locus probabilities gives ${frac_txt}$, so ${frac:.4f} \\times {n_prog} = {exp_cnt:.0f}$ plants."
+        return add_q("hard", "Non-Mendelian Dihybrid Crosses", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        # --- E. Dihybrid Crosses ---
-        {
-            "subtopic": "Dihybrid Crosses",
-            "q": "In pea plants, seed shape (Round R vs wrinkled r) and seed colour (Yellow Y vs green y) assort independently. What is the phenotypic ratio in the F2 generation of a cross between two heterozygous plants (RrYy × RrYy)?",
-            "ans": "9 Round Yellow : 3 Round green : 3 wrinkled Yellow : 1 wrinkled green",
-            "wrongs": ["9 Round green : 3 Round Yellow : 3 wrinkled green : 1 wrinkled Yellow", "1 : 1 : 1 : 1", "3 : 1", "1 : 2 : 1", "12 : 3 : 1", "15 : 1", "1 : 3 : 3 : 9"],
-            "expl": "Mendel's Law of Independent Assortment predicts the classic 9:3:3:1 phenotypic ratio for a dihybrid heterozygous cross.",
-            "diag": {"type": "dihybrid_cross", "p1": ["RY", "Ry", "rY", "ry"], "p2": ["RY", "Ry", "rY", "ry"]}
-        },
-        {
-            "subtopic": "Dihybrid Crosses",
-            "q": "How many genetically distinct gametes can an individual with the genotype RrYy produce through meiosis?",
-            "ans": "4 distinct gametes (RY, Ry, rY, ry)",
-            "wrongs": ["2 gametes (RY, ry)", "8 gametes", "16 gametes", "1 gamete", "3 gametes", "6 gametes"],
-            "expl": "Each allele pair segregates independently: 2^n = 2^2 = 4 gamete types: RY, Ry, rY, and ry.",
-            "diag": {"type": "dihybrid_cross", "p1": ["RY", "Ry", "rY", "ry"], "p2": ["RY", "Ry", "rY", "ry"]}
-        },
-        {
-            "subtopic": "Dihybrid Crosses",
-            "q": "In a dihybrid cross between two heterozygous pea plants (RrYy × RrYy), what fraction of the offspring is expected to be homozygous recessive for both traits (rryy)?",
-            "ans": "1/16 (6.25%)",
-            "wrongs": ["1/4 (25%)", "1/8 (12.5%)", "3/16 (18.75%)", "9/16 (56.25%)", "1/2 (50%)", "1/32 (3.125%)"],
-            "expl": "Probability of rr is 1/4 and yy is 1/4. Combined probability = 1/4 × 1/4 = 1/16.",
-            "diag": {"type": "dihybrid_cross", "p1": ["RY", "Ry", "rY", "ry"], "p2": ["RY", "Ry", "rY", "ry"]}
-        },
+    builders = {
+        "easy": [b_easy_monohybrid_pct, b_easy_monohybrid_pct, b_easy_abo_blood, b_easy_abo_blood, b_easy_incomplete_codom, b_easy_incomplete_codom, b_easy_sex_det, b_easy_sex_det],
+        "medium": [b_med_xlinked_recessive, b_med_xlinked_recessive, b_med_xlinked_recessive, b_med_dihybrid_ratios, b_med_dihybrid_ratios, b_med_dihybrid_ratios, b_med_monohybrid_backsolve, b_med_monohybrid_backsolve, b_med_pedigree_deduce],
+        "hard": [b_hard_pedigree_multigen, b_hard_combined_prob, b_hard_combined_prob, b_hard_combined_prob, b_hard_gm_yield_comparison, b_hard_gm_yield_comparison, b_hard_dihybrid_partial, b_hard_dihybrid_partial],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
 
-        # --- F. Human Karyotype & Aneuploidy ---
-        {
-            "subtopic": "Karyotype Analysis",
-            "q": "Examine the human karyotype showing 47 chromosomes with three copies at position 21. Which genetic disorder is represented?",
-            "ans": "Down syndrome (Trisomy 21)",
-            "wrongs": ["Turner syndrome (45,XO)", "Klinefelter syndrome (47,XXY)", "Edwards syndrome (Trisomy 18)", "Cri-du-chat syndrome", "Hemophilia", "Sickle cell anemia"],
-            "expl": "Trisomy 21 is characterized by three copies of chromosome 21, resulting in Down syndrome.",
-            "diag": {"type": "karyotype_chart", "condition": "down_syndrome", "sex": "male"}
-        },
-        {
-            "subtopic": "Karyotype Analysis",
-            "q": "Examine the normal human karyotype diagram. How many autosomes are present in this somatic cell?",
-            "ans": "44 autosomes (22 homologous pairs)",
-            "wrongs": ["46 autosomes", "23 autosomes", "2 autosomes", "48 autosomes", "22 autosomes total", "42 autosomes"],
-            "expl": "A normal human somatic cell has 44 autosomes (pairs 1 to 22) and 2 gonosomes (pair 23).",
-            "diag": {"type": "karyotype_chart", "condition": "normal", "sex": "female"}
-        },
-
-        # --- G. Multiple Alleles & Blood Groups (Diverse Crosses) ---
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A father with heterozygous group A (IAi) and a mother with heterozygous group B (IBi) have children. What blood groups are possible among their biological offspring?",
-            "ans": "Group A, Group B, Group AB, and Group O (all 4 phenotypes possible)",
-            "wrongs": ["Only Group AB", "Only Group A and Group B", "Only Group O", "Only Group AB and Group O", "Group A and Group O only", "Group B and Group O only"],
-            "expl": "Cross IAi × IBi produces IAIB (AB), IAi (A), IBi (B), and ii (O). All four human blood phenotypes can occur in a 1:1:1:1 ratio.",
-            "diag": {"type": "punnett_square", "p1": ["Iᴬ", "i"], "p2": ["Iᴮ", "i"], "cross_label": "Father (IAi) × Mother (IBi)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A father with homozygous group A (IAIA) marries a mother with blood group O (ii). What is the expected phenotype of all their biological offspring?",
-            "ans": "100% Blood Group A (genotype IAi)",
-            "wrongs": ["50% Group A and 50% Group O", "100% Group O", "100% Group AB", "25% Group A and 75% Group O", "50% Group AB and 50% Group O", "100% Group B"],
-            "expl": "Father donates IA and mother donates i; 100% of children are heterozygous IAi (Group A).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴬ", "Iᴬ"], "p2": ["i", "i"], "cross_label": "Father (IAIA) × Mother (ii)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A father with homozygous group B (IBIB) marries a mother with homozygous group A (IAIA). What blood group will all their offspring possess?",
-            "ans": "100% Blood Group AB (genotype IAIB)",
-            "wrongs": ["50% Group A and 50% Group B", "100% Group O", "25% Group AB and 75% Group O", "50% Group AB and 50% Group O", "100% Group A", "100% Group B"],
-            "expl": "Offspring inherit IA from mother and IB from father, expressing both codominant antigens (Group AB).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴮ", "Iᴮ"], "p2": ["Iᴬ", "Iᴬ"], "cross_label": "Father (IBIB) × Mother (IAIA)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "Both parents have blood group O (genotype ii × ii). What is the probability that their biological child will have blood group O?",
-            "ans": "100% Blood Group O (genotype ii)",
-            "wrongs": ["50% Group O and 50% Group A", "100% Group AB", "100% Group A", "100% Group B", "25% Group O and 75% Group A", "Any blood group is possible"],
-            "expl": "Parents can only pass recessive allele i. All offspring must have genotype ii (Blood Group O).",
-            "diag": {"type": "punnett_square", "p1": ["i", "i"], "p2": ["i", "i"], "cross_label": "Father (ii) × Mother (ii)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A father has blood group AB (IAIB) and the mother has blood group O (ii). What blood groups can their offspring inherit?",
-            "ans": "50% Blood Group A (IAi) and 50% Blood Group B (IBi)",
-            "wrongs": ["100% Blood Group AB", "50% Blood Group AB and 50% Blood Group O", "100% Blood Group O", "25% each of A, B, AB, O", "75% Group A and 25% Group B", "100% Blood Group A"],
-            "expl": "Father passes either IA or IB; mother only passes i. Children can only be IAi (Group A) or IBi (Group B).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴬ", "Iᴮ"], "p2": ["i", "i"], "cross_label": "Father (IAIB) × Mother (ii)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A mother with heterozygous blood group A (IAi) and a father with blood group O (ii) have a child. What is the chance that the child has blood group O?",
-            "ans": "50% (1 in 2)",
-            "wrongs": ["25% (1 in 4)", "75% (3 in 4)", "100%", "0%", "33.3%", "66.7%"],
-            "expl": "Cross IAi × ii yields 50% IAi (Group A) and 50% ii (Group O).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴬ", "i"], "p2": ["i", "i"], "cross_label": "Mother (IAi) × Father (ii)", "phenotype": "ABO Cross", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Multiple Alleles",
-            "q": "A mother with heterozygous blood group B (IBi) and a father with blood group O (ii) have a child. What is the chance that the child has blood group B?",
-            "ans": "50% (1 in 2)",
-            "wrongs": ["25% (1 in 4)", "75% (3 in 4)", "100%", "0%", "33.3%", "10%"],
-            "expl": "Cross IBi × ii yields 50% IBi (Group B) and 50% ii (Group O).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴮ", "i"], "p2": ["i", "i"], "cross_label": "Mother (IBi) × Father (ii)", "phenotype": "ABO Cross", "hide_offspring": True}
-        }
-    ]
-
-    for item in medium_scenarios:
-        for prefix in ["", "CAPS Cross Problem: ", "Genetics Exam Scenario: ", "Consider the following cross: "]:
-            add_q("medium", item["subtopic"], f"{prefix}{item['q']}", item["ans"], item["wrongs"], item["expl"], "Application", item["diag"])
-
-    # Top up medium to 500 by drawing from the rich scenario list with unique problem variations
-    m_idx = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        base = random.choice(medium_scenarios)
-        variant_q = f"Genetics Investigation Scenario {m_idx}: {base['q']}"
-        add_q("medium", base["subtopic"], variant_q, base["ans"], base["wrongs"], base["expl"], "Application", base["diag"])
-        m_idx += 1
-
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # Rich Pedigree Analysis, Forensic DNA, Stem Cells, Ethics
-    # ----------------------------------------------------
-    hard_topics = [
-        {
-            "subtopic": "Pedigree Analysis",
-            "q": "In a family pedigree tracing an inherited genetic condition, two unaffected (normal) parents have a child with the disorder. What does this conclusively indicate about the mode of inheritance?",
-            "ans": "The condition is caused by a recessive allele, and both parents are heterozygous carriers",
-            "wrongs": ["The condition is caused by a dominant allele that mutated spontaneously", "The father cannot be the biological parent of the child", "The condition is sex-linked dominant inherited exclusively from the father", "The condition is caused by non-disjunction of all autosomes", "The condition is mitochondrial and inherited from the father", "Both parents must be homozygous recessive for the condition", "The child must be an identical twin"],
-            "expl": "If unaffected parents produce an affected offspring, the disorder must be recessive and both parents must carry the hidden recessive allele (e.g. Nn × Nn -> nn).",
-            "diag": {"type": "pedigree", "generations": 3, "affected": ["III-1"], "trait_name": "Autosomal Recessive"}
-        },
-        {
-            "subtopic": "Pedigree Analysis",
-            "q": "In a pedigree chart, two affected parents have an unaffected child. What is the definitive genetic explanation?",
-            "ans": "The condition is caused by a dominant allele, and both parents are heterozygous (Aa × Aa)",
-            "wrongs": ["The condition is recessive, and both parents are homozygous recessive", "The child has undergone a back-mutation restoring the wild type", "The condition is sex-linked recessive inherited from the mother", "The father is hemizygous dominant and the mother is carrier", "The condition is caused by trisomy 21", "The condition is polygenic and environmental only", "The child is homozygous dominant"],
-            "expl": "If two affected parents have an unaffected child, the condition must be dominant; the parents are heterozygous (Aa), producing an aa unaffected child.",
-            "diag": {"type": "pedigree", "generations": 3, "affected": ["I-1", "I-2", "II-1"], "trait_name": "Autosomal Dominant"}
-        },
-        {
-            "subtopic": "Sex-Linked Inheritance",
-            "q": "A man who has hemophilia (XhY) marries a woman who does not have hemophilia and has no family history of hemophilia (XHXH). What are the chances of their daughters and sons having hemophilia?",
-            "ans": "0% of sons have hemophilia, and 100% of daughters are carriers (XHXh)",
-            "wrongs": ["50% of sons have hemophilia, and 50% of daughters are carriers", "100% of sons have hemophilia, and 0% of daughters are affected", "50% of both sons and daughters have hemophilia", "100% of both sons and daughters have hemophilia", "25% of sons have hemophilia, and 75% of daughters are affected", "All children are completely unaffected and none are carriers"],
-            "expl": "The father passes Y to all sons (who receive XH from mother, so normal) and Xh to all daughters (who receive XH from mother, making 100% carriers).",
-            "diag": {"type": "pedigree", "generations": 3, "affected": ["I-1", "III-2"], "trait_name": "Hemophilia (X-linked)"}
-        },
-        {
-            "subtopic": "Sex-Linked Inheritance",
-            "q": "A male with red-green colour blindness (XrY) and a female with normal vision whose father was colour-blind (XRXr) have children. What proportion of their total offspring is expected to be colour-blind?",
-            "ans": "50% (half of all offspring: 50% of daughters and 50% of sons)",
-            "wrongs": ["25% (only sons are colour-blind)", "75% of all offspring", "0% of daughters and 100% of sons", "100% of all offspring", "33.3% of offspring", "12.5% of offspring"],
-            "expl": "Cross: XrY × XRXr -> Daughters: 1 XRXr (carrier), 1 XrXr (colour-blind); Sons: 1 XRY (normal), 1 XrY (colour-blind). Overall, 2 out of 4 = 50% are colour-blind.",
-            "diag": {"type": "pedigree", "generations": 3, "affected": ["I-2", "II-2"], "trait_name": "Colour Blindness"}
-        },
-        {
-            "subtopic": "Paternity Exclusion",
-            "q": "A woman with blood group A gives birth to a child with blood group O. She claims a man with blood group AB is the biological father. As a genetic counselor, what is your expert conclusion?",
-            "ans": "The man is conclusively excluded from being the biological father",
-            "wrongs": ["The man is confirmed to be the biological father beyond doubt", "The man could be the biological father if he is heterozygous", "Paternity can only be confirmed if the grandmother is tested", "The child must have undergone a gene duplication to have blood group O", "A mother with blood group A cannot give birth to a group O child", "The man is biological father because blood group A is dominant over B"],
-            "expl": "A man with blood group AB (IAIB) can only pass IA or IB to his offspring. He cannot pass the recessive allele i required for a child to have blood group O (ii).",
-            "diag": {"type": "punnett_square", "p1": ["Iᴬ", "Iᴮ"], "p2": ["Iᴬ", "i"], "cross_label": "Paternity Disputed Cross", "phenotype": "ABO Exclusion", "hide_offspring": True}
-        },
-        {
-            "subtopic": "Bioethics & Stem Cells",
-            "q": "Why is embryonic stem cell research subject to greater ethical and legal debate than research utilizing adult (somatic) stem cells or induced pluripotent stem cells (iPSCs)?",
-            "ans": "Harvesting embryonic stem cells requires the destruction of a human blastocyst/embryo, which raises profound moral concerns regarding the beginning of human life",
-            "wrongs": ["Embryonic stem cells cannot divide through mitosis in laboratory culture", "Adult stem cells are completely totipotent while embryonic stem cells are unipotent", "Embryonic stem cells only contain mitochondrial DNA without nuclear chromosomes", "Adult stem cells carry zero risk of immunological rejection in allogeneic patients", "Embryonic stem cells produce higher levels of carbon dioxide than somatic cells", "Induced pluripotent stem cells can only be sourced from cloned primates", "Embryonic stem cells lack nitrogenous bases in their genome"],
-            "expl": "The core ethical controversy centers on the moral status of the human embryo and its destruction during the harvesting of the inner cell mass.",
-            "diag": None
-        },
-        {
-            "subtopic": "Polygenic Inheritance",
-            "q": "Which genetic mechanism best explains why two dark-skinned parents can have children with varying shades of skin colour, ranging from light brown to very dark brown?",
-            "ans": "Polygenic inheritance with additive effects from multiple gene loci and independent assortment",
-            "wrongs": ["Complete dominance at a single autosomal gene locus", "A single sex-linked recessive allele on the X chromosome", "Non-disjunction of chromosome 21 during oogenesis", "Incomplete dominance at a single gene locus with only three phenotypes", "Mitochondrial mutations inherited strictly from the mother", "Environmental tanning without any genetic contribution", "Epistatic masking of melanin by ribosomal RNA"],
-            "expl": "Skin pigmentation in humans is controlled by at least three or more polygenes (e.g. A, B, C) where each dominant allele contributes incrementally to melanin synthesis.",
-            "diag": None
-        }
-    ]
-
-    for item in hard_topics:
-        for prefix in ["", "Advanced CAPS Genetic Evaluation: ", "Complex Pedigree Analysis: ", "Clinical Genetics Investigation: "]:
-            add_q("hard", item["subtopic"], f"{prefix}{item['q']}", item["ans"], item["wrongs"], item["expl"], "Analysis", item["diag"])
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Pedigree analysis problem {h_counter}: {base_h['q']}"
-        add_q("hard", base_h["subtopic"], q, base_h["ans"], base_h["wrongs"], base_h["expl"], "Analysis", base_h["diag"])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade12/life_sciences/paper2_life_genetics.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
-    generate_genetics()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences/paper2_life_genetics.json"))
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

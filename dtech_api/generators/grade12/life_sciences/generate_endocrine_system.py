@@ -1,248 +1,357 @@
+"""Grade 12 Life Sciences (Paper 1) — Endocrine System and Homeostasis generator."""
+
+from __future__ import annotations
+
 import json
-import random
 import os
+import random
 import time
 
-def generate_endocrine_system():
-    print("Generating Grade 12 Life Sciences: Endocrine System & Homeostasis...")
-    t0 = time.time()
+from _life_common import (
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
 
+TOPIC_LABEL = "Endocrine System and Homeostasis"
+
+GLAND_HORMONE_MAP = [
+    ("Insulin", "Beta cells of the Islets of Langerhans (Pancreas)", "lowers elevated blood glucose by promoting cellular glucose uptake and glycogenesis in liver and muscle"),
+    ("Glucagon", "Alpha cells of the Islets of Langerhans (Pancreas)", "raises low blood glucose by stimulating glycogenolysis (glycogen to glucose) in the liver"),
+    ("Thyroxin", "Thyroid gland", "regulates basal metabolic rate and cellular respiration across body tissues"),
+    ("TSH (Thyroid-Stimulating Hormone)", "Anterior pituitary (hypophysis)", "stimulates the thyroid gland to secrete thyroxin"),
+    ("ADH (Antidiuretic Hormone)", "Posterior pituitary (secreted via hypothalamus)", "increases water permeability of renal distal convoluted tubules and collecting ducts to conserve water"),
+    ("Aldosterone", "Adrenal cortex", "stimulates reabsorption of Na⁺ ions in the kidney tubules to maintain blood salt balance"),
+    ("Adrenaline", "Adrenal medulla", "prepares the body for fight-or-flight emergencies by raising heart rate, breathing rate, and blood glucose"),
+    ("Growth Hormone (GH)", "Anterior pituitary (hypophysis)", "promotes growth of long bones and skeletal muscle protein synthesis"),
+]
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
+    # ---------------- EASY ----------------
+    def b_easy_gland_hormone(r: random.Random) -> bool:
+        horm, gland, role = r.choice(GLAND_HORMONE_MAP)
+        diag = {
+            "type": "endocrine_feedback",
+            "config": {"stimulus": "Homeostatic Imbalance", "gland": "Sensor Gland", "hormone": "Hormone X", "target": "Target Organ", "effect": "Restores Normal Level"},
+        } if r.random() < 0.35 else None
+        all_h = [g[0] for g in GLAND_HORMONE_MAP]
+        wrongs = [x for x in all_h if x != horm][:6]
+        if r.random() < 0.55:
+            q = f"Identify the hormone secreted by the {gland} that {role}."
+            exp = f"{horm} is secreted by the {gland} and {role}."
+            ans = horm
+        else:
+            q = f"What is the endocrine source and primary physiological function of {horm}?"
+            ans = f"Secreted by {gland}; {role}."
+            wrongs = [f"Secreted by {g[1]}; {g[2]}." for g in GLAND_HORMONE_MAP if g[0] != horm][:6]
+            exp = f"{horm} is produced by {gland} to {role}."
+        return add_q("easy", "Endocrine Glands and Hormones", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    def b_easy_homeostasis_terms(r: random.Random) -> bool:
+        concepts = [
+            ("Negative feedback mechanism", "A regulatory loop where a deviation from normal triggers a corrective response that reverses the original change back to the set point.",
+             ["Positive feedback amplification", "Exocrine duct secretion", "Involuntary somatic reflex", "Meiotic non-disjunction", "Anaerobic lactic fermentation"]),
+            ("Vasodilation of skin arterioles", "Widening of dermal blood vessels in warm conditions so more blood flows near the skin surface for heat loss by radiation and convection.",
+             ["Vasoconstriction of skin arterioles", "Contracting erector pili muscles", "Decreasing sweat gland secretion", "Slowing heart rate to conserve heat", "Thickening subcutaneous adipose tissue"]),
+            ("Vasoconstriction of skin arterioles", "Narrowing of dermal blood vessels in cold weather to divert warm blood away from the skin surface and conserve core heat.",
+             ["Vasodilation of skin arterioles", "Increasing sweat evaporation rate", "Opening all dermal capillaries wide", "Stimulating insulin release from pancreas", "Dilating the iris pupil"]),
+            ("Exocrine vs endocrine glands", "Endocrine glands are ductless and secrete hormones directly into blood, whereas exocrine glands release secretions through ducts.",
+             ["Endocrine glands use ducts while exocrine glands are ductless", "Both gland types secrete digestive enzymes directly into blood", "Exocrine glands secrete thyroxin and ADH directly into plasma", "Endocrine glands operate only outside the human body", "Neither gland type produces chemical messengers"]),
+        ]
+        term, corr_txt, wrongs = r.choice(concepts)
+        temp_c = round(r.uniform(4.0, 42.0), 1)
+        if term == "Negative feedback mechanism":
+            q = f"In human homeostasis, explain the general principle of a {term.lower()}."
+            ans = corr_txt
+        elif "skin arterioles" in term:
+            q = f"When environmental temperature shifts to ${temp_c:.1f}^\\circ\\text{{C}}$, identify the term matching this thermoregulatory process: '{corr_txt}'"
+            ans = term
+        else:
+            q = "Which statement correctly distinguishes human endocrine glands from exocrine glands (e.g. pancreatic islets vs pancreatic acinar/salivary glands)?"
+            ans = corr_txt
+        exp = f"{term}: {corr_txt}"
+        return add_q("easy", "Homeostasis Principles", q, ans, wrongs, exp, "Knowledge / Comprehension")
+
+    def b_easy_glucose_pct(r: random.Random) -> bool:
+        fast = round(r.uniform(4.2, 5.4), 1)
+        peak = round(r.uniform(6.4, 9.8), 1)
+        pct_inc = ((peak - fast) / fast) * 100.0
+        ans, wrongs = bio_numeric_distractors(
+            pct_inc, unit="%", decimals=1,
+            custom_vals=[((peak - fast) / peak) * 100.0, peak - fast, pct_inc * 0.5, pct_inc * 2.0],
+        )
+        q = (
+            f"In a glucose tolerance check, a healthy volunteer's fasting blood glucose is ${fast:.1f}\\text{{ mmol/L}}$ and rises to ${peak:.1f}\\text{{ mmol/L}}$ 45 minutes after a meal. "
+            f"Calculate the percentage increase in blood glucose concentration."
+        )
+        exp = f"$\\%\\text{{ increase}} = \\frac{{{peak:.1f} - {fast:.1f}}}{{{fast:.1f}}} \\times 100\\% = {pct_inc:.1f}\\%$."
+        return add_q("easy", "Blood Glucose Calculations", q, ans, wrongs, exp, "Routine Procedures")
+
+    def b_easy_thyroxin_metabolism_pct(r: random.Random) -> bool:
+        o2_base = r.randint(210, 290)
+        inc_pct = r.randint(15, 55)
+        o2_post = round(o2_base * (1.0 + inc_pct / 100.0), 1)
+        state = r.choice(["administration of thyroxin supplement", "a 400 m sprint releasing adrenaline", "cold-water immersion boosting metabolic heat"])
+        q = (
+            f"A mammal's resting oxygen consumption rate is ${o2_base}\\text{{ mL O}}_2\\text{{/min}}$. "
+            f"Following {state}, oxygen consumption rises to ${o2_post:.1f}\\text{{ mL O}}_2\\text{{/min}}$. "
+            f"Calculate the percentage increase in metabolic oxygen consumption."
+        )
+        ans, wrongs = bio_numeric_distractors(
+            inc_pct, unit="%", decimals=1,
+            custom_vals=[((o2_post - o2_base) / o2_post) * 100.0, o2_post - o2_base, inc_pct * 0.5, inc_pct * 2.0],
+        )
+        exp = f"$\\%\\text{{ increase}} = \\frac{{{o2_post:.1f} - {o2_base}}}{{{o2_base}}} \\times 100 = {inc_pct:.1f}\\%$."
+        return add_q("easy", "Metabolic Rate Calculations", q, ans, wrongs, exp, "Routine Procedures")
+
+    # ---------------- MEDIUM ----------------
+    def b_med_ogtt_diabetes(r: random.Random) -> bool:
+        diabetic = r.random() < 0.55
+        if diabetic:
+            fast = round(r.uniform(7.2, 10.5), 1)
+            hr2 = round(r.uniform(11.5, 17.8), 1)
+            diag = {"type": "endocrine_feedback", "config": {"stimulus": "High Blood Glucose", "gland": "Pancreas (Beta Cells)", "hormone": "Insufficient Insulin", "target": "Liver & Muscle", "effect": "Hyperglycaemia persists"}}
+            ans = "Diabetes mellitus; insufficient insulin secretion or cellular insulin resistance leaves blood glucose dangerously elevated."
+            wrongs = [
+                "Normal healthy homeostasis; insulin rapidly converted all glucose into glycogen.",
+                "Hypoglycaemia caused by excessive glucagon secretion.",
+                "Hyperthyroidism caused by low TSH feedback.",
+                "Diabetes insipidus caused by excess ADH secretion.",
+                "Goitre due to dietary iodine deficiency.",
+            ]
+            exp = f"Fasting glucose $\\ge 7.0\\text{{ mmol/L}}$ (${fast:.1f}$) and 2-hour post-load glucose $\\ge 11.1\\text{{ mmol/L}}$ (${hr2:.1f}$) confirm diabetes mellitus."
+        else:
+            fast = round(r.uniform(4.1, 5.3), 1)
+            hr2 = round(r.uniform(4.8, 6.9), 1)
+            diag = {"type": "endocrine_feedback", "config": {"stimulus": "High Blood Glucose", "gland": "Pancreas (Beta Cells)", "hormone": "Insulin Secretion", "target": "Liver & Muscle", "effect": "Glucose -> Glycogen"}}
+            ans = "Normal glucose regulation; beta cells secreted insulin, stimulating cells and the liver to absorb glucose and store glycogen."
+            wrongs = [
+                "Type 1 diabetes mellitus caused by beta-cell destruction.",
+                "Over-secretion of glucagon converting liver glycogen into excess blood glucose.",
+                "Failure of kidneys to filter excess urea into sweat.",
+                "Adrenal exhaustion blocking adrenaline release.",
+                "Hyperthyroidism accelerating muscle glycolysis above 15 mmol/L.",
+            ]
+            exp = f"Glucose returned cleanly below $7.8\\text{{ mmol/L}}$ by 2 hours (${hr2:.1f}$), showing healthy insulin negative feedback."
+        q = (
+            f"An Oral Glucose Tolerance Test (OGTT) records a patient's fasting blood glucose as ${fast:.1f}\\text{{ mmol/L}}$ and their 2-hour post-glucose reading as ${hr2:.1f}\\text{{ mmol/L}}$. "
+            f"Interpret this clinical result."
+        )
+        return add_q("medium", "Blood Glucose Regulation and Diabetes", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+
+    def b_med_thyroid_tsh_panel(r: random.Random) -> bool:
+        hypo = r.random() < 0.55
+        if hypo:
+            thyrox = round(r.uniform(3.5, 8.5), 1)
+            tsh = round(r.uniform(12.0, 38.0), 1)
+            q = (
+                f"A patient complains of fatigue, weight gain, and a swollen neck (goitre). Blood tests reveal low thyroxin ($T_4 = {thyrox:.1f}\\text{{ pmol/L}}$) "
+                f"and markedly elevated TSH (${tsh:.1f}\\text{{ mIU/L}}$). Why is TSH abnormally high?"
+            )
+            ans = "Low blood thyroxin reduces negative-feedback inhibition on the anterior pituitary, causing it to secrete excess TSH to stimulate the thyroid."
+            wrongs = [
+                "High thyroxin stimulates the pituitary to produce even more TSH.",
+                "The thyroid gland secretes TSH directly into the bloodstream.",
+                "Excess adrenaline inhibits the hypothalamus from releasing insulin.",
+                "TSH rises to lower blood glucose during iodine deficiency.",
+                "Negative feedback increases when thyroxin drops to zero.",
+            ]
+            exp = "Because thyroxin is low (often from iodine deficiency), negative feedback inhibition on the pituitary weakens, raising TSH."
+        else:
+            thyrox = round(r.uniform(28.0, 52.0), 1)
+            tsh = round(r.uniform(0.02, 0.25), 2)
+            q = (
+                f"A patient with hyperthyroidism presents with weight loss and rapid heart rate; lab tests show high thyroxin ($T_4 = {thyrox:.1f}\\text{{ pmol/L}}$) "
+                f"and suppressed TSH (${tsh:.2f}\\text{{ mIU/L}}$). Explain why TSH is so low."
+            )
+            ans = "High blood thyroxin exerts strong negative-feedback inhibition on the pituitary gland, suppressing TSH secretion."
+            wrongs = [
+                "The anterior pituitary has stopped responding to negative feedback completely.",
+                "Thyroxin chemically destroys TSH molecules inside the thyroid gland.",
+                "High TSH is being excreted into sweat via vasodilation.",
+                "Low blood glucose inhibits the thyroid directly.",
+                "The adrenal medulla replaces pituitary TSH with insulin.",
+            ]
+            exp = "Elevated thyroxin strengthens negative feedback on the anterior pituitary, inhibiting TSH output."
+        diag = {
+            "type": "endocrine_feedback",
+            "config": {"stimulus": "Low Thyroxin Level" if hypo else "High Thyroxin Level", "gland": "Anterior Pituitary", "hormone": "Increased TSH" if hypo else "Decreased TSH", "target": "Thyroid Gland", "effect": "Negative Feedback Loop"},
+        }
+        return add_q("medium", "Thyroid-Pituitary Negative Feedback", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
+
+    def b_med_adh_osmoregulation(r: random.Random) -> bool:
+        diag = {"type": "nephron_excretion", "config": {"highlight": "collecting"}}
+        dehyd = r.random() < 0.6
+        if dehyd:
+            salt_g = round(r.uniform(4.5, 12.0), 1)
+            urine_ml = r.randint(180, 420)
+            q = (
+                f"After intense exercise without drinking water (or eating ${salt_g:.1f}\\text{{ g}}$ salty food), blood osmolarity rises and daily urine drops to ${urine_ml}\\text{{ mL}}$ concentrated urine. "
+                f"Describe the osmoregulatory feedback mechanism."
+            )
+            ans = "Hypothalamus osmoreceptors stimulate the posterior pituitary to release MORE ADH → renal collecting ducts become more permeable to water → more water is reabsorbed."
+            wrongs = [
+                "Posterior pituitary secretes LESS ADH → collecting ducts become impermeable to water → large volumes of dilute urine pass.",
+                "Pancreas releases excess insulin → glomerulus stops filtering urea completely.",
+                "Adrenal cortex stops secreting aldosterone → Na⁺ excretion doubles.",
+                "Bowman's capsule increases filtration rate to remove more pure water.",
+                "Kidneys stop all reabsorption so blood water drops further.",
+            ]
+            exp = "Dehydration raises blood solute potential, triggering increased ADH release to boost water reabsorption in the collecting ducts."
+        else:
+            water_l = round(r.uniform(1.5, 3.0), 1)
+            urine_ml = r.randint(1400, 2600)
+            q = (
+                f"A person rapidly drinks ${water_l:.1f}\\text{{ L}}$ of pure water on a cool day, producing ${urine_ml}\\text{{ mL}}$ of pale dilute urine. "
+                f"How did ADH levels and nephron collecting-duct permeability respond?"
+            )
+            ans = "ADH secretion decreased → distal tubules and collecting ducts became less permeable to water → less water reabsorbed, forming dilute urine."
+            wrongs = [
+                "ADH secretion surged → collecting ducts reabsorbed 99.9% of filtrate water.",
+                "Insulin stimulated the Loop of Henle to secrete pure glucose into urine.",
+                "Aldosterone increased Na⁺ loss while ADH increased water reabsorption.",
+                "Vasodilation inside the glomerulus blocked all filtration.",
+                "Thyroxin increased sweat loss instead of urinary excretion.",
+            ]
+            exp = "High water intake lowers blood osmolarity, inhibiting ADH secretion so excess water is excreted in dilute urine."
+        return add_q("medium", "Osmoregulation and ADH", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
+
+    def b_med_thermoregulation_data(r: random.Random) -> bool:
+        t_amb = r.choice([5, 8, 12, 34, 38, 42])
+        sweat_cold = r.randint(15, 45)
+        sweat_hot = r.randint(480, 1250)
+        flow_cold = round(r.uniform(0.8, 2.2), 1)
+        flow_hot = round(r.uniform(14.0, 28.0), 1)
+        if t_amb >= 30:
+            pct_inc = ((sweat_hot - sweat_cold) / sweat_cold) * 100.0
+            ans, wrongs = bio_numeric_distractors(
+                pct_inc, unit="%", decimals=1,
+                custom_vals=[float(sweat_hot - sweat_cold), (sweat_hot / sweat_cold), pct_inc * 0.5, pct_inc * 2.0],
+            )
+            q = (
+                f"When ambient temperature increases from $15^\\circ\\text{{C}}$ to ${t_amb}^\\circ\\text{{C}}$, sweat secretion rises from ${sweat_cold}\\text{{ mL/h}}$ to ${sweat_hot}\\text{{ mL/h}}$ "
+                f"as skin blood flow rises from ${flow_cold:.1f}$ to ${flow_hot:.1f}\\text{{ mL/min}}$. Calculate the percentage increase in sweat rate."
+            )
+            exp = f"$\\%\\text{{ increase}} = \\frac{{{sweat_hot} - {sweat_cold}}}{{{sweat_cold}}} \\times 100\\% = {pct_inc:.1f}\\%$."
+        else:
+            fold = flow_hot / flow_cold
+            ans, wrongs = bio_numeric_distractors(
+                fold, unit="times lower", decimals=1,
+                custom_vals=[flow_hot - flow_cold, flow_cold / flow_hot, fold * 2.0, fold * 0.5],
+            )
+            q = (
+                f"In a cold environment of ${t_amb}^\\circ\\text{{C}}$, vasoconstriction cuts skin blood flow from ${flow_hot:.1f}\\text{{ mL/min}}$ (warm) to ${flow_cold:.1f}\\text{{ mL/min}}$ (cold). "
+                f"By what factor is skin blood flow reduced in the cold?"
+            )
+            exp = f"Reduction factor $= \\frac{{{flow_hot:.1f}}}{{{flow_cold:.1f}}} = {fold:.1f}$ times lower."
+        return add_q("medium", "Thermoregulation Data Analysis", q, ans, wrongs, exp, "Routine Procedures")
+
+    # ---------------- HARD ----------------
+    def b_hard_fluid_balance(r: random.Random) -> bool:
+        drink_ml = r.randint(1400, 2600)
+        food_water = r.randint(550, 950)
+        metab_water = r.randint(220, 380)
+        tot_in = drink_ml + food_water + metab_water
+        sweat_ml = r.randint(450, 1400)
+        exhaled_ml = r.randint(300, 480)
+        faeces_ml = r.randint(100, 200)
+        # Steady-state urine output to balance intake:
+        urine_ml = tot_in - sweat_ml - exhaled_ml - faeces_ml
+        if urine_ml < 250:
             return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
+        diag = {"type": "nephron_excretion", "config": {"highlight": "collecting"}} if r.random() < 0.35 else None
+        ans, wrongs = bio_numeric_distractors(
+            urine_ml, unit="mL", decimals=0,
+            custom_vals=[drink_ml - sweat_ml, tot_in - sweat_ml, urine_ml + exhaled_ml, urine_ml * 2, urine_ml // 2],
+        )
+        q = (
+            f"Over 24 hours under homeostatic water balance, an athlete gains ${drink_ml}\\text{{ mL}}$ from beverages, ${food_water}\\text{{ mL}}$ from food, "
+            f"and ${metab_water}\\text{{ mL}}$ from cellular respiration. Losses are ${sweat_ml}\\text{{ mL}}$ via sweat, ${exhaled_ml}\\text{{ mL}}$ via exhaled air, "
+            f"and ${faeces_ml}\\text{{ mL}}$ in faeces. Calculate the exact urine volume excreted to maintain zero net fluid change."
+        )
+        exp = f"Total intake $= {tot_in}\\text{{ mL}}$; non-urine losses $= {sweat_ml+exhaled_ml+faeces_ml}\\text{{ mL}}$; thus urine $= {tot_in} - {sweat_ml+exhaled_ml+faeces_ml} = {urine_ml}\\text{{ mL}}$."
+        return add_q("hard", "24-Hour Homeostatic Fluid Balance", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-        seen_texts.add(q_text)
-        q_id = f"LIFE_P1_ENDOCRINE_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Endocrine System and Homeostasis",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Life Sciences",
-                "topic": "Endocrine System and Homeostasis",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
+    def b_hard_glucose_clearance_rate(r: random.Random) -> bool:
+        g_peak = round(r.uniform(8.4, 14.2), 1)
+        g_end = round(r.uniform(4.4, 5.6), 1)
+        dt_min = r.choice([45, 60, 75, 90, 120])
+        dt_hr = dt_min / 60.0
+        rate_hr = (g_peak - g_end) / dt_hr
+        ans, wrongs = bio_numeric_distractors(
+            rate_hr, unit="mmol/L per hour", decimals=2,
+            custom_vals=[(g_peak - g_end) / dt_min, g_peak - g_end, rate_hr * 2.0, rate_hr * 0.5],
+        )
+        q = (
+            f"Following an insulin response in an OGTT, blood glucose drops from a peak of ${g_peak:.1f}\\text{{ mmol/L}}$ to ${g_end:.1f}\\text{{ mmol/L}}$ "
+            f"over a period of ${dt_min}\\text{{ minutes}}$. Calculate the average rate of blood glucose clearance in $\\text{{mmol/L per hour}}$."
+        )
+        exp = f"$\\Delta t = \\frac{{{dt_min}}}{{60}} = {dt_hr:.2f}\\text{{ h}}$; $\\text{{Rate}} = \\frac{{{g_peak:.1f} - {g_end:.1f}}}{{{dt_hr:.2f}}} = {rate_hr:.2f}\\text{{ mmol/L per hour}}$."
+        return add_q("hard", "Insulin Glucose Clearance Rate", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    endo_terms = [
-        ("Endocrine gland", "A ductless gland that secretes chemical messengers (hormones) directly into surrounding blood capillaries for transport in the bloodstream", ["Exocrine gland", "Salivary gland", "Sweat gland", "Sebaceous gland", "Lymph node", "Digestive organ", "Lachrymal gland"]),
-        ("Exocrine gland", "A gland that releases its secretions (enzymes, sweat, saliva) through specialized ducts onto an internal or external epithelial surface", ["Endocrine gland", "Pituitary gland", "Thyroid gland", "Adrenal gland", "Parathyroid gland", "Thymus gland", "Islet of Langerhans"]),
-        ("Hormone", "An organic chemical messenger synthesized by an endocrine gland, transported in blood to target organs to regulate specific physiological processes", ["Enzyme", "Neurotransmitter", "Antibody", "Antigen", "Vitamin", "Electrolyte", "Lipoprotein"]),
-        ("Homeostasis", "The physiological maintenance of a relatively constant, dynamic internal environment (tissue fluid and blood) despite external fluctuations", ["Metabolism", "Hemostasis", "Osmosis", "Thermodynamics", "Catabolism", "Anabolism", "Glycolysis"]),
-        ("Negative feedback mechanism", "A regulatory homeostatic control mechanism where any deviation from a set-point triggers a corrective response that restores conditions back to normal", ["Positive feedback mechanism", "Action potential", "All-or-none response", "Reflex arc", "Enzyme inhibition", "Immune response", "Cascade activation"]),
-        ("Thyroxin", "An iodine-containing hormone secreted by the thyroid gland that regulates the basal metabolic rate, oxygen consumption, and cellular growth", ["Calcitonin", "Parathyroid hormone", "Insulin", "Glucagon", "Adrenaline", "Aldosterone", "Cortisol"]),
-        ("Insulin", "A peptide hormone secreted by the beta cells of the Islets of Langerhans in the pancreas that lowers blood glucose by converting it into glycogen", ["Glucagon", "Thyroxin", "Adrenaline", "Aldosterone", "Cortisol", "Growth hormone", "Prolactin"]),
-        ("Glucagon", "A peptide hormone secreted by the alpha cells of the Islets of Langerhans in the pancreas that raises blood glucose by stimulating glycogenolysis", ["Insulin", "Thyroxin", "Aldosterone", "ADH", "Oxytocin", "Calcitonin", "Parathormone"]),
-        ("Antidiuretic Hormone (ADH)", "A hormone synthesized by the hypothalamus and released by the posterior pituitary that increases water reabsorption in the kidney tubules", ["Aldosterone", "Insulin", "Glucagon", "Thyroxin", "Adrenaline", "Oxytocin", "Prolactin"]),
-        ("Aldosterone", "A steroid hormone secreted by the adrenal cortex that promotes sodium ion (Na+) reabsorption and potassium excretion in kidney distal tubules", ["ADH", "Insulin", "Glucagon", "Thyroxin", "Adrenaline", "TSH", "FSH"]),
-        ("Adrenaline (Epinephrine)", "An emergency hormone secreted by the adrenal medulla that prepares the body for 'fight or flight' by elevating heart rate, breathing, and blood sugar", ["Aldosterone", "Insulin", "Glucagon", "Thyroxin", "ADH", "Calcitonin", "Prolactin"]),
-        ("Vasodilation", "The physiological widening of cutaneous arterioles, increasing blood flow to skin capillaries to facilitate heat loss by radiation on hot days", ["Vasoconstriction", "Shivering", "Perspiration", "Piloerection", "Hyperthermia", "Hypothermia", "Capillary thrombosis"]),
-        ("Vasoconstriction", "The physiological narrowing of cutaneous arterioles, decreasing blood flow to the skin surface to minimize heat loss on cold days", ["Vasodilation", "Perspiration", "Evaporation", "Piloerection", "Erythema", "Cyanosis", "Angiogenesis"]),
-        ("Diabetes mellitus", "A chronic metabolic disorder characterized by persistent hyperglycemia (high blood glucose) due to insufficient insulin production or insulin resistance", ["Diabetes insipidus", "Hypoglycemia", "Goiter", "Cretinism", "Grave's disease", "Addison's disease", "Cushing's syndrome"]),
-        ("Goiter", "An abnormal physical enlargement of the thyroid gland, typically caused by a nutritional deficiency of dietary iodine or thyroid dysfunction", ["Diabetes", "Acromegaly", "Gigantism", "Dwarfism", "Cretinism", "Myxedema", "Exophthalmos"])
-    ]
+    def b_hard_co2_breathing_ventilation(r: random.Random) -> bool:
+        tidal_rest = r.randint(450, 580)
+        freq_rest = r.randint(12, 16)
+        tidal_ex = r.randint(1600, 2600)
+        freq_ex = r.randint(28, 44)
+        ve_rest_l = (tidal_rest * freq_rest) / 1000.0
+        ve_ex_l = (tidal_ex * freq_ex) / 1000.0
+        inc_l = ve_ex_l - ve_rest_l
+        ans, wrongs = bio_numeric_distractors(
+            ve_ex_l, unit="L/min", decimals=2,
+            custom_vals=[ve_rest_l, inc_l, ve_ex_l * 1000.0, ve_ex_l * 0.5],
+        )
+        q = (
+            f"During intense running, elevated blood $\\text{{CO}}_2$ triggers chemoreceptors in the carotid bodies and medulla oblongata, "
+            f"raising breathing rate from ${freq_rest}$ to ${freq_ex}\\text{{ breaths/min}}$ and tidal volume from ${tidal_rest}$ to ${tidal_ex}\\text{{ mL/breath}}$. "
+            f"Calculate the athlete's minute ventilation during exercise in litres per minute ($\\text{{L/min}}$)."
+        )
+        exp = f"$\\text{{Minute ventilation}} = \\text{{frequency}} \\times \\text{{tidal volume}} = {freq_ex} \\times {tidal_ex/1000:.2f}\\text{{ L}} = {ve_ex_l:.2f}\\text{{ L/min}}$ (up from ${ve_rest_l:.2f}\\text{{ L/min}}$ at rest)."
+        return add_q("hard", "CO₂ Respiratory Homeostasis Calculations", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    for term, definition, wrongs in endo_terms:
-        add_q("easy", "Endocrine System & Homeostasis", f"In Grade 12 CAPS Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Endocrine System & Homeostasis", f"Which hormone or physiological process correctly matches {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in endo_terms if d[0] != term][:7]
-        add_q("easy", "Endocrine System & Homeostasis", f"Which statement accurately explains '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Endocrine System & Homeostasis", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
+    def b_hard_aldosterone_salt(r: random.Random) -> bool:
+        na_rest = r.randint(135, 142)
+        na_drop = r.randint(5, 11)
+        na_low = na_rest - na_drop
+        q = (
+            f"After heavy sweating replaced solely with plain water, plasma sodium ($\\text{{Na}}^+$) falls from ${na_rest}$ to ${na_low}\\text{{ mmol/L}}$. "
+            f"Trace the homeostatic endocrine sequence restoring plasma sodium concentration."
+        )
+        ans = "Adrenal cortex secretes more aldosterone → kidney distal tubules reabsorb more Na⁺ ions from filtrate into peritubular capillaries → plasma Na⁺ returns to normal."
+        wrongs = [
+            "Adrenal medulla secretes less aldosterone → Na⁺ is rapidly excreted into urine.",
+            "Beta cells of pancreas release glucagon to convert glucose into sodium ions.",
+            "Anterior pituitary secretes TSH to force red blood cells to store Na⁺.",
+            "Posterior pituitary inhibits water reabsorption so plasma Na⁺ drops further.",
+            "Sweat glands pump extra Na⁺ out onto the skin surface.",
+        ]
+        exp = "Low plasma sodium stimulates the adrenal cortex to secrete aldosterone, promoting active renal $\\text{Na}^+$ reabsorption."
+        return add_q("hard", "Aldosterone Salt Homeostasis", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-    easy_extras = [
-        ("Which chemical element is a required dietary component for the thyroid gland to synthesize thyroxin?", "Iodine", ["Iron", "Calcium", "Potassium", "Sodium", "Magnesium", "Zinc", "Copper"], "Iodine is a necessary component of the thyroxin molecule; deficiency causes endemic goiter."),
-        ("Which cells in the pancreas secrete insulin, and which secrete glucagon?", "Beta cells secrete insulin; Alpha cells secrete glucagon", ["Alpha cells secrete insulin; Beta cells secrete glucagon", "Acinar cells secrete insulin; Islet cells secrete glucagon", "Chief cells secrete insulin; Parietal cells secrete glucagon", "Duct cells secrete insulin; Beta cells secrete glucagon"], "Beta cells produce insulin; alpha cells produce glucagon within the pancreatic Islets of Langerhans."),
-        ("What term describes the insoluble carbohydrate storage molecule in liver and muscle cells formed from excess blood glucose?", "Glycogen", ["Glucose", "Glucagon", "Glycerol", "Starch", "Cellulose", "Maltose"], "Insulin converts excess glucose into stored glycogen in the liver and skeletal muscles."),
-        ("Where in the human body are the adrenal glands anatomically situated?", "Resting on top of each kidney (suprarenal)", ["Behind the sternum in the chest", "In the neck around the trachea", "At the base of the brain", "Inside the liver lobes", "Within the pelvic cavity"], "The adrenal glands sit atop both kidneys like caps."),
-        ("Which part of the brain acts as the primary thermostat and control center for homeostatic thermoregulation and osmoregulation?", "Hypothalamus", ["Cerebrum", "Cerebellum", "Medulla oblongata", "Corpus callosum", "Pons", "Spinal cord"], "The hypothalamus contains thermoreceptors and osmoreceptors, acting as the central homeostatic integrator.")
-    ]
+    builders = {
+        "easy": [b_easy_gland_hormone, b_easy_homeostasis_terms, b_easy_glucose_pct, b_easy_glucose_pct, b_easy_glucose_pct, b_easy_thyroxin_metabolism_pct, b_easy_thyroxin_metabolism_pct, b_easy_thyroxin_metabolism_pct],
+        "medium": [b_med_ogtt_diabetes, b_med_thyroid_tsh_panel, b_med_adh_osmoregulation, b_med_thermoregulation_data, b_med_thermoregulation_data],
+        "hard": [b_hard_fluid_balance, b_hard_glucose_clearance_rate, b_hard_co2_breathing_ventilation, b_hard_aldosterone_salt],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Homeostasis Focus: ", "In clinical endocrinology: "]:
-            add_q("easy", "Endocrine System & Homeostasis", f"{prefix}{q}", ans, wrongs, expl)
-
-    # Top up easy to 300
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        term, definition, wrongs = random.choice(endo_terms)
-        q = f"Homeostasis identification check {e_counter}: Name the hormone or feedback concept defined as: {definition}."
-        add_q("easy", "Endocrine System & Homeostasis", q, term, wrongs, f"The term is {term}.")
-        e_counter += 1
-
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
-
-    medium_loops = [
-        # Glucose High
-        ("What sequence of events restores homeostasis when blood glucose levels rise above normal (e.g., after eating a meal)?",
-         "Beta cells in pancreas detect high glucose -> Secrete insulin into blood -> Liver and muscle cells absorb glucose and convert it into glycogen -> Blood glucose levels return to normal",
-         ["Alpha cells in pancreas secrete glucagon -> Liver converts glycogen to glucose -> Blood glucose drops", "Adrenal glands secrete adrenaline -> Glucose is excreted in urine", "Kidneys secrete ADH -> Water dilutes the blood glucose concentration", "Thyroid gland secretes thyroxin -> Inhibits all carbohydrate absorption in intestines", "Beta cells secrete glucagon -> Liver converts glucose into amino acids"],
-         "Elevated blood glucose stimulates beta cells to release insulin; insulin promotes cellular uptake and glycogenesis, restoring normal glucose levels.", "Application"),
-
-        # Glucose Low
-        ("What sequence of physiological events restores blood glucose when levels drop below normal during fasting or exercise?",
-         "Alpha cells in pancreas detect low glucose -> Secrete glucagon into blood -> Liver cells convert stored glycogen into glucose (glycogenolysis) -> Blood glucose rises back to normal",
-         ["Beta cells secrete insulin -> Glucose is converted into starch in muscles", "Hypothalamus secretes ADH -> Retains glucose in kidney tubules", "Thyroid secretes thyroxin -> Stops cellular respiration in brain", "Adrenal cortex secretes aldosterone -> Reabsorbs glucose from stomach", "Beta cells secrete adrenaline -> Blood glucose falls rapidly"],
-         "Low glucose stimulates pancreatic alpha cells to release glucagon; glucagon triggers glycogen breakdown in the liver, returning glucose to normal.", "Application"),
-
-        # Thermoregulation Hot Day
-        ("How does the human body respond to an increase in ambient temperature or core body temperature on a hot day?",
-         "Hypothalamus detects elevated temperature -> Cutaneous arterioles dilate (vasodilation) increasing heat loss by radiation -> Sweat glands secrete sweat for evaporative cooling",
-         ["Cutaneous arterioles constrict (vasoconstriction) -> Sweat glands shut down", "Hair erector muscles contract causing goosebumps -> Shivering begins", "Metabolic rate increases by 200% through thyroxin secretion", "Adrenal glands secrete adrenaline to accelerate blood circulation to core", "Kidneys excrete large volumes of cold urine"],
-         "Vasodilation increases blood flow to skin capillaries for heat radiation; sweating provides evaporative cooling.", "Application"),
-
-        # Thermoregulation Cold Day
-        ("How does the human body respond to a drop in ambient temperature on a cold day to prevent hypothermia?",
-         "Hypothalamus detects drop in temperature -> Cutaneous arterioles constrict (vasoconstriction) reducing radiation loss -> Shivering generates metabolic heat -> Sweat glands inactive",
-         ["Cutaneous arterioles dilate -> Sweating increases -> Shivering halts", "Blood flow to skin capillaries triples -> Hairs lie completely flat", "Pancreas secretes insulin to cool internal organs", "Thyroid gland shuts down all metabolic heat production", "Respiratory rate triples to exhale hot air"],
-         "Vasoconstriction restricts blood to deep core; shivering contracts skeletal muscles involuntarily to generate metabolic heat.", "Application"),
-
-        # Osmoregulation High ADH (Dehydration)
-        ("How does the body restore water balance when an athlete becomes dehydrated and blood water potential drops?",
-         "Osmoreceptors in hypothalamus detect low water potential -> Posterior pituitary releases more ADH -> Permeability of kidney distal tubules and collecting ducts increases -> More water is reabsorbed into blood -> Small volume of concentrated urine excreted",
-         ["Pituitary releases less ADH -> Kidney tubules become impermeable to water -> Large volume of dilute urine excreted", "Adrenal glands release insulin -> Causes water to turn into glycogen", "Sweat glands produce four times more sweat to hydrate the skin", "Thyroid gland absorbs water from the bladder directly", "Kidneys stop filtering blood completely"],
-         "Dehydration triggers ADH release; ADH makes distal tubules and collecting ducts permeable to water, conserving water into blood.", "Application"),
-
-        # Osmoregulation Low ADH (Overhydrated)
-        ("What happens in the body when an individual drinks several glasses of water on a cold day (high blood water potential)?",
-         "Hypothalamus detects high water potential -> Pituitary releases LESS ADH -> Kidney tubules become less permeable to water -> Less water is reabsorbed -> Large volume of pale, dilute urine excreted",
-         ["Pituitary secretes massive amounts of ADH -> Kidney reabsorbs all urine", "Pancreas secretes glucagon -> Converts water into glucose", "Cutaneous arterioles constrict, forcing water into sweat glands", "Aldosterone increases sodium excretion by 1000%", "Adrenal medulla releases adrenaline to stimulate urination"],
-         "High blood water potential inhibits ADH; kidney tubules remain impermeable to water, leading to copious dilute urine excretion.", "Application"),
-
-        # CO2 Regulation
-        ("How does the body respond to an accumulation of carbon dioxide (CO2) in the blood during vigorous muscular exercise?",
-         "CO2 lowers blood pH forming carbonic acid -> Chemoreceptors detect drop in pH -> Medulla oblongata sends nerve impulses to breathing muscles and heart -> Breathing rate and depth increase, heart pumps faster -> Excess CO2 is exhaled rapidly",
-         ["High CO2 causes the kidneys to excrete oxygen into the bladder", "Medulla oblongata slows down respiration to conserve oxygen", "Hypothalamus secretes insulin to convert CO2 into glucose", "Adrenal cortex secretes ADH to absorb carbon dioxide into bone", "Cutaneous capillaries dilate to sweat out carbon dioxide through skin"],
-         "Elevated CO2 drops blood pH; medulla oblongata stimulates intercostal muscles and diaphragm to accelerate breathing rate, expelling excess CO2.", "Application")
-    ]
-
-    for q, ans, wrongs, expl, cog in medium_loops:
-        for prefix in ["", "CAPS Negative Feedback Analysis: ", "Homeostatic Loop Problem: ", "Physiological Response Scenario: "]:
-            add_q("medium", "Feedback Loops", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up medium to 500
-    gland_hormone_pairs = [
-        ("Thyroid gland - Thyroxin", "Regulates basal metabolic rate, oxygen consumption, and cellular heat production in body tissues", [
-            "Regulates calcium reabsorption in bone marrow", "Stimulates milk production in mammary glands",
-            "Causes contraction of uterine myometrium during birth", "Converts glucose into glycogen in liver cells",
-            "Stimulates water reabsorption in kidney collecting ducts", "Initiates the fight or flight emergency response",
-            "Controls the menstrual cycle through negative feedback", "Causes vasodilation of cutaneous capillaries"
-        ]),
-        ("Pancreas (Beta cells) - Insulin", "Decreases blood glucose concentration by promoting cellular uptake and glycogen synthesis", [
-            "Increases blood glucose concentration by breaking down glycogen", "Promotes sodium ion reabsorption in distal convoluted tubules",
-            "Increases basal metabolic rate and body temperature", "Stimulates the adrenal cortex to produce aldosterone",
-            "Causes the kidneys to excrete large volumes of dilute urine", "Triggers ovulation and corpus luteum formation",
-            "Causes involuntary shivering of skeletal muscles", "Inhibits all cellular respiration in brain tissue"
-        ]),
-        ("Pancreas (Alpha cells) - Glucagon", "Increases blood glucose concentration by stimulating glycogenolysis (breakdown of glycogen to glucose) in liver cells", [
-            "Decreases blood glucose concentration by stimulating glycogen storage", "Increases water reabsorption in renal tubules",
-            "Stimulates thyroxin release from thyroid gland", "Causes constriction of cutaneous arterioles on cold days",
-            "Promotes the development of female secondary sexual characteristics", "Inhibits digestive enzyme secretion in stomach",
-            "Converts excess glucose into amino acids in spleen", "Regulates sodium reabsorption in the loop of Henle"
-        ]),
-        ("Adrenal medulla - Adrenaline", "Prepares the body for emergency 'fight or flight' by dilating bronchioles, increasing heart rate, and shunting blood to skeletal muscles", [
-            "Promotes 'rest and digest' activities like digestion and urination", "Decreases heart rate and constricts air passages",
-            "Lowers blood pressure and induces drowsiness", "Converts glucose into fat in adipose tissue",
-            "Regulates long-term water balance via kidney collecting ducts", "Stimulates oogenesis in the ovarian follicles",
-            "Causes the thyroid to stop producing thyroxin", "Inhibits all sympathetic nervous activity"
-        ]),
-        ("Adrenal cortex - Aldosterone", "Regulates salt and water balance by promoting sodium (Na+) reabsorption and potassium excretion in kidney tubules", [
-            "Regulates blood glucose by breaking down glycogen into glucose", "Stimulates uterine contractions during human labour",
-            "Increases basal metabolic rate and mental alertness", "Lowers core body temperature by promoting sweating",
-            "Causes the pupils of the eyes to dilate in dim light", "Stimulates the development of Graafian follicles",
-            "Triggers the release of digestive enzymes from the pancreas", "Inhibits all water reabsorption in the nephron"
-        ])
-    ]
-
-    m_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        gh_item = random.choice(gland_hormone_pairs)
-        q = f"Endocrine function matching {m_counter}: What is the primary physiological function of the hormone secreted by the {gh_item[0]}?"
-        add_q("medium", "Endocrine Functions", q, gh_item[1], gh_item[2], f"Function: {gh_item[1]}.", "Application")
-        m_counter += 1
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    hard_topics = [
-        ("A patient presents with persistent weight loss despite an increased appetite, high body temperature, chronic sweating, nervousness, rapid resting heart rate, and protruding eyeballs (exophthalmos). Blood tests confirm elevated thyroxin and suppressed TSH. What disorder is this patient suffering from?",
-         "Hyperthyroidism (Grave's disease)",
-         ["Hypothyroidism (Myxedema)", "Diabetes mellitus Type 1", "Diabetes insipidus", "Addison's disease", "Cushing's syndrome", "Endemic goiter from iodine deficiency", "Acromegaly"],
-         "Hypersecretion of thyroxin elevates metabolic rate, producing heat, tachycardia, weight loss, and exophthalmos; high thyroxin inhibits TSH via negative feedback.", "Analysis"),
-
-        ("A patient experiences extreme fatigue, unexplained weight gain, constant cold intolerance, mental sluggishness, and dry skin. Blood tests show very low thyroxin levels and high TSH. What is the diagnosis, and why is TSH elevated?",
-         "Hypothyroidism; the anterior pituitary secretes high TSH in an unavailing attempt to stimulate the underactive thyroid gland because negative feedback inhibition is absent",
-         ["Hyperthyroidism; high TSH causes the thyroid to destroy its own tissue", "Diabetes mellitus; high TSH indicates complete lack of pancreatic beta cells", "Diabetes insipidus; TSH is converting all blood water into urine", "Addison's disease; adrenal glands have absorbed the thyroid hormones", "Cretinism; the patient has stopped producing growth hormone", "Normal healthy physiology; TSH and thyroxin always move in opposite directions without disorder"],
-         "Low thyroxin removes negative feedback on the pituitary, leading to elevated TSH output (compensatory feedback failure in primary hypothyroidism).", "Analysis"),
-
-        ("Why do patients with untreated Diabetes Mellitus suffer from frequent urination (polyuria) and extreme thirst (polydipsia)?",
-         "High blood glucose exceeds the renal threshold, spilling into urine (glucosuria); glucose draws water osmotically into kidney tubules, causing excessive urination and severe cellular dehydration",
-         ["Insulin dissolves the kidney nephrons, causing uncontrolled bladder leakage", "High glucose turns the blood acidic, forcing the brain to drink water", "The liver secretes pure water into the stomach to dilute food", "The patient lacks ADH, so kidney collecting ducts are completely blocked", "Glucagon destroys the salivary glands, producing phantom thirst", "Adrenaline stimulates the bladder sphincter to stay open permanently"],
-         "Excess glucose cannot be fully reabsorbed by proximal tubules; osmotic pull of tubular glucose prevents water reabsorption, creating osmotic diuresis and thirst.", "Analysis"),
-
-        ("A patient suffers head trauma damaging the hypothalamus. Post-accident, the patient produces up to 18 liters of very dilute urine daily and suffers severe thirst, but urine analysis shows zero glucose. What endocrine disorder is this?",
-         "Diabetes insipidus, caused by hyposecretion of Antidiuretic Hormone (ADH)",
-         ["Diabetes mellitus Type 1, caused by destruction of pancreatic beta cells", "Diabetes mellitus Type 2, caused by insulin resistance", "Hypothyroidism, caused by lack of dietary iodine", "Hyperthyroidism, caused by thyroid adenoma", "Addison's disease, caused by adrenal cortex failure", "Cushing's syndrome, caused by hypercortisolemia"],
-         "Damage to hypothalamus/pituitary eliminates ADH secretion; without ADH, distal tubules cannot reabsorb water, causing massive water diuresis (Diabetes insipidus).", "Analysis"),
-
-        ("How does the negative feedback loop between the anterior pituitary and the thyroid gland regulate thyroxin levels in a healthy individual?",
-         "When thyroxin levels drop below normal, the pituitary secretes more TSH, which stimulates the thyroid to produce thyroxin; when thyroxin reaches normal levels, it inhibits the pituitary from releasing TSH",
-         ["The thyroid secretes TSH to stimulate the pituitary to release thyroxin", "When thyroxin rises, the pituitary secretes five times more TSH to double thyroxin production", "The hypothalamus converts thyroxin into adrenaline when blood cools", "Thyroxin is destroyed by insulin as soon as it enters blood vessels", "TSH and thyroxin are identical hormones produced by the adrenal cortex", "Negative feedback between pituitary and thyroid only functions during sleep"],
-         "Classic endocrine negative feedback: TSH stimulates thyroxin release, and thyroxin feeds back to inhibit TSH release, maintaining metabolic homeostasis.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_topics:
-        for prefix in ["", "CAPS Clinical Endocrinology Problem: ", "Diagnostic Feedback Evaluation: ", "Homeostatic Failure Analysis: "]:
-            add_q("hard", "Clinical Endocrine Diagnostics", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Clinical diagnostic case {h_counter}: {base_h[0]}"
-        add_q("hard", "Clinical Endocrine Diagnostics", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade12/life_sciences/paper1_life_endocrine_system.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
-    generate_endocrine_system()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences/paper1_life_endocrine_system.json"))
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")

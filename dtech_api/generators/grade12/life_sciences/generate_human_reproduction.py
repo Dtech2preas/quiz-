@@ -1,256 +1,448 @@
+"""Grade 12 Life Sciences (Paper 1) — Human Reproduction generator."""
+
+from __future__ import annotations
+
 import json
-import random
 import os
+import random
 import time
 
-def generate_human_reproduction():
-    print("Generating Grade 12 Life Sciences: Human Reproduction...")
-    t0 = time.time()
+from _life_common import (
+    bio_numeric_distractors,
+    get_target_counts,
+    make_adder,
+    run_balanced_builders,
+)
 
+TOPIC_LABEL = "Human Reproduction"
+
+ANATOMY_REPRO = [
+    ("Seminiferous tubules", "site inside the testes where meiosis (spermatogenesis) produces haploid spermatozoa", "male"),
+    ("Leydig (interstitial) cells", "cells between seminiferous tubules that secrete testosterone", "male"),
+    ("Epididymis", "coiled tube where immature sperm are stored and mature until ejaculation", "male"),
+    ("Prostate gland", "gland secreting an alkaline fluid that neutralises acidic vaginal/urethral conditions and activates sperm motility", "male"),
+    ("Acrosome of a sperm", "cap-like organelle containing hydrolytic enzymes to digest the zona pellucida of the ovum", "male"),
+    ("Middle piece of a sperm", "region packed with spiralled mitochondria supplying ATP for flagellum movement", "male"),
+    ("Fallopian tube (oviduct)", "site where fertilisation normally occurs and ciliated epithelium moves the zygote towards the uterus", "female"),
+    ("Endometrium", "vascularised inner lining of the uterus that thickens for implantation of the blastocyst", "female"),
+    ("Graafian follicle", "mature ovarian follicle that secretes oestrogen and ruptures during ovulation to release a secondary oocyte", "female"),
+    ("Corpus luteum", "yellow endocrine structure formed from the ruptured follicle that secretes progesterone to maintain the endometrium", "female"),
+]
+
+
+def generate_questions():
+    rng = random.Random(random.getrandbits(64))
+    targets = get_target_counts(300, 500, 200)
     questions = []
-    seen_texts = set()
+    seen = set()
+    counts = {"easy": 0, "medium": 0, "hard": 0}
+    add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper="Paper 1")
 
-    def add_q(difficulty, subtopic, q_text, correct, wrongs, explanation, cognitive="Knowledge"):
-        nonlocal questions, seen_texts
-        q_text = q_text.strip()
-        if q_text in seen_texts:
-            return False
-        correct = str(correct).strip()
-        clean_wrongs = []
-        for w in wrongs:
-            w = str(w).strip()
-            if w != correct and w not in clean_wrongs:
-                clean_wrongs.append(w)
-        if len(clean_wrongs) < 6:
-            return False
+    # ---------------- EASY ----------------
+    def b_easy_anatomy_role(r: random.Random) -> bool:
+        struct, func, _ = r.choice(ANATOMY_REPRO)
+        all_names = [a[0] for a in ANATOMY_REPRO]
+        wrongs = [x for x in all_names if x != struct]
+        if r.random() < 0.5:
+            q = f"Identify the human reproductive structure described as: '{func}'."
+            ans = struct
+            exp = f"{struct} is the {func}."
+        else:
+            q = f"What is the primary biological function of the {struct.lower()} in human reproduction?"
+            ans = func[0].upper() + func[1:]
+            wrongs = [a[1][0].upper() + a[1][1:] for a in ANATOMY_REPRO if a[0] != struct]
+            exp = f"The {struct.lower()} serves as the {func}."
+        return add_q("easy", "Reproductive Anatomy and Gametes", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
-        seen_texts.add(q_text)
-        q_id = f"LIFE_P1_HUM_REP_{len(questions)+1:04d}"
-        questions.append({
-            "id": q_id,
-            "topic": "Human Reproduction",
-            "question": q_text,
-            "correct_answer": correct,
-            "wrong_answers_pool": clean_wrongs[:8],
-            "explanation": explanation.strip(),
-            "difficulty": difficulty,
-            "tags": {
-                "grade": "12",
-                "subject": "Life Sciences",
-                "topic": "Human Reproduction",
-                "subtopic": subtopic,
-                "cognitive_level": cognitive,
-                "difficulty": difficulty
-            }
-        })
-        return True
+    def b_easy_cycle_ovulation_day(r: random.Random) -> bool:
+        cycle_len = r.randint(24, 36)
+        ovul_day = cycle_len - 14
+        diag = {"type": "menstrual_cycle", "config": {"highlight_hormone": r.choice(["LH", "Progesterone"]), "hide_hormone_names": True}} if r.random() < 0.4 else None
+        if r.random() < 0.6:
+            ans, wrongs = bio_numeric_distractors(
+                ovul_day, unit="Day", decimals=0,
+                custom_vals=[cycle_len // 2, 14, ovul_day + 3, ovul_day - 3, cycle_len - 7],
+            )
+            ans = f"Day {ovul_day}"
+            wrongs = [f"Day {int(float(w.split()[0]))}" for w in wrongs]
+            q = (
+                f"Assuming a constant 14-day luteal phase, on which day of a regular ${cycle_len}$-day menstrual cycle "
+                f"is ovulation expected to occur?"
+            )
+            exp = f"Because the luteal phase after ovulation is consistently 14 days, ovulation occurs on Day ${cycle_len} - 14 = \\text{{Day }}{ovul_day}$."
+        else:
+            start_day = ovul_day - 3
+            end_day = ovul_day + 2
+            ans = f"Days {start_day} to {end_day}"
+            wrongs = [
+                "Days 1 to 5",
+                f"Days {cycle_len - 5} to {cycle_len}",
+                f"Days 14 to {cycle_len}",
+                f"Days {max(1, ovul_day - 9)} to {max(3, ovul_day - 6)}",
+                "Days 2 to 7",
+            ]
+            q = (
+                f"In a regular ${cycle_len}$-day menstrual cycle where ovulation happens on Day ${ovul_day}$ "
+                f"(sperm survive ~3 days, ovum survives ~24–48 hours), which window represents the highest fertile period?"
+            )
+            exp = f"Fertilisation is most likely during the few days surrounding Day {ovul_day} (Days {start_day} to {end_day})."
+        return add_q("easy", "Menstrual Cycle Timing", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
-    # ----------------------------------------------------
-    # 1. EASY QUESTIONS (Target: 300)
-    # ----------------------------------------------------
-    rep_terms = [
-        ("Testes", "The male primary reproductive organs housed in the scrotum that produce spermatozoa and secrete testosterone", ["Epididymis", "Prostate gland", "Seminal vesicles", "Vas deferens", "Cowper's glands", "Urethra", "Bladder"]),
-        ("Seminiferous tubules", "Tightly coiled microscopic tubules within the testes where spermatogenesis (sperm production) takes place", ["Epididymis", "Vas deferens", "Interstitial cells", "Sertoli cells", "Prostate ducts", "Urethra", "Fallopian tubes"]),
-        ("Epididymis", "A highly coiled tube situated on top of each testis where immature sperm are stored, gain motility, and mature", ["Seminiferous tubules", "Vas deferens", "Seminal vesicle", "Urethra", "Prostate gland", "Scrotum", "Ejaculatory duct"]),
-        ("Vas deferens (sperm duct)", "A muscular tube that carries mature sperm from the epididymis to the urethra during ejaculation", ["Ureter", "Urethra", "Fallopian tube", "Seminiferous tubule", "Epididymis", "Cervix", "Vagina"]),
-        ("Prostate gland", "A gland surrounding the male urethra that secretes an alkaline fluid to neutralize vaginal acidity and enhance sperm mobility", ["Seminal vesicle", "Cowper's gland", "Testis", "Adrenal gland", "Thyroid gland", "Pituitary gland", "Thymus"]),
-        ("Seminal vesicles", "Accessory glands that secrete a nutrient-rich alkaline fluid containing fructose to provide energy for swimming sperm", ["Prostate gland", "Cowper's gland", "Epididymis", "Vas deferens", "Testes", "Scrotum", "Glans penis"]),
-        ("Cowper's (bulbourethral) glands", "Small glands located beneath the prostate that secrete a clear, alkaline lubricating mucus into the urethra prior to ejaculation", ["Seminal vesicles", "Prostate gland", "Epididymis", "Testes", "Hypothalamus", "Thyroid", "Islets of Langerhans"]),
-        ("Ovaries", "The female primary reproductive organs that produce ova (egg cells) through oogenesis and secrete estrogen and progesterone", ["Fallopian tubes", "Uterus", "Cervix", "Vagina", "Placenta", "Corpus luteum", "Endometrium"]),
-        ("Fallopian tubes (oviducts)", "Ciliated muscular tubes connecting the ovaries to the uterus, serving as the normal biological site of fertilisation", ["Uterus", "Cervix", "Vagina", "Urethra", "Ureter", "Vas deferens", "Endometrium"]),
-        ("Uterus (womb)", "A hollow, thick-walled muscular organ where the embryo implants and the fetus develops during pregnancy", ["Vagina", "Cervix", "Fallopian tube", "Ovary", "Bladder", "Placenta", "Peritoneum"]),
-        ("Endometrium", "The glandular, highly vascularized inner mucous membrane lining of the uterus where the blastocyst implants", ["Myometrium", "Perimetrium", "Cervix", "Amnion", "Chorion", "Placenta", "Fallopian epithelium"]),
-        ("Cervix", "The lower, narrow neck of the uterus that connects the uterine cavity to the vagina and dilates during childbirth", ["Vagina", "Vulva", "Endometrium", "Fallopian tube", "Ovary", "Urethra", "Perineum"]),
-        ("Follicle Stimulating Hormone (FSH)", "A pituitary hormone that stimulates the development of a Graafian follicle in the ovary and stimulates estrogen production", ["Luteinizing Hormone (LH)", "Progesterone", "Oxytocin", "Prolactin", "Testosterone", "Aldosterone", "Thyroxin"]),
-        ("Luteinizing Hormone (LH)", "A pituitary hormone whose sudden mid-cycle surge triggers ovulation and stimulates the conversion of the ruptured follicle into the corpus luteum", ["FSH", "Progesterone", "Estrogen", "Oxytocin", "Prolactin", "TSH", "Growth Hormone"]),
-        ("Estrogen", "An ovarian hormone secreted by the Graafian follicle that stimulates the repair and thickening of the uterine endometrium", ["Progesterone", "FSH", "LH", "Oxytocin", "Prolactin", "Testosterone", "Aldosterone"]),
-        ("Progesterone", "A steroid hormone secreted by the corpus luteum and placenta that maintains endometrial thickness and vascularity, inhibiting FSH and LH", ["Estrogen", "FSH", "LH", "Oxytocin", "Prolactin", "TSH", "Insulin"]),
-        ("Ovulation", "The physiological release of a mature secondary oocyte from a ruptured Graafian follicle into the fallopian tube (typically around day 14)", ["Menstruation", "Implantation", "Fertilisation", "Gestation", "Parturition", "Lactation", "Capacitation"]),
-        ("Corpus luteum", "A temporary glandular endocrine structure formed from the ruptured Graafian follicle after ovulation, secreting high levels of progesterone", ["Graafian follicle", "Primary follicle", "Blastocyst", "Morula", "Zygote", "Placenta", "Polar body"]),
-        ("Implantation", "The biological process whereby the blastocyst embeds itself into the thickened, vascularized endometrium of the uterus", ["Fertilisation", "Ovulation", "Cleavage", "Gastrulation", "Parturition", "Lactation", "Gestation"]),
-        ("Placenta", "A temporary disc-shaped organ formed from maternal and embryonic tissue that facilitates nutrient, gas, and waste exchange between mother and fetus", ["Amnion", "Allantois", "Yolk sac", "Corpus luteum", "Cervix", "Myometrium", "Endometrium"])
-    ]
+    def b_easy_hormone_match(r: random.Random) -> bool:
+        horm_data = [
+            ("FSH (Follicle Stimulating Hormone)", "Anterior pituitary (hypophysis)", "stimulates growth and maturation of the Graafian follicle inside the ovary"),
+            ("Oestrogen", "Graafian follicle", "promotes thickening/vascularisation of the endometrium and triggers the pre-ovulatory LH surge"),
+            ("LH (Luteinising Hormone)", "Anterior pituitary (hypophysis)", "triggers ovulation on Day 14 and converts the ruptured follicle into the corpus luteum"),
+            ("Progesterone", "Corpus luteum (and later placenta)", "maintains the secretory endometrium for implantation and inhibits FSH/LH via negative feedback"),
+            ("Testosterone", "Leydig (interstitial) cells of testes", "stimulates spermatogenesis and development of male secondary sexual characteristics"),
+        ]
+        horm, gland, role = r.choice(horm_data)
+        diag = {"type": "menstrual_cycle", "config": {"highlight_hormone": "all", "hide_hormone_names": True}} if (horm != "Testosterone" and r.random() < 0.45) else None
+        if r.random() < 0.55:
+            q = f"Which reproductive hormone is secreted by the {gland} and {role}?"
+            ans = horm
+            wrongs = [h[0] for h in horm_data if h[0] != horm] + ["Adrenaline", "Insulin"]
+            exp = f"{horm} is secreted by the {gland} and {role}."
+        else:
+            q = f"Refer to the hormonal control of reproduction: what is the primary source and function of {horm}?"
+            ans = f"Secreted by {gland}; {role}."
+            wrongs = [f"Secreted by {h[1]}; {h[2]}." for h in horm_data if h[0] != horm] + ["Secreted by the adrenal medulla; lowers blood glucose."]
+            exp = f"{horm} is produced by {gland} and {role}."
+        return add_q("easy", "Reproductive Hormones", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
-    for term, definition, wrongs in rep_terms:
-        add_q("easy", "Reproductive Anatomy & Hormones", f"In Grade 12 CAPS Life Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.")
-        add_q("easy", "Reproductive Anatomy & Hormones", f"Which biological structure or hormone correctly matches {definition}?", term, wrongs, f"The term is {term}.")
-        rev_wrongs = [d[1] for d in rep_terms if d[0] != term][:7]
-        add_q("easy", "Reproductive Anatomy & Hormones", f"Which statement accurately describes '{term}'?", definition, rev_wrongs, f"{term} is {definition}.")
-        add_q("easy", "Reproductive Anatomy & Hormones", f"Select the true statement regarding '{term}':", definition, rev_wrongs, f"The accurate statement is that {term} is {definition}.")
+    def b_easy_sperm_volume_calc(r: random.Random) -> bool:
+        vol_ml = round(r.uniform(1.5, 6.0), 1)
+        conc_m = r.randint(18, 120)
+        tot_m = round(vol_ml * conc_m, 1)
+        q = (
+            f"A healthy human semen sample has a total volume of ${vol_ml:.1f}\\text{{ mL}}$ and a sperm concentration of "
+            f"${conc_m}\\text{{ million sperm/mL}}$. Calculate the total number of sperm cells in this ejaculate (in millions)."
+        )
+        ans, wrongs = bio_numeric_distractors(
+            tot_m, unit=" million", decimals=1,
+            custom_vals=[conc_m / vol_ml, tot_m * 0.5, tot_m * 2.0, float(conc_m), tot_m + conc_m],
+        )
+        exp = f"Total sperm $= \\text{{volume}} \\times \\text{{concentration}} = {vol_ml:.1f} \\times {conc_m} = {tot_m:.1f}\\text{{ million}}$."
+        return add_q("easy", "Gametogenesis Data", q, ans, wrongs, exp, "Routine Procedures")
 
-    easy_extras = [
-        ("Why are the testes situated outside the abdominal cavity in the scrotum?", "To maintain a temperature 2-3°C lower than core body temperature, which is essential for viable sperm production", ["To allow easier urination", "To protect the testes from abdominal acid", "To increase testosterone secretion by 500%", "To prevent sperm from entering the bloodstream", "To allow sperm to undergo mitosis in warm air"], "Spermatogenesis requires a temperature approximately 2-3°C cooler than normal 37°C core body temperature."),
-        ("Where in the female reproductive tract does fertilisation naturally occur?", "Fallopian tube (oviduct)", ["Uterus", "Ovary", "Cervix", "Vagina", "Abdominal cavity", "Endometrium"], "Fertilisation typically occurs in the upper third of the fallopian tube."),
-        ("What is the average length of a normal human menstrual cycle?", "28 days", ["14 days", "7 days", "40 days", "21 days", "35 days", "10 days"], "A standard human menstrual cycle is approximately 28 days long."),
-        ("On approximately which day of a standard 28-day menstrual cycle does ovulation occur?", "Day 14", ["Day 1", "Day 7", "Day 21", "Day 28", "Day 5", "Day 10"], "Ovulation is triggered by the LH surge around day 14 of a 28-day cycle."),
-        ("What process involves the shedding of the functional layer of the uterine endometrium accompanied by blood loss?", "Menstruation", ["Ovulation", "Fertilisation", "Implantation", "Gestation", "Parturition", "Lactation"], "Menstruation occurs when progesterone levels drop, causing endometrial tissue and blood to slough off.")
-    ]
+    def b_easy_gestation_days_pct(r: random.Random) -> bool:
+        total_days = r.choice([266, 280])
+        elapsed_wk = r.randint(6, 34)
+        elapsed_days = elapsed_wk * 7
+        rem_days = total_days - elapsed_days
+        if r.random() < 0.55:
+            q = (
+                f"Taking full human gestation from last menstrual period/fertilisation as ${total_days}$ days, "
+                f"how many days of pregnancy remain after exactly ${elapsed_wk}$ completed weeks?"
+            )
+            ans, wrongs = bio_numeric_distractors(
+                rem_days, unit=" days", decimals=0,
+                custom_vals=[elapsed_days, total_days - elapsed_wk, rem_days + 14, abs(rem_days - 28), rem_days * 0.5],
+            )
+            exp = f"Elapsed $= {elapsed_wk} \\times 7 = {elapsed_days}$ days. Remaining $= {total_days} - {elapsed_days} = {rem_days}$ days."
+        else:
+            pct_done = round((elapsed_days / total_days) * 100.0, 1)
+            q = (
+                f"Assuming a ${total_days}$-day human gestation period, calculate the percentage of gestation completed "
+                f"by the end of week ${elapsed_wk}$ (${elapsed_days}$ days)."
+            )
+            ans, wrongs = bio_numeric_distractors(
+                pct_done, unit="%", decimals=1,
+                custom_vals=[round(rem_days / total_days * 100.0, 1), round(elapsed_wk / total_days * 100.0, 1), pct_done * 0.5, min(99.0, pct_done + 15.0)],
+            )
+            exp = f"Percentage $= ({elapsed_days}/{total_days}) \\times 100 = {pct_done}\\%$."
+        return add_q("easy", "Gestation Timeline", q, ans, wrongs, exp, "Routine Procedures")
 
-    for q, ans, wrongs, expl in easy_extras:
-        for prefix in ["", "CAPS Human Reproduction: ", "In clinical reproductive biology: "]:
-            add_q("easy", "Reproductive Anatomy & Hormones", f"{prefix}{q}", ans, wrongs, expl)
+    # ---------------- MEDIUM ----------------
+    def b_med_sperm_motility(r: random.Random) -> bool:
+        vol_ml = round(r.uniform(1.5, 6.8), 2)
+        conc_m = r.randint(15, 180)
+        pct_motile = r.randint(35, 82)
+        tot_motile_m = vol_ml * conc_m * (pct_motile / 100.0)
+        ans, wrongs = bio_numeric_distractors(
+            tot_motile_m, unit="million sperm", decimals=1,
+            custom_vals=[vol_ml * conc_m, conc_m * (pct_motile / 100.0), tot_motile_m * 0.5, tot_motile_m * 2.0],
+        )
+        q = (
+            f"A semen analysis measures an ejaculate volume of ${vol_ml:.2f}\\text{{ mL}}$, a sperm concentration of ${conc_m}\\text{{ million sperm/mL}}$, "
+            f"and ${pct_motile}\\%$ forward motility. Calculate the total number of motile sperm in this ejaculate (in millions)."
+        )
+        exp = f"Total sperm $= {vol_ml:.2f} \\times {conc_m} = {vol_ml*conc_m:.2f}\\text{{ million}}$; motile sperm $= {vol_ml*conc_m:.2f} \\times {pct_motile/100:.2f} = {tot_motile_m:.1f}$ million."
+        return add_q("medium", "Sperm Count and Motility Data", q, ans, wrongs, exp, "Routine Procedures")
 
-    # Top up easy to 300
-    e_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'easy']) < 300:
-        term, definition, wrongs = random.choice(rep_terms)
-        q = f"Human reproduction check {e_counter}: Identify the hormone or organ defined as: {definition}."
-        add_q("easy", "Reproductive Anatomy & Hormones", q, term, wrongs, f"The term is {term}.")
-        e_counter += 1
+    def b_med_menstrual_graph_data(r: random.Random) -> bool:
+        cycle_len = r.choice([26, 28, 30, 32])
+        ov_day = cycle_len - 14
+        lut_day = ov_day + r.randint(4, 9)
+        diag = {"type": "menstrual_cycle", "config": {"highlight_hormone": "all", "hide_hormone_names": True}}
+        variant = r.choice(["lh_surge", "high_prog_feedback", "prog_drop_mens", "placenta_takeover"])
+        if variant == "lh_surge":
+            lh_iu = r.randint(35, 75)
+            base_lh = r.randint(4, 10)
+            q = (
+                f"In a ${cycle_len}$-day menstrual cycle graph, Hormone A rises sharply from ${base_lh}\\text{{ IU/L}}$ to a peak of ${lh_iu}\\text{{ IU/L}}$ around Day ${ov_day - 1}$–${ov_day}$. "
+                f"Identify Hormone A and state the event it triggers immediately afterward."
+            )
+            ans = f"LH (Luteinising Hormone); it triggers ovulation of the secondary oocyte around Day {ov_day}."
+            wrongs = [
+                "Progesterone; it triggers shedding of the endometrium.",
+                "FSH; it stops all follicle development permanently.",
+                "Oestrogen; it destroys the corpus luteum immediately.",
+                "Testosterone; it stimulates progesterone breakdown.",
+                "Oxytocin; it initiates menstruation on Day 14.",
+            ]
+            exp = f"The steep mid-cycle peak (Hormone A) is the LH surge triggered by high oestrogen, causing ovulation around Day {ov_day}."
+        elif variant == "high_prog_feedback":
+            prog_val = round(r.uniform(28.0, 62.0), 1)
+            q = (
+                f"On Day ${lut_day}$ of a ${cycle_len}$-day cycle (no fertilisation yet), blood progesterone (Hormone D) peaks at ${prog_val:.1f}\\text{{ nmol/L}}$. "
+                f"What negative feedback effect does this high progesterone level exert on pituitary FSH and LH secretion?"
+            )
+            ans = "It inhibits pituitary FSH and LH secretion so no new follicles mature or ovulate."
+            wrongs = [
+                "It strongly stimulates FSH and LH to trigger a second ovulation on Day 21.",
+                "It dissolves the endometrium immediately during the luteal phase.",
+                "It triggers Graafian follicle rupture within 24 hours.",
+                "It suppresses placenta formation during fertilisation.",
+                "It acts directly on Leydig cells to increase sperm production.",
+            ]
+            exp = "High luteal progesterone exerts negative feedback on the pituitary/hypothalamus, suppressing FSH and LH."
+        elif variant == "prog_drop_mens":
+            q = (
+                f"Towards Day ${cycle_len - 1}$–${cycle_len}$ when fertilisation has NOT occurred, the corpus luteum degenerates. "
+                f"How does this directly trigger menstruation?"
+            )
+            ans = "Progesterone and oestrogen levels drop sharply, causing the thickened endometrium to break down and shed."
+            wrongs = [
+                "LH spikes dramatically, tearing the ovarian wall.",
+                "FSH dissolves the placenta inside the Fallopian tube.",
+                "High progesterone contracts the cervix to retain all blood.",
+                "Testosterone levels rise and reverse oogenesis.",
+                "Chorionic villi detach from the pituitary gland.",
+            ]
+            exp = "Degeneration of the corpus luteum removes progesterone support for the endometrium, initiating menstrual shedding."
+        else:
+            wk = r.randint(10, 20)
+            q = (
+                f"When fertilisation and implantation occur, by week ${wk}$ of gestation why does menstruation NOT take place even if the corpus luteum regresses?"
+            )
+            ans = "The fully developed placenta secretes high progesterone (and oestrogen) to maintain the endometrium throughout pregnancy."
+            wrongs = [
+                "The pituitary gland secretes FSH continuously to thicken the placenta.",
+                "The Fallopian tube takes over hormone production.",
+                "Endometrial blood vessels dissolve permanently after implantation.",
+                "Amniotic fluid neutralises all progesterone in maternal blood.",
+                "Ovulation happens every 28 days while pregnant.",
+            ]
+            exp = "After the first trimester, the placenta assumes progesterone production to sustain the endometrium."
+        return add_q("medium", "Hormonal Regulation of Menstrual Cycle", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
-    # ----------------------------------------------------
-    # 2. MEDIUM QUESTIONS (Target: 500)
-    # ----------------------------------------------------
-    print(f"Easy questions created: {len([q for q in questions if q['difficulty'] == 'easy'])}")
+    def b_med_placenta_umbilical(r: random.Random) -> bool:
+        vessel = r.choice(["umbilical artery", "umbilical vein"])
+        temp_c = round(r.uniform(36.6, 37.3), 1)
+        if vessel == "umbilical artery":
+            q = (
+                f"In a human fetus at body temperature ${temp_c:.1f}^\\circ\\text{{C}}$, compare the blood carried in the {vessel} "
+                f"from the fetus to the placenta with maternal blood entering the intervillous spaces."
+            )
+            ans = "The umbilical artery carries deoxygenated fetal blood rich in CO₂ and urea towards the placenta."
+            wrongs = [
+                "The umbilical artery carries oxygenated blood rich in glucose and amino acids to the fetus.",
+                "Maternal and fetal red blood cells mix directly inside the umbilical artery.",
+                "The umbilical artery transports sperm to the corpus luteum.",
+                "The umbilical artery carries digestive enzymes from maternal stomach to fetus.",
+                "Blood inside the umbilical artery contains zero nitrogenous waste.",
+            ]
+            exp = "Umbilical arteries carry fetal waste-laden, deoxygenated blood from the fetus to the placenta for exchange."
+        else:
+            q = f"What is the composition and direction of blood flowing through the human {vessel}?"
+            ans = "Oxygenated blood rich in dissolved glucose, amino acids, and antibodies flowing from the placenta to the fetus."
+            wrongs = [
+                "Deoxygenated blood rich in urea flowing from the fetus to the placenta.",
+                "Pure maternal blood mixed with amniotic fluid.",
+                "Oxygenated blood flowing from the fetus into the maternal aorta.",
+                "Only white blood cells and digestive bile flowing from uterus to placenta.",
+                "Unoxygenated blood carrying CO₂ into the fetal lungs.",
+            ]
+            exp = "The umbilical vein delivers oxygenated, nutrient-rich blood from the placenta to the developing fetus."
+        return add_q("medium", "Placenta and Umbilical Circulation", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
-    medium_scenarios = [
-        ("What is the chronological sequence of sperm passage from formation to ejaculation in the human male reproductive system?",
-         "Seminiferous tubules -> Epididymis -> Vas deferens -> Ejaculatory duct -> Urethra",
-         ["Epididymis -> Seminiferous tubules -> Vas deferens -> Urethra", "Vas deferens -> Epididymis -> Urethra -> Seminiferous tubules", "Seminiferous tubules -> Ureter -> Bladder -> Urethra", "Prostate -> Epididymis -> Testis -> Vas deferens", "Urethra -> Vas deferens -> Epididymis -> Testes"],
-         "Sperm are formed in seminiferous tubules, mature in epididymis, travel through vas deferens to the ejaculatory duct and urethra.", "Application"),
+    # ---------------- HARD ----------------
+    def b_hard_who_threshold_drop(r: random.Random) -> bool:
+        init_conc = round(r.uniform(32.0, 78.0), 1)
+        drop_pct = r.randint(35, 75)
+        new_conc = init_conc * (1.0 - drop_pct / 100.0)
+        who_thresh = 15.0
+        below_thresh = new_conc < who_thresh
+        if r.random() < 0.5:
+            ans, wrongs = bio_numeric_distractors(
+                new_conc, unit="million/mL", decimals=2,
+                custom_vals=[init_conc * (drop_pct / 100.0), init_conc, new_conc * 2.0, new_conc * 0.5],
+            )
+            q = (
+                f"A patient initially had a healthy sperm concentration of ${init_conc:.1f}\\text{{ million/mL}}$. "
+                f"Following testicular hyperthermia, his count decreased by ${drop_pct}\\%$. Calculate his new sperm concentration."
+            )
+            exp = f"New concentration $= {init_conc:.1f} \\times (1 - {drop_pct/100:.2f}) = {new_conc:.2f}\\text{{ million/mL}}$ ({'below' if below_thresh else 'above'} WHO $15\\text{{ million/mL}}$ reference)."
+        else:
+            pct_change_to_thresh = ((new_conc - who_thresh) / who_thresh) * 100.0
+            q = (
+                f"A patient initially had a sperm concentration of ${init_conc:.1f}\\text{{ million/mL}}$, which decreased by "
+                f"${drop_pct}\\%$ after fever. Calculate the resulting sperm concentration and classify it against the $15\\text{{ million/mL}}$ WHO threshold."
+            )
+            ans = f"{new_conc:.2f} million/mL — {'subfertile, below' if below_thresh else 'adequate, above'} the 15 million/mL WHO threshold"
+            opp = "adequate, above" if below_thresh else "subfertile, below"
+            wrongs = [
+                f"{new_conc:.2f} million/mL — {opp} the 15 million/mL WHO threshold",
+                f"{init_conc * (drop_pct/100):.2f} million/mL — {'subfertile, below' if (init_conc*(drop_pct/100)) < 15 else 'adequate, above'} the 15 million/mL WHO threshold",
+                f"{new_conc * 2:.2f} million/mL — adequate, above the 15 million/mL WHO threshold",
+                "0.00 million/mL — complete azoospermia",
+                f"{init_conc:.2f} million/mL — unchanged baseline fertility",
+            ]
+            exp = f"Concentration drops to ${new_conc:.2f}\\text{{ million/mL}}$, which is {'below' if below_thresh else 'above'} $15\\text{{ million/mL}}$."
+        return add_q("hard", "Clinical Fertility Data Interpretation", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("What is the chronological sequence of developmental stages from fertilisation to implantation in humans?",
-         "Zygote -> Morula -> Blastocyst -> Implantation in endometrium",
-         ["Blastocyst -> Morula -> Zygote -> Implantation", "Zygote -> Fetus -> Embryo -> Blastocyst", "Morula -> Zygote -> Blastocyst -> Gastrula", "Zygote -> Implantation -> Morula -> Blastocyst", "Ovum -> Blastocyst -> Zygote -> Morula"],
-         "Fertilisation produces a diploid zygote, which undergoes mitotic cleavage to form a solid morula, then a hollow blastocyst that implants.", "Application"),
+    def b_hard_implantation_timeline(r: random.Random) -> bool:
+        cycle_len = r.randint(26, 32)
+        ov_day = cycle_len - 14
+        fert_day = ov_day + r.choice([0, 1])
+        imp_offset = r.randint(6, 9)
+        imp_day = fert_day + imp_offset
+        gest_days_post_imp = r.randint(180, 266) - imp_offset
+        q = (
+            f"In a ${cycle_len}$-day menstrual cycle, ovulation takes place on Day ${ov_day}$, fertilisation occurs on Day ${fert_day}$, "
+            f"and implantation of the blastocyst into the endometrium occurs ${imp_offset}$ days after fertilisation. "
+            f"On which cycle day does implantation happen, and what stage implants?"
+        )
+        ans = f"Day {imp_day}; a hollow ball of cells called a blastocyst"
+        wrongs = [
+            f"Day {fert_day}; an unfertilised primary oocyte",
+            f"Day {imp_day + 7}; a solid 4-cell morula only",
+            f"Day {ov_day}; a single diploid zygote",
+            f"Day {imp_day}; a fully formed 12-week fetus",
+            f"Day {ov_day - 4}; a ruptured Graafian follicle",
+        ]
+        exp = f"Fertilisation (${fert_day}$) $+ {imp_offset}$ days $= \\text{{Day }}{imp_day}$; the embryo implants at the blastocyst stage."
+        return add_q("hard", "Early Embryonic Development Timeline", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("What happens to hormone levels and the uterine lining if the released ovum is NOT fertilised during the menstrual cycle?",
-         "The corpus luteum degenerates, causing progesterone and estrogen levels to drop sharply, leading to endometrial breakdown (menstruation)",
-         ["FSH and LH levels surge to ten times their normal concentration", "The corpus luteum enlarges and produces massive amounts of progesterone", "Estrogen levels remain elevated permanently, preventing menstruation", "The placenta immediately takes over progesterone production", "The endometrium hardens into bone to protect the ovaries"],
-         "Without hCG from an implanted blastocyst, the corpus luteum degenerates, causing progesterone to plummet and triggering menstruation.", "Application"),
+    def b_hard_contraceptive_pill(r: random.Random) -> bool:
+        dose_ee = round(r.uniform(0.015, 0.055), 3)
+        dose_prog = round(r.uniform(0.10, 0.30), 2)
+        q = (
+            f"A combined oral contraceptive pill supplies ${dose_ee:.3f}\\text{{ mg}}$ of synthetic oestrogen plus ${dose_prog:.2f}\\text{{ mg}}$ progestin daily for 21 days. "
+            f"Explain the exact endocrine mechanism by which this prevents pregnancy."
+        )
+        ans = "Constant elevated oestrogen and progesterone exert negative feedback on the pituitary gland, inhibiting FSH and LH so no follicle matures and ovulation is prevented."
+        wrongs = [
+            "The pill triggers a daily LH surge that forces immature sperm to die in the uterus.",
+            "The synthetic hormones dissolve the placenta after implantation each month.",
+            "The pill increases pituitary FSH tenfold so ovaries produce defective polar bodies only.",
+            "Synthetic progesterone destroys the endometrium permanently after day 2.",
+            "The pill kills sperm inside the seminiferous tubules via negative feedback.",
+        ]
+        exp = "Exogenous oestrogen/progesterone maintain negative feedback suppression of FSH and LH, halting follicular maturation and ovulation."
+        return add_q("hard", "Endocrine Mechanism of Contraception", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("What hormone is produced by the chorion and early placenta that maintains the corpus luteum and is detected in standard urine pregnancy tests?",
-         "Human Chorionic Gonadotropin (hCG)",
-         ["Luteinizing Hormone (LH)", "Follicle Stimulating Hormone (FSH)", "Oxytocin", "Prolactin", "Thyroxin", "Adrenaline"],
-         "hCG signals the corpus luteum to continue secreting progesterone during the first trimester; it is the target of home pregnancy tests.", "Application"),
+    def b_hard_twins_placenta(r: random.Random) -> bool:
+        twin_t = r.choice(["identical (monozygotic)", "non-identical (dizygotic / fraternal)"])
+        if "monozygotic" in twin_t:
+            q = "How are identical (monozygotic) twins formed, and why must they share identical chromosomal sex?"
+            ans = "One ovum is fertilised by one sperm to form a single zygote that splits into two embryos; because both inherit identical DNA from one zygote, they are the same sex."
+            wrongs = [
+                "Two separate ova are fertilised by two different sperm; one inherits X and the other Y.",
+                "One ovum is fertilised simultaneously by two sperm (polyploidy).",
+                "A blastocyst fuses with a polar body inside the uterus.",
+                "Two ova fuse before meiosis I to form a diploid zygote.",
+                "The mother ovulates one X ovum and one Y ovum in the same cycle.",
+            ]
+            exp = "Monozygotic twins originate from mitotic division of a single fertilised zygote, producing genetically identical twins of the same sex."
+        else:
+            q = (
+                f"A mother conceives {twin_t} twins after two separate follicles ovulate in the same cycle (double ovulation). "
+                f"How many zygotes, sperm, and ova are involved, and how many placentae normally form?"
+            )
+            ans = "2 ova + 2 sperm → 2 genetically distinct zygotes; typically 2 separate placentae and amniotic sacs."
+            wrongs = [
+                "1 ovum + 1 sperm → 1 zygote that splits; always 1 shared placenta.",
+                "1 ovum + 2 sperm → 2 zygotes sharing identical mitochondrial and nuclear DNA.",
+                "2 ova + 1 sperm → 1 triploid zygote dividing into twins.",
+                "2 polar bodies + 2 sperm → identical cloned twins.",
+                "1 morula + 2 sperm → always same-sex clones.",
+            ]
+            exp = "Dizygotic twins result from two separate fertilisations (2 ova, 2 sperm), forming two genetically distinct embryos with separate placentae."
+        return add_q("hard", "Twins and Placentation", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("Which blood vessels compose the umbilical cord, and what type of blood do they carry?",
-         "Two umbilical arteries carrying deoxygenated, waste-rich blood from fetus to placenta, and one umbilical vein carrying oxygenated, nutrient-rich blood from placenta to fetus",
-         ["Two umbilical veins carrying deoxygenated blood and one artery carrying oxygen", "One artery and one vein carrying mixed maternal blood", "Four umbilical capillaries with zero maternal connection", "Three veins carrying pure maternal red blood cells into fetal heart", "Two umbilical nerves that transmit brain impulses"],
-         "Umbilical arteries transport fetal metabolic wastes to the placenta; the umbilical vein delivers maternal oxygen and nutrients to the fetus.", "Application"),
+    def b_hard_twin_concordance_calc(r: random.Random) -> bool:
+        n_births = r.randint(1200, 9800)
+        mz_rate = round(r.uniform(3.2, 4.4), 1)
+        dz_rate = round(r.uniform(7.5, 16.5), 1)
+        mz_cnt = round((n_births / 1000.0) * mz_rate, 1)
+        dz_cnt = round((n_births / 1000.0) * dz_rate, 1)
+        if r.random() < 0.5:
+            q = (
+                f"In a regional maternity registry recording ${n_births}$ births, monozygotic twins occur at ${mz_rate}$ per $1\\,000$ births "
+                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. How many dizygotic (two-zygote) twin pairs are expected?"
+            )
+            ans, wrongs = bio_numeric_distractors(
+                dz_cnt, unit=" pairs", decimals=1,
+                custom_vals=[mz_cnt, round(mz_cnt + dz_cnt, 1), round(dz_cnt * 2.0, 1), round(dz_cnt * 0.5, 1)],
+            )
+            exp = f"Dizygotic pairs $= ({n_births}/1000) \\times {dz_rate} = {dz_cnt:.1f}$ pairs."
+        else:
+            tot_cnt = round(mz_cnt + dz_cnt, 1)
+            q = (
+                f"Out of ${n_births}$ births in a clinic survey, monozygotic twins occur at ${mz_rate}$ per $1\\,000$ births "
+                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. Calculate the total expected number of twin deliveries (both types combined)."
+            )
+            ans, wrongs = bio_numeric_distractors(
+                tot_cnt, unit=" pairs", decimals=1,
+                custom_vals=[mz_cnt, dz_cnt, round(tot_cnt * 2.0, 1), round(tot_cnt * 0.5, 1)],
+            )
+            exp = f"Combined twin rate $= {mz_rate} + {dz_rate} = {mz_rate+dz_rate:.1f}$ per $1\\,000$, giving $({n_births}/1000) \\times {mz_rate+dz_rate:.1f} = {tot_cnt:.1f}$ pairs."
+        return add_q("hard", "Twin Epidemiology Calculations", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
-        ("Why do maternal blood and fetal blood NOT mix inside the placenta?",
-         "Maternal and fetal blood groups may be incompatible (causing deadly agglutination), and high maternal blood pressure would rupture delicate fetal capillaries",
-         ["Fetal blood does not contain red blood cells or hemoglobin", "Maternal blood is acidic and would kill fetal white blood cells", "The placenta is completely impermeable to all molecules including oxygen", "Fetal blood circulates in air rather than blood vessels", "Maternal blood carries no nutrients or glucose"],
-         "Separation by thin placental membranes prevents immunological rejection, agglutination from mismatched ABO/Rh groups, and mechanical damage.", "Application"),
+    builders = {
+        "easy": [
+            b_easy_anatomy_role,
+            b_easy_cycle_ovulation_day,
+            b_easy_hormone_match,
+            b_easy_sperm_volume_calc,
+            b_easy_sperm_volume_calc,
+            b_easy_sperm_volume_calc,
+            b_easy_sperm_volume_calc,
+            b_easy_gestation_days_pct,
+            b_easy_gestation_days_pct,
+            b_easy_gestation_days_pct,
+        ],
+        "medium": [
+            b_med_sperm_motility,
+            b_med_sperm_motility,
+            b_med_sperm_motility,
+            b_med_sperm_motility,
+            b_med_menstrual_graph_data,
+            b_med_placenta_umbilical,
+        ],
+        "hard": [
+            b_hard_who_threshold_drop,
+            b_hard_who_threshold_drop,
+            b_hard_implantation_timeline,
+            b_hard_contraceptive_pill,
+            b_hard_twins_placenta,
+            b_hard_twin_concordance_calc,
+            b_hard_twin_concordance_calc,
+            b_hard_twin_concordance_calc,
+        ],
+    }
+    run_balanced_builders(builders, targets, counts, rng)
+    return questions
 
-        ("How does the combined oral contraceptive pill prevent pregnancy in females?",
-         "It maintains elevated synthetic estrogen and progesterone levels, which inhibit the pituitary gland from releasing FSH and LH via negative feedback, thus preventing follicle development and ovulation",
-         ["It destroys all sperm cells in the vagina on contact", "It causes permanent surgical blockage of both fallopian tubes", "It induces immediate menstruation daily throughout the month", "It prevents the male from producing testosterone", "It dissolves the ovaries completely during the cycle"],
-         "High progesterone and estrogen exert negative feedback on the anterior pituitary, stopping FSH (no follicle growth) and LH (no ovulation).", "Application")
-    ]
-
-    for q, ans, wrongs, expl, cog in medium_scenarios:
-        for prefix in ["", "CAPS Menstrual Cycle Problem: ", "Human Reproductive Endocrinology: ", "Embryological Case Study: "]:
-            add_q("medium", "Endocrinology & Development", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up medium to 500
-    cycle_days = [
-        ("Days 1 to 5", "Menstruation occurs; endometrium sloughs off due to low progesterone", [
-            "Ovulation occurs; LH surges",
-            "Endometrium thickens rapidly under high progesterone",
-            "Blastocyst implants into the cervix",
-            "Corpus luteum reaches maximum size",
-            "FSH and LH reach peak levels",
-            "Fertilisation occurs in the fallopian tube",
-            "Placenta begins producing human chorionic gonadotropin",
-            "Cervical mucus becomes thick and impenetrable to sperm"
-        ]),
-        ("Days 6 to 13", "Proliferative phase; developing follicle secretes estrogen which repairs the endometrium", [
-            "Menstruation begins with heavy bleeding",
-            "Corpus luteum degenerates into corpus albicans",
-            "Implantation of the morula occurs",
-            "Progesterone reaches its maximum concentration",
-            "Oxytocin triggers uterine contractions",
-            "Secondary oocyte is released into abdominal cavity",
-            "All endometrial blood vessels disintegrate",
-            "High progesterone inhibits all follicular development"
-        ]),
-        ("Day 14", "LH surge triggers ovulation; Graafian follicle ruptures releasing secondary oocyte", [
-            "Menstruation begins",
-            "Endometrium drops to minimum thickness",
-            "Placenta takes over all hormone production",
-            "FSH drops to zero permanently",
-            "Sperm cells are synthesized in the ovaries",
-            "Corpus luteum reaches full glandular maturity",
-            "Endometrium is completely shed as menstrual fluid",
-            "Progesterone reaches its highest monthly peak"
-        ]),
-        ("Days 15 to 28", "Secretory (luteal) phase; corpus luteum secretes progesterone to maintain endometrial thickness", [
-            "Menstruation occurs throughout this entire period",
-            "Graafian follicle grows from primary follicle",
-            "Ovulation occurs every single day",
-            "Estrogen drops to absolute zero",
-            "Pituitary secretes massive bursts of prolactin",
-            "Endometrium is completely absent",
-            "FSH increases to stimulate multiple follicles",
-            "Cervix dilates to 10 cm in preparation for birth"
-        ])
-    ]
-
-    m_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'medium']) < 500:
-        c_item = random.choice(cycle_days)
-        q = f"Menstrual cycle tracking {m_counter}: What physiological events characterize {c_item[0]} of a typical 28-day human menstrual cycle?"
-        add_q("medium", "Menstrual Cycle", q, c_item[1], c_item[2], f"During {c_item[0]}: {c_item[1]}.", "Application")
-        m_counter += 1
-
-    # ----------------------------------------------------
-    # 3. HARD QUESTIONS (Target: 200)
-    # ----------------------------------------------------
-    print(f"Medium questions created: {len([q for q in questions if q['difficulty'] == 'medium'])}")
-
-    hard_topics = [
-        ("A pregnant woman experiences severe abdominal cramping and bleeding at week 7 of pregnancy. Medical tests reveal a sudden, catastrophic drop in progesterone. What is the physiological cause of this impending miscarriage?",
-         "Premature degeneration of the corpus luteum before the placenta has matured sufficiently (around week 12) to take over progesterone production",
-         ["The pituitary gland released excessive FSH that destroyed the fetus", "The mother's liver stopped converting glycogen into glucose", "The umbilical vein ruptured due to high amniotic pressure", "The fetus developed an extra copy of all 46 chromosomes", "The cervix dilated due to excessive testosterone production", "The thyroid gland stopped secreting thyroxin"],
-         "During the first trimester (weeks 1-12), pregnancy is maintained entirely by progesterone from the corpus luteum; if it fails before the placenta takes over, the endometrium sheds.", "Analysis"),
-
-        ("Why does maternal smoking (carbon monoxide and nicotine exposure) during pregnancy frequently result in low birth weight and fetal hypoxia?",
-         "Carbon monoxide binds irreversibly to maternal hemoglobin forming carboxyhemoglobin, reducing oxygen delivery across the placenta, while nicotine causes vasoconstriction of placental blood vessels",
-         ["Nicotine dissolves the fetal skull bones in the uterus", "Carbon monoxide turns the amniotic fluid into pure alcohol", "Cigarette smoke prevents the mother from producing breast milk", "Nicotine causes the placenta to detach and turn into an ovary", "Smoke particles enter the fetal lungs directly through the umbilical vein"],
-         "Carbon monoxide drastically lowers oxygen transport capacity and nicotine restricts blood flow through placental vessels, starving the fetus of oxygen and nutrients.", "Analysis"),
-
-        ("How does the positive feedback mechanism of oxytocin operate during human parturition (labour)?",
-         "Cervical stretching by the fetal head stimulates the posterior pituitary to secrete oxytocin, which intensifies uterine contractions, pushing the head further and triggering even greater oxytocin release until delivery",
-         ["Oxytocin inhibits uterine contractions until the mother falls asleep", "Oxytocin causes progesterone levels to rise fifty-fold", "Oxytocin causes the amniotic fluid to thicken into a solid plug", "Uterine contractions inhibit oxytocin release through negative feedback", "Oxytocin causes the placenta to absorb fetal red blood cells"],
-         "Oxytocin operates via a classic positive feedback loop: uterine contractions stretch the cervix, which sends neural signals to release more oxytocin, escalating contractions until birth.", "Analysis"),
-
-        ("What is the physiological role of Prolactin versus Oxytocin in maternal lactation?",
-         "Prolactin (anterior pituitary) stimulates the synthesis and production of milk in mammary glands, whereas Oxytocin (posterior pituitary) stimulates the contraction of myoepithelial cells for milk ejection (let-down reflex)",
-         ["Prolactin causes milk ejection while oxytocin synthesizes milk", "Prolactin maintains pregnancy while oxytocin triggers ovulation", "Both hormones perform identical functions in the female ovaries", "Prolactin is male-exclusive while oxytocin is female-exclusive", "Prolactin inhibits milk production until weaning occurs"],
-         "Prolactin drives milk synthesis; infant suckling triggers sensory impulses that stimulate oxytocin release for the milk let-down reflex.", "Analysis"),
-
-        ("Why does the surgical procedure of a vasectomy in males cause sterility without affecting sexual drive (libido) or secondary male characteristics?",
-         "Cutting and tying the vas deferens prevents sperm from joining the semen, but Leydig cells in the testes still secrete testosterone directly into the bloodstream",
-         ["Vasectomy removes the testes completely from the scrotum", "Vasectomy stops the pituitary gland from secreting LH and FSH", "Testosterone is transported through the digestive tract instead of blood", "Vasectomy increases sperm production to lethal levels in the epididymis", "Sperm cells are converted into testosterone after vasectomy"],
-         "Testosterone is an endocrine hormone secreted directly into testicular blood capillaries; the vas deferens only conducts gametes, so ligation does not impair hormone circulation.", "Analysis")
-    ]
-
-    for q, ans, wrongs, expl, cog in hard_topics:
-        for prefix in ["", "CAPS Reproductive Physiology Evaluation: ", "Clinical Obstetrics Investigation: ", "Endocrine Feedback Problem: "]:
-            add_q("hard", "Reproductive Endocrinology", f"{prefix}{q}", ans, wrongs, expl, cog)
-
-    # Top up hard to 200
-    h_counter = 1
-    while len([q for q in questions if q['difficulty'] == 'hard']) < 200:
-        base_h = random.choice(hard_topics)
-        q = f"Clinical reproductive case {h_counter}: {base_h[0]}"
-        add_q("hard", "Reproductive Endocrinology", q, base_h[1], base_h[2], base_h[3], base_h[4])
-        h_counter += 1
-
-    counts = {'easy': 0, 'medium': 0, 'hard': 0}
-    for q in questions:
-        counts[q['difficulty']] += 1
-
-    print(f"Final Counts: {counts}")
-    assert counts == {'easy': 300, 'medium': 500, 'hard': 200}, f"Counts do not match: {counts}"
-
-    output_path = "dataset/grade12/life_sciences/paper1_life_human_reproduction.json"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(questions, f, indent=2, ensure_ascii=False)
-
-    print(f"SUCCESS: {output_path} generated in {time.time()-t0:.2f}s with {len(questions)} questions.")
 
 if __name__ == "__main__":
-    generate_human_reproduction()
+    t0 = time.time()
+    qs = generate_questions()
+    output_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../dataset/grade12/life_sciences/paper1_life_human_reproduction.json"))
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(qs, f, indent=2, ensure_ascii=False)
+    diffs = {d: sum(1 for q in qs if q["difficulty"] == d) for d in ("easy", "medium", "hard")}
+    print(f"SUCCESS: {output_path} generated in {time.time() - t0:.2f}s with {len(qs)} questions ({diffs}).")
