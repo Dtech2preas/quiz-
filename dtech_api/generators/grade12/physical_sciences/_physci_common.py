@@ -20,6 +20,56 @@ Q_ELECTRON = 1.6e-19 # Magnitude of charge on an electron (C)
 M_ELECTRON = 9.11e-31 # Electron mass (kg)
 V_SOUND_AIR = 340.0  # Standard speed of sound in air (m·s^-1)
 
+# Official DBE Paper 2 (Chemistry) Constants, Molar Masses & Table 4B Standard Reduction Potentials
+VM_STP = 22.4        # Molar gas volume at STP (dm^3·mol^-1)
+N_AVOGADRO = 6.02e23 # Avogadro's constant (mol^-1)
+P_STD = 1.013e5      # Standard pressure (Pa)
+T_STD = 273.0        # Standard temperature (K)
+FARADAY = 96500.0    # Faraday's constant (C·mol^-1)
+K_WATER = 1.0e-14    # Ionisation constant of water at 298 K
+
+MOLAR_MASSES: Dict[str, float] = {
+    "H": 1.0,
+    "C": 12.0,
+    "N": 14.0,
+    "O": 16.0,
+    "Na": 23.0,
+    "Mg": 24.0,
+    "Al": 27.0,
+    "P": 31.0,
+    "S": 32.0,
+    "Cl": 35.5,
+    "K": 39.0,
+    "Ca": 40.0,
+    "Fe": 56.0,
+    "Cu": 63.5,
+    "Zn": 65.0,
+    "Ag": 108.0,
+    "Ba": 137.0,
+}
+
+# DBE Table 4B Standard Reduction Potentials: (species, ion_formula, electrons, E0_volts)
+DBE_SRP_TABLE: List[Tuple[str, str, int, float]] = [
+    ("Mg", "Mg^{2+}", 2, -2.36),
+    ("Al", "Al^{3+}", 3, -1.66),
+    ("Mn", "Mn^{2+}", 2, -1.18),
+    ("Zn", "Zn^{2+}", 2, -0.76),
+    ("Cr", "Cr^{3+}", 3, -0.74),
+    ("Fe", "Fe^{2+}", 2, -0.44),
+    ("Cd", "Cd^{2+}", 2, -0.40),
+    ("Co", "Co^{2+}", 2, -0.28),
+    ("Ni", "Ni^{2+}", 2, -0.27),
+    ("Sn", "Sn^{2+}", 2, -0.14),
+    ("Pb", "Pb^{2+}", 2, -0.13),
+    ("H2", "H^+", 2, 0.00),
+    ("Cu", "Cu^{2+}", 2, 0.34),
+    ("I2", "I^-", 2, 0.54),
+    ("Ag", "Ag^+", 1, 0.80),
+    ("Br2", "Br^-", 2, 1.07),
+    ("Cl2", "Cl^-", 2, 1.36),
+    ("Au", "Au^{3+}", 3, 1.50),
+]
+
 
 def get_target_counts(
     default_easy: int = 300,

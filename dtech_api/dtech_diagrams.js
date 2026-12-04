@@ -398,7 +398,10 @@
                 const c = this.getColors();
                 const anode = cfg.anode || 'Zn';
                 const cathode = cfg.cathode || 'Cu';
+                const anodeIon = cfg.anode_ion || `${anode}²⁺ (aq)`;
+                const cathodeIon = cfg.cathode_ion || `${cathode}²⁺ (aq)`;
                 const v = cfg.voltage || '1.10';
+                const hideRoles = cfg.hide_roles === true;
                 const width = 360;
                 const height = 210;
 
@@ -409,15 +412,15 @@
                     <rect x="50" y="80" width="90" height="90" rx="4" fill="rgba(59, 130, 246, 0.15)" stroke="${c.border}" stroke-width="2"/>
                     <rect x="75" y="55" width="16" height="85" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1.5"/>
                     <text x="83" y="45" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${anode}</text>
-                    <text x="95" y="155" fill="${c.blue}" font-size="10" text-anchor="middle">${anode}²⁺ (aq)</text>
-                    <text x="95" y="195" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="middle">Anode (-)</text>
+                    <text x="95" y="155" fill="${c.blue}" font-size="10" text-anchor="middle">${anodeIon}</text>
+                    <text x="95" y="195" fill="${c.red}" font-size="11" font-weight="bold" text-anchor="middle">${hideRoles ? 'Half-Cell A' : 'Anode (-)'}</text>
 
                     <!-- Beaker 2 (Cathode / Reduction) -->
                     <rect x="220" y="80" width="90" height="90" rx="4" fill="rgba(16, 185, 129, 0.15)" stroke="${c.border}" stroke-width="2"/>
                     <rect x="269" y="55" width="16" height="85" fill="#d97706" stroke="#f59e0b" stroke-width="1.5"/>
                     <text x="277" y="45" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${cathode}</text>
-                    <text x="265" y="155" fill="${c.green}" font-size="10" text-anchor="middle">${cathode}²⁺ (aq)</text>
-                    <text x="265" y="195" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">Cathode (+)</text>
+                    <text x="265" y="155" fill="${c.green}" font-size="10" text-anchor="middle">${cathodeIon}</text>
+                    <text x="265" y="195" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">${hideRoles ? 'Half-Cell B' : 'Cathode (+)'}</text>
 
                     <!-- U-Tube Salt Bridge -->
                     <path d="M 115 125 L 115 70 Q 115 60 125 60 L 235 60 Q 245 60 245 70 L 245 125" fill="none" stroke="${c.yellow}" stroke-width="12" stroke-linecap="round" opacity="0.85"/>
@@ -430,9 +433,11 @@
                     <circle cx="180" cy="25" r="14" fill="${c.bg}" stroke="${c.cyan}" stroke-width="2"/>
                     <text x="180" y="29" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">${cfg.show_voltage ? `${v} V` : 'V'}</text>
 
+                    ${hideRoles ? '' : `
                     <!-- Electron Flow Arrow -->
                     <line x1="110" y1="16" x2="140" y2="16" stroke="${c.yellow}" stroke-width="2" marker-end="url(#dtech-arrow-yellow)"/>
                     <text x="125" y="10" fill="${c.yellow}" font-size="9" text-anchor="middle">e⁻ flow</text>
+                    `}
                 </svg>`;
             },
 
@@ -1005,6 +1010,8 @@
                 const anode = cfg.anode || 'Copper (Cu)';
                 const cathode = cfg.cathode || 'Object to plate';
                 const electrolyte = cfg.electrolyte || 'CuSO₄ (aq)';
+                const ionLabel = cfg.ion_label || 'Cu²⁺ migration';
+                const hideRoles = cfg.hide_roles === true;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -1014,12 +1021,12 @@
 
                     <!-- Anode (+) -->
                     <rect x="95" y="50" width="18" height="95" fill="#d97706" stroke="#f59e0b" stroke-width="1.5"/>
-                    <text x="104" y="42" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">Anode (+)</text>
+                    <text x="104" y="42" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${hideRoles ? 'Electrode X (+)' : 'Anode (+)'}</text>
                     <text x="104" y="195" fill="${c.muted}" font-size="10" text-anchor="middle">${anode}</text>
 
                     <!-- Cathode (-) -->
                     <rect x="245" y="50" width="18" height="95" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1.5"/>
-                    <text x="254" y="42" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">Cathode (-)</text>
+                    <text x="254" y="42" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">${hideRoles ? 'Electrode Y (-)' : 'Cathode (-)'}</text>
                     <text x="254" y="195" fill="${c.muted}" font-size="10" text-anchor="middle">${cathode}</text>
 
                     <!-- Circuit to DC Power -->
@@ -1035,7 +1042,7 @@
                     <text x="180" y="42" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">DC Power</text>
 
                     <line x1="135" y1="115" x2="215" y2="115" stroke="${c.cyan}" stroke-width="2" stroke-dasharray="3,3" marker-end="url(#dtech-arrow-main)"/>
-                    <text x="175" y="108" fill="${c.cyan}" font-size="10" text-anchor="middle">Cu²⁺ migration</text>
+                    <text x="175" y="108" fill="${c.cyan}" font-size="10" text-anchor="middle">${ionLabel}</text>
                 </svg>`;
             },
 
@@ -1356,6 +1363,7 @@
                 const height = 210;
                 const hasCatalyst = cfg.catalyst === true;
                 const compareT = cfg.compare_temp !== false;
+                const hideTempHints = cfg.hide_temp_hints === true;
                 const eaX = hasCatalyst ? 200 : 230;
 
                 return `
@@ -1369,14 +1377,14 @@
                     <!-- Shaded Reaction Zone -->
                     <path d="M ${eaX} 185 Q 260 180 300 185 L 300 185 L ${eaX} 185 Z" fill="rgba(245, 158, 11, 0.25)"/>
 
-                    <!-- Curve 1: Lower Temperature T1 -->
+                    <!-- Curve 1 -->
                     <path d="M 40 185 Q 90 35 125 45 Q 165 60 220 150 Q 260 180 300 185" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
-                    <text x="125" y="40" fill="${c.blue}" font-size="10" font-weight="bold" text-anchor="middle">T₁ (Lower temp)</text>
+                    <text x="125" y="40" fill="${c.blue}" font-size="10" font-weight="bold" text-anchor="middle">${hideTempHints ? 'Curve P' : 'T₁ (Lower temp)'}</text>
 
                     ${compareT ? `
-                    <!-- Curve 2: Higher Temperature T2 -->
+                    <!-- Curve 2 -->
                     <path d="M 40 185 Q 110 75 155 80 Q 205 88 245 145 Q 275 175 305 185" fill="none" stroke="${c.red}" stroke-width="2.2" stroke-dasharray="4,2"/>
-                    <text x="180" y="95" fill="${c.red}" font-size="10" font-weight="bold">T₂ (Higher temp)</text>
+                    <text x="180" y="95" fill="${c.red}" font-size="10" font-weight="bold">${hideTempHints ? 'Curve Q' : 'T₂ (Higher temp)'}</text>
                     ` : ''}
 
                     <!-- Activation Energy Line Ea -->
@@ -2389,6 +2397,8 @@
                 const height = 200;
                 const name = cfg.molecule || 'Ethanoic acid';
                 const series = (cfg.series || 'carboxylic_acid').toLowerCase();
+                const hideLabels = cfg.hide_labels === true;
+                const headerText = hideLabels ? 'Organic Structural Formula' : `${name} (${series})`;
 
                 let bodySvg = '';
                 if (series.includes('alcohol')) {
@@ -2414,8 +2424,9 @@
                     <line x1="250" y1="100" x2="275" y2="100" stroke="${c.red}" stroke-width="2.2"/>
                     <text x="285" y="105" fill="${c.red}" font-size="16" font-weight="bold">H</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="220" y="70" width="80" height="55" rx="4" fill="none" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="260" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Hydroxyl Group (-OH)</text>`;
+                    <text x="260" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Hydroxyl Group (-OH)</text>`}`;
                 } else if (series.includes('haloalkane')) {
                     bodySvg = `
                     <text x="80" y="105" fill="${c.text}" font-size="16" font-weight="bold" text-anchor="middle">C</text>
@@ -2437,8 +2448,9 @@
                     <line x1="178" y1="100" x2="235" y2="100" stroke="${c.yellow}" stroke-width="2.2"/>
                     <text x="250" y="105" fill="${c.yellow}" font-size="16" font-weight="bold" text-anchor="middle">Br</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="225" y="70" width="55" height="55" rx="4" fill="none" stroke="${c.cyan}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="252" y="145" fill="${c.cyan}" font-size="10" text-anchor="middle">Halogen Atom (-X)</text>`;
+                    <text x="252" y="145" fill="${c.cyan}" font-size="10" text-anchor="middle">Halogen Atom (-X)</text>`}`;
                 } else if (series.includes('alkene')) {
                     bodySvg = `
                     <text x="130" y="105" fill="${c.text}" font-size="16" font-weight="bold" text-anchor="middle">C</text>
@@ -2456,8 +2468,9 @@
                     <line x1="230" y1="110" x2="260" y2="135" stroke="${c.text}" stroke-width="2"/>
                     <text x="268" y="148" fill="${c.text}" font-size="14" text-anchor="middle">H</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="115" y="70" width="120" height="60" rx="4" fill="none" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="175" y="155" fill="${c.yellow}" font-size="10" text-anchor="middle">C=C Double Bond (Unsaturated)</text>`;
+                    <text x="175" y="155" fill="${c.yellow}" font-size="10" text-anchor="middle">C=C Double Bond (Unsaturated)</text>`}`;
                 } else if (series.includes('aldehyde') || series.includes('ketone')) {
                     bodySvg = `
                     <text x="110" y="105" fill="${c.text}" font-size="16" font-weight="bold" text-anchor="middle">C</text>
@@ -2478,8 +2491,9 @@
                     <line x1="208" y1="100" x2="250" y2="100" stroke="${c.text}" stroke-width="2"/>
                     <text x="260" y="105" fill="${c.text}" font-size="15" font-weight="bold">H</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="175" y="35" width="45" height="95" rx="4" fill="none" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="195" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Carbonyl Group (C=O)</text>`;
+                    <text x="195" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Carbonyl Group (C=O)</text>`}`;
                 } else if (series.includes('ester')) {
                     bodySvg = `
                     <text x="75" y="105" fill="${c.text}" font-size="16" font-weight="bold" text-anchor="middle">CH₃</text>
@@ -2495,8 +2509,9 @@
                     <line x1="219" y1="100" x2="250" y2="100" stroke="${c.text}" stroke-width="2"/>
                     <text x="275" y="105" fill="${c.text}" font-size="15" font-weight="bold">CH₂CH₃</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="135" y="35" width="85" height="95" rx="4" fill="none" stroke="${c.green}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="177" y="145" fill="${c.green}" font-size="10" text-anchor="middle">Ester Link (-COO-)</text>`;
+                    <text x="177" y="145" fill="${c.green}" font-size="10" text-anchor="middle">Ester Link (-COO-)</text>`}`;
                 } else {
                     bodySvg = `
                     <text x="90" y="105" fill="${c.text}" font-size="16" font-weight="bold" text-anchor="middle">C</text>
@@ -2519,14 +2534,15 @@
                     <line x1="250" y1="100" x2="275" y2="100" stroke="${c.red}" stroke-width="2"/>
                     <text x="285" y="105" fill="${c.red}" font-size="15" font-weight="bold">H</text>
 
+                    ${hideLabels ? '' : `
                     <rect x="155" y="35" width="145" height="95" rx="4" fill="none" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="227" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Carboxyl Group (-COOH)</text>`;
+                    <text x="227" y="145" fill="${c.yellow}" font-size="10" text-anchor="middle">Carboxyl Group (-COOH)</text>`}`;
                 }
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="180" y="22" fill="${c.cyan}" font-size="12" font-weight="bold" text-anchor="middle">${name} (${series})</text>
+                    <text x="180" y="22" fill="${c.cyan}" font-size="12" font-weight="bold" text-anchor="middle">${headerText}</text>
                     ${bodySvg}
                 </svg>`;
             },
@@ -2541,7 +2557,8 @@
                 const height = 210;
                 const acid = cfg.acid || 'Ethanoic Acid';
                 const alcohol = cfg.alcohol || 'Ethanol';
-                const ester = cfg.ester || 'Ethyl Ethanoate';
+                const ester = cfg.hide_ester ? 'Ester X' : (cfg.ester || 'Ethyl Ethanoate');
+                const catLabel = cfg.hide_catalyst ? 'Catalyst / Δ' : 'conc. H₂SO₄ / Δ';
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -2562,7 +2579,7 @@
 
                     <!-- Equilibrium Reaction Arrow -->
                     <line x1="120" y1="125" x2="240" y2="125" stroke="${c.yellow}" stroke-width="2" marker-end="url(#dtech-arrow-yellow)"/>
-                    <text x="180" y="120" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">conc. H₂SO₄ / Δ</text>
+                    <text x="180" y="120" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${catLabel}</text>
 
                     <!-- Ester Product -->
                     <rect x="75" y="145" width="140" height="45" rx="4" fill="rgba(16, 185, 129, 0.2)" stroke="${c.green}" stroke-width="2"/>
@@ -2582,6 +2599,9 @@
                 const c = this.getColors();
                 const width = 340;
                 const height = 210;
+                const reactLbl = cfg.reactant_label || '[Reactant]';
+                const prodLbl = cfg.product_label || '[Product]';
+                const distLbl = cfg.disturbance_label || 't₁ (Disturbance)';
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -2593,15 +2613,15 @@
 
                     <!-- Reactants Curve (Red) -->
                     <path d="M 50 60 L 140 60 L 140 35 L 200 70 L 300 70" fill="none" stroke="${c.red}" stroke-width="2.5"/>
-                    <text x="75" y="52" fill="${c.red}" font-size="10" font-weight="bold">[Reactant]</text>
+                    <text x="75" y="52" fill="${c.red}" font-size="10" font-weight="bold">${reactLbl}</text>
 
                     <!-- Products Curve (Blue) -->
                     <path d="M 50 140 L 140 140 L 200 120 L 300 120" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
-                    <text x="75" y="132" fill="${c.blue}" font-size="10" font-weight="bold">[Product]</text>
+                    <text x="75" y="132" fill="${c.blue}" font-size="10" font-weight="bold">${prodLbl}</text>
 
                     <!-- Disturbance at t1 -->
                     <line x1="140" y1="30" x2="140" y2="180" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="3,3"/>
-                    <text x="140" y="195" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">t₁ (Disturbance)</text>
+                    <text x="140" y="195" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${distLbl}</text>
 
                     <text x="85" y="170" fill="${c.muted}" font-size="9" text-anchor="middle">Equilibrium 1</text>
                     <text x="250" y="170" fill="${c.green}" font-size="9" font-weight="bold" text-anchor="middle">New Equilibrium 2</text>
