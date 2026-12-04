@@ -29,25 +29,25 @@ def generate_questions() -> List[Dict]:
     # ── EASY POOL ─────────────────────────────────────────────────────────────
     POLLUTANTS = [
         ("Chlorofluorocarbons (CFCs)", "stratospheric ozone layer depletion allowing increased UV-B radiation",
-         ["Carbon dioxide (CO2)", "Methane (CH4)", "Nitrogen gas (N2)", "Oxygen gas (O2)", "Phosphate runoff", "Water vapour"]),
+         ["Carbon dioxide (CO₂)", "Methane (CH₄)", "Nitrogen gas (N₂)", "Oxygen gas (O₂)", "Phosphate runoff", "Water vapour"]),
         ("Excess nitrates and phosphates from fertilisers", "algal blooms and cultural eutrophication that depletes dissolved oxygen",
          ["Chlorofluorocarbons (CFCs)", "Stratospheric ozone", "Argon gas", "Lead particulates", "Asbestos fibres", "Silica dust"]),
         ("Acid mine drainage (sulphuric acid + heavy metals)", "acidifying rivers, leaching toxic metals, and killing freshwater invertebrates",
          ["Ozone-depleting aerosols", "Thermal cooling towers", "Organic compost mulch", "Photochemical smog only", "Clean hydroelectric tailwater", "Nitrogen fixation"]),
         ("Heated industrial cooling water discharged into a river", "thermal pollution that lowers dissolved oxygen solubility and stresses fish",
          ["Eutrophication", "Ozone depletion", "Biomagnification of plastics", "Salinisation", "Desertification", "Stratospheric cooling"]),
-        ("Methane (CH4) from cattle feedlots and anaerobic landfills", "enhanced greenhouse effect trapping outgoing infrared terrestrial radiation",
+        ("Methane (CH₄) from cattle feedlots and anaerobic landfills", "enhanced greenhouse effect trapping outgoing infrared terrestrial radiation",
          ["Stratospheric ozone layer depletion", "Acid rain neutralisation", "Increased dissolved river oxygen", "Rapid coral calcification", "Ozone layer thickening", "Decreased solar irradiance"]),
         ("Alien invasive black wattle (Acacia mearnsii) and Eucalyptus trees", "excessive groundwater extraction and displacement of indigenous fynbos",
          ["Ozone hole widening", "Thermal river pollution", "Atmospheric nitrogen depletion", "Ocean plastic fragmentation", "Acid rain buffering", "Coral bleaching"]),
     ]
 
     CONCEPTS = [
-        ("Enhanced greenhouse effect", "trapping of excess long-wave infrared radiation by rising atmospheric CO2, CH4, and N2O",
+        ("Enhanced greenhouse effect", "trapping of excess long-wave infrared radiation by rising atmospheric CO₂, CH₄, and N₂O",
          ["Ozone depletion", "Eutrophication", "Biomagnification", "Desertification", "Thermal inversion"]),
         ("Food security", "all people having reliable physical, social, and economic access to sufficient safe, nutritious food",
          ["Monoculture intensification", "Soil salinisation", "Eutrophication", "Poaching deterrence", "Bioaccumulation"]),
-        ("Carbon footprint", "total greenhouse gas emissions (CO2 equivalents) caused directly and indirectly by a person, product, or household",
+        ("Carbon footprint", "total greenhouse gas emissions (CO₂ equivalents) caused directly and indirectly by a person, product, or household",
          ["Ecological carrying capacity", "Biological oxygen demand", "Biochemical niche", "Stratospheric index", "Aquatic turbidity"]),
         ("Monoculture farming", "cultivating a single crop species over vast areas, decreasing biodiversity and increasing pest vulnerability",
          ["Crop rotation", "Biological pest control", "Contour ploughing", "Permaculture", "Mixed intercropping"]),
@@ -130,7 +130,7 @@ def generate_questions() -> List[Dict]:
              f"(emission factor $= 0.95\\text{{ kg CO}}_2\\text{{/kWh}}$) and burns ${petrol_l}\\text{{ L}}$ of petrol "
              f"(emission factor $= 2.31\\text{{ kg CO}}_2\\text{{/L}}$) in one month. "
              f"Calculate the household's combined monthly carbon footprint in $\\text{{kg CO}}_2$ (to 2 decimal places).")
-        ans, wrs = bio_numeric_distractors(total_co2, unit=" kg CO2", decimals=2, custom_vals=[
+        ans, wrs = bio_numeric_distractors(total_co2, unit=" kg CO₂", decimals=2, custom_vals=[
             elec_co2,
             fuel_co2,
             round(kwh * 2.31 + petrol_l * 0.95, 2),
@@ -152,7 +152,7 @@ def generate_questions() -> List[Dict]:
             ans = "Aerobic decomposing bacteria multiply rapidly to break down dead algae, consuming large amounts of dissolved oxygen"
             wrs = [
                 "Living green algae stop respiring and pump dissolved oxygen gas straight into the atmosphere",
-                "Nitrate ions react chemically with O2 molecules to convert all river water into ammonia",
+                "Nitrate ions react chemically with O₂ molecules to convert all river water into ammonia",
                 "Dead fish immediately consume dissolved oxygen through anaerobic gill fermentation",
                 "Surface algae increase water transparency so fish photosynthesise instead of breathing",
                 "Phosphate salts freeze dissolved oxygen molecules onto river sediment pebbles",
@@ -251,7 +251,7 @@ def generate_questions() -> List[Dict]:
             round(annual_saved_t * 0.5, 2),
         ])
         return add_q("hard", "Carbon Mitigation Math", q, ans, wrs,
-                     f"Monthly CO2 avoided = ${monthly_kwh} \\times ({solar_fraction}/100) \\times {grid_factor} = {saved_co2}\\text{{ kg}}$. Annual = $({saved_co2} \\times 12)/1000 = {annual_saved_t}\\text{{ tonnes}}$.",
+                     f"Monthly CO₂ avoided = ${monthly_kwh} \\times ({solar_fraction}/100) \\times {grid_factor} = {saved_co2}\\text{{ kg}}$. Annual = $({saved_co2} \\times 12)/1000 = {annual_saved_t}\\text{{ tonnes}}$.",
                      "Analysis")
 
     def b_hard_landfill_methane_vs_co2eq(r: random.Random) -> bool:
@@ -268,7 +268,7 @@ def generate_questions() -> List[Dict]:
              f"generating ${ch4_per_t_org}\\text{{ tonnes of CH}}_4$ per tonne of organic matter. "
              f"A biogas capture system recovers ${capture_pct}\\%$ of this methane. Given $\\text{{CH}}_4$ has a global warming potential "
              f"${gwp}$ times that of $\\text{{CO}}_2$, calculate the $\\text{{CO}}_2$-equivalent emissions prevented (in tonnes to 1 decimal place).")
-        ans, wrs = bio_numeric_distractors(captured_co2e, unit=" tonnes CO2-eq", decimals=1, custom_vals=[
+        ans, wrs = bio_numeric_distractors(captured_co2e, unit=" tonnes CO₂-eq", decimals=1, custom_vals=[
             round(ch4_t * gwp, 1),
             round(ch4_t * (capture_pct / 100.0), 1),
             round(waste_t * ch4_per_t_org * gwp, 1),
@@ -276,7 +276,7 @@ def generate_questions() -> List[Dict]:
             round(captured_co2e * 0.5, 1),
         ])
         return add_q("hard", "Solid Waste & Biogas", q, ans, wrs,
-                     f"Total CH4 = ${waste_t} \\times {organic_pct/100:.2f} \\times {ch4_per_t_org} = {round(ch4_t, 2)}\\text{{ t}}$. Captured CO2-eq = ${round(ch4_t, 2)} \\times {capture_pct/100:.2f} \\times {gwp} = {captured_co2e}\\text{{ tonnes}}$.",
+                     f"Total CH₄ = ${waste_t} \\times {organic_pct/100:.2f} \\times {ch4_per_t_org} = {round(ch4_t, 2)}\\text{{ t}}$. Captured CO₂-eq = ${round(ch4_t, 2)} \\times {capture_pct/100:.2f} \\times {gwp} = {captured_co2e}\\text{{ tonnes}}$.",
                      "Evaluation")
 
     def b_hard_food_projection_deficit(r: random.Random) -> bool:

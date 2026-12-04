@@ -42,8 +42,15 @@ jobs:
       - name: Verify catalog discovery, sanitizer quality gate & live HTTP endpoints
         run: |
           python3 - <<'EOF'
-          import json, subprocess, sys, time, urllib.request
+          import json, re, subprocess, sys, time, urllib.request
           import registry, engine, sanitizer
+
+          RAW_SCI_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?[eE][+\-]\d+\b")
+          PLAIN_CHEM_RE = re.compile(
+              r"(?<![A-Za-z0-9_])(?:CaCO3|Na2CO3|NaHCO3|H2SO4|H2O2|H2O|H3PO4|HNO3|H2CO3|H2S|NH3|NH4|CO2|SO2|SO3|NO2|N2O4|N2O|Cl2|Br2|CH4|C\d+H\d+)(?![A-Za-z0-9_])"
+              r"|\\text\{(?:CaCO3|Na2CO3|NaHCO3|H2SO4|H2O2|H2O|H3PO4|HNO3|H2CO3|H2S|NH3|NH4|CO2|SO2|SO3|NO2|N2O4|N2O|Cl2|Br2|I2|H2|O2|N2|CH4|C\d+H\d+[A-Za-z0-9]*)\}"
+              r"|/(?:I2|H2|Cl2|Br2|O2)\b"
+          )
 
           cat = registry.get_catalog()
           g11 = sum(v["topic_count"] for v in cat["grades"]["11"]["subjects"].values())
@@ -64,6 +71,12 @@ jobs:
               ("12", "mathematics", "functions"),
               ("12", "mathematics", "sequences"),
               ("12", "physical_sciences", "chemical_industry"),
+              ("12", "physical_sciences", "acids_bases"),
+              ("12", "physical_sciences", "reaction_rates"),
+              ("12", "physical_sciences", "electrochemical_reactions"),
+              ("12", "technical_sciences", "materials"),
+              ("12", "technical_sciences", "organic"),
+              ("12", "technical_mathematics", "algebra"),
               ("12", "mathematics", "trigonometry"),
               ("11", "physical_sciences", "energy_change"),
           ]:
@@ -73,6 +86,9 @@ jobs:
                   qt = q["question"]
                   assert "(variant " not in qt.lower() and "(problem " not in qt.lower() and "(case " not in qt.lower()
                   assert "- -" not in qt and "(x - -" not in qt and "(y - -" not in qt
+                  for txt in (qt, str(q.get("correct_answer", "")), str(q.get("explanation", "")), *(str(w) for w in q.get("wrong_answers_pool", []))):
+                      assert not RAW_SCI_RE.search(txt), f"Raw sci in {g}/{s}/{t}: {txt}"
+                      assert not PLAIN_CHEM_RE.search(txt), f"Plain chem in {g}/{s}/{t}: {txt}"
                   ck = sanitizer.canonical_choice_key(q["correct_answer"])
                   wrongs = q.get("wrong_answers_pool", [])
                   wks = [sanitizer.canonical_choice_key(w) for w in wrongs]

@@ -20,6 +20,29 @@ from _physci_common import (
 
 TOPIC_LABEL = "Electrochemical Reactions"
 
+_DIAT_TEX = {
+    "H2": r"\text{H}_2",
+    "I2": r"\text{I}_2",
+    "Br2": r"\text{Br}_2",
+    "Cl2": r"\text{Cl}_2",
+    "O2": r"\text{O}_2",
+}
+_DIAT_UNI = {
+    "H2": "H₂",
+    "I2": "I₂",
+    "Br2": "Br₂",
+    "Cl2": "Cl₂",
+    "O2": "O₂",
+}
+
+
+def _sym_tex(sym: str) -> str:
+    return _DIAT_TEX.get(sym, f"\\text{{{sym}}}")
+
+
+def _sym_uni(sym: str) -> str:
+    return _DIAT_UNI.get(sym, sym)
+
 SOLID_METALS = [
     ("Mg", "Mg²⁺ (aq)", r"\text{Mg}^{2+}", 2, -2.36, 24.0),
     ("Al", "Al³⁺ (aq)", r"\text{Al}^{3+}", 3, -1.66, 27.0),
@@ -75,13 +98,14 @@ def generate_questions():
             emf, unit=r"\text{ V}", decimals=2,
             custom_vals=[wrong_add if abs(wrong_add - emf) > 0.02 else emf + 0.45, wrong_rev, abs(e_ca), abs(e_an)],
         )
+        an_tex, ca_tex = _sym_tex(an_sym), _sym_tex(ca_sym)
         cond = r.choice(CONDITIONS)
         q = (
-            f"A galvanic cell is assembled from the ${an_ion_tex}/{an_sym}$ half-cell ($E^\\theta = {e_an:+.2f}\\text{{ V}}$) "
-            f"and the ${ca_ion_tex}/{ca_sym}$ half-cell ($E^\\theta = {e_ca:+.2f}\\text{{ V}}$) {cond}. "
+            f"A galvanic cell is assembled from the ${an_ion_tex}/{an_tex}$ half-cell ($E^\\theta = {e_an:+.2f}\\text{{ V}}$) "
+            f"and the ${ca_ion_tex}/{ca_tex}$ half-cell ($E^\\theta = {e_ca:+.2f}\\text{{ V}}$) {cond}. "
             f"Calculate the initial EMF ($E^\\theta_{{\\text{{cell}}}}$) of this cell."
         )
-        exp = f"Cathode is ${ca_sym}$ (${e_ca:+.2f}\\text{{ V}}$), anode is ${an_sym}$ (${e_an:+.2f}\\text{{ V}}$). $E^\\theta_{{\\text{{cell}}}} = {e_ca:.2f} - ({e_an:.2f}) = {emf:.2f}\\text{{ V}}$."
+        exp = f"Cathode is ${ca_tex}$ (${e_ca:+.2f}\\text{{ V}}$), anode is ${an_tex}$ (${e_an:+.2f}\\text{{ V}}$). $E^\\theta_{{\\text{{cell}}}} = {e_ca:.2f} - ({e_an:.2f}) = {emf:.2f}\\text{{ V}}$."
         return add_q("easy", "Standard Galvanic Cell EMF", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
     def b_easy_faraday_charge_moles(r: random.Random) -> bool:
@@ -218,7 +242,7 @@ def generate_questions():
         cond = r.choice(CONDITIONS)
         q = (
             f"A standard galvanic cell {cond} connects an unknown half-cell X (serving as the {'anode' if an_is_x else 'cathode'}) "
-            f"to a ${ref[1]}/{ref[0]}$ half-cell ($E^\\theta = {ref[3]:+.2f}\\text{{ V}}$). "
+            f"to a ${ref[1]}/{_sym_tex(ref[0])}$ half-cell ($E^\\theta = {ref[3]:+.2f}\\text{{ V}}$). "
             f"If the voltmeter initially reads ${emf:.2f}\\text{{ V}}$, calculate $E^\\theta$ of half-cell X."
         )
         exp = f"$E^\\theta_{{\\text{{cell}}}} = E^\\theta_{{\\text{{cathode}}}} - E^\\theta_{{\\text{{anode}}}}$ gives $E^\\theta(\\text{{X}}) = {e_x:+.2f}\\text{{ V}}$."
@@ -228,13 +252,15 @@ def generate_questions():
         m_low, m_high = sorted(r.sample(DBE_SRP_TABLE, 2), key=lambda x: x[3])
         sp1, ion1, _, e1 = m_low
         sp2, ion2, _, e2 = m_high
+        sp1_t, sp2_t = _sym_tex(sp1), _sym_tex(sp2)
+        sp1_u, sp2_u = _sym_uni(sp1), _sym_uni(sp2)
         cond = r.choice(CONDITIONS)
         test_spontaneous = r.random() < 0.55
         if test_spontaneous:
             emf = e2 - e1
             q = (
-                f"Consider $E^\\theta({ion1}/{sp1}) = {e1:+.2f}\\text{{ V}}$ and $E^\\theta({ion2}/{sp2}) = {e2:+.2f}\\text{{ V}}$ {cond}. "
-                f"Predict whether ${sp1}$ will react spontaneously with ${ion2}(\\text{{aq}})$ and calculate $E^\\theta_{{\\text{{cell}}}}$."
+                f"Consider $E^\\theta({ion1}/{sp1_t}) = {e1:+.2f}\\text{{ V}}$ and $E^\\theta({ion2}/{sp2_t}) = {e2:+.2f}\\text{{ V}}$ {cond}. "
+                f"Predict whether ${sp1_t}$ will react spontaneously with ${ion2}(\\text{{aq}})$ and calculate $E^\\theta_{{\\text{{cell}}}}$."
             )
             ans = f"Yes, spontaneous ($E^\\theta_{{cell}} = +{emf:.2f}\\text{{ V}}$)"
             wrongs = [
@@ -242,20 +268,20 @@ def generate_questions():
                 f"Yes, spontaneous ($E^\\theta_{{cell}} = {e1 + e2:+.2f}\\text{{ V}}$)",
                 f"No, non-spontaneous ($E^\\theta_{{cell}} = +{emf:.2f}\\text{{ V}}$)",
                 "Yes, only if external DC power is applied",
-                f"Cannot react because {sp1} is a weaker reducing agent than {sp2}",
+                f"Cannot react because {sp1_u} is a weaker reducing agent than {sp2_u}",
             ]
             exp = f"$E^\\theta_{{\\text{{cell}}}} = {e2:+.2f} - ({e1:+.2f}) = +{emf:.2f}\\text{{ V}} > 0$ (spontaneous)."
         else:
             emf = e1 - e2
             q = (
-                f"Using $E^\\theta({ion1}/{sp1}) = {e1:+.2f}\\text{{ V}}$ and $E^\\theta({ion2}/{sp2}) = {e2:+.2f}\\text{{ V}}$ {cond}, "
-                f"will placing ${sp2}$ in a solution of ${ion1}(\\text{{aq}})$ result in a spontaneous reaction?"
+                f"Using $E^\\theta({ion1}/{sp1_t}) = {e1:+.2f}\\text{{ V}}$ and $E^\\theta({ion2}/{sp2_t}) = {e2:+.2f}\\text{{ V}}$ {cond}, "
+                f"will placing ${sp2_t}$ in a solution of ${ion1}(\\text{{aq}})$ result in a spontaneous reaction?"
             )
             ans = f"No, non-spontaneous ($E^\\theta_{{cell}} = {emf:+.2f}\\text{{ V}}$)"
             wrongs = [
                 f"Yes, spontaneous ($E^\\theta_{{cell}} = +{abs(emf):.2f}\\text{{ V}}$)",
                 f"No, non-spontaneous ($E^\\theta_{{cell}} = +{abs(emf):.2f}\\text{{ V}}$)",
-                f"Yes, because {sp2} is a stronger reducing agent than {sp1}",
+                f"Yes, because {sp2_u} is a stronger reducing agent than {sp1_u}",
                 f"Yes, because $E^\\theta_{{cell}} = {e1 + e2:+.2f}\\text{{ V}}$",
                 "It reaches equilibrium immediately at $+1.00\\text{ V}$",
             ]

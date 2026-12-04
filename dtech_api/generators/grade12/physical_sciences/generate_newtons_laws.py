@@ -425,7 +425,7 @@ def generate_questions():
                 f"Calculate the magnitude of the gravitational acceleration at this altitude. "
                 f"(Use $M_E = 5.98 \\times 10^{{24}}\\text{{ kg}}$ and $R_E = 6.38 \\times 10^6\\text{{ m}}$.)"
             )
-            exp = f"$r = R_E + h = {R_EARTH + alt_m:.3e}\\text{{ m}}$, so $g = \\frac{{G M_E}}{{r^2}} = {g_alt:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$."
+            exp = f"$r = R_E + h = {fmt_sci(R_EARTH + alt_m, decimals=3, math_wrap=False)}\\text{{ m}}$, so $g = \\frac{{G M_E}}{{r^2}} = {g_alt:.2f}\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$."
         return add_q("medium", "Universal Gravitation Calculations", q, ans, wrongs, exp, "Routine Procedures")
 
     # ---------------- HARD ----------------

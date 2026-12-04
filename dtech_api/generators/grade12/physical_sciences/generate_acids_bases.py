@@ -10,6 +10,7 @@ import time
 
 from _physci_common import (
     K_WATER,
+    fmt_sci,
     get_target_counts,
     make_adder,
     phys_numeric_distractors,
@@ -77,11 +78,11 @@ def generate_questions():
         if ask_oh:
             ans, wrongs = sci_distractors(oh, unit=r"\text{ mol}\cdot\text{dm}^{-3}", decimals=2, custom_vals=[h3o, oh * 10.0, oh * 0.1])
             q = f"An aqueous solution has a pH of ${ph:.2f}$ at $25^\\circ\\text{{C}}$. Calculate the hydroxide ion concentration $[\\text{{OH}}^-]$."
-            exp = f"$\\text{{pOH}} = 14 - {ph:.2f} = {14.0 - ph:.2f} \\implies [\\text{{OH}}^-] = 10^{{-{14.0 - ph:.2f}}} = {oh:.2e}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$."
+            exp = f"$\\text{{pOH}} = 14 - {ph:.2f} = {14.0 - ph:.2f} \\implies [\\text{{OH}}^-] = 10^{{-{14.0 - ph:.2f}}} = {fmt_sci(oh, decimals=2, math_wrap=False)}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$."
         else:
             ans, wrongs = sci_distractors(h3o, unit=r"\text{ mol}\cdot\text{dm}^{-3}", decimals=2, custom_vals=[oh, h3o * 10.0, h3o * 0.1])
             q = f"Calculate the hydronium ion concentration $[\\text{{H}}_3\\text{{O}}^+]$ of a solution whose pH is ${ph:.2f}$."
-            exp = f"$[\\text{{H}}_3\\text{{O}}^+] = 10^{{-\\text{{pH}}}} = 10^{{-{ph:.2f}}} = {h3o:.2e}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$."
+            exp = f"$[\\text{{H}}_3\\text{{O}}^+] = 10^{{-\\text{{pH}}}} = 10^{{-{ph:.2f}}} = {fmt_sci(h3o, decimals=2, math_wrap=False)}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$."
         return add_q("easy", "Concentration from pH", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
     def b_easy_salt_indicator(r: random.Random) -> bool:
@@ -208,10 +209,10 @@ def generate_questions():
             custom_vals=[-math.log10(conc), -math.log10(ka), 14.0 - ph, ph * 0.5],
         )
         q = (
-            f"A ${conc:.2f}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$ solution of weak monoprotic {name} has $K_a = {ka:.2e}$ at $25^\\circ\\text{{C}}$. "
+            f"A ${conc:.2f}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$ solution of weak monoprotic {name} has $K_a = {fmt_sci(ka, decimals=2, math_wrap=False)}$ at $25^\\circ\\text{{C}}$. "
             f"Using $[\\text{{H}}_3\\text{{O}}^+] \\approx \\sqrt{{K_a c}}$, calculate the pH of the solution."
         )
-        exp = f"$[\\text{{H}}_3\\text{{O}}^+] \\approx \\sqrt{{({ka:.2e})({conc:.2f})}} = {h3o:.3e}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}} \\implies \\text{{pH}} = {ph:.2f}$."
+        exp = f"$[\\text{{H}}_3\\text{{O}}^+] \\approx \\sqrt{{({fmt_sci(ka, decimals=2, math_wrap=False)})({conc:.2f})}} = {fmt_sci(h3o, decimals=3, math_wrap=False)}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}} \\implies \\text{{pH}} = {ph:.2f}$."
         return add_q("medium", "Weak Acid Ka and pH", q, ans, wrongs, exp, "Routine Procedures")
 
     # ---------------- HARD ----------------

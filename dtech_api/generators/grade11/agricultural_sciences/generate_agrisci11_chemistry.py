@@ -141,8 +141,13 @@ def generate_agrisci11_chemistry():
                 if med_hc >= 110 or b.done("medium"):
                     break
                 if ask == "formula":
-                    corr = f"C{n_c}H{h_cnt}"
-                    w = [f"C{n_c}H{h_cnt + o}" for o in [-4, -2, -1, 1, 2, 4, 6] if h_cnt + o > 0]
+                    _sub = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+                    def _hc_sub(cc: int, hh: int) -> str:
+                        cp = "C" if cc == 1 else f"C{str(cc).translate(_sub)}"
+                        hp = "H" if hh == 1 else f"H{str(hh).translate(_sub)}"
+                        return f"{cp}{hp}"
+                    corr = _hc_sub(n_c, h_cnt)
+                    w = [_hc_sub(n_c, h_cnt + o) for o in [-4, -2, -1, 1, 2, 4, 6] if h_cnt + o > 0]
                     q = f"What is the molecular formula of a straight-chain {series} ({desc} hydrocarbon) containing {n_c} carbon atom(s)?"
                     expl = f"For an {series}, H atoms = {'2n + 2' if series == 'alkane' else '2n'} = {h_cnt}, giving {corr}."
                 else:

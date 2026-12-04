@@ -335,7 +335,11 @@ def generate_questions():
     # ---------------- HARD ----------------
     def b_hard_limiting_gas(r: random.Random) -> bool:
         # Mg/Zn + 2HCl -> Salt + H2
-        metal, mm = r.choice([("Mg", 24.0), ("Zn", 65.0), ("CaCO3", 100.0)])
+        metal, metal_tex, mm = r.choice([
+            ("Mg", r"\text{Mg}", 24.0),
+            ("Zn", r"\text{Zn}", 65.0),
+            ("CaCO3", r"\text{CaCO}_3", 100.0),
+        ])
         m_g = round(r.uniform(1.8, 12.0), 2)
         n_metal = m_g / mm
         v_acid_cm3 = r.randint(40, 220)
@@ -353,11 +357,11 @@ def generate_questions():
         )
         eq = "$\\text{CaCO}_3 + 2\\text{HCl} \\to \\text{CaCl}_2 + \\text{H}_2\\text{O} + \\text{CO}_2$" if metal == "CaCO3" else f"$\\text{{{metal}}} + 2\\text{{HCl}} \\to \\text{{{metal}Cl}}_2 + \\text{{H}}_2$"
         q = (
-            f"A student reacts ${m_g:.2f}\\text{{ g}}$ of pure $\\text{{{metal}}}$ with ${v_acid_cm3}\\text{{ cm}}^3$ of ${c_acid:.2f}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$ $\\text{{HCl}}(\\text{{aq}})$ "
+            f"A student reacts ${m_g:.2f}\\text{{ g}}$ of pure ${metal_tex}$ with ${v_acid_cm3}\\text{{ cm}}^3$ of ${c_acid:.2f}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$ $\\text{{HCl}}(\\text{{aq}})$ "
             f"according to {eq}. Calculate the maximum volume of gas collected at STP once the reaction stops."
         )
         exp = (
-            f"$n(\\text{{{metal}}}) = {n_metal:.4f}\\text{{ mol}}$ and $n(\\text{{HCl}}) = {n_hcl:.4f}\\text{{ mol}}$ (can produce ${n_hcl/2:.4f}\\text{{ mol}}$ gas). "
+            f"$n({metal_tex}) = {n_metal:.4f}\\text{{ mol}}$ and $n(\\text{{HCl}}) = {n_hcl:.4f}\\text{{ mol}}$ (can produce ${n_hcl/2:.4f}\\text{{ mol}}$ gas). "
             f"Limiting moles of gas $= {n_lim:.4f}\\text{{ mol}}$, so $V = {n_lim:.4f} \\times 22.4 = {v_gas_dm3:.3f}\\text{{ dm}}^3$."
         )
         return add_q("hard", "Limiting Reagent in Rate Experiments", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
@@ -365,7 +369,11 @@ def generate_questions():
     def b_hard_purity_from_gas(r: random.Random) -> bool:
         sample_m = round(r.uniform(3.5, 18.0), 2)
         purity = r.randint(52, 92)
-        solid, mm, gas_sym = r.choice([("CaCO3", 100.0, "CO2"), ("Zn", 65.0, "H2"), ("Mg", 24.0, "H2")])
+        solid_tex, mm, gas_tex = r.choice([
+            (r"\text{CaCO}_3", 100.0, r"\text{CO}_2"),
+            (r"\text{Zn}", 65.0, r"\text{H}_2"),
+            (r"\text{Mg}", 24.0, r"\text{H}_2"),
+        ])
         pure_m = sample_m * (purity / 100.0)
         n_gas = pure_m / mm
         v_cm3 = round(n_gas * VM_STP * 1000.0, 1)
@@ -376,12 +384,12 @@ def generate_questions():
             custom_vals=[100.0 - pct_recalc, pct_recalc * 0.5, min(99.5, pct_recalc * 1.25), pure_recalc],
         )
         q = (
-            f"An impure sample of $\\text{{{solid}}}$ of total mass ${sample_m:.2f}\\text{{ g}}$ reacts completely with excess $\\text{{HCl}}(\\text{{aq}})$, "
-            f"producing ${v_cm3:.1f}\\text{{ cm}}^3$ of $\\text{{{gas_sym}}}(\\text{{g}})$ at STP. "
+            f"An impure sample of ${solid_tex}$ of total mass ${sample_m:.2f}\\text{{ g}}$ reacts completely with excess $\\text{{HCl}}(\\text{{aq}})$, "
+            f"producing ${v_cm3:.1f}\\text{{ cm}}^3$ of ${gas_tex}(\\text{{g}})$ at STP. "
             f"Assuming impurities do not react, calculate the percentage purity of the sample."
         )
         exp = (
-            f"$n(\\text{{{gas_sym}}}) = \\frac{{{v_cm3/1000.0:.4f}}}{{22.4}} = {pure_recalc/mm:.4f}\\text{{ mol}} = n(\\text{{{solid}}})$. "
+            f"$n({gas_tex}) = \\frac{{{v_cm3/1000.0:.4f}}}{{22.4}} = {pure_recalc/mm:.4f}\\text{{ mol}} = n({solid_tex})$. "
             f"$m_{{\\text{{pure}}}} = {pure_recalc:.3f}\\text{{ g}}$, so $\\%\\text{{ purity}} = \\frac{{{pure_recalc:.3f}}}{{{sample_m:.2f}}} \\times 100\\% = {pct_recalc:.2f}\\%$."
         )
         return add_q("hard", "Percentage Purity from Gas Volume", q, ans, wrongs, exp, "Higher-Order Reasoning")

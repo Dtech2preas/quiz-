@@ -23,6 +23,12 @@ DEBUG_TAG_RE = re.compile(
     re.I,
 )
 SIGN_GLITCH_RE = re.compile(r"\+\s*-|-\s*-")
+RAW_SCI_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?[eE][+\-]\d+\b")
+PLAIN_CHEM_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?:CaCO3|Na2CO3|NaHCO3|H2SO4|H2O2|H2O|H3PO4|HNO3|H2CO3|H2S|NH3|NH4|CO2|SO2|SO3|NO2|N2O4|N2O|Cl2|Br2|CH4|C\d+H\d+)(?![A-Za-z0-9_])"
+    r"|\\text\{(?:CaCO3|Na2CO3|NaHCO3|H2SO4|H2O2|H2O|H3PO4|HNO3|H2CO3|H2S|NH3|NH4|CO2|SO2|SO3|NO2|N2O4|N2O|Cl2|Br2|I2|H2|O2|N2|CH4|C\d+H\d+[A-Za-z0-9]*)\}"
+    r"|/(?:I2|H2|Cl2|Br2|O2)\b"
+)
 
 
 def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -> bool:
@@ -44,10 +50,11 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
     diffs = {d: sum(1 for q in p1 if q.get("difficulty") == d) for d in ("easy", "medium", "hard")}
 
     # Sanitizer & spoiler checks on full pool
-    collisions = dup_wrongs = under_5 = hint_notes = debug_tags = sign_glitches = dup_prompts = diag_spoilers = 0
+    collisions = dup_wrongs = under_5 = hint_notes = debug_tags = sign_glitches = dup_prompts = diag_spoilers = raw_sci = plain_chem = 0
     seen_q = set()
     for q in p1:
         qt = str(q.get("question", ""))
+        expl = str(q.get("explanation", ""))
         if qt in seen_q:
             dup_prompts += 1
         seen_q.add(qt)
@@ -73,6 +80,12 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
                 hint_notes += 1
         if _has_strippable_trailing_note(ca):
             hint_notes += 1
+
+        for field_txt in (qt, ca, expl, *(str(w) for w in wrongs)):
+            if RAW_SCI_RE.search(field_txt):
+                raw_sci += 1
+            if PLAIN_CHEM_RE.search(field_txt):
+                plain_chem += 1
 
         diag = q.get("diagram")
         if isinstance(diag, dict) and len(ca) >= 4:
@@ -138,6 +151,8 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
         and sign_glitches == 0
         and dup_prompts == 0
         and diag_spoilers == 0
+        and raw_sci == 0
+        and plain_chem == 0
         and svg_failures == 0
         and len(lazy_qs) == 15
         and all(q.get("difficulty") == "hard" for q in lazy_qs)
@@ -151,7 +166,7 @@ def audit_topic(grade: str, subject: str, topic_id: str, min_seed_uniq: float) -
         print(
             f"   details: coll={collisions} dupW={dup_wrongs} under5={under_5} hints={hint_notes} "
             f"dbg={debug_tags} sign={sign_glitches} dupP={dup_prompts} spoil={diag_spoilers} "
-            f"svgFail={svg_failures} lazyN={len(lazy_qs)}"
+            f"rawSci={raw_sci} plainChem={plain_chem} svgFail={svg_failures} lazyN={len(lazy_qs)}"
         )
     return ok
 

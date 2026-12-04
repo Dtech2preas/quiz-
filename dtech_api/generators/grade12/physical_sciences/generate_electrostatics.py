@@ -332,7 +332,7 @@ def generate_questions():
             f"A small charged sphere of mass ${m_g:.1f}\\text{{ g}}$ and charge $+{q_u:.1f}\\text{{ }}\\mu\\text{{C}}$ hangs in equilibrium from a light insulating thread at ${theta}^\\circ$ to the vertical "
             f"in a uniform horizontal electric field. Calculate the magnitude of the electric field."
         )
-        exp = f"$F_E = mg\\tan\\theta = ({m:.4f})(9.8)\\tan({theta}^\\circ) = {f_e:.4e}\\text{{ N}}$, so $E = \\frac{{F_E}}{{q}} = {fmt_sci(e_field, math_wrap=False)}\\text{{ N}}\\cdot\\text{{C}}^{{-1}}$."
+        exp = f"$F_E = mg\\tan\\theta = ({m:.4f})(9.8)\\tan({theta}^\\circ) = {fmt_sci(f_e, decimals=2, math_wrap=False)}\\text{{ N}}$, so $E = \\frac{{F_E}}{{q}} = {fmt_sci(e_field, math_wrap=False)}\\text{{ N}}\\cdot\\text{{C}}^{{-1}}$."
         return add_q("hard", "Electrostatic Equilibrium with Tension", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
     def b_hard_2d_efield(r: random.Random) -> bool:

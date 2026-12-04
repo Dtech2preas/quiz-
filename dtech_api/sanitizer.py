@@ -124,8 +124,157 @@ def _has_strippable_trailing_note(text: str) -> bool:
     return bool(_SPOILER_OR_HINT_KW_RE.search(inner) or re.search(r"[a-z]{3,}\s+[a-z]{2,}", inner))
 
 
+_SUP_MAP = str.maketrans("0123456789+-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻")
+_SUB_MAP = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+_RAW_SCI_RE = re.compile(r"(?<![A-Za-z0-9_])(-?\d+(?:\.\d+)?)[eE]([+\-])0*(\d+)\b")
+
+# Unambiguous multi-atom/chemistry formulas (never match F2, Table 4B, R2, etc.)
+_CHEM_LATEX_MAP: Dict[str, str] = {
+    "CaCO3": r"\text{CaCO}_3",
+    "Na2CO3": r"\text{Na}_2\text{CO}_3",
+    "NaHCO3": r"\text{NaHCO}_3",
+    "H2SO4": r"\text{H}_2\text{SO}_4",
+    "H2O2": r"\text{H}_2\text{O}_2",
+    "H2O": r"\text{H}_2\text{O}",
+    "H3PO4": r"\text{H}_3\text{PO}_4",
+    "HNO3": r"\text{HNO}_3",
+    "H2CO3": r"\text{H}_2\text{CO}_3",
+    "H2S": r"\text{H}_2\text{S}",
+    "CH3COOH": r"\text{CH}_3\text{COOH}",
+    "CH3COONa": r"\text{CH}_3\text{COONa}",
+    "NH3": r"\text{NH}_3",
+    "NH4": r"\text{NH}_4",
+    "CO2": r"\text{CO}_2",
+    "SO2": r"\text{SO}_2",
+    "SO3": r"\text{SO}_3",
+    "NO2": r"\text{NO}_2",
+    "N2O4": r"\text{N}_2\text{O}_4",
+    "N2O": r"\text{N}_2\text{O}",
+    "Cl2": r"\text{Cl}_2",
+    "Br2": r"\text{Br}_2",
+    "Fe2O3": r"\text{Fe}_2\text{O}_3",
+    "Fe3O4": r"\text{Fe}_3\text{O}_4",
+    "Al2O3": r"\text{Al}_2\text{O}_3",
+    "CuSO4": r"\text{CuSO}_4",
+    "ZnSO4": r"\text{ZnSO}_4",
+    "MgSO4": r"\text{MgSO}_4",
+    "Na2SO4": r"\text{Na}_2\text{SO}_4",
+    "CaCl2": r"\text{CaCl}_2",
+    "MgCl2": r"\text{MgCl}_2",
+    "ZnCl2": r"\text{ZnCl}_2",
+    "CuCl2": r"\text{CuCl}_2",
+    "Na2S2O3": r"\text{Na}_2\text{S}_2\text{O}_3",
+    "KMnO4": r"\text{KMnO}_4",
+    "K2Cr2O7": r"\text{K}_2\text{Cr}_2\text{O}_7",
+    "CH4": r"\text{CH}_4",
+    "C2H4": r"\text{C}_2\text{H}_4",
+    "C2H2": r"\text{C}_2\text{H}_2",
+    "C2H6": r"\text{C}_2\text{H}_6",
+    "C3H8": r"\text{C}_3\text{H}_8",
+    "C4H10": r"\text{C}_4\text{H}_{10}",
+}
+
+_CHEM_UNICODE_MAP: Dict[str, str] = {
+    k: re.sub(r"(\d+)", lambda m: m.group(1).translate(_SUB_MAP), k)
+    for k in _CHEM_LATEX_MAP
+}
+
+_CHEM_TOKENS_ALT = "|".join(sorted(_CHEM_LATEX_MAP.keys(), key=len, reverse=True))
+_CHEM_TOKEN_RE = re.compile(rf"(?<![A-Za-z0-9_\\])(?:{_CHEM_TOKENS_ALT})(?![A-Za-z0-9_])")
+_CHEM_IN_TEXT_RE = re.compile(
+    rf"\\text\{{({_CHEM_TOKENS_ALT}|H2|O2|N2|I2)\}}"
+)
+_CHEM_HALFCELL_RE = re.compile(r"(?<=/)(I2|H2|Cl2|Br2|O2)(?![A-Za-z0-9_])|(?<![A-Za-z0-9_\\])(I2|H2|Cl2|Br2|O2)(?=/)")
+_CHEM_HC_RE = re.compile(r"(?<![A-Za-z0-9_\\])C(\d+)H(\d+)(?:O(\d*))?(?![A-Za-z0-9_])")
+_CHEM_HC_IN_TEXT_RE = re.compile(r"\\text\{C(\d+)H(\d+)(?:O(\d*))?\}")
+_CHEM_PROSE_PAREN_DIAT_RE = re.compile(r"\((O2|N2|H2|Cl2|Br2|I2)\)")
+_CHEM_PROSE_GAS_DIAT_RE = re.compile(
+    r"\b(O2|H2|N2|Cl2|Br2|I2)(?=\s+(?:gas|molecules?|is\s+a|anode|cathode|half-cell|electrode)\b)|(?<=than\s)(I2|H2|Cl2|Br2|O2)\b"
+)
+
+
+def _fmt_hc_latex(c: str, h: str, o: Optional[str]) -> str:
+    c_p = r"\text{C}" if c == "1" else rf"\text{{C}}_{{{c}}}"
+    h_p = r"\text{H}" if h == "1" else rf"\text{{H}}_{{{h}}}"
+    if o is None:
+        return f"{c_p}{h_p}"
+    o_p = r"\text{O}" if o in ("", "1") else rf"\text{{O}}_{{{o}}}"
+    return f"{c_p}{h_p}{o_p}"
+
+
+def _fmt_hc_unicode(c: str, h: str, o: Optional[str]) -> str:
+    c_p = "C" if c == "1" else f"C{c.translate(_SUB_MAP)}"
+    h_p = "H" if h == "1" else f"H{h.translate(_SUB_MAP)}"
+    if o is None:
+        return f"{c_p}{h_p}"
+    o_p = "O" if o in ("", "1") else f"O{o.translate(_SUB_MAP)}"
+    return f"{c_p}{h_p}{o_p}"
+
+
+def _format_raw_sci_in_span(text: str, in_math: bool) -> str:
+    def _repl(m: re.Match[str]) -> str:
+        mant, sign, exp = m.group(1), m.group(2), m.group(3)
+        exp_signed = f"-{exp}" if sign == "-" else exp
+        if in_math:
+            return f"{mant} \\times 10^{{{exp_signed}}}"
+        return f"{mant} × 10{exp_signed.translate(_SUP_MAP)}"
+
+    return _RAW_SCI_RE.sub(_repl, text)
+
+
+def _format_chem_in_span(text: str, in_math: bool) -> str:
+    if in_math:
+        extra_diat = {"H2": r"\text{H}_2", "O2": r"\text{O}_2", "N2": r"\text{N}_2", "I2": r"\text{I}_2"}
+        s = _CHEM_IN_TEXT_RE.sub(
+            lambda m: _CHEM_LATEX_MAP.get(m.group(1), extra_diat.get(m.group(1), m.group(0))),
+            text,
+        )
+        s = _CHEM_HC_IN_TEXT_RE.sub(
+            lambda m: _fmt_hc_latex(m.group(1), m.group(2), m.group(3)),
+            s,
+        )
+        s = _CHEM_HALFCELL_RE.sub(
+            lambda m: {
+                "I2": r"\text{I}_2",
+                "H2": r"\text{H}_2",
+                "Cl2": r"\text{Cl}_2",
+                "Br2": r"\text{Br}_2",
+                "O2": r"\text{O}_2",
+            }[m.group(1) or m.group(2)],
+            s,
+        )
+        s = _CHEM_TOKEN_RE.sub(lambda m: _CHEM_LATEX_MAP[m.group(0)], s)
+        s = _CHEM_HC_RE.sub(lambda m: _fmt_hc_latex(m.group(1), m.group(2), m.group(3)), s)
+        return s
+
+    s = _CHEM_TOKEN_RE.sub(lambda m: _CHEM_UNICODE_MAP[m.group(0)], text)
+    s = _CHEM_HC_RE.sub(lambda m: _fmt_hc_unicode(m.group(1), m.group(2), m.group(3)), s)
+    s = _CHEM_PROSE_PAREN_DIAT_RE.sub(lambda m: f"({m.group(1).translate(_SUB_MAP)})", s)
+    s = _CHEM_PROSE_GAS_DIAT_RE.sub(lambda m: (m.group(1) or m.group(2)).translate(_SUB_MAP), s)
+    return s
+
+
+def _format_sci_and_chem(s: str) -> str:
+    """Format raw e-notation and unsubscripted chemistry formulas consistently by $ math span."""
+    if not s:
+        return s
+    if s.count("$") >= 2 and s.count("$") % 2 == 0:
+        parts = s.split("$")
+        out_parts: List[str] = []
+        for idx, part in enumerate(parts):
+            in_math = (idx % 2 == 1)
+            part = _format_raw_sci_in_span(part, in_math=in_math)
+            part = _format_chem_in_span(part, in_math=in_math)
+            out_parts.append(part)
+        return "$".join(out_parts)
+    s = _format_raw_sci_in_span(s, in_math=False)
+    s = _format_chem_in_span(s, in_math=False)
+    return s
+
+
 def clean_math_and_text(text: str) -> str:
-    """Clean double signs, zero terms in circle eqs, and redundant whitespace."""
+    """Clean double signs, raw e-notation, plain chem subscripts, and redundant whitespace."""
     s = str(text or "")
     if not s:
         return s
@@ -138,6 +287,8 @@ def clean_math_and_text(text: str) -> str:
     # Algebraic double signs with spaces (preserve things like 10^-3 or scientific notation)
     s = re.sub(r"(?<=\s)\+\s+-\s*(\d)", r"- \1", s)
     s = re.sub(r"(?<=\s)-\s+-\s*(\d)", r"+ \1", s)
+
+    s = _format_sci_and_chem(s)
 
     # Collapse multi-spaces inside each line (preserve intentional newlines)
     lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in s.splitlines()]

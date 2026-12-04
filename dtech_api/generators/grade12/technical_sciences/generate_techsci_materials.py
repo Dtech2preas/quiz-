@@ -14,6 +14,7 @@ if _HERE not in sys.path:
 
 from _techsci_common import (  # noqa: E402
     fmt_num,
+    fmt_sci,
     get_target_counts,
     make_adder,
     numeric_distractors,
@@ -84,10 +85,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "easy",
             "Linear Thermal Expansion",
-            f"A {mat} structural beam of original length ${l0}$ m ($\\alpha = {alpha:.1e}\\text{{ K}}^{{-1}}$) experiences a temperature rise of ${dt}\\text{{ K}}$. Calculate the increase in length in mm (to 2 d.p.).",
+            f"A {mat} structural beam of original length ${l0}$ m ($\\alpha = {fmt_sci(alpha, decimals=1, math_wrap=False)}\\text{{ K}}^{{-1}}$) experiences a temperature rise of ${dt}\\text{{ K}}$. Calculate the increase in length in mm (to 2 d.p.).",
             corr,
             wrongs,
-            f"$\\Delta L = \\alpha L_0 \\Delta T = ({alpha:.1e})({l0})({dt}) = {fmt_num(dl_mm/1000, 5)}$ m $= {corr}$.",
+            f"$\\Delta L = \\alpha L_0 \\Delta T = ({fmt_sci(alpha, decimals=1, math_wrap=False)})({l0})({dt}) = {fmt_num(dl_mm/1000, 5)}$ m $= {corr}$.",
             "Routine Procedures",
         )
 
@@ -293,7 +294,7 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "hard",
             "Expansion Allowance",
-            f"A {mat} rail section of length ${l0}$ m ($\\alpha = {alpha:.1e}\\text{{ K}}^{{-1}}$) is laid at ${t1}^\\circ\\text{{C}}$ with a ${fmt_num(gap_mm, 1)}$ mm expansion gap. At what temperature (to 1 d.p.) will the gap close completely?",
+            f"A {mat} rail section of length ${l0}$ m ($\\alpha = {fmt_sci(alpha, decimals=1, math_wrap=False)}\\text{{ K}}^{{-1}}$) is laid at ${t1}^\\circ\\text{{C}}$ with a ${fmt_num(gap_mm, 1)}$ mm expansion gap. At what temperature (to 1 d.p.) will the gap close completely?",
             corr,
             wrongs,
             f"$\\Delta T = \\dfrac{{\\Delta L}}{{\\alpha L_0}} = {fmt_num(dt_max, 1)}$ K, so $T_{{\\max}} = {t1} + {fmt_num(dt_max, 1)} = {corr}$.",

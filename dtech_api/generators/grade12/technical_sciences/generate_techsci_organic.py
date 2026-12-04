@@ -71,9 +71,13 @@ def generate() -> List[Dict[str, Any]]:
         else:
             name, h_cnt, o_cnt = f"{p_cap}anoic acid", 2 * n, 2
 
+        _sub = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
         def _fmt_f(cc: int, hh: int, oo: int) -> str:
-            o_s = "" if oo == 0 else ("O" if oo == 1 else f"O{oo}")
-            return f"C{cc}H{hh}{o_s}"
+            c_s = "C" if cc == 1 else f"C{str(cc).translate(_sub)}"
+            h_s = "H" if hh == 1 else f"H{str(hh).translate(_sub)}"
+            o_s = "" if oo == 0 else ("O" if oo == 1 else f"O{str(oo).translate(_sub)}")
+            return f"{c_s}{h_s}{o_s}"
 
         ans = _fmt_f(n, h_cnt, o_cnt)
         cands = [
