@@ -599,7 +599,7 @@ assert.equal(calculatePaygCost(30000).estimated_zar, 2250);
     const kvRaw = await env.API_KEYS_KV.get(`claim:${claimHash}`);
     assert.ok(kvRaw);
     assert.equal(kvRaw.includes(created.json.api_key), false); // never plaintext in KV!
-    assert.equal(env.API_KEYS_KV.meta.get(`claim:${claimHash}`).expirationTtl, 86400);
+    assert.equal(env.API_KEYS_KV.meta.get(`claim:${claimHash}`).expirationTtl, 172800);
 
     // /v1/claim/info previews without burning
     const info1 = await callWorker(env, '/v1/claim/info', {
@@ -696,4 +696,96 @@ assert.equal(calculatePaygCost(30000).estimated_zar, 2250);
     console.log('[PASS] 9. Account IDs, AES-GCM claim links, single-use burn & PIN lockout');
 }
 
-console.log('\nAll 9 worker billing test suites PASSED!');
+// 10. Strict Origin-locked Instant Live Demo (/v1/demo & /v1/demo/catalog)
+{
+    const portalOrigin = 'https://quiz-api.dtech-services.co.za';
+
+    // Missing Origin -> 403 demo_origin_required
+    let r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=3');
+    assert.equal(r.status, 403);
+    assert.equal(r.json.error_code, 'demo_origin_required');
+
+    // Foreign Origin -> 403 forbidden_origin
+    r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=3', {
+        headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(r.status, 403);
+    assert.equal(r.json.error_code, 'forbidden_origin');
+
+    // Valid Origin -> /v1/demo/catalog succeeds (costs 0 question quota)
+    upstreamHandler = async (url) => {
+        if (url.includes('/v1/catalog')) {
+            return new Response(JSON.stringify({ total_topics: 108, grades: { '12': { label: 'Grade 12', subjects: {} } } }), { status: 200 });
+        }
+        const count = Number(new URL(url).searchParams.get('count') || 3);
+        return new Response(JSON.stringify({ meta: { count }, questions: Array.from({ length: count }, (_, i) => ({ id: i })) }), { status: 200 });
+    };
+
+    const ip1 = { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.1' };
+    r = await callWorker(env, '/v1/demo/catalog', { headers: ip1 });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.total_topics, 108);
+
+    // Count > 5 -> 400 demo_count_limit_exceeded
+    r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=10', { headers: ip1 });
+    assert.equal(r.status, 400);
+    assert.equal(r.json.error_code, 'demo_count_limit_exceeded');
+
+    // Valid demo call (count=3) -> 200, X-Plan=demo, X-Quota-Limit=30, X-Quota-Remaining=27
+    r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&topic=calculus&count=3&diagrams=svg', { headers: ip1 });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Plan'), 'demo');
+    assert.equal(r.headers.get('X-Billing-Mode'), 'demo');
+    assert.equal(r.headers.get('X-Quota-Limit'), '30');
+    assert.equal(r.headers.get('X-Quota-Used'), '3');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '27');
+
+    // Upstream 500 refunds daily demo quota cleanly
+    upstreamHandler = async () => new Response('fail', { status: 500 });
+    r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=4', { headers: ip1 });
+    assert.equal(r.status, 500);
+
+    upstreamHandler = async (url) => {
+        const count = Number(new URL(url).searchParams.get('count') || 3);
+        return new Response(JSON.stringify({ meta: { count }, questions: [] }), { status: 200 });
+    };
+    r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=2', { headers: ip1 });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Quota-Used'), '5'); // 3 + 2 (failed 4 was refunded!)
+
+    // RPM burst limit (5 calls/min) on distinct IP
+    const ip2 = { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.2' };
+    for (let i = 0; i < 5; i++) {
+        const okRes = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=1', { headers: ip2 });
+        assert.equal(okRes.status, 200);
+    }
+    const burstBlocked = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=1', { headers: ip2 });
+    assert.equal(burstBlocked.status, 429);
+    assert.equal(burstBlocked.json.error_code, 'rate_limited');
+
+    // Daily 30 Qs/day limit -> 429 demo_quota_exceeded
+    const ip3Str = '198.51.100.3';
+    const ip3Hash = sha256Hex(ip3Str);
+    const todayKey = new Date().toISOString().slice(0, 10);
+    await env.RATE_LIMITER.get(`demo_ip:${ip3Hash}`).fetch('https://do/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            minute_key: '199901010000',
+            rpm: 5,
+            billing_mode: 'monthly',
+            period_key: todayKey,
+            period_quota: 30,
+            requested_count: 28,
+            allow_credit_overage: false,
+        }),
+    });
+    const dailyBlocked = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=5', {
+        headers: { Origin: portalOrigin, 'CF-Connecting-IP': ip3Str },
+    });
+    assert.equal(dailyBlocked.status, 429);
+    assert.equal(dailyBlocked.json.error_code, 'demo_quota_exceeded');
+    console.log('[PASS] 10. Strict Origin-locked /v1/demo, RPM & 30/day quota');
+}
+
+console.log('\nAll 10 worker billing & demo test suites PASSED!');

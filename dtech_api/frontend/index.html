@@ -43,12 +43,11 @@
                 <code id="base-url-text">https://qapi.dtech-services.co.za</code>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
-                <a href="playground.html" class="btn btn-sm">Open Playground</a>
-                <a href="pricing.html#onboarding" class="btn btn-secondary btn-sm">Request API Key</a>
+                <a href="playground.html?demo=1" class="btn btn-demo btn-sm">Try Live Demo (No Key Needed) &rarr;</a>
+                <a href="pricing.html#onboarding" class="btn btn-sm">Request API Key</a>
                 <a href="pricing.html" class="btn btn-secondary btn-sm">Pricing &amp; Plans</a>
                 <a href="docs.html" class="btn btn-secondary btn-sm">Read API Docs</a>
-                <a href="guides.html" class="btn btn-secondary btn-sm">cURL &amp; Termux Guides</a>
+                <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
             </div>
         </div>
     </section>
@@ -73,6 +72,27 @@
             <div class="kpi-label">Security Mode</div>
             <div id="kpi-auth" class="kpi-value">v2.1 // API Key</div>
             <div id="kpi-auth-sub" class="kpi-sub">Per-Key Quotas &amp; Rate Limits</div>
+        </div>
+    </section>
+
+    <section class="steps-grid" aria-label="How it works">
+        <div class="step-card">
+            <div style="margin-bottom:6px;"><span class="step-num">1</span><strong>Test Live in 1 Click</strong></div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">
+                Open the <a href="playground.html?demo=1">Instant Demo Playground</a> with zero signup to generate Maths, Physics, Accounting &amp; SVG diagrams right now.
+            </p>
+        </div>
+        <div class="step-card">
+            <div style="margin-bottom:6px;"><span class="step-num">2</span><strong>Claim Encrypted Key</strong></div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">
+                Grab a 48-hour Sandbox key (500 Qs) or choose Weekly, Monthly, Credit Packs, or PAYG — delivered via an AES-encrypted 1-time <code>/claim</code> link.
+            </p>
+        </div>
+        <div class="step-card">
+            <div style="margin-bottom:6px;"><span class="step-num">3</span><strong>Ship via REST API</strong></div>
+            <p class="muted" style="margin:0; font-size:0.84rem;">
+                Call <code>/v1/questions</code> from your backend to receive sanitized JSON, LaTeX memos, and inline SVGs with zero AI math hallucinations.
+            </p>
         </div>
     </section>
 

@@ -24,9 +24,12 @@ const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECONDS = 900;
 const FREE_KEY_TTL_DAYS = 2;
 const FREE_KEY_TTL_SECONDS = FREE_KEY_TTL_DAYS * 86400;
-const CLAIM_TTL_SECONDS = 86400;
+const CLAIM_TTL_SECONDS = 172800;
 const CLAIM_PIN_MAX_FAILURES = 5;
 const CLAIM_PORTAL_URL = 'https://quiz-api.dtech-services.co.za/claim';
+const DEMO_MAX_COUNT = 5;
+const DEMO_RPM = 5;
+const DEMO_DAILY_QUOTA = 30;
 const ACCOUNT_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
@@ -669,6 +672,10 @@ function getMonthKey(now = new Date()) {
     return now.toISOString().slice(0, 7);
 }
 
+function getDayKey(now = new Date()) {
+    return now.toISOString().slice(0, 10);
+}
+
 export function getIsoWeekKey(now = new Date()) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const dayNum = d.getUTCDay() || 7;
@@ -959,6 +966,93 @@ function buildKeyKvOptions(record) {
         return { expirationTtl: FREE_KEY_TTL_SECONDS };
     }
     return undefined;
+}
+
+function getClientIp(request) {
+    return (
+        request.headers.get('CF-Connecting-IP') ||
+        (request.headers.get('X-Forwarded-For') || '').split(',')[0] ||
+        'unknown'
+    ).trim();
+}
+
+function requireDemoOrigin(request, env, corsHeaders) {
+    const origin = (request.headers.get('Origin') || '').trim();
+    const allowedSet = getAllowedOrigins(env, false);
+    if (!origin || !allowedSet.has(origin)) {
+        return errorResponse(
+            'Live demo endpoints are restricted to the D-TECH Playground. Request a Sandbox key for backend REST API access.',
+            403,
+            'demo_origin_required',
+            {},
+            {},
+            corsHeaders
+        );
+    }
+    return null;
+}
+
+async function serveCachedCatalog({ env, ctx, upstreamBase, search, reqId, corsHeaders, rpmLimit, rpmRemaining }) {
+    const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    const cacheKey = new Request(`https://internal-cache.dtech/v1/catalog${search}`, { method: 'GET' });
+    if (cache) {
+        const cachedResp = await cache.match(cacheKey);
+        if (cachedResp) {
+            const hitHeaders = new Headers(cachedResp.headers);
+            Object.entries(SECURITY_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
+            Object.entries(NO_STORE_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
+            Object.entries(corsHeaders).forEach(([k, v]) => hitHeaders.set(k, v));
+            hitHeaders.set('X-DTech-Cache', 'HIT');
+            if (rpmLimit !== null && rpmLimit !== undefined) {
+                hitHeaders.set('X-RateLimit-Limit', String(rpmLimit));
+                hitHeaders.set('X-RateLimit-Remaining', String(rpmRemaining));
+            }
+            return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHeaders });
+        }
+    }
+
+    try {
+        const upstreamResp = await fetchWithTimeout(
+            `${upstreamBase}/v1/catalog${search}`,
+            {
+                method: 'GET',
+                headers: buildUpstreamHeaders(env, false, reqId),
+            },
+            UPSTREAM_CATALOG_TIMEOUT_MS
+        );
+        const bodyText = await upstreamResp.text();
+        if (cache && upstreamResp.ok) {
+            const cacheEntry = new Response(bodyText, {
+                status: upstreamResp.status,
+                headers: {
+                    'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
+                    'Cache-Control': `public, max-age=${CATALOG_CACHE_TTL_SECONDS}`,
+                },
+            });
+            if (ctx && typeof ctx.waitUntil === 'function') {
+                ctx.waitUntil(cache.put(cacheKey, cacheEntry));
+            } else {
+                await cache.put(cacheKey, cacheEntry);
+            }
+        }
+        const outHeaders = {
+            'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
+            'X-DTech-Cache': 'MISS',
+            ...SECURITY_HEADERS,
+            ...NO_STORE_HEADERS,
+            ...corsHeaders,
+        };
+        if (rpmLimit !== null && rpmLimit !== undefined) {
+            outHeaders['X-RateLimit-Limit'] = String(rpmLimit);
+            outHeaders['X-RateLimit-Remaining'] = String(rpmRemaining);
+        }
+        return new Response(bodyText, { status: upstreamResp.status, headers: outHeaders });
+    } catch (err) {
+        if (err && err.isTimeout) {
+            return errorResponse('Catalog upstream timed out.', 504, 'gateway_timeout', {}, {}, corsHeaders);
+        }
+        return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, corsHeaders);
+    }
 }
 
 function getKeyLimiterStub(env, keyHash) {
@@ -2011,6 +2105,219 @@ async function handleFetch(request, env, ctx, reqId) {
             }
         }
 
+        // 3b. Strict Origin-locked Instant Live Demo (/v1/demo/catalog & /v1/demo)
+        if ((path === '/v1/demo/catalog' || path === '/v1/demo') && request.method === 'GET') {
+            const originErr = requireDemoOrigin(request, env, cors.headers);
+            if (originErr) {
+                return originErr;
+            }
+            if (!env || !env.RATE_LIMITER) {
+                return errorResponse('Rate limiter service is temporarily unavailable.', 503, 'rate_limiter_unavailable', {}, {}, cors.headers);
+            }
+            const ipHash = await sha256Hex(getClientIp(request));
+            const demoStub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`demo_ip:${ipHash}`));
+            const now = new Date();
+            const minKey = getMinuteKey(now);
+            const dayKey = getDayKey(now);
+
+            if (path === '/v1/demo/catalog') {
+                const rlData = await (
+                    await demoStub.fetch('https://do/consume', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            minute_key: minKey,
+                            rpm: DEMO_RPM,
+                            billing_mode: 'monthly',
+                            period_key: dayKey,
+                            month_key: dayKey,
+                            period_quota: DEMO_DAILY_QUOTA,
+                            monthly_quota: DEMO_DAILY_QUOTA,
+                            requested_count: 0,
+                            seed_used: 0,
+                            allow_credit_overage: false,
+                        }),
+                    })
+                ).json();
+                if (!rlData.allowed) {
+                    return errorResponse(
+                        `Demo rate limit exceeded (${DEMO_RPM} requests/minute). Please retry shortly.`,
+                        429,
+                        'rate_limited',
+                        { limit_per_minute: DEMO_RPM },
+                        { 'Retry-After': '60', 'X-RateLimit-Limit': String(DEMO_RPM), 'X-RateLimit-Remaining': '0' },
+                        cors.headers
+                    );
+                }
+                return serveCachedCatalog({
+                    env,
+                    ctx,
+                    upstreamBase,
+                    search: url.search,
+                    reqId,
+                    corsHeaders: cors.headers,
+                    rpmLimit: DEMO_RPM,
+                    rpmRemaining: Number(rlData.rpm_remaining ?? 0),
+                });
+            }
+
+            const params = Object.fromEntries(url.searchParams.entries());
+            const paramErr = validateQuestionParams(params);
+            if (paramErr) {
+                return errorResponse(paramErr, 400, 'invalid_parameters', {}, {}, cors.headers);
+            }
+            const requestedCount = params.count !== undefined && params.count !== '' ? Number(params.count) : 3;
+            if (requestedCount > DEMO_MAX_COUNT) {
+                return errorResponse(
+                    `Live demo is capped at ${DEMO_MAX_COUNT} questions per request. Request a free 48-hour Sandbox key for up to 25 per request.`,
+                    400,
+                    'demo_count_limit_exceeded',
+                    { max_count_per_request: DEMO_MAX_COUNT },
+                    {},
+                    cors.headers
+                );
+            }
+
+            const safeQs = new URLSearchParams({
+                grade: String(params.grade),
+                subject: String(params.subject),
+                topic: String(params.topic || 'all'),
+                difficulty: String(params.difficulty || 'mixed'),
+                count: String(requestedCount),
+                mode: String(params.mode || 'mcq'),
+                diagrams: String(params.diagrams || 'svg'),
+                fresh: 'false',
+            });
+            if (params.subtopic) {
+                safeQs.set('subtopic', String(params.subtopic).slice(0, 80));
+            }
+            if (params.seed !== undefined && params.seed !== '' && Number.isInteger(Number(params.seed))) {
+                safeQs.set('seed', String(Number(params.seed)));
+            }
+
+            const rlRes = await (
+                await demoStub.fetch('https://do/consume', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        minute_key: minKey,
+                        rpm: DEMO_RPM,
+                        billing_mode: 'monthly',
+                        period_key: dayKey,
+                        month_key: dayKey,
+                        period_quota: DEMO_DAILY_QUOTA,
+                        monthly_quota: DEMO_DAILY_QUOTA,
+                        requested_count: requestedCount,
+                        seed_used: 0,
+                        allow_credit_overage: false,
+                    }),
+                })
+            ).json();
+
+            if (!rlRes.allowed) {
+                if (rlRes.reason === 'rate_limited') {
+                    return errorResponse(
+                        `Demo rate limit exceeded (${DEMO_RPM} requests/minute). Please retry shortly.`,
+                        429,
+                        'rate_limited',
+                        { limit_per_minute: DEMO_RPM },
+                        { 'Retry-After': '60', 'X-RateLimit-Limit': String(DEMO_RPM), 'X-RateLimit-Remaining': '0' },
+                        cors.headers
+                    );
+                }
+                const rem = Number(rlRes.remaining || 0);
+                const curUsed = Number(rlRes.used || 0);
+                return errorResponse(
+                    `Daily Playground demo limit reached (${curUsed}/${DEMO_DAILY_QUOTA} questions used today, ${rem} remaining). Request a free 48-hour Sandbox key (500 Qs) or upgrade at quiz-api.dtech-services.co.za/pricing.`,
+                    429,
+                    'demo_quota_exceeded',
+                    {
+                        billing_mode: 'demo',
+                        period: dayKey,
+                        plan: 'demo',
+                        daily_quota: DEMO_DAILY_QUOTA,
+                        used: curUsed,
+                        remaining: rem,
+                    },
+                    {
+                        'X-Plan': 'demo',
+                        'X-Billing-Mode': 'demo',
+                        'X-Quota-Period': dayKey,
+                        'X-Quota-Limit': String(DEMO_DAILY_QUOTA),
+                        'X-Quota-Used': String(curUsed),
+                        'X-Quota-Remaining': String(rem),
+                    },
+                    cors.headers
+                );
+            }
+
+            const rpmRemaining = Number(rlRes.rpm_remaining ?? 0);
+            let reservedUsed = Number(rlRes.used ?? requestedCount);
+            const reconcileDemo = async (quotaDelta) => {
+                if (quotaDelta === 0) return reservedUsed;
+                const d = await (
+                    await demoStub.fetch('https://do/reconcile', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ period_key: dayKey, month_key: dayKey, quota_delta: quotaDelta }),
+                    })
+                ).json();
+                return Number(d.used || 0);
+            };
+
+            try {
+                const upstreamResp = await fetchWithTimeout(
+                    `${upstreamBase}/v1/questions?${safeQs.toString()}`,
+                    {
+                        method: 'GET',
+                        headers: buildUpstreamHeaders(env, false, reqId),
+                    },
+                    UPSTREAM_QUESTIONS_TIMEOUT_MS
+                );
+                const outHeaders = new Headers(upstreamResp.headers);
+                Object.entries(SECURITY_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
+                Object.entries(NO_STORE_HEADERS).forEach(([k, v]) => outHeaders.set(k, v));
+                Object.entries(cors.headers).forEach(([k, v]) => outHeaders.set(k, v));
+                outHeaders.set('X-DTech-Cache', 'BYPASS');
+
+                if (upstreamResp.ok) {
+                    let billedCount = requestedCount;
+                    try {
+                        const parsed = await upstreamResp.clone().json();
+                        if (parsed && parsed.meta && typeof parsed.meta.count === 'number') {
+                            billedCount = parsed.meta.count;
+                        }
+                    } catch (_) {}
+
+                    let finalUsed = reservedUsed;
+                    if (billedCount < requestedCount) {
+                        const shortfall = Math.max(0, requestedCount - Math.max(0, billedCount));
+                        finalUsed = await reconcileDemo(-shortfall);
+                    }
+                    const rem = Math.max(0, DEMO_DAILY_QUOTA - finalUsed);
+                    outHeaders.set('X-Plan', 'demo');
+                    outHeaders.set('X-Billing-Mode', 'demo');
+                    outHeaders.set('X-Quota-Period', dayKey);
+                    outHeaders.set('X-Quota-Limit', String(DEMO_DAILY_QUOTA));
+                    outHeaders.set('X-Quota-Used', String(finalUsed));
+                    outHeaders.set('X-Quota-Remaining', String(rem));
+                    outHeaders.set('X-RateLimit-Limit', String(DEMO_RPM));
+                    outHeaders.set('X-RateLimit-Remaining', String(rpmRemaining));
+                } else {
+                    await reconcileDemo(-requestedCount);
+                    outHeaders.set('X-Plan', 'demo');
+                    outHeaders.set('X-Billing-Mode', 'demo');
+                }
+                return new Response(upstreamResp.body, { status: upstreamResp.status, headers: outHeaders });
+            } catch (err) {
+                await reconcileDemo(-requestedCount);
+                if (err && err.isTimeout) {
+                    return errorResponse('Question engine timed out. Demo quota was not charged.', 504, 'gateway_timeout', {}, {}, cors.headers);
+                }
+                return errorResponse(`Failed to reach question engine upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
+            }
+        }
+
         // 4. Authenticated curriculum catalog (/v1/catalog) with atomic RPM protection
         if (path === '/v1/catalog' && request.method === 'GET') {
             let auth = null;
@@ -2026,67 +2333,16 @@ async function handleFetch(request, env, ctx, reqId) {
                     return rl.response;
                 }
             }
-
-            const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-            const cacheKey = new Request(`https://internal-cache.dtech/v1/catalog${url.search}`, { method: 'GET' });
-            if (cache) {
-                const cachedResp = await cache.match(cacheKey);
-                if (cachedResp) {
-                    const hitHeaders = new Headers(cachedResp.headers);
-                    Object.entries(SECURITY_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
-                    Object.entries(NO_STORE_HEADERS).forEach(([k, v]) => hitHeaders.set(k, v));
-                    Object.entries(cors.headers).forEach(([k, v]) => hitHeaders.set(k, v));
-                    hitHeaders.set('X-DTech-Cache', 'HIT');
-                    if (rl) {
-                        hitHeaders.set('X-RateLimit-Limit', String(auth.tier.rpm));
-                        hitHeaders.set('X-RateLimit-Remaining', String(rl.rpmRemaining));
-                    }
-                    return new Response(cachedResp.body, { status: cachedResp.status, headers: hitHeaders });
-                }
-            }
-
-            try {
-                const upstreamResp = await fetchWithTimeout(
-                    `${upstreamBase}${path}${url.search}`,
-                    {
-                        method: 'GET',
-                        headers: buildUpstreamHeaders(env, false, reqId),
-                    },
-                    UPSTREAM_CATALOG_TIMEOUT_MS
-                );
-                const bodyText = await upstreamResp.text();
-                if (cache && upstreamResp.ok) {
-                    const cacheEntry = new Response(bodyText, {
-                        status: upstreamResp.status,
-                        headers: {
-                            'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
-                            'Cache-Control': `public, max-age=${CATALOG_CACHE_TTL_SECONDS}`,
-                        },
-                    });
-                    if (ctx && typeof ctx.waitUntil === 'function') {
-                        ctx.waitUntil(cache.put(cacheKey, cacheEntry));
-                    } else {
-                        await cache.put(cacheKey, cacheEntry);
-                    }
-                }
-                const outHeaders = {
-                    'Content-Type': upstreamResp.headers.get('Content-Type') || 'application/json; charset=utf-8',
-                    'X-DTech-Cache': 'MISS',
-                    ...SECURITY_HEADERS,
-                    ...NO_STORE_HEADERS,
-                    ...cors.headers,
-                };
-                if (rl) {
-                    outHeaders['X-RateLimit-Limit'] = String(auth.tier.rpm);
-                    outHeaders['X-RateLimit-Remaining'] = String(rl.rpmRemaining);
-                }
-                return new Response(bodyText, { status: upstreamResp.status, headers: outHeaders });
-            } catch (err) {
-                if (err && err.isTimeout) {
-                    return errorResponse('Catalog upstream timed out.', 504, 'gateway_timeout', {}, {}, cors.headers);
-                }
-                return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, cors.headers);
-            }
+            return serveCachedCatalog({
+                env,
+                ctx,
+                upstreamBase,
+                search: url.search,
+                reqId,
+                corsHeaders: cors.headers,
+                rpmLimit: rl ? auth.tier.rpm : null,
+                rpmRemaining: rl ? rl.rpmRemaining : null,
+            });
         }
 
         // 5. Protected Question Generation (/v1/questions): Auth BEFORE body parsing & validation!
