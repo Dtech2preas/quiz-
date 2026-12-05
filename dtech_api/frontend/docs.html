@@ -255,7 +255,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                                 <td><code>count</code></td>
                                 <td class="mono">integer</td>
                                 <td class="mono">20</td>
-                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>200</code> on <code>indie</code>, <code>500</code> on <code>school</code>).</td>
+                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>100</code> on <code>weekly</code>, <code>200</code> on <code>indie</code>, <code>250</code> on <code>credits</code>, <code>300</code> on <code>payg</code>, <code>500</code> on <code>school</code>/<code>enterprise</code>). Free Sandbox keys auto-expire after 48 hours.</td>
                             </tr>
                             <tr>
                                 <td><code>mode</code></td>
@@ -291,7 +291,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                     </table>
                 </div>
 
-                <h3>POST Request Example (Exam Mode, Clean Text)</h3>
+                <h3>POST Request Example (MCQ Mode with Inline SVG)</h3>
                 <div class="code-block">
                     <div class="code-head">
                         <span>cURL // POST /v1/questions</span>

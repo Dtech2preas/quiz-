@@ -22,6 +22,8 @@ const UPSTREAM_QUESTIONS_TIMEOUT_MS = 28000;
 const DEFAULT_ALLOWED_ORIGINS = ['https://quiz-api.dtech-services.co.za'];
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECONDS = 900;
+const FREE_KEY_TTL_DAYS = 2;
+const FREE_KEY_TTL_SECONDS = FREE_KEY_TTL_DAYS * 86400;
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
 const VALID_DIAGRAMS = new Set(['config', 'svg', 'none']);
@@ -49,6 +51,7 @@ export const PLAN_TIERS = {
         monthly_quota: 500,
         max_count: 25,
         rpm: 10,
+        ttl_days: FREE_KEY_TTL_DAYS,
         price_zar: 0,
         price_usd: 0,
     },
@@ -833,6 +836,17 @@ function computeRemainingForTier(tier, used, creditsBalance) {
     return Math.max(0, tier.period_quota - Number(used || 0));
 }
 
+function buildKeyKvOptions(record) {
+    if (record && record.plan === 'free' && record.expires_at) {
+        const expMs = Date.parse(record.expires_at);
+        if (!Number.isNaN(expMs)) {
+            return { expirationTtl: Math.max(60, Math.ceil((expMs - Date.now()) / 1000)) };
+        }
+        return { expirationTtl: FREE_KEY_TTL_SECONDS };
+    }
+    return undefined;
+}
+
 function getKeyLimiterStub(env, keyHash) {
     return env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`key:${keyHash}`));
 }
@@ -1304,6 +1318,12 @@ async function handleAdminRequest(request, env, url) {
 
         const apiKey = generateApiKey();
         const keyHash = await sha256Hex(apiKey);
+        let expiresAt = body.expires_at ? String(body.expires_at).trim() : null;
+        let autoExpires = false;
+        if (plan === 'free' && !expiresAt) {
+            expiresAt = new Date(Date.now() + FREE_KEY_TTL_SECONDS * 1000).toISOString();
+            autoExpires = true;
+        }
         const record = {
             key_hash: keyHash,
             key_prefix: `${apiKey.slice(0, 15)}...`,
@@ -1317,11 +1337,12 @@ async function handleAdminRequest(request, env, url) {
             credits_mirror: initialCredits,
             last_credit_note: initialCredits > 0 ? (body.credit_note ? String(body.credit_note).trim() : 'Initial grant') : null,
             active: true,
+            auto_expires: autoExpires,
             created_at: new Date().toISOString(),
-            expires_at: body.expires_at ? String(body.expires_at).trim() : null,
+            expires_at: expiresAt,
         };
 
-        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record));
+        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record), buildKeyKvOptions(record));
 
         let creditsBalance = initialCredits;
         let creditsLifetimeAdded = initialCredits;
@@ -1423,7 +1444,7 @@ async function handleAdminRequest(request, env, url) {
             existing.last_credit_note = `Top-up: ${CREDIT_PACKS[packSlug].label}`;
         }
         existing.updated_at = new Date().toISOString();
-        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing));
+        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
 
         return adminJson({
             key_hash: keyHash,
@@ -1452,6 +1473,9 @@ async function handleAdminRequest(request, env, url) {
         if (!existing) {
             return adminError('API key record not found.', 404, 'key_not_found');
         }
+
+        const prevPlan = existing.plan;
+        const wasAutoExpires = existing.auto_expires === true;
 
         if (body.plan !== undefined) {
             const p = String(body.plan).trim().toLowerCase();
@@ -1493,9 +1517,16 @@ async function handleAdminRequest(request, env, url) {
         }
         if (body.expires_at !== undefined) {
             existing.expires_at = body.expires_at ? String(body.expires_at).trim() : null;
+            existing.auto_expires = false;
+        } else if (prevPlan === 'free' && existing.plan !== 'free' && wasAutoExpires) {
+            existing.expires_at = null;
+            existing.auto_expires = false;
+        } else if (existing.plan === 'free' && !existing.expires_at) {
+            existing.expires_at = new Date(Date.now() + FREE_KEY_TTL_SECONDS * 1000).toISOString();
+            existing.auto_expires = true;
         }
         existing.updated_at = new Date().toISOString();
-        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing));
+        await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
 
         const tier = resolveTierConfig(existing);
         const periodKey = getPeriodKeyForMode(tier.billing_mode, now);
@@ -1911,7 +1942,8 @@ async function handleFetch(request, env, ctx, reqId) {
 
                 // Async mirror to KV for admin backup observability
                 const usageKey = `usage:${auth.keyHash}:${rlState.periodKey}`;
-                const mirror = env.API_KEYS_KV.put(usageKey, String(finalUsed), { expirationTtl: 65 * 86400 });
+                const usageTtl = auth.tier.plan === 'free' ? FREE_KEY_TTL_SECONDS : 65 * 86400;
+                const mirror = env.API_KEYS_KV.put(usageKey, String(finalUsed), { expirationTtl: usageTtl });
                 if (ctx && typeof ctx.waitUntil === 'function') {
                     ctx.waitUntil(mirror);
                 } else {

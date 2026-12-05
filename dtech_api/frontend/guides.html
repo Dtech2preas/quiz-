@@ -362,8 +362,8 @@ $remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
                 </div>
                 <p>You can inspect usage in two zero-cost ways:</p>
                 <ol style="padding-left:20px; margin:8px 0 14px;">
-                    <li><strong>Proactive Check (<code>GET /v1/usage</code>):</strong> Call before a large scheduled batch job. Returns <code>used</code>, <code>remaining</code>, <code>monthly_quota</code>, <code>max_count_per_request</code>, <code>rate_limit_per_min</code>, and <code>period</code>.</li>
-                    <li><strong>Passive Header Check:</strong> Every <code>200 OK</code> response from <code>/v1/questions</code> returns <code>X-Quota-Used</code>, <code>X-Quota-Remaining</code>, <code>X-Quota-Limit</code>, <code>X-RateLimit-Limit</code>, and <code>X-RateLimit-Remaining</code>. Read these headers to update your app dashboard without extra API calls.</li>
+                    <li><strong>Proactive Check (<code>GET /v1/usage</code>):</strong> Call before a large scheduled batch job. Returns <code>billing_mode</code>, <code>used</code>, <code>remaining</code>, <code>period_quota</code>, <code>credits_balance</code>, optional <code>payg</code> cost estimate, <code>max_count_per_request</code>, <code>rate_limit_per_min</code>, and <code>period</code>.</li>
+                    <li><strong>Passive Header Check:</strong> Every <code>200 OK</code> response from <code>/v1/questions</code> returns <code>X-Billing-Mode</code>, <code>X-Quota-Used</code>, <code>X-Quota-Remaining</code>, <code>X-Quota-Limit</code>, <code>X-Credits-Balance</code>, <code>X-Credits-Charged</code>, <code>X-RateLimit-Limit</code>, and <code>X-RateLimit-Remaining</code>. Read these headers to update your dashboard without extra calls.</li>
                 </ol>
 
                 <div class="table-wrap">
@@ -375,7 +375,7 @@ $remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
                             <tr>
                                 <td><code>400 plan_count_limit_exceeded</code></td>
                                 <td><code>count</code> &gt; plan's <code>max_count_per_request</code></td>
-                                <td>Chunk into smaller requests (e.g. batches of 25 on Free or 200 on Indie).</td>
+                                <td>Chunk into smaller requests (e.g. 25 on Free, 100 on Weekly, 200 on Indie, 250 on Credits).</td>
                             </tr>
                             <tr>
                                 <td><code>429 rate_limited</code></td>
@@ -384,8 +384,18 @@ $remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
                             </tr>
                             <tr>
                                 <td><code>429 quota_exceeded</code></td>
-                                <td><code>used + count &gt; monthly_quota</code></td>
-                                <td>Do NOT retry automatically. Prompt user/admin to upgrade tier or wait for next UTC month reset.</td>
+                                <td><code>used + count &gt; period_quota</code> (and no sufficient overage credits)</td>
+                                <td>Do NOT retry automatically. Top up credits, upgrade tier, or wait for UTC week/month reset.</td>
+                            </tr>
+                            <tr>
+                                <td><code>429 insufficient_credits</code></td>
+                                <td>Credit wallet balance &lt; requested <code>count</code></td>
+                                <td>Do NOT retry automatically. Top up a Credit Pack or adjust billing tier.</td>
+                            </tr>
+                            <tr>
+                                <td><code>429 payg_cap_exceeded</code></td>
+                                <td>PAYG usage reached optional safety cap</td>
+                                <td>Do NOT retry automatically. Raise or clear the monthly safety cap if intended.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -404,7 +414,22 @@ $remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
                         <span>JavaScript // Build Shuffled MCQ Options, Inject SVG &amp; Typeset MathJax</span>
                         <button type="button" class="copy-btn" data-copy-target="guide-render-code">Copy</button>
                     </div>
-<pre><code id="guide-render-code">function shuffleChoices(questionObj) {
+<pre><code id="guide-render-code">function sanitizeSvg(rawSvg) {
+  const doc = new DOMParser().parseFromString(String(rawSvg || ""), "image/svg+xml");
+  const svg = doc.querySelector("svg");
+  if (!svg || doc.querySelector("parsererror")) return "";
+  svg.querySelectorAll("script, foreignObject, iframe, object, embed").forEach((el) =&gt; el.remove());
+  svg.querySelectorAll("*").forEach((el) =&gt; {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.name.toLowerCase().startsWith("on") || /^\s*javascript:/i.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return svg.outerHTML;
+}
+
+function shuffleChoices(questionObj) {
   const pool = [questionObj.correct_answer, ...(questionObj.wrong_answers_pool || [])];
   for (let i = pool.length - 1; i &gt; 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -423,7 +448,7 @@ function mountQuestion(container, q) {
 
   if (q.diagram_svg) {
     const diagWrap = document.createElement("div");
-    diagWrap.innerHTML = sanitizeSvg(q.diagram_svg); // strip &lt;script&gt;, &lt;foreignObject&gt;, and on* attributes before DOM injection
+    diagWrap.innerHTML = sanitizeSvg(q.diagram_svg);
     container.appendChild(diagWrap);
   }
 

@@ -127,6 +127,7 @@ function createDoSqlAdapter() {
 class MockKV {
     constructor() {
         this.map = new Map();
+        this.meta = new Map();
     }
     async get(key, opts) {
         if (!this.map.has(key)) return null;
@@ -136,11 +137,13 @@ class MockKV {
         }
         return val;
     }
-    async put(key, value) {
+    async put(key, value, opts) {
         this.map.set(key, String(value));
+        this.meta.set(key, opts || {});
     }
     async delete(key) {
         this.map.delete(key);
+        this.meta.delete(key);
     }
     async list({ prefix = '' } = {}) {
         const keys = [];
@@ -519,4 +522,49 @@ assert.equal(calculatePaygCost(30000).estimated_zar, 2250);
     console.log('[PASS] 7. Admin reset preserves credits; DELETE wipes all state');
 }
 
-console.log('\nAll 7 worker billing test suites PASSED!');
+// 8. Free Sandbox 48h auto-expiry, KV expirationTtl purge, and safe upgrade to paid
+{
+    assert.equal(PLAN_TIERS.free.ttl_days, 2);
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Free Sandbox Trial', plan: 'free' },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.auto_expires, true);
+    assert.ok(created.json.expires_at);
+    const expDeltaMs = Date.parse(created.json.expires_at) - Date.now();
+    assert.ok(expDeltaMs > 47 * 3600 * 1000 && expDeltaMs <= 48 * 3600 * 1000 + 5000);
+
+    const kvMetaFree = env.API_KEYS_KV.meta.get(`key:${created.json.key_hash}`);
+    assert.ok(kvMetaFree && kvMetaFree.expirationTtl >= 172700 && kvMetaFree.expirationTtl <= 172800);
+
+    // Upgrade from free -> indie: clears auto-expiry and removes KV expirationTtl
+    const upgraded = await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: created.json.key_hash, plan: 'indie' },
+    });
+    assert.equal(upgraded.status, 200);
+    assert.equal(upgraded.json.plan, 'indie');
+    assert.equal(upgraded.json.expires_at, null);
+    assert.equal(upgraded.json.auto_expires, false);
+    const kvMetaPaid = env.API_KEYS_KV.meta.get(`key:${created.json.key_hash}`);
+    assert.equal(kvMetaPaid.expirationTtl, undefined);
+
+    // Expired free key is rejected with 403 key_expired
+    const expiredFree = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Expired Trial', plan: 'free', expires_at: '2020-01-01T00:00:00Z' },
+    });
+    assert.equal(expiredFree.status, 201);
+    const expReq = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=5', {
+        headers: { 'X-API-Key': expiredFree.json.api_key },
+    });
+    assert.equal(expReq.status, 403);
+    assert.equal(expReq.json.error_code, 'key_expired');
+    console.log('[PASS] 8. Free key 48h auto-expiry, KV TTL, safe upgrade & 403 expiration');
+}
+
+console.log('\nAll 8 worker billing test suites PASSED!');

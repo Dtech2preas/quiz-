@@ -104,7 +104,7 @@
             <div>
                 <label for="new-plan">Plan Tier</label>
                 <select id="new-plan">
-                    <option value="free">free — Free Sandbox [monthly] (500/period, max 25, 10 rpm)</option>
+                    <option value="free">free — Free Sandbox [monthly] (500/48h trial, max 25, 10 rpm)</option>
                     <option value="weekly">weekly — Weekly Pass [weekly] (3,000/wk, max 100, 40 rpm)</option>
                     <option value="indie">indie — Indie / Tutor [monthly] (15,000/mo, max 200, 60 rpm)</option>
                     <option value="school">school — School / Platform [monthly] (150,000/mo, max 500, 180 rpm)</option>
@@ -129,9 +129,10 @@
                 </div>
             </div>
             <div>
-                <label for="new-expires">Expires At (ISO UTC)</label>
-                <input id="new-expires" class="mono" type="text" placeholder="2027-12-31T23:59:59Z" />
+                <label for="new-expires">Expires At (ISO UTC &bull; blank = 48h auto for Free)</label>
+                <input id="new-expires" class="mono" type="text" placeholder="Auto 48h for free; else blank = never" />
                 <div class="actions" style="margin-top:6px;">
+                    <button type="button" class="secondary sm quick-exp" data-days="2">+2d</button>
                     <button type="button" class="secondary sm quick-exp" data-days="7">+7d</button>
                     <button type="button" class="secondary sm quick-exp" data-days="30">+30d</button>
                     <button type="button" class="secondary sm quick-exp" data-days="365">+1yr</button>

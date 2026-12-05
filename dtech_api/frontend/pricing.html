@@ -75,9 +75,9 @@
                     </div>
                     <h3 style="margin:10px 0 6px;">Free Sandbox</h3>
                     <div class="price-amount" data-zar="R0" data-usd="$0">R0</div>
-                    <div class="price-unit">per month &bull; forever free</div>
+                    <div class="price-unit">48-hour (2-day) Sandbox trial</div>
                     <ul class="price-list">
-                        <li><strong>500</strong> questions / UTC month</li>
+                        <li><strong>500</strong> questions &bull; auto-expires in 48h</li>
                         <li>Max <strong>25</strong> questions / request</li>
                         <li><strong>10 req/min</strong> burst rate limit</li>
                         <li>All 108 CAPS topics + SVG</li>
@@ -85,7 +85,7 @@
                 </div>
                 <div class="actions">
                     <a href="playground.html" class="btn btn-secondary btn-sm">Test in Playground</a>
-                    <button type="button" class="btn btn-sm" data-select-plan="Free Sandbox (R0 / 500/mo)">Request Key</button>
+                    <button type="button" class="btn btn-sm" data-select-plan="Free Sandbox (R0 — 48h / 500 Q trial)">Request Key</button>
                 </div>
             </div>
 
@@ -353,7 +353,7 @@
                     <label for="req-plan">Billing Model / Plan (Optional)</label>
                     <select id="req-plan">
                         <option value="Indie / Tutor (R299/mo — 15,000/mo)">Indie / Tutor — R299/mo (15,000/mo)</option>
-                        <option value="Free Sandbox (R0 / 500/mo)">Free Sandbox — R0 (500/mo)</option>
+                        <option value="Free Sandbox (R0 — 48h / 500 Q trial)">Free Sandbox — R0 (48-hr / 500 Q trial)</option>
                         <option value="Weekly Pass (R99/wk — 3,000/wk)">Weekly Pass — R99/wk (3,000/wk)</option>
                         <option value="School / Platform (R1,499/mo — 150,000/mo)">School / Platform — R1,499/mo (150,000/mo)</option>
                         <option value="Enterprise (R4,500+/mo — 500k+/mo)">Enterprise — R4,500+/mo (500k+/mo)</option>
@@ -478,7 +478,6 @@ function setCurrency(next) {
 }
 
 function calcSub(q) {
-    if (q <= 500) return { costZar: 0, costUsd: 0, label: 'Free Sandbox (500/mo)' };
     if (q <= 15000) return { costZar: 299, costUsd: 16, label: 'Indie / Tutor (15,000/mo)' };
     if (q <= 150000) return { costZar: 1499, costUsd: 80, label: 'School / Platform (150,000/mo)' };
     if (q <= 500000) return { costZar: 4500, costUsd: 240, label: 'Enterprise (500,000/mo)' };
