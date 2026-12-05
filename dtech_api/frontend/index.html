@@ -11,15 +11,16 @@
     <div class="topbar-inner">
         <a href="index.html" class="brand">
             <span class="brand-mark"></span>
-            <span>D-TECH // CAPS API</span>
+            <span>D-TECH CAPS API</span>
             <span class="version-tag">v2.1</span>
         </a>
         <nav class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link active">Overview</a>
             <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link">Playground</a>
-            <a href="docs.html" class="nav-link">API Reference</a>
-            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+            <a href="docs.html" class="nav-link">Docs</a>
+            <a href="guides.html" class="nav-link">Guides</a>
+            <a href="pricing.html#onboarding" class="nav-link nav-cta">Get a key</a>
         </nav>
         <div id="gw-status" class="status-box">
             <span class="dot"></span>
@@ -30,28 +31,35 @@
 
 <main class="wrap">
     <section class="page-head">
-        <p class="kicker">SOUTH AFRICAN CAPS CURRICULUM ENGINE // GRADES 11 &amp; 12</p>
-        <h1>D-TECH CAPS Question Generation API</h1>
+        <p class="kicker">South African CAPS &bull; Grades 11 &amp; 12</p>
+        <h1>Exam-ready CAPS questions, generated on demand.</h1>
         <p class="lead">
-            Deterministic parametric question generation across 108 South African CAPS topics with sanitized MCQ distractors,
-            exam-mode output, and inline SVG diagrams served through an authenticated REST API gateway.
+            A REST API that returns marked-ready questions, worked memos and SVG diagrams across 108 CAPS topics.
+            Every answer is computed, not guessed by AI, so the maths is always right.
         </p>
-
+        <div class="hero-cta">
+            <a href="playground.html?demo=1" class="btn btn-demo">Try the live demo &rarr;</a>
+            <a href="pricing.html#onboarding" class="btn btn-secondary">Request a key</a>
+            <a href="docs.html" class="btn btn-secondary">Read the docs</a>
+        </div>
+        <p class="hero-note">No sign-up needed for the demo. Free 48-hour sandbox keys include 500 questions.</p>
         <div class="url-bar">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                 <span class="badge">BASE URL</span>
                 <code id="base-url-text">https://qapi.dtech-services.co.za</code>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="playground.html?demo=1" class="btn btn-demo btn-sm">Try Live Demo (No Key Needed) &rarr;</a>
-                <a href="pricing.html#onboarding" class="btn btn-sm">Request API Key</a>
-                <a href="pricing.html" class="btn btn-secondary btn-sm">Pricing &amp; Plans</a>
-                <a href="docs.html" class="btn btn-secondary btn-sm">Read API Docs</a>
-                <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
-            </div>
+            <button type="button" class="copy-btn" data-copy-target="base-url-text">Copy URL</button>
         </div>
     </section>
 
+    <section class="stat-row" aria-label="At a glance">
+        <div class="stat"><b>108</b><span>CAPS topics</span></div>
+        <div class="stat"><b>11 &amp; 12</b><span>Grades covered</span></div>
+        <div class="stat"><b>SVG</b><span>Inline diagrams</span></div>
+        <div class="stat"><b>&lt; 100 ms</b><span>Typical generation time</span></div>
+    </section>
+
+    <div class="section-title"><h2>Live gateway status</h2><p>Checked in real time from the API.</p></div>
     <section class="kpi-strip" aria-label="Live telemetry">
         <div class="kpi-cell">
             <div class="kpi-label">Gateway Status</div>
@@ -75,6 +83,7 @@
         </div>
     </section>
 
+    <div class="section-title"><h2>How it works</h2><p>From zero to your first question in three steps.</p></div>
     <section class="steps-grid" aria-label="How it works">
         <div class="step-card">
             <div style="margin-bottom:6px;"><span class="step-num">1</span><strong>Test Live in 1 Click</strong></div>
