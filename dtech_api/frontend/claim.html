@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>D-TECH CAPS Question API — One-Time API Key Claim</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH // CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">API Reference</a>
+            <a href="guides.html" class="nav-link">Guides &amp; Examples</a>
+        </nav>
+        <div id="claim-pill" class="status-box">
+            <span class="dot"></span>
+            <span>READY</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head">
+        <p class="kicker">ENCRYPTED HANDOFF // BURN-AFTER-READING DELIVERY</p>
+        <h1>Claim Your D-TECH API Key</h1>
+        <p class="lead">
+            For your security, raw API keys are never sent in email text. Reveal your key once here and store it in your backend environment variables (<code>DTECH_API_KEY</code>).
+        </p>
+    </section>
+
+    <section id="manual-panel" class="panel hidden">
+        <div class="panel-head">
+            <h2 style="margin:0;">Enter Claim Token</h2>
+            <span class="badge">24-HOUR EXPIRY</span>
+        </div>
+        <div class="row">
+            <div class="grow">
+                <label for="manual-token">Claim Token</label>
+                <input id="manual-token" class="mono" type="text" placeholder="Paste claim token from your welcome link" autocomplete="off" />
+            </div>
+            <div>
+                <button id="btn-check-token" type="button">Check Claim Link</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="status-panel" class="panel hidden">
+        <div id="status-box" class="callout">Checking claim link...</div>
+    </section>
+
+    <section id="preview-panel" class="panel hidden">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">Ready to Reveal Key</h2>
+                <span class="muted" style="font-size:0.84rem;">Account &amp; plan summary (this preview has not burned your link yet)</span>
+            </div>
+            <span class="badge ok">SINGLE-USE</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <tbody>
+                    <tr><th>Account Reference</th><td><code id="meta-account-id"></code> <span class="muted" style="font-size:0.78rem;">(Keep this ref for upgrades &amp; top-ups)</span></td></tr>
+                    <tr><th>Owner / App</th><td id="meta-owner"></td></tr>
+                    <tr><th>Plan &amp; Mode</th><td id="meta-plan" class="mono"></td></tr>
+                    <tr><th>Quota / Credits</th><td id="meta-quota" class="mono"></td></tr>
+                    <tr><th>Key Expiry</th><td id="meta-key-exp" class="mono"></td></tr>
+                    <tr><th>Link Expires</th><td id="meta-claim-exp" class="mono"></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="pin-row" class="row hidden" style="margin-bottom:12px;">
+            <div style="width:220px;">
+                <label for="claim-pin">6-Digit Unlock PIN</label>
+                <input id="claim-pin" class="mono" type="password" inputmode="numeric" maxlength="12" placeholder="Enter 6-digit PIN" autocomplete="off" />
+            </div>
+            <div class="muted" style="font-size:0.82rem; align-self:center; padding-top:16px;">
+                Enter the PIN sent to you separately (e.g. via WhatsApp).
+            </div>
+        </div>
+
+        <div class="callout warn" style="margin-top:0;">
+            <strong>Warning:</strong> Clicking <strong>Reveal My API Key Once</strong> permanently destroys this claim link so nobody else can read your key. Make sure you're ready to copy it.
+        </div>
+
+        <div id="reveal-err" class="callout err hidden"></div>
+
+        <button id="btn-reveal" type="button">Reveal My API Key Once</button>
+    </section>
+
+    <section id="revealed-panel" class="panel hidden" style="border-color:var(--ok);">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">API Key Claimed Successfully</h2>
+                <span class="muted" style="font-size:0.84rem;">Copy and save your key now — the claim link has been permanently destroyed.</span>
+            </div>
+            <span class="badge ok">LINK BURNED</span>
+        </div>
+
+        <div class="new-key-box" style="margin-top:0;">
+            <div style="margin-bottom:10px;">
+                <strong>Account Reference (quote for upgrades / credit top-ups):</strong><br />
+                <code id="rev-account-id"></code>
+                <button id="btn-copy-ref" type="button" class="secondary sm" style="margin-left:8px;">Copy Account Ref</button>
+            </div>
+            <div>
+                <strong>Your Live API Key (<code>X-API-Key</code>):</strong><br />
+                <code id="rev-api-key"></code>
+                <button id="btn-copy-api-key" type="button" class="sm" style="margin-left:8px;">Copy API Key</button>
+            </div>
+        </div>
+
+        <div class="actions" style="margin-top:14px;">
+            <button id="btn-open-playground" type="button">Open in Playground (Auto-Fill Session)</button>
+            <a href="docs.html" class="btn btn-secondary">Read API Reference</a>
+            <a href="pricing.html" class="btn btn-secondary">Pricing &amp; Plans</a>
+        </div>
+
+        <div class="code-block" style="margin-top:14px;">
+            <div class="code-head">
+                <span>Quick Backend Verification (cURL)</span>
+                <button id="btn-copy-curl" type="button" class="copy-btn">Copy cURL</button>
+            </div>
+            <pre id="rev-curl"></pre>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    D-TECH CAPS Question Generation API &bull; Encrypted Key Delivery &bull;
+    <a href="mailto:jonas@dtech-services.co.za">jonas@dtech-services.co.za</a> &bull;
+    WhatsApp <a href="https://wa.me/27670015423" target="_blank" rel="noopener noreferrer">067 001 5423</a>
+</footer>
+
+<script>
+const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
+
+const claimPill = document.getElementById('claim-pill');
+const manualPanel = document.getElementById('manual-panel');
+const manualTokenEl = document.getElementById('manual-token');
+const btnCheckToken = document.getElementById('btn-check-token');
+const statusPanel = document.getElementById('status-panel');
+const statusBox = document.getElementById('status-box');
+const previewPanel = document.getElementById('preview-panel');
+const revealedPanel = document.getElementById('revealed-panel');
+
+const metaAccountId = document.getElementById('meta-account-id');
+const metaOwner = document.getElementById('meta-owner');
+const metaPlan = document.getElementById('meta-plan');
+const metaQuota = document.getElementById('meta-quota');
+const metaKeyExp = document.getElementById('meta-key-exp');
+const metaClaimExp = document.getElementById('meta-claim-exp');
+const pinRow = document.getElementById('pin-row');
+const claimPinEl = document.getElementById('claim-pin');
+const revealErr = document.getElementById('reveal-err');
+const btnReveal = document.getElementById('btn-reveal');
+
+const revAccountId = document.getElementById('rev-account-id');
+const revApiKey = document.getElementById('rev-api-key');
+const revCurl = document.getElementById('rev-curl');
+const btnCopyRef = document.getElementById('btn-copy-ref');
+const btnCopyApiKey = document.getElementById('btn-copy-api-key');
+const btnCopyCurl = document.getElementById('btn-copy-curl');
+const btnOpenPlayground = document.getElementById('btn-open-playground');
+
+let activeToken = '';
+let revealedKey = '';
+
+function setPill(cls, text) {
+    claimPill.className = cls ? `status-box ${cls}` : 'status-box';
+    claimPill.textContent = '';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const lbl = document.createElement('span');
+    lbl.textContent = text;
+    claimPill.appendChild(dot);
+    claimPill.appendChild(lbl);
+}
+
+function showStatus(cls, text) {
+    statusPanel.classList.remove('hidden');
+    statusBox.className = cls ? `callout ${cls}` : 'callout';
+    statusBox.textContent = text;
+}
+
+function formatQuotaSummary(d) {
+    if (d.billing_mode === 'credits') {
+        return `${Number(d.credits_balance || 0).toLocaleString()} prepaid credits`;
+    }
+    if (d.billing_mode === 'payg') {
+        return Number(d.period_quota) >= 0
+            ? `Pay-As-You-Go (cap: ${Number(d.period_quota).toLocaleString()}/mo)`
+            : 'Pay-As-You-Go (uncapped)';
+    }
+    const qTxt = Number(d.period_quota) < 0
+        ? 'Unlimited'
+        : `${Number(d.period_quota).toLocaleString()} / ${d.billing_mode === 'weekly' ? 'week' : 'month'}`;
+    return Number(d.credits_balance || 0) > 0
+        ? `${qTxt} (+ ${Number(d.credits_balance).toLocaleString()} overage credits)`
+        : qTxt;
+}
+
+async function loadClaimInfo(token) {
+    activeToken = String(token || '').trim();
+    if (!activeToken) {
+        manualPanel.classList.remove('hidden');
+        setPill('', 'ENTER TOKEN');
+        return;
+    }
+
+    manualPanel.classList.add('hidden');
+    previewPanel.classList.add('hidden');
+    revealedPanel.classList.add('hidden');
+    revealErr.classList.add('hidden');
+    showStatus('', 'Verifying encrypted claim link...');
+    setPill('', 'CHECKING...');
+
+    try {
+        const res = await fetch(`${GATEWAY_BASE}/v1/claim/info`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: activeToken }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            setPill('err', 'UNAVAILABLE');
+            showStatus('err', `${data.error || 'Claim link invalid or already used.'} If you need a fresh link, contact jonas@dtech-services.co.za or WhatsApp 067 001 5423.`);
+            return;
+        }
+
+        statusPanel.classList.add('hidden');
+        metaAccountId.textContent = data.account_id || '—';
+        metaOwner.textContent = data.owner_name || '—';
+        metaPlan.textContent = `${data.plan} — ${data.plan_label} [${data.billing_mode}]`;
+        metaQuota.textContent = formatQuotaSummary(data);
+        metaKeyExp.textContent = data.expires_at || 'Never (active subscription)';
+        metaClaimExp.textContent = data.claim_expires_at || '24 hours';
+
+        pinRow.classList.toggle('hidden', !data.requires_pin);
+        claimPinEl.value = '';
+        previewPanel.classList.remove('hidden');
+        setPill('ok', 'VERIFIED');
+    } catch (err) {
+        setPill('err', 'NETWORK ERROR');
+        showStatus('err', `Could not reach gateway: ${err.message}`);
+    }
+}
+
+btnReveal.addEventListener('click', async () => {
+    if (!activeToken) return;
+    revealErr.classList.add('hidden');
+    btnReveal.disabled = true;
+    btnReveal.textContent = 'Decrypting...';
+    try {
+        const payload = { token: activeToken };
+        if (!pinRow.classList.contains('hidden')) {
+            payload.pin = claimPinEl.value.trim();
+        }
+        const res = await fetch(`${GATEWAY_BASE}/v1/claim`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            revealErr.textContent = data.error || 'Failed to claim API key.';
+            revealErr.classList.remove('hidden');
+            if (res.status === 404 || data.error_code === 'claim_locked') {
+                setPill('err', 'BURNED');
+                btnReveal.disabled = true;
+                btnReveal.textContent = 'Link Destroyed';
+                return;
+            }
+            btnReveal.disabled = false;
+            btnReveal.textContent = 'Reveal My API Key Once';
+            return;
+        }
+
+        revealedKey = data.api_key;
+        revAccountId.textContent = data.account_id || '—';
+        revApiKey.textContent = revealedKey;
+        revCurl.textContent =
+            `curl -sS --compressed \\\n` +
+            `  -H "X-API-Key: ${revealedKey}" \\\n` +
+            `  "${GATEWAY_BASE}/v1/questions?grade=12&subject=mathematics&topic=calculus&count=5&diagrams=svg"`;
+
+        previewPanel.classList.add('hidden');
+        revealedPanel.classList.remove('hidden');
+        setPill('ok', 'CLAIMED ONCE');
+    } catch (err) {
+        revealErr.textContent = `Network error: ${err.message}`;
+        revealErr.classList.remove('hidden');
+        btnReveal.disabled = false;
+        btnReveal.textContent = 'Reveal My API Key Once';
+    }
+});
+
+btnCheckToken.addEventListener('click', () => {
+    loadClaimInfo(manualTokenEl.value);
+});
+
+function wireCopy(btn, getter, origLabel) {
+    btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(getter()).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = origLabel; }, 1400);
+        });
+    });
+}
+
+wireCopy(btnCopyRef, () => revAccountId.textContent, 'Copy Account Ref');
+wireCopy(btnCopyApiKey, () => revealedKey, 'Copy API Key');
+wireCopy(btnCopyCurl, () => revCurl.textContent, 'Copy cURL');
+
+btnOpenPlayground.addEventListener('click', () => {
+    if (revealedKey) {
+        sessionStorage.setItem('dtech_api_playground_key', revealedKey);
+    }
+    window.location.href = 'playground.html';
+});
+
+const urlParams = new URLSearchParams(window.location.search);
+const initialToken = (urlParams.get('t') || '').trim();
+if (urlParams.has('t') && window.history && typeof window.history.replaceState === 'function') {
+    window.history.replaceState(null, '', window.location.pathname);
+}
+loadClaimInfo(initialToken);
+</script>
+</body>
+</html>

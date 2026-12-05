@@ -24,6 +24,10 @@ const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECONDS = 900;
 const FREE_KEY_TTL_DAYS = 2;
 const FREE_KEY_TTL_SECONDS = FREE_KEY_TTL_DAYS * 86400;
+const CLAIM_TTL_SECONDS = 86400;
+const CLAIM_PIN_MAX_FAILURES = 5;
+const CLAIM_PORTAL_URL = 'https://quiz-api.dtech-services.co.za/claim';
+const ACCOUNT_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
 const VALID_DIAGRAMS = new Set(['config', 'svg', 'none']);
@@ -201,6 +205,11 @@ export class RateLimiterDO {
                 lifetime_added INTEGER NOT NULL DEFAULT 0,
                 lifetime_used INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS claim_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                claimed INTEGER NOT NULL DEFAULT 0,
+                pin_fails INTEGER NOT NULL DEFAULT 0
             );
         `);
         this._initialized = true;
@@ -538,6 +547,35 @@ export class RateLimiterDO {
             return Response.json({ cleared: true });
         }
 
+        if (path === '/claim-burn' && request.method === 'POST') {
+            const rows = this.sql.exec('SELECT claimed FROM claim_state WHERE id = 1').toArray();
+            if (rows.length > 0 && Number(rows[0].claimed) === 1) {
+                return Response.json({ burned: false });
+            }
+            this.sql.exec(
+                'INSERT INTO claim_state (id, claimed, pin_fails) VALUES (1, 1, 0) ON CONFLICT(id) DO UPDATE SET claimed = 1'
+            );
+            return Response.json({ burned: true });
+        }
+
+        if (path === '/claim-pin-fail' && request.method === 'POST') {
+            let body = {};
+            try { body = await request.json(); } catch (_) {}
+            const maxFails = Math.max(1, Number(body.max_failures || CLAIM_PIN_MAX_FAILURES));
+            const rows = this.sql.exec('SELECT claimed, pin_fails FROM claim_state WHERE id = 1').toArray();
+            if (rows.length > 0 && Number(rows[0].claimed) === 1) {
+                return Response.json({ locked: true, fails: Number(rows[0].pin_fails || maxFails), remaining_attempts: 0 });
+            }
+            const nextFails = (rows.length > 0 ? Number(rows[0].pin_fails || 0) : 0) + 1;
+            const locked = nextFails >= maxFails;
+            this.sql.exec(
+                'INSERT INTO claim_state (id, claimed, pin_fails) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET claimed = excluded.claimed, pin_fails = excluded.pin_fails',
+                locked ? 1 : 0,
+                nextFails
+            );
+            return Response.json({ locked, fails: nextFails, remaining_attempts: Math.max(0, maxFails - nextFails) });
+        }
+
         return Response.json({ error: 'unknown_do_route' }, { status: 404 });
     }
 }
@@ -718,6 +756,82 @@ function generateApiKey() {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     return `dtech_live_${hex}`;
+}
+
+function generateAccountId() {
+    const buf = new Uint8Array(6);
+    crypto.getRandomValues(buf);
+    let out = 'DT-';
+    for (let i = 0; i < buf.length; i++) {
+        out += ACCOUNT_ID_ALPHABET[buf[i] % ACCOUNT_ID_ALPHABET.length];
+    }
+    return out;
+}
+
+function resolveAccountId(record, keyHash) {
+    if (record && record.account_id) {
+        return String(record.account_id);
+    }
+    return `DT-${String(keyHash || '').slice(0, 6).toUpperCase()}`;
+}
+
+function generateClaimToken() {
+    const buf = new Uint8Array(32);
+    crypto.getRandomValues(buf);
+    return Array.from(buf)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+
+function generateClaimPin() {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return String(buf[0] % 1000000).padStart(6, '0');
+}
+
+function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+    const bin = atob(String(b64 || ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+        out[i] = bin.charCodeAt(i);
+    }
+    return out;
+}
+
+async function deriveClaimAesKey(claimToken) {
+    const rawHash = await sha256Bytes(`dtech-claim-v1:${claimToken}`);
+    return crypto.subtle.importKey('raw', rawHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+
+async function encryptClaimKey(apiKey, claimToken) {
+    const key = await deriveClaimAesKey(claimToken);
+    const iv = new Uint8Array(12);
+    crypto.getRandomValues(iv);
+    const ctBuf = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        key,
+        new TextEncoder().encode(String(apiKey))
+    );
+    return {
+        ciphertext_b64: bytesToBase64(new Uint8Array(ctBuf)),
+        iv_b64: bytesToBase64(iv),
+    };
+}
+
+async function decryptClaimKey(ciphertextB64, ivB64, claimToken) {
+    const key = await deriveClaimAesKey(claimToken);
+    const iv = base64ToBytes(ivB64);
+    const ct = base64ToBytes(ciphertextB64);
+    const ptBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return new TextDecoder().decode(ptBuf);
 }
 
 function extractApiKey(request) {
@@ -1218,6 +1332,7 @@ async function handleAdminRequest(request, env, url) {
                     ? calculatePaygCost(state.used, tier.payg_rate_zar)
                     : null;
                 return {
+                    account_id: resolveAccountId(rec, keyHash),
                     key_hash: keyHash,
                     key_prefix: rec.key_prefix,
                     owner_name: rec.owner_name,
@@ -1318,6 +1433,7 @@ async function handleAdminRequest(request, env, url) {
 
         const apiKey = generateApiKey();
         const keyHash = await sha256Hex(apiKey);
+        const accountId = generateAccountId();
         let expiresAt = body.expires_at ? String(body.expires_at).trim() : null;
         let autoExpires = false;
         if (plan === 'free' && !expiresAt) {
@@ -1325,6 +1441,7 @@ async function handleAdminRequest(request, env, url) {
             autoExpires = true;
         }
         const record = {
+            account_id: accountId,
             key_hash: keyHash,
             key_prefix: `${apiKey.slice(0, 15)}...`,
             owner_name: ownerName,
@@ -1362,12 +1479,46 @@ async function handleAdminRequest(request, env, url) {
 
         const tier = resolveTierConfig(record);
 
+        let claimUrl = null;
+        let claimPin = null;
+        let claimExpiresAt = null;
+        if (body.create_claim_link !== false) {
+            const claimToken = generateClaimToken();
+            const claimHash = await sha256Hex(claimToken);
+            const requiresPin = body.require_claim_pin === true;
+            claimPin = requiresPin ? generateClaimPin() : null;
+            const pinHash = claimPin ? await sha256Hex(`${claimToken}:${claimPin}`) : null;
+            const encrypted = await encryptClaimKey(apiKey, claimToken);
+            claimExpiresAt = new Date(Date.now() + CLAIM_TTL_SECONDS * 1000).toISOString();
+            const claimRecord = {
+                account_id: accountId,
+                owner_name: ownerName,
+                key_prefix: record.key_prefix,
+                plan: tier.plan,
+                plan_label: tier.label,
+                billing_mode: tier.billing_mode,
+                period_quota: tier.period_quota,
+                credits_balance: creditsBalance,
+                expires_at: record.expires_at,
+                requires_pin: requiresPin,
+                pin_hash: pinHash,
+                ciphertext_b64: encrypted.ciphertext_b64,
+                iv_b64: encrypted.iv_b64,
+                claim_expires_at: claimExpiresAt,
+            };
+            await env.API_KEYS_KV.put(`claim:${claimHash}`, JSON.stringify(claimRecord), { expirationTtl: CLAIM_TTL_SECONDS });
+            claimUrl = `${CLAIM_PORTAL_URL}?t=${claimToken}`;
+        }
+
         return adminJson(
             {
                 message: 'API key created. Store api_key securely — it will not be shown again.',
                 api_key: apiKey,
                 key_hash: keyHash,
                 ...record,
+                claim_url: claimUrl,
+                claim_pin: claimPin,
+                claim_expires_at: claimExpiresAt,
                 plan_label: tier.label,
                 billing_mode: tier.billing_mode,
                 period_quota: tier.period_quota,
@@ -1550,6 +1701,7 @@ async function handleAdminRequest(request, env, url) {
             : null;
         return adminJson({
             key_hash: keyHash,
+            account_id: resolveAccountId(existing, keyHash),
             ...existing,
             plan_label: tier.label,
             billing_mode: tier.billing_mode,
@@ -1666,6 +1818,7 @@ async function handleFetch(request, env, ctx, reqId) {
             return jsonResponse(
                 {
                     auth_required: true,
+                    account_id: resolveAccountId(auth.record, auth.keyHash),
                     key_prefix: auth.record.key_prefix,
                     owner_name: auth.record.owner_name,
                     plan: auth.tier.plan,
@@ -1685,6 +1838,145 @@ async function handleFetch(request, env, ctx, reqId) {
                     payg,
                     max_count_per_request: auth.tier.max_count,
                     rate_limit_per_min: auth.tier.rpm,
+                },
+                200,
+                NO_STORE_HEADERS,
+                cors.headers
+            );
+        }
+
+        // 2b. Encrypted Burn-After-Reading Claim Links (/v1/claim/info & /v1/claim)
+        if ((path === '/v1/claim/info' || path === '/v1/claim') && request.method === 'POST') {
+            if (!env || !env.API_KEYS_KV) {
+                return errorResponse('Claim service is temporarily unavailable.', 503, 'claim_unavailable', {}, {}, cors.headers);
+            }
+            let body;
+            try {
+                body = await request.json();
+            } catch (_) {
+                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+            }
+            const token = String(body?.token || '').trim();
+            if (!token || token.length < 16) {
+                return errorResponse('Invalid claim token format.', 400, 'invalid_claim_token', {}, {}, cors.headers);
+            }
+
+            const claimHash = await sha256Hex(token);
+            const kvKey = `claim:${claimHash}`;
+            const claimRec = await env.API_KEYS_KV.get(kvKey, { type: 'json' });
+            if (!claimRec || (claimRec.claim_expires_at && Date.now() > Date.parse(claimRec.claim_expires_at))) {
+                if (claimRec) {
+                    await env.API_KEYS_KV.delete(kvKey);
+                }
+                return errorResponse(
+                    'This claim link is invalid, expired, or has already been revealed.',
+                    404,
+                    'claim_not_found_or_used',
+                    {},
+                    {},
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/claim/info') {
+                return jsonResponse(
+                    {
+                        valid: true,
+                        account_id: claimRec.account_id,
+                        owner_name: claimRec.owner_name,
+                        key_prefix: claimRec.key_prefix,
+                        plan: claimRec.plan,
+                        plan_label: claimRec.plan_label,
+                        billing_mode: claimRec.billing_mode,
+                        period_quota: claimRec.period_quota,
+                        credits_balance: claimRec.credits_balance,
+                        expires_at: claimRec.expires_at || null,
+                        requires_pin: Boolean(claimRec.requires_pin),
+                        claim_expires_at: claimRec.claim_expires_at,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            const claimStub = env.RATE_LIMITER
+                ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${claimHash}`))
+                : null;
+
+            if (claimRec.requires_pin) {
+                const providedPin = String(body?.pin || '').trim();
+                const providedHash = providedPin ? await sha256Hex(`${token}:${providedPin}`) : '';
+                const pinOk = Boolean(providedPin && claimRec.pin_hash && await timingSafeEqualAsync(providedHash, claimRec.pin_hash));
+                if (!pinOk) {
+                    if (claimStub) {
+                        const failRes = await (
+                            await claimStub.fetch('https://do/claim-pin-fail', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ max_failures: CLAIM_PIN_MAX_FAILURES }),
+                            })
+                        ).json();
+                        if (failRes.locked) {
+                            await env.API_KEYS_KV.delete(kvKey);
+                            return errorResponse(
+                                'Too many incorrect PIN attempts. This claim link has been destroyed for security.',
+                                403,
+                                'claim_locked',
+                                {},
+                                {},
+                                cors.headers
+                            );
+                        }
+                        return errorResponse(
+                            `Incorrect PIN. ${failRes.remaining_attempts} attempt(s) remaining before this link self-destructs.`,
+                            403,
+                            'invalid_claim_pin',
+                            { remaining_attempts: failRes.remaining_attempts },
+                            {},
+                            cors.headers
+                        );
+                    }
+                    return errorResponse('Incorrect PIN.', 403, 'invalid_claim_pin', {}, {}, cors.headers);
+                }
+            }
+
+            if (claimStub) {
+                const burnRes = await (await claimStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
+                if (!burnRes.burned) {
+                    await env.API_KEYS_KV.delete(kvKey);
+                    return errorResponse(
+                        'This claim link has already been used.',
+                        404,
+                        'claim_not_found_or_used',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+            }
+
+            await env.API_KEYS_KV.delete(kvKey);
+
+            let apiKey;
+            try {
+                apiKey = await decryptClaimKey(claimRec.ciphertext_b64, claimRec.iv_b64, token);
+            } catch (_) {
+                return errorResponse('Failed to decrypt claimed API key.', 500, 'claim_decrypt_failed', {}, {}, cors.headers);
+            }
+
+            return jsonResponse(
+                {
+                    api_key: apiKey,
+                    account_id: claimRec.account_id,
+                    owner_name: claimRec.owner_name,
+                    key_prefix: claimRec.key_prefix,
+                    plan: claimRec.plan,
+                    plan_label: claimRec.plan_label,
+                    billing_mode: claimRec.billing_mode,
+                    period_quota: claimRec.period_quota,
+                    credits_balance: claimRec.credits_balance,
+                    expires_at: claimRec.expires_at || null,
                 },
                 200,
                 NO_STORE_HEADERS,
@@ -2019,6 +2311,145 @@ export default {
 
     async scheduled(event, env, ctx) {
         const upstreamBase = getUpstreamBase(env);
+        // 2b. Encrypted Burn-After-Reading Claim Links (/v1/claim/info & /v1/claim)
+        if ((path === '/v1/claim/info' || path === '/v1/claim') && request.method === 'POST') {
+            if (!env || !env.API_KEYS_KV) {
+                return errorResponse('Claim service is temporarily unavailable.', 503, 'claim_unavailable', {}, {}, cors.headers);
+            }
+            let body;
+            try {
+                body = await request.json();
+            } catch (_) {
+                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+            }
+            const token = String(body?.token || '').trim();
+            if (!token || token.length < 16) {
+                return errorResponse('Invalid claim token format.', 400, 'invalid_claim_token', {}, {}, cors.headers);
+            }
+
+            const claimHash = await sha256Hex(token);
+            const kvKey = `claim:${claimHash}`;
+            const claimRec = await env.API_KEYS_KV.get(kvKey, { type: 'json' });
+            if (!claimRec || (claimRec.claim_expires_at && Date.now() > Date.parse(claimRec.claim_expires_at))) {
+                if (claimRec) {
+                    await env.API_KEYS_KV.delete(kvKey);
+                }
+                return errorResponse(
+                    'This claim link is invalid, expired, or has already been revealed.',
+                    404,
+                    'claim_not_found_or_used',
+                    {},
+                    {},
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/claim/info') {
+                return jsonResponse(
+                    {
+                        valid: true,
+                        account_id: claimRec.account_id,
+                        owner_name: claimRec.owner_name,
+                        key_prefix: claimRec.key_prefix,
+                        plan: claimRec.plan,
+                        plan_label: claimRec.plan_label,
+                        billing_mode: claimRec.billing_mode,
+                        period_quota: claimRec.period_quota,
+                        credits_balance: claimRec.credits_balance,
+                        expires_at: claimRec.expires_at || null,
+                        requires_pin: Boolean(claimRec.requires_pin),
+                        claim_expires_at: claimRec.claim_expires_at,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            const claimStub = env.RATE_LIMITER
+                ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${claimHash}`))
+                : null;
+
+            if (claimRec.requires_pin) {
+                const providedPin = String(body?.pin || '').trim();
+                const providedHash = providedPin ? await sha256Hex(`${token}:${providedPin}`) : '';
+                const pinOk = Boolean(providedPin && claimRec.pin_hash && await timingSafeEqualAsync(providedHash, claimRec.pin_hash));
+                if (!pinOk) {
+                    if (claimStub) {
+                        const failRes = await (
+                            await claimStub.fetch('https://do/claim-pin-fail', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ max_failures: CLAIM_PIN_MAX_FAILURES }),
+                            })
+                        ).json();
+                        if (failRes.locked) {
+                            await env.API_KEYS_KV.delete(kvKey);
+                            return errorResponse(
+                                'Too many incorrect PIN attempts. This claim link has been destroyed for security.',
+                                403,
+                                'claim_locked',
+                                {},
+                                {},
+                                cors.headers
+                            );
+                        }
+                        return errorResponse(
+                            `Incorrect PIN. ${failRes.remaining_attempts} attempt(s) remaining before this link self-destructs.`,
+                            403,
+                            'invalid_claim_pin',
+                            { remaining_attempts: failRes.remaining_attempts },
+                            {},
+                            cors.headers
+                        );
+                    }
+                    return errorResponse('Incorrect PIN.', 403, 'invalid_claim_pin', {}, {}, cors.headers);
+                }
+            }
+
+            if (claimStub) {
+                const burnRes = await (await claimStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
+                if (!burnRes.burned) {
+                    await env.API_KEYS_KV.delete(kvKey);
+                    return errorResponse(
+                        'This claim link has already been used.',
+                        404,
+                        'claim_not_found_or_used',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+            }
+
+            await env.API_KEYS_KV.delete(kvKey);
+
+            let apiKey;
+            try {
+                apiKey = await decryptClaimKey(claimRec.ciphertext_b64, claimRec.iv_b64, token);
+            } catch (_) {
+                return errorResponse('Failed to decrypt claimed API key.', 500, 'claim_decrypt_failed', {}, {}, cors.headers);
+            }
+
+            return jsonResponse(
+                {
+                    api_key: apiKey,
+                    account_id: claimRec.account_id,
+                    owner_name: claimRec.owner_name,
+                    key_prefix: claimRec.key_prefix,
+                    plan: claimRec.plan,
+                    plan_label: claimRec.plan_label,
+                    billing_mode: claimRec.billing_mode,
+                    period_quota: claimRec.period_quota,
+                    credits_balance: claimRec.credits_balance,
+                    expires_at: claimRec.expires_at || null,
+                },
+                200,
+                NO_STORE_HEADERS,
+                cors.headers
+            );
+        }
+
         if (!isUpstreamConfigured(upstreamBase)) {
             return;
         }

@@ -381,6 +381,10 @@
                     <input id="req-name" type="text" placeholder="e.g. Sipho / MatricPrep" />
                 </div>
                 <div>
+                    <label for="req-account-id">Existing Account Ref (Optional — Upgrades)</label>
+                    <input id="req-account-id" class="mono" type="text" placeholder="e.g. DT-4K9M2P" />
+                </div>
+                <div>
                     <label for="req-volume">Est. Monthly Volume (Optional)</label>
                     <input id="req-volume" type="text" placeholder="e.g. 15,000 questions/mo" />
                 </div>
@@ -562,6 +566,7 @@ calcNum.addEventListener('input', () => {
 const reqPlan = document.getElementById('req-plan');
 const reqPayment = document.getElementById('req-payment');
 const reqName = document.getElementById('req-name');
+const reqAccountId = document.getElementById('req-account-id');
 const reqVolume = document.getElementById('req-volume');
 const reqNotes = document.getElementById('req-notes');
 const reqPreview = document.getElementById('req-preview');
@@ -573,11 +578,12 @@ function buildRequestMessage() {
     const lines = [
         'Hi Jonas / D-TECH,',
         '',
-        'I would like to request an API key for the D-TECH CAPS Question API.',
+        'I would like to request an API key or upgrade for the D-TECH CAPS Question API.',
     ];
     const plan = reqPlan.value;
     if (plan) lines.push(`Plan / Billing Model: ${plan}`);
     if (reqPayment.value) lines.push(`Preferred Payment: ${reqPayment.value}`);
+    if (reqAccountId.value.trim()) lines.push(`Account Ref: ${reqAccountId.value.trim().toUpperCase()}`);
     if (reqName.value.trim()) lines.push(`Name / App: ${reqName.value.trim()}`);
     if (reqVolume.value.trim()) lines.push(`Est. Monthly Volume: ${reqVolume.value.trim()}`);
     const feats = Array.from(document.querySelectorAll('.req-feat:checked')).map((el) => el.value);
@@ -609,7 +615,7 @@ document.querySelectorAll('[data-select-plan]').forEach((btn) => {
 });
 
 [reqPlan, reqPayment].forEach((el) => el.addEventListener('change', updateContactLinks));
-[reqName, reqVolume, reqNotes].forEach((el) => el.addEventListener('input', updateContactLinks));
+[reqName, reqAccountId, reqVolume, reqNotes].forEach((el) => el.addEventListener('input', updateContactLinks));
 document.querySelectorAll('.req-feat').forEach((cb) => cb.addEventListener('change', updateContactLinks));
 
 btnCopyMsg.addEventListener('click', () => {

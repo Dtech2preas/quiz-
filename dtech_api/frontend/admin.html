@@ -141,17 +141,46 @@
         </div>
 
         <div class="row" style="margin-top:12px; justify-content:space-between; align-items:center;">
-            <label class="check-wrap" style="padding-top:0; margin:0; text-transform:none; font-family:var(--font-sans); color:var(--text);">
-                <input id="new-overage" type="checkbox" checked />
-                <span>Allow Credit Overage Rollover (when weekly/monthly quota hits 100%, fall back to credit balance)</span>
-            </label>
+            <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center;">
+                <label class="check-wrap" style="padding-top:0; margin:0; text-transform:none; font-family:var(--font-sans); color:var(--text);">
+                    <input id="new-overage" type="checkbox" checked />
+                    <span>Allow Credit Overage Rollover</span>
+                </label>
+                <label class="check-wrap" style="padding-top:0; margin:0; text-transform:none; font-family:var(--font-sans); color:var(--text);">
+                    <input id="new-claim-pin" type="checkbox" />
+                    <span>Require 6-Digit PIN on Claim Link</span>
+                </label>
+            </div>
             <button id="btn-create" type="button">Generate API Key</button>
         </div>
 
         <div id="created-box" class="new-key-box hidden">
-            <strong>New API Key Created (copy now — shown once only):</strong><br />
-            <code id="created-key-text"></code>
-            <button id="btn-copy-key" type="button" class="secondary sm" style="margin-left:8px;">Copy Key</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <strong>API Key Provisioned (Zero-Email-Exposure Claim Ready)</strong>
+                <span class="badge ok">ACCOUNT REF: <span id="created-acc-id"></span></span>
+            </div>
+            <div style="margin-top:10px;">
+                <span class="muted" style="font-size:0.8rem;">Account Reference (quote on upgrades/credits):</span><br />
+                <code id="created-ref-code"></code>
+                <button id="btn-copy-ref" type="button" class="secondary sm" style="margin-left:8px;">Copy Ref</button>
+            </div>
+            <div style="margin-top:10px;">
+                <span class="muted" style="font-size:0.8rem;">One-Time Claim Link (expires 24h &bull; safe for email):</span><br />
+                <code id="created-claim-url"></code>
+                <button id="btn-copy-claim" type="button" class="sm" style="margin-left:8px;">Copy Claim Link</button>
+                <button id="btn-copy-welcome" type="button" class="secondary sm" style="margin-left:6px;">Copy Welcome Message</button>
+            </div>
+            <div id="created-pin-wrap" class="hidden" style="margin-top:10px;">
+                <span class="muted" style="font-size:0.8rem;">Claim Unlock PIN (send on a separate channel like WhatsApp):</span><br />
+                <code id="created-pin-text"></code>
+                <button id="btn-copy-pin" type="button" class="secondary sm" style="margin-left:8px;">Copy PIN</button>
+            </div>
+            <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(16,185,129,0.28);">
+                <span class="muted" style="font-size:0.78rem;">Raw Key Fallback (never paste in plain email):</span><br />
+                <code id="created-key-text">dtech_live_••••••••••••••••••••••••••••••••</code>
+                <button id="btn-toggle-raw-key" type="button" class="secondary sm" style="margin-left:8px;">Show Raw Key</button>
+                <button id="btn-copy-key" type="button" class="secondary sm" style="margin-left:6px;">Copy Raw Key</button>
+            </div>
         </div>
     </section>
 
@@ -194,7 +223,10 @@
     <section class="panel">
         <div class="panel-head">
             <h2 style="margin:0;">Issued API Keys (<span id="key-count">0</span>)</h2>
-            <span id="period-label" class="muted mono" style="font-size:0.78rem;"></span>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <input id="key-search" type="text" placeholder="Search DT-XXXXXX, owner, email, or prefix..." style="width:260px; padding:5px 9px; font-size:0.8rem;" />
+                <span id="period-label" class="muted mono" style="font-size:0.78rem;"></span>
+            </div>
         </div>
         <div class="table-wrap" style="margin:0;">
             <table class="data-table">
@@ -228,8 +260,19 @@ const btnLoad = document.getElementById('btn-load');
 const btnClearSecret = document.getElementById('btn-clear-secret');
 const btnCreate = document.getElementById('btn-create');
 const createdBox = document.getElementById('created-box');
+const createdAccId = document.getElementById('created-acc-id');
+const createdRefCode = document.getElementById('created-ref-code');
+const createdClaimUrl = document.getElementById('created-claim-url');
+const createdPinWrap = document.getElementById('created-pin-wrap');
+const createdPinText = document.getElementById('created-pin-text');
 const createdKeyText = document.getElementById('created-key-text');
+const btnCopyRef = document.getElementById('btn-copy-ref');
+const btnCopyClaim = document.getElementById('btn-copy-claim');
+const btnCopyWelcome = document.getElementById('btn-copy-welcome');
+const btnCopyPin = document.getElementById('btn-copy-pin');
+const btnToggleRawKey = document.getElementById('btn-toggle-raw-key');
 const btnCopyKey = document.getElementById('btn-copy-key');
+const keySearchEl = document.getElementById('key-search');
 const keysTbody = document.getElementById('keys-tbody');
 const keyCountEl = document.getElementById('key-count');
 const periodLabel = document.getElementById('period-label');
@@ -237,6 +280,7 @@ const newPlanEl = document.getElementById('new-plan');
 const newInitCreditsEl = document.getElementById('new-initial-credits');
 const newExpiresEl = document.getElementById('new-expires');
 const newOverageEl = document.getElementById('new-overage');
+const newClaimPinEl = document.getElementById('new-claim-pin');
 const kpiTotalKeys = document.getElementById('kpi-total-keys');
 const kpiActiveKeys = document.getElementById('kpi-active-keys');
 const kpiTotalUsed = document.getElementById('kpi-total-used');
@@ -254,7 +298,10 @@ const cpApply = document.getElementById('cp-apply');
 const cpClose = document.getElementById('cp-close');
 
 let loadedPlans = {};
+let allLoadedKeys = [];
 let activeCreditHash = '';
+let lastCreatedData = null;
+let showRawKey = false;
 
 const savedSecret = sessionStorage.getItem('dtech_admin_secret');
 if (savedSecret) secretEl.value = savedSecret;
@@ -355,8 +402,8 @@ async function loadAll() {
         kpiPeriodSub.textContent = `Month: ${keysData.period || '—'} • Week: ${keysData.week_period || '—'}`;
 
         periodLabel.textContent = `UTC Month: ${keysData.period} • ISO Week: ${keysData.week_period || '—'}`;
-        keyCountEl.textContent = String(keysData.total);
-        renderKeys(items);
+        allLoadedKeys = items;
+        applyKeyFilter();
     } catch (err) {
         connPill.className = 'status-box err';
         connPill.innerHTML = '<span class="dot"></span><span>AUTH ERROR</span>';
@@ -410,9 +457,23 @@ function renderUsageCell(k) {
     `;
 }
 
+function applyKeyFilter() {
+    const q = (keySearchEl.value || '').trim().toLowerCase();
+    const filtered = !q
+        ? allLoadedKeys
+        : allLoadedKeys.filter((k) => {
+            const hay = `${k.account_id || ''} ${k.owner_name || ''} ${k.owner_email || ''} ${k.key_prefix || ''} ${k.plan || ''}`.toLowerCase();
+            return hay.includes(q);
+        });
+    keyCountEl.textContent = q ? `${filtered.length}/${allLoadedKeys.length}` : String(allLoadedKeys.length);
+    renderKeys(filtered);
+}
+
 function renderKeys(items) {
     if (!items.length) {
-        keysTbody.innerHTML = '<tr><td colspan="5" class="muted">No API keys issued yet.</td></tr>';
+        keysTbody.innerHTML = allLoadedKeys.length
+            ? '<tr><td colspan="5" class="muted">No API keys match that search filter.</td></tr>'
+            : '<tr><td colspan="5" class="muted">No API keys issued yet.</td></tr>';
         return;
     }
     const planOptions = Object.keys(loadedPlans).length
@@ -425,6 +486,7 @@ function renderKeys(items) {
         return `
             <tr>
                 <td>
+                    <span class="badge ok" style="margin-bottom:4px;">${escapeHtml(k.account_id || '—')}</span>
                     <strong>${escapeHtml(k.owner_name)}</strong><br />
                     <span class="muted" style="font-size:0.78rem;"><code>${escapeHtml(k.key_prefix)}</code>${k.owner_email ? ' &bull; ' + escapeHtml(k.owner_email) : ''}</span>
                     ${k.expires_at ? `<br /><span class="muted mono" style="font-size:0.72rem;">Expires: ${escapeHtml(k.expires_at)}</span>` : ''}
@@ -578,19 +640,34 @@ btnCreate.addEventListener('click', async () => {
             owner_name,
             plan,
             allow_credit_overage: newOverageEl.checked,
+            require_claim_pin: newClaimPinEl.checked,
         };
         if (owner_email) payload.owner_email = owner_email;
         if (customRaw !== '') payload.custom_quota = Number(customRaw);
         if (initCredRaw !== '') payload.initial_credits = Number(initCredRaw);
         if (expiresRaw) payload.expires_at = expiresRaw;
         const created = await apiFetch('/v1/admin/keys', { method: 'POST', body: JSON.stringify(payload) });
-        createdKeyText.textContent = created.api_key;
+        lastCreatedData = created;
+        showRawKey = false;
+        createdAccId.textContent = created.account_id || '—';
+        createdRefCode.textContent = created.account_id || '—';
+        createdClaimUrl.textContent = created.claim_url || '—';
+        if (created.claim_pin) {
+            createdPinText.textContent = created.claim_pin;
+            createdPinWrap.classList.remove('hidden');
+        } else {
+            createdPinText.textContent = '';
+            createdPinWrap.classList.add('hidden');
+        }
+        createdKeyText.textContent = 'dtech_live_••••••••••••••••••••••••••••••••';
+        btnToggleRawKey.textContent = 'Show Raw Key';
         createdBox.classList.remove('hidden');
         document.getElementById('new-owner').value = '';
         document.getElementById('new-email').value = '';
         document.getElementById('new-custom-quota').value = '';
         newInitCreditsEl.value = '';
         newExpiresEl.value = '';
+        newClaimPinEl.checked = false;
         loadAll();
     } catch (err) {
         adminMsg.textContent = err.message;
@@ -598,17 +675,59 @@ btnCreate.addEventListener('click', async () => {
     }
 });
 
-btnCopyKey.addEventListener('click', () => {
-    navigator.clipboard.writeText(createdKeyText.textContent).then(() => {
-        btnCopyKey.textContent = 'Copied';
-        setTimeout(() => { btnCopyKey.textContent = 'Copy Key'; }, 1400);
+function buildWelcomeMsg(d) {
+    if (!d) return '';
+    const lines = [
+        `Hi ${d.owner_name},`,
+        '',
+        'Your D-TECH CAPS Question API account is ready!',
+        `Account Reference: ${d.account_id} (keep this ID for upgrades or credit top-ups)`,
+        `Plan: ${d.plan_label} (${d.plan})`,
+        '',
+        'One-Time Encrypted Claim Link (expires in 24h — burns after reading):',
+        d.claim_url || '',
+        '',
+        'Quick Links:',
+        '- Playground: https://quiz-api.dtech-services.co.za/playground',
+        '- API Docs:   https://quiz-api.dtech-services.co.za/docs',
+    ];
+    if (d.claim_pin) {
+        lines.push('', 'Note: Your 6-digit unlock PIN is being sent separately via WhatsApp.');
+    }
+    return lines.join('\n');
+}
+
+function wireCopyAdmin(btn, getter, label) {
+    btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(getter()).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = label; }, 1400);
+        });
     });
+}
+
+wireCopyAdmin(btnCopyRef, () => (lastCreatedData && lastCreatedData.account_id) || '', 'Copy Ref');
+wireCopyAdmin(btnCopyClaim, () => (lastCreatedData && lastCreatedData.claim_url) || '', 'Copy Claim Link');
+wireCopyAdmin(btnCopyWelcome, () => buildWelcomeMsg(lastCreatedData), 'Copy Welcome Message');
+wireCopyAdmin(btnCopyPin, () => (lastCreatedData && lastCreatedData.claim_pin) || '', 'Copy PIN');
+wireCopyAdmin(btnCopyKey, () => (lastCreatedData && lastCreatedData.api_key) || '', 'Copy Raw Key');
+
+btnToggleRawKey.addEventListener('click', () => {
+    if (!lastCreatedData) return;
+    showRawKey = !showRawKey;
+    createdKeyText.textContent = showRawKey ? lastCreatedData.api_key : 'dtech_live_••••••••••••••••••••••••••••••••';
+    btnToggleRawKey.textContent = showRawKey ? 'Hide Raw Key' : 'Show Raw Key';
 });
+
+keySearchEl.addEventListener('input', applyKeyFilter);
 
 btnClearSecret.addEventListener('click', () => {
     sessionStorage.removeItem('dtech_admin_secret');
     secretEl.value = '';
     activeCreditHash = '';
+    allLoadedKeys = [];
+    lastCreatedData = null;
+    keySearchEl.value = '';
     creditPanel.classList.add('hidden');
     createdBox.classList.add('hidden');
     createdKeyText.textContent = '';

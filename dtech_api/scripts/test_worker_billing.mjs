@@ -24,6 +24,7 @@ class FallbackSqlEngine {
         this.monthlyQuota = new Map();
         this.adminLockout = null;
         this.creditWallet = null;
+        this.claimState = null;
     }
 
     exec(sql, ...params) {
@@ -91,6 +92,20 @@ class FallbackSqlEngine {
         }
         if (s.startsWith('DELETE FROM admin_lockout')) {
             this.adminLockout = null;
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT claimed, pin_fails FROM claim_state')) {
+            return { toArray: () => (this.claimState ? [this.claimState] : []) };
+        }
+        if (s.startsWith('SELECT claimed FROM claim_state')) {
+            return { toArray: () => (this.claimState ? [{ claimed: this.claimState.claimed }] : []) };
+        }
+        if (s.startsWith('INSERT INTO claim_state (id, claimed, pin_fails) VALUES (1, 1, 0)')) {
+            this.claimState = { claimed: 1, pin_fails: this.claimState ? this.claimState.pin_fails : 0 };
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('INSERT INTO claim_state')) {
+            this.claimState = { claimed: Number(params[0]), pin_fails: Number(params[1]) };
             return { toArray: () => [] };
         }
         throw new Error(`FallbackSqlEngine unsupported SQL: ${s}`);
@@ -567,4 +582,118 @@ assert.equal(calculatePaygCost(30000).estimated_zar, 2250);
     console.log('[PASS] 8. Free key 48h auto-expiry, KV TTL, safe upgrade & 403 expiration');
 }
 
-console.log('\nAll 8 worker billing test suites PASSED!');
+// 9. Account IDs (DT-XXXXXX) & Encrypted Burn-After-Reading Claim Links (with & without PIN)
+{
+    const created = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Claim Buyer', plan: 'indie' },
+    });
+    assert.equal(created.status, 201);
+    assert.match(created.json.account_id, /^DT-[2-9A-HJ-NP-Z]{6}$/);
+    assert.ok(created.json.claim_url && created.json.claim_url.includes('?t='));
+    assert.equal(created.json.claim_pin, null);
+
+    const token = new URL(created.json.claim_url).searchParams.get('t');
+    const claimHash = sha256Hex(token);
+    const kvRaw = await env.API_KEYS_KV.get(`claim:${claimHash}`);
+    assert.ok(kvRaw);
+    assert.equal(kvRaw.includes(created.json.api_key), false); // never plaintext in KV!
+    assert.equal(env.API_KEYS_KV.meta.get(`claim:${claimHash}`).expirationTtl, 86400);
+
+    // /v1/claim/info previews without burning
+    const info1 = await callWorker(env, '/v1/claim/info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token },
+    });
+    assert.equal(info1.status, 200);
+    assert.equal(info1.json.account_id, created.json.account_id);
+    assert.equal(info1.json.api_key, undefined);
+    assert.equal(info1.json.requires_pin, false);
+
+    // /v1/claim decrypts and burns
+    const claim1 = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token },
+    });
+    assert.equal(claim1.status, 200);
+    assert.equal(claim1.json.api_key, created.json.api_key);
+    assert.equal(claim1.json.account_id, created.json.account_id);
+
+    // Second claim attempt fails cleanly (404)
+    const claim2 = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token },
+    });
+    assert.equal(claim2.status, 404);
+    assert.equal(claim2.json.error_code, 'claim_not_found_or_used');
+
+    // /v1/usage exposes account_id
+    const usage = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': claim1.json.api_key } });
+    assert.equal(usage.status, 200);
+    assert.equal(usage.json.account_id, created.json.account_id);
+
+    // PIN-protected claim link: wrong PIN fails 403, correct PIN succeeds
+    const pinCreated = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'PIN Buyer', plan: 'school', require_claim_pin: true },
+    });
+    assert.match(pinCreated.json.claim_pin, /^\d{6}$/);
+    const pinToken = new URL(pinCreated.json.claim_url).searchParams.get('t');
+
+    const badPin = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token: pinToken, pin: '000000' === pinCreated.json.claim_pin ? '111111' : '000000' },
+    });
+    assert.equal(badPin.status, 403);
+    assert.equal(badPin.json.error_code, 'invalid_claim_pin');
+
+    const okPin = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token: pinToken, pin: pinCreated.json.claim_pin },
+    });
+    assert.equal(okPin.status, 200);
+    assert.equal(okPin.json.api_key, pinCreated.json.api_key);
+
+    // 5 wrong PIN attempts lock & destroy claim link
+    const lockCreated = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Brute Check', plan: 'indie', require_claim_pin: true },
+    });
+    const lockTok = new URL(lockCreated.json.claim_url).searchParams.get('t');
+    const wrongPin = lockCreated.json.claim_pin === '999999' ? '888888' : '999999';
+    for (let i = 0; i < 4; i++) {
+        const res = await callWorker(env, '/v1/claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: { token: lockTok, pin: wrongPin },
+        });
+        assert.equal(res.status, 403);
+        assert.equal(res.json.error_code, 'invalid_claim_pin');
+    }
+    const lockedRes = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token: lockTok, pin: wrongPin },
+    });
+    assert.equal(lockedRes.status, 403);
+    assert.equal(lockedRes.json.error_code, 'claim_locked');
+
+    // Even valid PIN now fails 404 (link destroyed)
+    const afterLock = await callWorker(env, '/v1/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token: lockTok, pin: lockCreated.json.claim_pin },
+    });
+    assert.equal(afterLock.status, 404);
+    console.log('[PASS] 9. Account IDs, AES-GCM claim links, single-use burn & PIN lockout');
+}
+
+console.log('\nAll 9 worker billing test suites PASSED!');
