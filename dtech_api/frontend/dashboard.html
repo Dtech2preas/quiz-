@@ -30,185 +30,155 @@
 </header>
 
 <main class="wrap">
-    <section class="page-head" style="padding: 28px 30px;">
-        <p class="kicker">SELF-SERVE DEVELOPER PORTAL &bull; YOCO CHECKOUT</p>
-        <h1 style="font-size:1.85rem;">Developer Dashboard</h1>
-        <p class="lead">
-            Sign in to mint your free API key (<strong>100 questions / week</strong>), inspect real-time quota and credit balances, upgrade mid-month, or top up credits instantly with Yoco.
-        </p>
-    </section>
-
     <div id="payment-banner" class="callout" style="display:none;"></div>
 
-    <!-- Loading Auth Session -->
     <section id="auth-loading" class="state-box">
-        <strong><span class="spinner"></span> Checking your session...</strong>
-        <span>Connecting to D-TECH Auth &amp; Gateway.</span>
+        <strong><span class="spinner"></span> Checking session...</strong>
     </section>
 
-    <!-- Signed-Out View -->
-    <section id="auth-view" class="dash-auth-grid" style="display:none;">
-        <div class="panel" style="margin:0;">
-            <div class="panel-head" style="margin-bottom:14px;">
-                <div class="mode-switcher" role="tablist">
-                    <button id="tab-signin" type="button" class="mode-btn key-mode active">Sign In</button>
-                    <button id="tab-signup" type="button" class="mode-btn">Create Free Account</button>
+    <section id="auth-view" style="display:none;">
+        <div class="auth-shell">
+            <div class="auth-card">
+                <div class="auth-brand-row">
+                    <span class="brand-mark"></span>
+                    <h1 id="auth-heading" style="font-size:1.35rem; margin:0;">Sign in</h1>
                 </div>
+
+                <div class="auth-tabs" role="tablist">
+                    <button id="tab-signin" type="button" class="auth-tab-btn active">Sign In</button>
+                    <button id="tab-signup" type="button" class="auth-tab-btn">Sign Up</button>
+                </div>
+
+                <button id="btn-google" type="button" class="google-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.5v2.9h3.9c2.3-2.1 3.5-5.2 3.5-8.5z"/>
+                        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-2.9c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1C3.3 21.4 7.3 24 12 24z"/>
+                        <path fill="#FBBC05" d="M5.3 14.4c-.2-.7-.4-1.5-.4-2.4s.2-1.7.4-2.4V6.5H1.3C.5 8.1 0 10 0 12s.5 3.9 1.3 5.5l4-3.1z"/>
+                        <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.3 2.6 1.3 6.5l4 3.1c.9-2.9 3.6-4.8 6.7-4.8z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                </button>
+
+                <div class="auth-divider">or</div>
+
+                <form id="auth-form" novalidate>
+                    <div id="signup-name-wrap" style="display:none; margin-bottom:12px;">
+                        <label for="auth-name">Name / App</label>
+                        <input id="auth-name" type="text" placeholder="e.g. Apex Tutoring" autocomplete="name" />
+                    </div>
+                    <div style="margin-bottom:12px;">
+                        <label for="auth-email">Email</label>
+                        <input id="auth-email" type="email" placeholder="you@school.co.za" autocomplete="email" required />
+                    </div>
+                    <div style="margin-bottom:14px;">
+                        <label for="auth-password">Password</label>
+                        <input id="auth-password" type="password" placeholder="Min. 6 characters" autocomplete="current-password" required />
+                    </div>
+
+                    <div id="auth-error" class="callout err" style="display:none;"></div>
+                    <div id="auth-notice" class="callout ok" style="display:none;"></div>
+
+                    <button id="btn-auth-submit" type="submit" style="width:100%;">Sign In</button>
+                    <div style="text-align:center; margin-top:10px;">
+                        <button id="btn-reset-pw" type="button" class="secondary sm" style="border:none; background:transparent; color:var(--muted);">Forgot password?</button>
+                    </div>
+                </form>
             </div>
-
-            <button id="btn-google" type="button" class="google-btn">
-                <span>Continue with Google</span>
-            </button>
-
-            <div class="auth-divider">OR USE EMAIL &amp; PASSWORD</div>
-
-            <form id="auth-form" novalidate>
-                <div id="signup-name-wrap" style="display:none; margin-bottom:12px;">
-                    <label for="auth-name">Name / App or School</label>
-                    <input id="auth-name" type="text" placeholder="e.g. Apex Tutoring / My App" autocomplete="name" />
-                </div>
-                <div style="margin-bottom:12px;">
-                    <label for="auth-email">Email Address</label>
-                    <input id="auth-email" type="email" placeholder="you@school.co.za" autocomplete="email" required />
-                </div>
-                <div style="margin-bottom:14px;">
-                    <label for="auth-password">Password</label>
-                    <input id="auth-password" type="password" placeholder="Min. 6 characters" autocomplete="current-password" required />
-                </div>
-
-                <div id="auth-error" class="callout err" style="display:none;"></div>
-                <div id="auth-notice" class="callout ok" style="display:none;"></div>
-
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px;">
-                    <button id="btn-auth-submit" type="submit" style="flex:1 1 160px;">Sign In</button>
-                    <button id="btn-reset-pw" type="button" class="secondary sm">Forgot Password</button>
-                </div>
-            </form>
-        </div>
-
-        <div class="panel" style="margin:0;">
-            <span class="badge ok">FREE DEVELOPER TIER</span>
-            <h2 style="margin:10px 0 8px;">What you get right after signing up</h2>
-            <p class="muted" style="margin:0 0 12px; font-size:0.9rem;">
-                Create your own API key immediately &mdash; no manual approval needed.
+            <p class="auth-foot">
+                Free account: 100 Qs/week &bull; <a href="playground.html?demo=1">Try live demo</a>
             </p>
-            <ul class="price-list" style="margin-bottom:16px;">
-                <li><strong>100 questions / week</strong> &mdash; automatically resets every Monday (00:00 UTC), never deleted</li>
-                <li><strong>Up to 25 questions per request</strong> &bull; <strong>8 requests / minute</strong></li>
-                <li>All <strong>108 Grade 11 &amp; 12 CAPS topics</strong> + inline SVG diagrams &amp; worked memos</li>
-                <li><strong>Seamless upgrades &amp; top-ups:</strong> upgrade mid-month (pay only the difference) or add 12-month Credit Packs on the exact same API key via Yoco</li>
-            </ul>
-            <div class="callout" style="margin:0;">
-                <strong>Just want to try a sample right now?</strong><br />
-                No sign-up needed: <a href="playground.html?demo=1"><strong>Open the Instant Live Demo Playground &rarr;</strong></a> (30 free Qs/day per IP).
-            </div>
         </div>
     </section>
 
-    <!-- Signed-In Dashboard -->
     <section id="dash-view" style="display:none;">
         <div class="dash-header-bar">
             <div class="dash-user-meta">
                 <div id="user-avatar" class="dash-avatar">DT</div>
-                <div>
+                <div style="min-width:0;">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <strong id="user-display-name" style="font-size:1rem;">Developer</strong>
                         <span id="user-account-badge" class="badge">No Key Yet</span>
                         <span id="user-plan-badge" class="badge ok">Free</span>
                     </div>
-                    <div id="user-display-email" class="muted" style="font-size:0.82rem;"></div>
+                    <div id="user-display-email" class="muted" style="font-size:0.82rem; overflow-wrap:anywhere;"></div>
                 </div>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <div class="dash-header-actions">
+                <a href="playground.html" class="btn btn-secondary btn-sm">Playground</a>
                 <button id="btn-refresh" type="button" class="secondary sm">Refresh</button>
-                <a href="playground.html" class="btn btn-secondary btn-sm">Open Playground</a>
                 <button id="btn-signout" type="button" class="secondary sm">Sign Out</button>
             </div>
         </div>
 
-        <!-- One-time API Key Reveal Box -->
         <div id="key-reveal-box" class="key-reveal-box" style="display:none;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <strong style="color:#34d399; font-size:0.98rem;">Save your API key now &mdash; it is only shown once</strong>
-                <span class="badge ok">ACTIVE IMMEDIATELY</span>
+                <strong style="color:#34d399; font-size:0.96rem;">Save your API key now &mdash; shown once</strong>
+                <span class="badge ok">ACTIVE</span>
             </div>
             <code id="revealed-key-val" class="key-reveal-value"></code>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy API Key</button>
-                <button id="btn-open-pg-key" type="button" class="btn-sm">Test This Key in Playground &rarr;</button>
-                <button id="btn-dismiss-reveal" type="button" class="secondary sm">I've Saved It</button>
+                <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy Key</button>
+                <button id="btn-open-pg-key" type="button" class="btn-sm">Test in Playground &rarr;</button>
+                <button id="btn-dismiss-reveal" type="button" class="secondary sm">Done</button>
             </div>
         </div>
 
-        <!-- Dashboard Error Callout -->
         <div id="dash-error" class="callout err" style="display:none;"></div>
 
-        <!-- Pre-Provisioned Card -->
         <div id="provision-card" class="panel" style="display:none;">
-            <span class="badge ok">STEP 1 OF 1</span>
-            <h2 style="margin:10px 0 6px;">Create Your Free Developer API Key</h2>
+            <h2 style="margin:0 0 6px;">Create your API key</h2>
             <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
-                You're signed in! Mint your API key to unlock <strong>100 questions/week</strong> (25/req, 8 RPM) across all 108 CAPS topics, plus instant Yoco upgrades and credit top-ups.
+                100 free questions/week &bull; 25/req &bull; 8 RPM
             </p>
 
             <div id="verify-email-box" class="callout warn" style="display:none; margin-bottom:14px;">
-                <strong>Email verification required before creating your free API key</strong>
+                <strong>Verify your email first</strong>
                 <p style="margin:6px 0 10px; font-size:0.88rem;">
-                    We sent a confirmation link to <strong id="verify-email-addr">your email</strong>. Click the link in your inbox (or spam folder), then click <em>I've Verified — Continue</em> below.
+                    Sent to <strong id="verify-email-addr">your email</strong>. Open the link, then click Continue.
                 </p>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                     <button id="btn-check-verified" type="button" class="btn-demo btn-sm">I've Verified &mdash; Continue</button>
-                    <button id="btn-resend-verify" type="button" class="secondary sm">Resend Verification Email</button>
+                    <button id="btn-resend-verify" type="button" class="secondary sm">Resend Email</button>
                 </div>
                 <div id="verify-status" style="margin-top:8px; font-size:0.84rem;"></div>
             </div>
 
-            <div id="provision-form-wrap" class="row" style="max-width:560px;">
+            <div id="provision-form-wrap" class="row" style="max-width:540px;">
                 <div class="grow">
-                    <label for="prov-owner-name">App, School, or Display Name</label>
-                    <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost App" />
+                    <label for="prov-owner-name">App or Display Name</label>
+                    <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost" />
                 </div>
-                <button id="btn-create-key" type="button" class="btn-demo">Generate My Free API Key</button>
+                <button id="btn-create-key" type="button" class="btn-demo">Generate API Key</button>
             </div>
         </div>
 
-        <!-- Active Dashboard Content -->
         <div id="provisioned-content" style="display:none;">
             <div id="pass-expired-banner" class="callout warn" style="display:none;"></div>
 
-            <!-- Billing-Mode Adaptive Visual Summary -->
             <div id="billing-visuals" class="dash-summary-grid"></div>
 
-            <!-- API Key & Quickstart Card -->
             <div class="panel">
                 <div class="panel-head">
-                    <div>
-                        <h2 style="margin:0;">Your API Key &amp; Limits</h2>
-                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
-                            Upgrades and credit top-ups attach directly to this key &mdash; no code changes needed.
-                        </p>
-                    </div>
-                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                        <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
-                    </div>
+                    <h2 style="margin:0;">API Key</h2>
+                    <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
                 </div>
 
                 <div class="grid-2">
                     <div>
                         <div class="dash-kv-row">
-                            <span class="muted">Account Reference</span>
+                            <span class="muted">Account Ref</span>
                             <code id="kv-account-id">-</code>
                         </div>
                         <div class="dash-kv-row">
-                            <span class="muted">Active Key Prefix</span>
+                            <span class="muted">Key Prefix</span>
                             <code id="kv-key-prefix">-</code>
                         </div>
                         <div class="dash-kv-row">
-                            <span class="muted">What You Bought</span>
+                            <span class="muted">Active Plan</span>
                             <strong id="kv-plan-label">-</strong>
                         </div>
                         <div class="dash-kv-row">
-                            <span class="muted">Max Questions / Request</span>
+                            <span class="muted">Max / Request</span>
                             <span id="kv-max-count" class="mono">-</span>
                         </div>
                         <div class="dash-kv-row">
@@ -229,42 +199,30 @@
                 </div>
             </div>
 
-            <!-- Upgrade & Top-Up Storefront (Yoco) -->
             <div id="storefront" class="panel">
                 <div class="panel-head">
-                    <div>
-                        <h2 style="margin:0;">Upgrade or Top Up (Yoco Instant Checkout)</h2>
-                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
-                            Upgrading a pass mid-month automatically subtracts what you already paid. Credit packs stack onto your existing key for 12 months.
-                        </p>
-                    </div>
+                    <h2 style="margin:0;">Plans &amp; Top-Ups</h2>
                     <div class="store-tabs" role="tablist">
-                        <button type="button" class="store-tab-btn active" data-store-tab="passes">Weekly &amp; Monthly Passes</button>
-                        <button type="button" class="store-tab-btn" data-store-tab="credits">Credit Packs</button>
-                        <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG Wallet</button>
+                        <button type="button" class="store-tab-btn active" data-store-tab="passes">Passes</button>
+                        <button type="button" class="store-tab-btn" data-store-tab="credits">Credits</button>
+                        <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG</button>
                     </div>
                 </div>
 
                 <div id="yoco-disabled-note" class="callout warn" style="display:none;">
-                    <strong>Yoco online checkout is currently in manual setup mode:</strong> card checkouts require <code>YOCO_SECRET_KEY</code> on the gateway. Meanwhile, you can request an instant upgrade by
+                    Yoco checkout is not active yet. Request an upgrade on
                     <a href="https://wa.me/27670015423?text=Hi%20Jonas%2C%20I%20would%20like%20to%20upgrade%20or%20top%20up%20my%20D-TECH%20API%20account." target="_blank" rel="noopener noreferrer">WhatsApp (067 001 5423)</a>
-                    or <a href="mailto:jonas@dtech-services.co.za">Email</a> with your Account Reference (<code id="fallback-acct-ref">-</code>).
+                    or <a href="mailto:jonas@dtech-services.co.za">Email</a> with ref <code id="fallback-acct-ref">-</code>.
                 </div>
 
-                <div id="store-passes" class="grid-4"></div>
-                <div id="store-credits" class="grid-4" style="display:none;"></div>
-                <div id="store-payg" class="grid-3" style="display:none;"></div>
+                <div id="store-passes" class="store-grid"></div>
+                <div id="store-credits" class="store-grid" style="display:none;"></div>
+                <div id="store-payg" class="store-grid" style="display:none;"></div>
             </div>
 
-            <!-- Payments & Receipts History -->
             <div class="panel">
                 <div class="panel-head">
-                    <div>
-                        <h2 style="margin:0;">Payments &amp; Receipts</h2>
-                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
-                            Verified Yoco transactions recorded to your account.
-                        </p>
-                    </div>
+                    <h2 style="margin:0;">Payments</h2>
                 </div>
                 <div id="payments-container"></div>
             </div>
@@ -374,6 +332,7 @@ function hideEl(el) {
 const tabSignIn = document.getElementById('tab-signin');
 const tabSignUp = document.getElementById('tab-signup');
 const signupNameWrap = document.getElementById('signup-name-wrap');
+const authHeading = document.getElementById('auth-heading');
 const btnAuthSubmit = document.getElementById('btn-auth-submit');
 const authErrorEl = document.getElementById('auth-error');
 const authNoticeEl = document.getElementById('auth-notice');
@@ -384,15 +343,15 @@ function setAuthMode(mode) {
     hideEl(authNoticeEl);
     if (mode === 'signup') {
         tabSignUp.classList.add('active');
-        tabSignUp.classList.add('key-mode');
         tabSignIn.classList.remove('active');
         signupNameWrap.style.display = 'block';
+        authHeading.textContent = 'Create account';
         btnAuthSubmit.textContent = 'Create Free Account';
     } else {
         tabSignIn.classList.add('active');
-        tabSignIn.classList.add('key-mode');
         tabSignUp.classList.remove('active');
         signupNameWrap.style.display = 'none';
+        authHeading.textContent = 'Sign in';
         btnAuthSubmit.textContent = 'Sign In';
     }
 }
@@ -660,21 +619,21 @@ function renderStorefront(data) {
         const isCurrent = configuredSlug === p.id && !data.key.pass_expired;
         const isUpgrade = q.action === 'upgrade' && q.discount_zar > 0;
         const btnText = isUpgrade
-            ? `Upgrade — Pay R${q.amount_zar}`
+            ? `Upgrade — R${q.amount_zar}`
             : isCurrent
-              ? `Extend (+${q.duration_days || 30}d) — R${q.amount_zar}`
-              : `Buy Pass — R${q.amount_zar ?? tier.price_zar}`;
+              ? `Extend — R${q.amount_zar}`
+              : `Buy — R${q.amount_zar ?? tier.price_zar}`;
 
         return `
             <div class="pricing-card ${p.featured ? 'featured' : ''}">
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                        <span class="badge ${isCurrent ? 'ok' : ''}">${isCurrent ? 'CURRENT PLAN' : escapeHtml(p.id.toUpperCase())}</span>
+                        <span class="badge ${isCurrent ? 'ok' : ''}">${isCurrent ? 'CURRENT' : escapeHtml(p.id.toUpperCase())}</span>
                     </div>
                     <h3 style="margin:10px 0 4px;">${escapeHtml(tier.label || p.id)}</h3>
                     <div class="price-amount">R${fmtNum(q.amount_zar ?? tier.price_zar)}</div>
                     <div class="price-unit">${escapeHtml(p.unit)} &bull; ${escapeHtml(p.sub)}</div>
-                    ${isUpgrade ? `<div class="upgrade-tag">Mid-month upgrade: -R${fmtNum(q.discount_zar)} credited</div>` : ''}
+                    ${isUpgrade ? `<div class="upgrade-tag">-R${fmtNum(q.discount_zar)} upgrade credit</div>` : ''}
                     <ul class="price-list">${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
                 </div>
                 <button type="button" class="${p.featured || isUpgrade ? 'btn' : 'btn btn-secondary'} btn-sm" data-checkout-type="plan" data-checkout-id="${escapeHtml(p.id)}">${escapeHtml(btnText)}</button>
@@ -688,20 +647,21 @@ function renderStorefront(data) {
         const pack = packs[id] || {};
         const q = quotes.credit_packs[id] || {};
         const perQ = pack.per_q_zar ? `R${Number(pack.per_q_zar).toFixed(3)} / q` : '';
+        const credsCount = Number(q.credits_to_add || pack.credits || 0);
+        const shortCred = credsCount >= 1000 ? `${credsCount / 1000}k` : String(credsCount);
         return `
             <div class="pricing-card ${id === 'builder' ? 'featured' : ''}">
                 <div>
-                    <span class="badge">12-MONTH VALIDITY</span>
+                    <span class="badge">12-MO VALIDITY</span>
                     <h3 style="margin:10px 0 4px;">${escapeHtml(pack.label || id)}</h3>
                     <div class="price-amount">R${fmtNum(pack.price_zar)}</div>
                     <div class="price-unit">${fmtNum(pack.credits)} credits &bull; ${escapeHtml(perQ)}</div>
                     <ul class="price-list">
-                        <li>Stacks onto your active key</li>
-                        <li>Rollover protection on Passes</li>
+                        <li>Stacks on active key</li>
                         <li>250 max/req &bull; 90 RPM</li>
                     </ul>
                 </div>
-                <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}">Add ${fmtNum(q.credits_to_add || pack.credits)} Credits &mdash; R${fmtNum(pack.price_zar)}</button>
+                <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}">Add ${escapeHtml(shortCred)} &mdash; R${fmtNum(pack.price_zar)}</button>
             </div>
         `;
     }).join('');
@@ -736,7 +696,7 @@ function renderStorefront(data) {
 function renderPayments(payments) {
     const el = document.getElementById('payments-container');
     if (!Array.isArray(payments) || payments.length === 0) {
-        el.innerHTML = '<div class="state-box"><strong>No payments recorded yet</strong><span>When you buy a pass or credit pack with Yoco, your verified receipts will appear here.</span></div>';
+        el.innerHTML = '<div class="state-box"><strong>No payments yet.</strong></div>';
         return;
     }
     el.innerHTML = `
@@ -945,7 +905,7 @@ document.getElementById('btn-create-key').addEventListener('click', async () => 
         showBanner(dashErr, 'err', escapeHtml(err.message));
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Generate My Free API Key';
+        btn.textContent = 'Generate API Key';
     }
 });
 
@@ -1043,7 +1003,7 @@ onAuthStateChanged(auth, async (user) => {
     if (!user) {
         currentUser = null;
         document.getElementById('dash-view').style.display = 'none';
-        document.getElementById('auth-view').style.display = 'grid';
+        document.getElementById('auth-view').style.display = 'block';
         return;
     }
     currentUser = user;
