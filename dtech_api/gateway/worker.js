@@ -30,6 +30,11 @@ const CLAIM_PORTAL_URL = 'https://quiz-api.dtech-services.co.za/claim';
 const DEMO_MAX_COUNT = 5;
 const DEMO_RPM = 5;
 const DEMO_DAILY_QUOTA = 30;
+const DEFAULT_FIREBASE_PROJECT_ID = 'dtech-api-5415b';
+const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const YOCO_CHECKOUTS_URL = 'https://payments.yoco.com/api/checkouts';
+const YOCO_WEBHOOK_TOLERANCE_SECONDS = 300;
+const CREDIT_VALIDITY_DAYS = 365;
 const ACCOUNT_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
@@ -52,55 +57,65 @@ const NO_STORE_HEADERS = {
 
 export const PLAN_TIERS = {
     free: {
-        label: 'Free Sandbox',
-        billing_mode: 'monthly',
-        period_quota: 500,
-        monthly_quota: 500,
+        label: 'Free Account',
+        billing_mode: 'weekly',
+        period_quota: 100,
+        monthly_quota: 100,
         max_count: 25,
-        rpm: 10,
+        rpm: 8,
         ttl_days: FREE_KEY_TTL_DAYS,
+        duration_days: 7,
         price_zar: 0,
         price_usd: 0,
+        rank: 0,
     },
     weekly: {
         label: 'Weekly Pass',
         billing_mode: 'weekly',
-        period_quota: 3000,
-        monthly_quota: 3000,
+        period_quota: 5000,
+        monthly_quota: 5000,
         max_count: 100,
         rpm: 40,
-        price_zar: 99,
-        price_usd: 5.5,
+        duration_days: 7,
+        price_zar: 49,
+        price_usd: 2.75,
+        rank: 1,
     },
     indie: {
         label: 'Indie / Tutor',
         billing_mode: 'monthly',
-        period_quota: 15000,
-        monthly_quota: 15000,
+        period_quota: 25000,
+        monthly_quota: 25000,
         max_count: 200,
         rpm: 60,
-        price_zar: 299,
-        price_usd: 16,
+        duration_days: 30,
+        price_zar: 149,
+        price_usd: 8,
+        rank: 2,
     },
     school: {
         label: 'School / Platform',
         billing_mode: 'monthly',
-        period_quota: 150000,
-        monthly_quota: 150000,
+        period_quota: 200000,
+        monthly_quota: 200000,
         max_count: 500,
         rpm: 180,
-        price_zar: 1499,
-        price_usd: 80,
+        duration_days: 30,
+        price_zar: 799,
+        price_usd: 43,
+        rank: 3,
     },
     enterprise: {
         label: 'Enterprise',
         billing_mode: 'monthly',
-        period_quota: 500000,
-        monthly_quota: 500000,
+        period_quota: 1000000,
+        monthly_quota: 1000000,
         max_count: 500,
         rpm: 600,
-        price_zar: 4500,
-        price_usd: 240,
+        duration_days: 30,
+        price_zar: 2499,
+        price_usd: 135,
+        rank: 4,
     },
     credits: {
         label: 'Prepaid Credits',
@@ -111,6 +126,7 @@ export const PLAN_TIERS = {
         rpm: 90,
         price_zar: null,
         price_usd: null,
+        rank: 0,
     },
     payg: {
         label: 'Pay-As-You-Go',
@@ -121,6 +137,7 @@ export const PLAN_TIERS = {
         rpm: 120,
         price_zar: null,
         price_usd: null,
+        rank: 0,
     },
     unlimited: {
         label: 'Unlimited Internal',
@@ -131,46 +148,71 @@ export const PLAN_TIERS = {
         rpm: 600,
         price_zar: 0,
         price_usd: 0,
+        rank: 99,
     },
 };
 
 export const CREDIT_PACKS = {
     starter: {
         label: 'Starter Pack',
-        credits: 2500,
-        price_zar: 150,
-        price_usd: 8,
-        per_q_zar: 0.06,
+        credits: 5000,
+        price_zar: 79,
+        price_usd: 4.5,
+        per_q_zar: 0.0158,
     },
     builder: {
         label: 'Builder Pack',
-        credits: 10000,
-        price_zar: 450,
-        price_usd: 24,
-        per_q_zar: 0.045,
+        credits: 25000,
+        price_zar: 249,
+        price_usd: 13.5,
+        per_q_zar: 0.01,
     },
     growth: {
         label: 'Growth Pack',
-        credits: 35000,
-        price_zar: 1250,
-        price_usd: 68,
-        per_q_zar: 0.036,
+        credits: 100000,
+        price_zar: 699,
+        price_usd: 38,
+        per_q_zar: 0.007,
     },
     bulk: {
         label: 'Bulk Pack',
-        credits: 100000,
-        price_zar: 3000,
-        price_usd: 165,
-        per_q_zar: 0.03,
+        credits: 300000,
+        price_zar: 1599,
+        price_usd: 86,
+        per_q_zar: 0.0053,
     },
 };
 
 export const PAYG_PRICING = {
-    tier1_limit: 25000,
-    tier1_rate_zar: 0.08,
-    tier2_rate_zar: 0.05,
-    tier1_rate_usd: 0.0045,
-    tier2_rate_usd: 0.00275,
+    tier1_limit: 50000,
+    tier1_rate_zar: 0.025,
+    tier2_rate_zar: 0.015,
+    tier1_rate_usd: 0.0014,
+    tier2_rate_usd: 0.0008,
+};
+
+export const PAYG_WALLET_PACKS = {
+    payg_50: {
+        label: 'PAYG Wallet R50',
+        credits: 2000,
+        price_zar: 50,
+        price_usd: 2.75,
+        per_q_zar: 0.025,
+    },
+    payg_100: {
+        label: 'PAYG Wallet R100',
+        credits: 4000,
+        price_zar: 100,
+        price_usd: 5.5,
+        per_q_zar: 0.025,
+    },
+    payg_250: {
+        label: 'PAYG Wallet R250',
+        credits: 10000,
+        price_zar: 250,
+        price_usd: 13.5,
+        per_q_zar: 0.025,
+    },
 };
 
 /**
@@ -914,20 +956,26 @@ async function fetchWithTimeout(resource, options = {}, timeoutMs = UPSTREAM_QUE
     }
 }
 
-function resolveTierConfig(record) {
-    const planSlug = record.plan in PLAN_TIERS ? record.plan : 'free';
+function resolveTierConfig(record, nowMs = Date.now()) {
+    const configuredPlan = record.plan in PLAN_TIERS ? record.plan : 'free';
+    const isPaidPass = ['weekly', 'indie', 'school', 'enterprise'].includes(configuredPlan);
+    const passExpMs = record.pass_expires_at ? Date.parse(record.pass_expires_at) : NaN;
+    const passExpired = Boolean(isPaidPass && !Number.isNaN(passExpMs) && nowMs > passExpMs);
+    const planSlug = passExpired ? 'free' : configuredPlan;
     const tier = PLAN_TIERS[planSlug];
     const billingMode = tier.billing_mode || 'monthly';
-    const rawCustom =
-        record.custom_quota !== undefined && record.custom_quota !== null && record.custom_quota !== ''
+    const rawCustom = passExpired
+        ? null
+        : record.custom_quota !== undefined && record.custom_quota !== null && record.custom_quota !== ''
             ? record.custom_quota
             : record.custom_monthly_quota;
     const periodQuota =
         rawCustom !== undefined && rawCustom !== null && rawCustom !== ''
             ? Number(rawCustom)
             : tier.period_quota;
-    const allowCreditOverage =
-        record.allow_credit_overage !== undefined && record.allow_credit_overage !== null
+    const allowCreditOverage = passExpired
+        ? true
+        : record.allow_credit_overage !== undefined && record.allow_credit_overage !== null
             ? Boolean(record.allow_credit_overage)
             : (billingMode === 'monthly' || billingMode === 'weekly');
     const paygRateZar =
@@ -936,6 +984,8 @@ function resolveTierConfig(record) {
             : null;
     return {
         plan: planSlug,
+        configured_plan: configuredPlan,
+        pass_expired: passExpired,
         label: tier.label,
         billing_mode: billingMode,
         period_quota: periodQuota,
@@ -944,6 +994,563 @@ function resolveTierConfig(record) {
         rpm: tier.rpm,
         allow_credit_overage: allowCreditOverage,
         payg_rate_zar: paygRateZar,
+    };
+}
+
+function getNextResetIso(billingMode, now = new Date()) {
+    if (billingMode === 'weekly') {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + (8 - dayNum));
+        return d.toISOString();
+    }
+    if (billingMode === 'monthly' || billingMode === 'payg') {
+        return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+    }
+    return null;
+}
+
+export function calculateCheckoutQuote(record, itemType, itemId, now = new Date()) {
+    const type = String(itemType || '').trim().toLowerCase();
+    const id = String(itemId || '').trim().toLowerCase();
+    const nowMs = now instanceof Date ? now.getTime() : Date.now();
+
+    if (type === 'plan') {
+        if (!['weekly', 'indie', 'school', 'enterprise'].includes(id) || !(id in PLAN_TIERS)) {
+            return { ok: false, error: `Invalid purchasable plan '${id}'.` };
+        }
+        const target = PLAN_TIERS[id];
+        const currentSlug = record && record.plan in PLAN_TIERS ? record.plan : 'free';
+        const current = PLAN_TIERS[currentSlug];
+        const isCurrentPaidPass = ['weekly', 'indie', 'school', 'enterprise'].includes(currentSlug);
+        const passExpMs = record && record.pass_expires_at ? Date.parse(record.pass_expires_at) : NaN;
+        const passActive = Boolean(
+            isCurrentPaidPass && (!record.pass_expires_at || (!Number.isNaN(passExpMs) && passExpMs > nowMs))
+        );
+
+        let action = 'purchase';
+        let discountZar = 0;
+        let amountZar = target.price_zar;
+
+        if (passActive && target.rank > (current.rank || 0)) {
+            action = 'upgrade';
+            const paidSoFar = record && record.pass_paid_zar !== undefined && record.pass_paid_zar !== null
+                ? Number(record.pass_paid_zar)
+                : Number(current.price_zar || 0);
+            discountZar = Math.min(Number(current.price_zar || 0), Math.max(0, paidSoFar));
+            amountZar = Math.max(10, target.price_zar - discountZar);
+        } else if (passActive && target.rank === (current.rank || 0)) {
+            action = 'renew';
+        }
+
+        return {
+            ok: true,
+            item_type: 'plan',
+            item_id: id,
+            item_label: target.label,
+            action,
+            amount_zar: amountZar,
+            amount_cents: Math.round(amountZar * 100),
+            discount_zar: discountZar,
+            full_price_zar: target.price_zar,
+            credits_to_add: 0,
+            duration_days: target.duration_days || 30,
+        };
+    }
+
+    if (type === 'credit_pack') {
+        if (!(id in CREDIT_PACKS)) {
+            return { ok: false, error: `Invalid credit pack '${id}'.` };
+        }
+        const pack = CREDIT_PACKS[id];
+        return {
+            ok: true,
+            item_type: 'credit_pack',
+            item_id: id,
+            item_label: pack.label,
+            action: 'topup',
+            amount_zar: pack.price_zar,
+            amount_cents: Math.round(pack.price_zar * 100),
+            discount_zar: 0,
+            full_price_zar: pack.price_zar,
+            credits_to_add: pack.credits,
+            duration_days: CREDIT_VALIDITY_DAYS,
+        };
+    }
+
+    if (type === 'payg_wallet') {
+        if (!(id in PAYG_WALLET_PACKS)) {
+            return { ok: false, error: `Invalid PAYG wallet pack '${id}'.` };
+        }
+        const pack = PAYG_WALLET_PACKS[id];
+        return {
+            ok: true,
+            item_type: 'payg_wallet',
+            item_id: id,
+            item_label: pack.label,
+            action: 'payg_topup',
+            amount_zar: pack.price_zar,
+            amount_cents: Math.round(pack.price_zar * 100),
+            discount_zar: 0,
+            full_price_zar: pack.price_zar,
+            credits_to_add: pack.credits,
+            duration_days: CREDIT_VALIDITY_DAYS,
+        };
+    }
+
+    return { ok: false, error: `Unsupported item_type '${type}'.` };
+}
+
+function base64UrlToBytes(b64u) {
+    const b64 = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    return base64ToBytes(b64 + pad);
+}
+
+function bytesToBase64Url(bytes) {
+    return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+let firebaseJwksCache = { keysByKid: {}, fetchedAtMs: 0, expiresAtMs: 0 };
+const firestoreTokenCache = new Map();
+
+function getFirebaseProjectId(env) {
+    const raw = env && env.FIREBASE_PROJECT_ID ? String(env.FIREBASE_PROJECT_ID).trim() : '';
+    return raw || DEFAULT_FIREBASE_PROJECT_ID;
+}
+
+function isFirestoreConfigured(env) {
+    return Boolean(env && env.FIREBASE_CLIENT_EMAIL && env.FIREBASE_PRIVATE_KEY);
+}
+
+async function getFirebaseJwk(kid, env) {
+    if (env && env.__TEST_FIREBASE_JWKS) {
+        const src = env.__TEST_FIREBASE_JWKS;
+        if (Array.isArray(src)) {
+            return src.find((k) => k && k.kid === kid) || null;
+        }
+        return src[kid] || null;
+    }
+    const nowMs = Date.now();
+    const expired = !firebaseJwksCache.expiresAtMs || nowMs >= firebaseJwksCache.expiresAtMs;
+    const missingKidAndStale = !firebaseJwksCache.keysByKid[kid] && nowMs - firebaseJwksCache.fetchedAtMs > 60000;
+    if (expired || missingKidAndStale) {
+        const resp = await fetchWithTimeout(FIREBASE_JWKS_URL, { method: 'GET', headers: { Accept: 'application/json' } }, 8000);
+        if (!resp.ok) {
+            throw new Error(`Failed to fetch Firebase JWKS (${resp.status})`);
+        }
+        const cc = resp.headers.get('Cache-Control') || '';
+        const maxAgeMatch = /max-age=(\d+)/i.exec(cc);
+        const maxAgeSec = maxAgeMatch ? Math.max(60, Math.min(86400, Number(maxAgeMatch[1]))) : 3600;
+        const data = await resp.json();
+        const keysByKid = {};
+        if (data && Array.isArray(data.keys)) {
+            for (const k of data.keys) {
+                if (k && k.kid) {
+                    keysByKid[k.kid] = k;
+                }
+            }
+        }
+        firebaseJwksCache = {
+            keysByKid,
+            fetchedAtMs: nowMs,
+            expiresAtMs: nowMs + maxAgeSec * 1000,
+        };
+    }
+    return firebaseJwksCache.keysByKid[kid] || null;
+}
+
+export async function verifyFirebaseIdToken(token, env, nowSec = Math.floor(Date.now() / 1000)) {
+    try {
+        const parts = String(token || '').trim().split('.');
+        if (parts.length !== 3) {
+            return { ok: false, error: 'Malformed ID token.' };
+        }
+        const header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[0])));
+        const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(parts[1])));
+        if (!header || header.alg !== 'RS256' || !header.kid) {
+            return { ok: false, error: 'Unsupported ID token header.' };
+        }
+        const projectId = getFirebaseProjectId(env);
+        if (!payload || payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}`) {
+            return { ok: false, error: 'Invalid ID token issuer or audience.' };
+        }
+        if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) {
+            return { ok: false, error: 'Invalid ID token subject.' };
+        }
+        if (!Number.isFinite(Number(payload.exp)) || Number(payload.exp) <= nowSec) {
+            return { ok: false, error: 'ID token has expired.' };
+        }
+        if (payload.iat !== undefined && Number(payload.iat) > nowSec + 300) {
+            return { ok: false, error: 'ID token issued in the future.' };
+        }
+        if (payload.auth_time !== undefined && Number(payload.auth_time) > nowSec + 300) {
+            return { ok: false, error: 'Invalid auth_time.' };
+        }
+        const jwk = await getFirebaseJwk(header.kid, env);
+        if (!jwk) {
+            return { ok: false, error: 'Unknown signing key.' };
+        }
+        const pubKey = await crypto.subtle.importKey(
+            'jwk',
+            jwk,
+            { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+            false,
+            ['verify']
+        );
+        const signedBytes = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+        const sigBytes = base64UrlToBytes(parts[2]);
+        const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, sigBytes, signedBytes);
+        if (!valid) {
+            return { ok: false, error: 'Invalid ID token signature.' };
+        }
+        return {
+            ok: true,
+            uid: payload.sub,
+            email: payload.email ? String(payload.email) : null,
+            name: payload.name ? String(payload.name) : null,
+            email_verified: Boolean(payload.email_verified),
+        };
+    } catch (err) {
+        return { ok: false, error: err && err.message ? err.message : 'Invalid ID token.' };
+    }
+}
+
+async function authenticateFirebaseUser(request, env, corsHeaders) {
+    const authHdr = request.headers.get('Authorization') || '';
+    const bearer = authHdr.toLowerCase().startsWith('bearer ') ? authHdr.slice(7).trim() : '';
+    if (!bearer) {
+        return {
+            ok: false,
+            response: errorResponse('Firebase Authorization Bearer token required.', 401, 'missing_firebase_token', {}, {}, corsHeaders),
+        };
+    }
+    const res = await verifyFirebaseIdToken(bearer, env);
+    if (!res.ok) {
+        return {
+            ok: false,
+            response: errorResponse(res.error || 'Invalid Firebase session.', 401, 'invalid_firebase_token', {}, {}, corsHeaders),
+        };
+    }
+    return res;
+}
+
+async function getGoogleAccessToken(env) {
+    if (!isFirestoreConfigured(env)) {
+        return null;
+    }
+    const projectId = getFirebaseProjectId(env);
+    const clientEmail = String(env.FIREBASE_CLIENT_EMAIL).trim();
+    const cacheKey = `${projectId}:${clientEmail}`;
+    const cached = firestoreTokenCache.get(cacheKey);
+    const nowMs = Date.now();
+    if (cached && cached.expiresAtMs > nowMs + 60000) {
+        return cached.token;
+    }
+
+    const pem = String(env.FIREBASE_PRIVATE_KEY)
+        .replace(/\\n/g, '\n')
+        .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+        .replace(/-----END PRIVATE KEY-----/g, '')
+        .replace(/\s+/g, '');
+    const pkcs8Bytes = base64ToBytes(pem);
+    const signingKey = await crypto.subtle.importKey(
+        'pkcs8',
+        pkcs8Bytes,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['sign']
+    );
+
+    const nowSec = Math.floor(nowMs / 1000);
+    const hdrB64 = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+    const claimB64 = bytesToBase64Url(
+        new TextEncoder().encode(
+            JSON.stringify({
+                iss: clientEmail,
+                sub: clientEmail,
+                scope: 'https://www.googleapis.com/auth/datastore',
+                aud: 'https://oauth2.googleapis.com/token',
+                iat: nowSec,
+                exp: nowSec + 3600,
+            })
+        )
+    );
+    const unsigned = `${hdrB64}.${claimB64}`;
+    const sigBuf = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', signingKey, new TextEncoder().encode(unsigned));
+    const assertion = `${unsigned}.${bytesToBase64Url(new Uint8Array(sigBuf))}`;
+
+    const resp = await fetchWithTimeout(
+        'https://oauth2.googleapis.com/token',
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(assertion)}`,
+        },
+        8000
+    );
+    if (!resp.ok) {
+        throw new Error(`Google OAuth2 token exchange failed (${resp.status})`);
+    }
+    const tokenData = await resp.json();
+    const accessToken = tokenData && tokenData.access_token ? String(tokenData.access_token) : null;
+    if (!accessToken) {
+        throw new Error('Missing access_token from Google OAuth2');
+    }
+    const expiresInSec = Math.max(300, Number(tokenData.expires_in || 3600) - 300);
+    firestoreTokenCache.set(cacheKey, { token: accessToken, expiresAtMs: nowMs + expiresInSec * 1000 });
+    return accessToken;
+}
+
+function toFirestoreValue(v) {
+    if (v === null || v === undefined) {
+        return { nullValue: null };
+    }
+    if (typeof v === 'boolean') {
+        return { booleanValue: v };
+    }
+    if (typeof v === 'number') {
+        if (!Number.isFinite(v)) {
+            return { nullValue: null };
+        }
+        return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    }
+    if (typeof v === 'string') {
+        return { stringValue: v };
+    }
+    if (Array.isArray(v)) {
+        return { arrayValue: { values: v.map((item) => toFirestoreValue(item)) } };
+    }
+    if (typeof v === 'object') {
+        return { mapValue: { fields: toFirestoreFields(v) } };
+    }
+    return { stringValue: String(v) };
+}
+
+function toFirestoreFields(obj) {
+    const fields = {};
+    if (!obj || typeof obj !== 'object') {
+        return fields;
+    }
+    for (const [k, v] of Object.entries(obj)) {
+        if (v !== undefined) {
+            fields[k] = toFirestoreValue(v);
+        }
+    }
+    return fields;
+}
+
+function fromFirestoreValue(val) {
+    if (!val || typeof val !== 'object') return null;
+    if ('nullValue' in val) return null;
+    if ('booleanValue' in val) return Boolean(val.booleanValue);
+    if ('integerValue' in val) return Number(val.integerValue);
+    if ('doubleValue' in val) return Number(val.doubleValue);
+    if ('stringValue' in val) return String(val.stringValue);
+    if ('timestampValue' in val) return String(val.timestampValue);
+    if ('arrayValue' in val) {
+        return Array.isArray(val.arrayValue?.values) ? val.arrayValue.values.map((item) => fromFirestoreValue(item)) : [];
+    }
+    if ('mapValue' in val) {
+        return fromFirestoreFields(val.mapValue?.fields || {});
+    }
+    return null;
+}
+
+function fromFirestoreFields(fields) {
+    const out = {};
+    if (!fields || typeof fields !== 'object') {
+        return out;
+    }
+    for (const [k, v] of Object.entries(fields)) {
+        out[k] = fromFirestoreValue(v);
+    }
+    return out;
+}
+
+function firestoreDocBaseUrl(env) {
+    const projectId = getFirebaseProjectId(env);
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents`;
+}
+
+async function firestoreUpsertUser(env, uid, data) {
+    try {
+        const token = await getGoogleAccessToken(env);
+        if (!token) return false;
+        const keys = Object.keys(data || {}).filter((k) => data[k] !== undefined);
+        if (keys.length === 0) return true;
+        const mask = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+        const url = `${firestoreDocBaseUrl(env)}/users/${encodeURIComponent(uid)}?${mask}`;
+        const resp = await fetchWithTimeout(
+            url,
+            {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fields: toFirestoreFields(data) }),
+            },
+            8000
+        );
+        return resp.ok;
+    } catch (_) {
+        return false;
+    }
+}
+
+async function firestoreGetUser(env, uid) {
+    try {
+        const token = await getGoogleAccessToken(env);
+        if (!token) return null;
+        const url = `${firestoreDocBaseUrl(env)}/users/${encodeURIComponent(uid)}`;
+        const resp = await fetchWithTimeout(
+            url,
+            { method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
+            8000
+        );
+        if (!resp.ok) return null;
+        const doc = await resp.json();
+        return doc && doc.fields ? fromFirestoreFields(doc.fields) : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function firestoreWritePayment(env, uid, paymentId, data) {
+    try {
+        const token = await getGoogleAccessToken(env);
+        if (!token) return false;
+        const keys = Object.keys(data || {}).filter((k) => data[k] !== undefined);
+        const mask = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+        const url = `${firestoreDocBaseUrl(env)}/users/${encodeURIComponent(uid)}/payments/${encodeURIComponent(paymentId)}?${mask}`;
+        const resp = await fetchWithTimeout(
+            url,
+            {
+                method: 'PATCH',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fields: toFirestoreFields(data) }),
+            },
+            8000
+        );
+        return resp.ok;
+    } catch (_) {
+        return false;
+    }
+}
+
+async function firestoreListPayments(env, uid) {
+    try {
+        const token = await getGoogleAccessToken(env);
+        if (!token) return [];
+        const url = `${firestoreDocBaseUrl(env)}/users/${encodeURIComponent(uid)}/payments?pageSize=50`;
+        const resp = await fetchWithTimeout(
+            url,
+            { method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
+            8000
+        );
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        const docs = Array.isArray(data?.documents) ? data.documents : [];
+        const items = docs.map((d) => {
+            const parsed = fromFirestoreFields(d.fields || {});
+            if (!parsed.payment_id && d.name) {
+                parsed.payment_id = String(d.name).split('/').pop();
+            }
+            return parsed;
+        });
+        return items.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    } catch (_) {
+        return [];
+    }
+}
+
+function getHeaderCaseInsensitive(headers, name) {
+    if (!headers) return '';
+    if (typeof headers.get === 'function') {
+        return headers.get(name) || '';
+    }
+    const target = name.toLowerCase();
+    for (const [k, v] of Object.entries(headers)) {
+        if (k.toLowerCase() === target) {
+            return String(v || '');
+        }
+    }
+    return '';
+}
+
+export async function verifyYocoWebhookSignature(rawBody, headers, secret, nowSec = Math.floor(Date.now() / 1000)) {
+    try {
+        const msgId = getHeaderCaseInsensitive(headers, 'webhook-id').trim();
+        const msgTsStr = getHeaderCaseInsensitive(headers, 'webhook-timestamp').trim();
+        const sigHeader = getHeaderCaseInsensitive(headers, 'webhook-signature').trim();
+        if (!msgId || !msgTsStr || !sigHeader || !secret) {
+            return false;
+        }
+        const msgTs = Number(msgTsStr);
+        if (!Number.isFinite(msgTs) || Math.abs(nowSec - msgTs) > YOCO_WEBHOOK_TOLERANCE_SECONDS) {
+            return false;
+        }
+        const cleanSecret = String(secret).trim();
+        const rawSecretB64 = cleanSecret.startsWith('whsec_') ? cleanSecret.slice(6) : cleanSecret;
+        const keyBytes = base64ToBytes(rawSecretB64);
+        const hmacKey = await crypto.subtle.importKey(
+            'raw',
+            keyBytes,
+            { name: 'HMAC', hash: 'SHA-256' },
+            false,
+            ['sign']
+        );
+        const signedContent = `${msgId}.${msgTsStr}.${String(rawBody || '')}`;
+        const sigBuf = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(signedContent));
+        const expectedB64 = bytesToBase64(new Uint8Array(sigBuf));
+
+        for (const entry of sigHeader.split(/\s+/)) {
+            const commaIdx = entry.indexOf(',');
+            if (commaIdx <= 0) continue;
+            const version = entry.slice(0, commaIdx);
+            const sig = entry.slice(commaIdx + 1);
+            if (version === 'v1' && await timingSafeEqualAsync(sig, expectedB64)) {
+                return true;
+            }
+        }
+        return false;
+    } catch (_) {
+        return false;
+    }
+}
+
+function buildQuoteMapForRecord(record, now = new Date()) {
+    const plans = {};
+    for (const id of ['weekly', 'indie', 'school', 'enterprise']) {
+        plans[id] = calculateCheckoutQuote(record, 'plan', id, now);
+    }
+    const credit_packs = {};
+    for (const id of Object.keys(CREDIT_PACKS)) {
+        credit_packs[id] = calculateCheckoutQuote(record, 'credit_pack', id, now);
+    }
+    const payg_wallet = {};
+    for (const id of Object.keys(PAYG_WALLET_PACKS)) {
+        payg_wallet[id] = calculateCheckoutQuote(record, 'payg_wallet', id, now);
+    }
+    return { plans, credit_packs, payg_wallet };
+}
+
+function formatUserSyncPayload(record, keyHash, tier, state) {
+    return {
+        uid: record.firebase_uid || null,
+        account_id: resolveAccountId(record, keyHash),
+        email: record.owner_email || null,
+        name: record.owner_name || null,
+        active_key_hash: keyHash,
+        active_key_prefix: record.key_prefix,
+        configured_plan: record.plan || 'free',
+        effective_plan: tier ? tier.plan : record.plan || 'free',
+        billing_mode: tier ? tier.billing_mode : 'weekly',
+        pass_started_at: record.pass_started_at || null,
+        pass_expires_at: record.pass_expires_at || null,
+        pass_paid_zar: record.pass_paid_zar !== undefined && record.pass_paid_zar !== null ? Number(record.pass_paid_zar) : null,
+        credits_balance: state ? Number(state.credits_balance || 0) : Number(record.credits_mirror || 0),
+        credits_expires_at: record.credits_expires_at || null,
+        updated_at: new Date().toISOString(),
+        created_at: record.created_at || new Date().toISOString(),
     };
 }
 
@@ -958,7 +1565,7 @@ function computeRemainingForTier(tier, used, creditsBalance) {
 }
 
 function buildKeyKvOptions(record) {
-    if (record && record.plan === 'free' && record.expires_at) {
+    if (record && record.plan === 'free' && record.expires_at && !record.firebase_uid) {
         const expMs = Date.parse(record.expires_at);
         if (!Number.isNaN(expMs)) {
             return { expirationTtl: Math.max(60, Math.ceil((expMs - Date.now()) / 1000)) };
@@ -1060,12 +1667,10 @@ function getKeyLimiterStub(env, keyHash) {
 }
 
 async function getAuthoritativeState(env, keyHash, periodKey, fallbackCredits = 0) {
-    const kvSeedRaw = env && env.API_KEYS_KV ? await env.API_KEYS_KV.get(`usage:${keyHash}:${periodKey}`) : '0';
-    const seedUsed = Number(kvSeedRaw || 0);
     if (env && env.RATE_LIMITER) {
         const stub = getKeyLimiterStub(env, keyHash);
         const resp = await stub.fetch(
-            `https://do/usage?period_key=${encodeURIComponent(periodKey)}&seed_used=${encodeURIComponent(String(seedUsed))}`
+            `https://do/usage?period_key=${encodeURIComponent(periodKey)}&seed_used=0`
         );
         const data = await resp.json();
         return {
@@ -1075,8 +1680,9 @@ async function getAuthoritativeState(env, keyHash, periodKey, fallbackCredits = 
             credits_lifetime_used: Number(data.credits_lifetime_used || 0),
         };
     }
+    const kvSeedRaw = env && env.API_KEYS_KV ? await env.API_KEYS_KV.get(`usage:${keyHash}:${periodKey}`) : '0';
     return {
-        used: seedUsed,
+        used: Number(kvSeedRaw || 0),
         credits_balance: Number(fallbackCredits || 0),
         credits_lifetime_added: 0,
         credits_lifetime_used: 0,
@@ -1176,8 +1782,6 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
     const now = new Date();
     const minKey = getMinuteKey(now);
     const periodKey = getPeriodKeyForMode(auth.tier.billing_mode, now);
-    const kvSeedRaw = await env.API_KEYS_KV.get(`usage:${auth.keyHash}:${periodKey}`);
-    const seedUsed = Number(kvSeedRaw || 0);
 
     const stub = getKeyLimiterStub(env, auth.keyHash);
     const doResp = await stub.fetch('https://do/consume', {
@@ -1192,7 +1796,7 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
             period_quota: auth.tier.period_quota,
             monthly_quota: auth.tier.period_quota,
             requested_count: requestedCount,
-            seed_used: seedUsed,
+            seed_used: 0,
             allow_credit_overage: auth.tier.allow_credit_overage,
         }),
     });
@@ -1822,11 +2426,15 @@ async function handleAdminRequest(request, env, url) {
         if (!keyHash) {
             return adminError("'key_hash' is required.", 400, 'missing_key_hash');
         }
+        const existingRec = await env.API_KEYS_KV.get(`key:${keyHash}`, { type: 'json' });
         const ops = [
             env.API_KEYS_KV.delete(`key:${keyHash}`),
             env.API_KEYS_KV.delete(`usage:${keyHash}:${monthKey}`),
             env.API_KEYS_KV.delete(`usage:${keyHash}:${weekKey}`),
         ];
+        if (existingRec && existingRec.firebase_uid) {
+            ops.push(env.API_KEYS_KV.delete(`uid:${existingRec.firebase_uid}`));
+        }
         if (env.RATE_LIMITER) {
             ops.push(
                 getKeyLimiterStub(env, keyHash).fetch('https://do/reset', {
@@ -1847,7 +2455,8 @@ async function handleFetch(request, env, ctx, reqId) {
     const url = new URL(request.url);
         const path = url.pathname;
         const isAdminRoute = path.startsWith('/v1/admin/');
-        const isAuthApiRoute = path === '/v1/usage' || path === '/v1/catalog' || path === '/v1/questions';
+        const isMeRoute = path === '/v1/me' || path.startsWith('/v1/me/');
+        const isAuthApiRoute = isMeRoute || path === '/v1/usage' || path === '/v1/catalog' || path === '/v1/questions';
 
         if (request.method === 'OPTIONS') {
             const cors = evaluateCors(request, env, {
@@ -1862,6 +2471,163 @@ async function handleFetch(request, env, ctx, reqId) {
 
         if (isAdminRoute) {
             return handleAdminRequest(request, env, url);
+        }
+
+        if (path === '/v1/webhooks/yoco' && request.method === 'POST') {
+            if (!env || !env.YOCO_WEBHOOK_SECRET || !env.API_KEYS_KV || !env.RATE_LIMITER) {
+                return errorResponse('Yoco webhook handler is not configured.', 503, 'webhook_not_configured');
+            }
+            const rawBody = await request.text();
+            const sigValid = await verifyYocoWebhookSignature(rawBody, request.headers, env.YOCO_WEBHOOK_SECRET);
+            if (!sigValid) {
+                return errorResponse('Invalid webhook signature.', 401, 'invalid_webhook_signature');
+            }
+            let evt;
+            try {
+                evt = JSON.parse(rawBody);
+            } catch (_) {
+                return errorResponse('Invalid JSON payload.', 400, 'invalid_json');
+            }
+            const payload = evt && evt.payload ? evt.payload : {};
+            if (evt?.type !== 'payment.succeeded' || payload?.status !== 'successful') {
+                return jsonResponse({ received: true, ignored: true, event_type: evt?.type || null }, 200, NO_STORE_HEADERS);
+            }
+            const meta = payload.metadata && typeof payload.metadata === 'object' ? payload.metadata : {};
+            const checkoutId = String(meta.checkoutId || '').trim();
+            const paymentId = String(payload.id || evt.id || checkoutId || '').trim();
+            const dedupeKey = checkoutId || paymentId;
+
+            if (dedupeKey) {
+                const dedupeStub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`yoco_evt:${dedupeKey}`));
+                const burnRes = await (await dedupeStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
+                if (!burnRes.burned) {
+                    return jsonResponse({ received: true, duplicate: true, checkout_id: checkoutId || null, payment_id: paymentId }, 200, NO_STORE_HEADERS);
+                }
+            }
+
+            let pending = null;
+            if (checkoutId) {
+                pending = await env.API_KEYS_KV.get(`yoco_co:${checkoutId}`, { type: 'json' });
+            }
+            const src = pending || meta;
+            const uid = String(src.uid || meta.uid || '').trim();
+            const itemType = String(src.item_type || meta.item_type || '').trim();
+            const itemId = String(src.item_id || meta.item_id || '').trim();
+            const action = String(src.action || meta.action || 'purchase').trim();
+            const expectedCents = Number(src.expected_amount_cents ?? meta.expected_amount_cents ?? 0);
+            const metaKeyHash = String(src.key_hash || meta.key_hash || '').trim();
+
+            if (!uid || !itemType || !itemId) {
+                return errorResponse('Webhook metadata is missing required account/order fields.', 400, 'missing_order_metadata');
+            }
+            if (String(payload.currency || 'ZAR').toUpperCase() !== 'ZAR') {
+                return errorResponse('Unsupported payment currency.', 400, 'invalid_currency');
+            }
+            if (expectedCents > 0 && Number(payload.amount || 0) < expectedCents) {
+                return errorResponse('Paid amount is less than expected checkout amount.', 400, 'amount_mismatch');
+            }
+
+            const uidMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+            const activeKeyHash = (uidMap && uidMap.key_hash) || metaKeyHash;
+            const existing = activeKeyHash ? await env.API_KEYS_KV.get(`key:${activeKeyHash}`, { type: 'json' }) : null;
+            if (!existing) {
+                return errorResponse('Account API key not found for fulfillment.', 404, 'account_key_not_found');
+            }
+
+            const now = new Date();
+            const nowMs = now.getTime();
+            const nowIso = now.toISOString();
+            const quoteCheck = calculateCheckoutQuote(existing, itemType, itemId, now);
+            const itemLabel = pending?.item_label || quoteCheck.item_label || itemId;
+            const creditsToAdd = Number(pending?.credits_to_add ?? meta.credits_to_add ?? quoteCheck.credits_to_add ?? 0);
+
+            if (itemType === 'plan') {
+                const targetTier = PLAN_TIERS[itemId];
+                if (!targetTier) {
+                    return errorResponse(`Unknown plan '${itemId}'.`, 400, 'invalid_plan');
+                }
+                const durationMs = (targetTier.duration_days || 30) * 86400 * 1000;
+                const prevExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : 0;
+                let nextExpMs = nowMs + durationMs;
+                if (action === 'renew' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+                    nextExpMs = prevExpMs + durationMs;
+                } else if (action === 'upgrade' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+                    nextExpMs = Math.max(prevExpMs, nowMs + durationMs);
+                }
+                existing.plan = itemId;
+                existing.custom_quota = null;
+                existing.custom_monthly_quota = null;
+                existing.allow_credit_overage = true;
+                existing.expires_at = null;
+                existing.auto_expires = false;
+                existing.pass_started_at = existing.pass_started_at || nowIso;
+                existing.pass_expires_at = new Date(nextExpMs).toISOString();
+                existing.pass_paid_zar = Number(targetTier.price_zar || 0);
+                existing.last_credit_note = `Yoco: ${itemLabel} (${action})`;
+            } else if (itemType === 'credit_pack' || itemType === 'payg_wallet') {
+                const stub = getKeyLimiterStub(env, activeKeyHash);
+                const cResp = await stub.fetch('https://do/credits/adjust', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ delta: creditsToAdd, mode: 'add' }),
+                });
+                const cData = await cResp.json();
+                existing.credits_mirror = Number(cData.credits_balance || 0);
+                existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
+                existing.last_credit_note = `Yoco: ${itemLabel}`;
+                const tierNow = resolveTierConfig(existing, nowMs);
+                if (existing.plan === 'free' || tierNow.pass_expired) {
+                    existing.plan = 'credits';
+                    existing.pass_started_at = null;
+                    existing.pass_expires_at = null;
+                    existing.pass_paid_zar = null;
+                }
+            }
+
+            existing.updated_at = nowIso;
+            await env.API_KEYS_KV.put(`key:${activeKeyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
+            if (checkoutId) {
+                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`);
+            }
+
+            const finalTier = resolveTierConfig(existing, nowMs);
+            const finalPeriodKey = getPeriodKeyForMode(finalTier.billing_mode, now);
+            const finalState = await getAuthoritativeState(env, activeKeyHash, finalPeriodKey, existing.credits_mirror || 0);
+            const accountId = resolveAccountId(existing, activeKeyHash);
+
+            await Promise.all([
+                firestoreUpsertUser(env, uid, formatUserSyncPayload(existing, activeKeyHash, finalTier, finalState)),
+                firestoreWritePayment(env, uid, paymentId || checkoutId, {
+                    payment_id: paymentId || checkoutId,
+                    checkout_id: checkoutId || null,
+                    account_id: accountId,
+                    item_type: itemType,
+                    item_id: itemId,
+                    item_label: itemLabel,
+                    action,
+                    amount_cents: Number(payload.amount || expectedCents || 0),
+                    amount_zar: Number((Number(payload.amount || expectedCents || 0) / 100).toFixed(2)),
+                    currency: 'ZAR',
+                    credits_added: creditsToAdd,
+                    status: 'succeeded',
+                    mode: String(payload.mode || 'live'),
+                    created_at: String(evt.createdDate || nowIso),
+                }),
+            ]);
+
+            return jsonResponse(
+                {
+                    received: true,
+                    fulfilled: true,
+                    account_id: accountId,
+                    plan: existing.plan,
+                    effective_plan: finalTier.plan,
+                    pass_expires_at: existing.pass_expires_at || null,
+                    credits_balance: finalState.credits_balance,
+                },
+                200,
+                NO_STORE_HEADERS
+            );
         }
 
         const cors = evaluateCors(request, env, {
@@ -1887,6 +2653,402 @@ async function handleFetch(request, env, ctx, reqId) {
                 { 'Cache-Control': 'public, max-age=60' },
                 cors.headers
             );
+        }
+
+        // 1b. Public pricing metadata (sync source of truth)
+        if (path === '/v1/pricing' && request.method === 'GET') {
+            return jsonResponse(
+                {
+                    plans: PLAN_TIERS,
+                    credit_packs: CREDIT_PACKS,
+                    payg: PAYG_PRICING,
+                    payg_wallet_packs: PAYG_WALLET_PACKS,
+                    demo: {
+                        max_count: DEMO_MAX_COUNT,
+                        rpm: DEMO_RPM,
+                        daily_quota: DEMO_DAILY_QUOTA,
+                    },
+                },
+                200,
+                { 'Cache-Control': 'public, max-age=60' },
+                cors.headers
+            );
+        }
+
+        // 1c. Authenticated Self-Serve Developer Dashboard Routes (/v1/me/*)
+        if (isMeRoute) {
+            if (!env || !env.API_KEYS_KV) {
+                return errorResponse('Account service is temporarily unavailable.', 503, 'auth_unavailable', {}, {}, cors.headers);
+            }
+            const fbAuth = await authenticateFirebaseUser(request, env, cors.headers);
+            if (!fbAuth.ok) {
+                return fbAuth.response;
+            }
+            const uid = fbAuth.uid;
+            const now = new Date();
+            const nowMs = now.getTime();
+            const nowIso = now.toISOString();
+
+            if (path === '/v1/me/overview' && request.method === 'GET') {
+                let uidMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                let keyHash = uidMap && uidMap.key_hash ? String(uidMap.key_hash) : null;
+                let record = keyHash ? await env.API_KEYS_KV.get(`key:${keyHash}`, { type: 'json' }) : null;
+
+                if (!record) {
+                    const fsUser = await firestoreGetUser(env, uid);
+                    if (fsUser && fsUser.active_key_hash) {
+                        const fallbackRec = await env.API_KEYS_KV.get(`key:${fsUser.active_key_hash}`, { type: 'json' });
+                        if (fallbackRec) {
+                            keyHash = String(fsUser.active_key_hash);
+                            record = fallbackRec;
+                        }
+                    }
+                }
+
+                if (!record || !keyHash) {
+                    return jsonResponse(
+                        {
+                            provisioned: false,
+                            user: { uid, email: fbAuth.email, name: fbAuth.name, email_verified: fbAuth.email_verified },
+                            yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
+                            firestore_configured: isFirestoreConfigured(env),
+                            plans: PLAN_TIERS,
+                            credit_packs: CREDIT_PACKS,
+                            payg_wallet_packs: PAYG_WALLET_PACKS,
+                        },
+                        200,
+                        NO_STORE_HEADERS,
+                        cors.headers
+                    );
+                }
+
+                const tier = resolveTierConfig(record, nowMs);
+                const periodKey = getPeriodKeyForMode(tier.billing_mode, now);
+                const state = await getAuthoritativeState(env, keyHash, periodKey, record.credits_mirror || 0);
+                const remaining = computeRemainingForTier(tier, state.used, state.credits_balance);
+                const payg = tier.billing_mode === 'payg' ? calculatePaygCost(state.used, tier.payg_rate_zar) : null;
+                const quotes = buildQuoteMapForRecord(record, now);
+                const payments = await firestoreListPayments(env, uid);
+                const accountId = resolveAccountId(record, keyHash);
+
+                return jsonResponse(
+                    {
+                        provisioned: true,
+                        user: {
+                            uid,
+                            account_id: accountId,
+                            email: fbAuth.email || record.owner_email || null,
+                            name: fbAuth.name || record.owner_name || null,
+                            email_verified: fbAuth.email_verified,
+                        },
+                        key: {
+                            account_id: accountId,
+                            key_prefix: record.key_prefix,
+                            active: record.active !== false,
+                            configured_plan: tier.configured_plan,
+                            effective_plan: tier.plan,
+                            plan_label: tier.label,
+                            billing_mode: tier.billing_mode,
+                            pass_expired: tier.pass_expired,
+                            pass_started_at: record.pass_started_at || null,
+                            pass_expires_at: record.pass_expires_at || null,
+                            pass_paid_zar: record.pass_paid_zar !== undefined && record.pass_paid_zar !== null ? Number(record.pass_paid_zar) : null,
+                            credits_expires_at: record.credits_expires_at || null,
+                            allow_credit_overage: tier.allow_credit_overage,
+                            last_credit_note: record.last_credit_note || null,
+                            created_at: record.created_at || null,
+                        },
+                        usage: {
+                            period: tier.billing_mode === 'credits' ? 'credits' : periodKey,
+                            next_reset_at: getNextResetIso(tier.billing_mode, now),
+                            period_quota: tier.period_quota,
+                            used: state.used,
+                            remaining,
+                            credits_balance: state.credits_balance,
+                            credits_lifetime_added: state.credits_lifetime_added,
+                            credits_lifetime_used: state.credits_lifetime_used,
+                            payg,
+                            max_count_per_request: tier.max_count,
+                            rate_limit_per_min: tier.rpm,
+                        },
+                        quotes,
+                        payments,
+                        yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
+                        firestore_configured: isFirestoreConfigured(env),
+                        plans: PLAN_TIERS,
+                        credit_packs: CREDIT_PACKS,
+                        payg_wallet_packs: PAYG_WALLET_PACKS,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/me/keys/create' && request.method === 'POST') {
+                let body = {};
+                try { body = await request.json(); } catch (_) {}
+                const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                if (existingMap && existingMap.key_hash) {
+                    const existingRec = await env.API_KEYS_KV.get(`key:${existingMap.key_hash}`, { type: 'json' });
+                    if (existingRec) {
+                        return errorResponse(
+                            'Your account already has an API key. Use key rotation to replace it.',
+                            409,
+                            'key_already_exists',
+                            {},
+                            {},
+                            cors.headers
+                        );
+                    }
+                }
+
+                const ownerName = String(body?.owner_name || fbAuth.name || fbAuth.email || 'D-TECH Developer').trim();
+                const apiKey = generateApiKey();
+                const keyHash = await sha256Hex(apiKey);
+                const accountId = generateAccountId();
+                const record = {
+                    account_id: accountId,
+                    key_hash: keyHash,
+                    key_prefix: `${apiKey.slice(0, 15)}...`,
+                    owner_name: ownerName,
+                    owner_email: fbAuth.email || null,
+                    firebase_uid: uid,
+                    plan: 'free',
+                    custom_quota: null,
+                    custom_monthly_quota: null,
+                    allow_credit_overage: true,
+                    payg_rate_zar: null,
+                    credits_mirror: 0,
+                    last_credit_note: null,
+                    active: true,
+                    auto_expires: false,
+                    created_at: nowIso,
+                    expires_at: null,
+                };
+
+                await Promise.all([
+                    env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record)),
+                    env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: keyHash, account_id: accountId, updated_at: nowIso })),
+                ]);
+                const tier = resolveTierConfig(record, nowMs);
+                await firestoreUpsertUser(env, uid, formatUserSyncPayload(record, keyHash, tier, { credits_balance: 0 }));
+
+                return jsonResponse(
+                    {
+                        message: 'Free account API key created (100 questions/week). Store it securely — it is shown once.',
+                        api_key: apiKey,
+                        account_id: accountId,
+                        key_prefix: record.key_prefix,
+                        plan: tier.plan,
+                        plan_label: tier.label,
+                        billing_mode: tier.billing_mode,
+                        period_quota: tier.period_quota,
+                        max_count_per_request: tier.max_count,
+                        rate_limit_per_min: tier.rpm,
+                    },
+                    201,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/me/keys/rotate' && request.method === 'POST') {
+                const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                const oldHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
+                const existing = oldHash ? await env.API_KEYS_KV.get(`key:${oldHash}`, { type: 'json' }) : null;
+                if (!existing || !oldHash) {
+                    return errorResponse('No existing API key found to rotate.', 404, 'key_not_found', {}, {}, cors.headers);
+                }
+                if (existing.active === false) {
+                    return errorResponse('Suspended API keys cannot be rotated.', 403, 'key_revoked', {}, {}, cors.headers);
+                }
+
+                const weekKey = getIsoWeekKey(now);
+                const monthKey = getMonthKey(now);
+                const weekState = await getAuthoritativeState(env, oldHash, weekKey, existing.credits_mirror || 0);
+                const monthState = await getAuthoritativeState(env, oldHash, monthKey, existing.credits_mirror || 0);
+                const creditsBalance = Number(weekState.credits_balance || monthState.credits_balance || existing.credits_mirror || 0);
+
+                const newKey = generateApiKey();
+                const newHash = await sha256Hex(newKey);
+                const accountId = resolveAccountId(existing, newHash);
+                const newRecord = {
+                    ...existing,
+                    account_id: accountId,
+                    key_hash: newHash,
+                    key_prefix: `${newKey.slice(0, 15)}...`,
+                    firebase_uid: uid,
+                    credits_mirror: creditsBalance,
+                    rotated_at: nowIso,
+                    updated_at: nowIso,
+                };
+
+                if (env.RATE_LIMITER) {
+                    const newStub = getKeyLimiterStub(env, newHash);
+                    if (weekState.used > 0) {
+                        await newStub.fetch('https://do/reconcile', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ period_key: weekKey, month_key: weekKey, quota_delta: weekState.used, credit_refund: 0 }),
+                        });
+                    }
+                    if (monthState.used > 0 && monthKey !== weekKey) {
+                        await newStub.fetch('https://do/reconcile', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ period_key: monthKey, month_key: monthKey, quota_delta: monthState.used, credit_refund: 0 }),
+                        });
+                    }
+                    if (creditsBalance > 0) {
+                        await newStub.fetch('https://do/credits/adjust', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ delta: creditsBalance, mode: 'set' }),
+                        });
+                    }
+                }
+
+                await Promise.all([
+                    env.API_KEYS_KV.put(`key:${newHash}`, JSON.stringify(newRecord)),
+                    env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: newHash, account_id: accountId, updated_at: nowIso })),
+                ]);
+                await env.API_KEYS_KV.delete(`key:${oldHash}`);
+                if (env.RATE_LIMITER) {
+                    await getKeyLimiterStub(env, oldHash).fetch('https://do/reset', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ reset_credits: true }),
+                    });
+                }
+
+                const tier = resolveTierConfig(newRecord, nowMs);
+                const migratedUsed = tier.billing_mode === 'weekly' ? weekState.used : monthState.used;
+                await firestoreUpsertUser(env, uid, formatUserSyncPayload(newRecord, newHash, tier, { credits_balance: creditsBalance }));
+
+                return jsonResponse(
+                    {
+                        message: 'API key rotated. Your old key has been revoked and your plan & credits transferred.',
+                        api_key: newKey,
+                        key_prefix: newRecord.key_prefix,
+                        account_id: accountId,
+                        migrated_credits: creditsBalance,
+                        migrated_used: migratedUsed,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/me/checkout' && request.method === 'POST') {
+                if (!env.YOCO_SECRET_KEY) {
+                    return errorResponse(
+                        'Online card checkout is not configured yet. Please configure YOCO_SECRET_KEY or contact support.',
+                        503,
+                        'payments_not_configured',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+                let body;
+                try {
+                    body = await request.json();
+                } catch (_) {
+                    return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+                }
+
+                const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                const keyHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
+                const record = keyHash ? await env.API_KEYS_KV.get(`key:${keyHash}`, { type: 'json' }) : null;
+                if (!record || !keyHash) {
+                    return errorResponse('Please create your free API key before purchasing a plan or credit pack.', 400, 'account_not_provisioned', {}, {}, cors.headers);
+                }
+
+                const quote = calculateCheckoutQuote(record, body?.item_type, body?.item_id, now);
+                if (!quote.ok) {
+                    return errorResponse(quote.error || 'Invalid purchase selection.', 400, 'invalid_checkout_item', {}, {}, cors.headers);
+                }
+
+                const reqOrigin = (request.headers.get('Origin') || '').trim();
+                const allowedOrigins = getAllowedOrigins(env, false);
+                const portalOrigin = allowedOrigins.has(reqOrigin) ? reqOrigin : 'https://quiz-api.dtech-services.co.za';
+                const accountId = resolveAccountId(record, keyHash);
+                const metadata = {
+                    uid,
+                    account_id: accountId,
+                    key_hash: keyHash,
+                    item_type: quote.item_type,
+                    item_id: quote.item_id,
+                    item_label: quote.item_label,
+                    action: quote.action,
+                    expected_amount_cents: String(quote.amount_cents),
+                    credits_to_add: String(quote.credits_to_add || 0),
+                };
+
+                const yocoResp = await fetchWithTimeout(
+                    YOCO_CHECKOUTS_URL,
+                    {
+                        method: 'POST',
+                        headers: {
+                            Authorization: `Bearer ${String(env.YOCO_SECRET_KEY).trim()}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            amount: quote.amount_cents,
+                            currency: 'ZAR',
+                            successUrl: `${portalOrigin}/dashboard.html?payment=success&item=${encodeURIComponent(quote.item_id)}`,
+                            cancelUrl: `${portalOrigin}/dashboard.html?payment=cancelled&item=${encodeURIComponent(quote.item_id)}`,
+                            failureUrl: `${portalOrigin}/dashboard.html?payment=failed&item=${encodeURIComponent(quote.item_id)}`,
+                            metadata,
+                        }),
+                    },
+                    12000
+                );
+                const yocoData = await yocoResp.json().catch(() => ({}));
+                if (!yocoResp.ok || !yocoData || !yocoData.id || !yocoData.redirectUrl) {
+                    return errorResponse(
+                        yocoData?.displayMessage || yocoData?.message || 'Failed to create Yoco checkout session.',
+                        502,
+                        'yoco_checkout_failed',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+
+                await env.API_KEYS_KV.put(
+                    `yoco_co:${yocoData.id}`,
+                    JSON.stringify({
+                        checkout_id: yocoData.id,
+                        uid,
+                        account_id: accountId,
+                        key_hash: keyHash,
+                        item_type: quote.item_type,
+                        item_id: quote.item_id,
+                        item_label: quote.item_label,
+                        action: quote.action,
+                        expected_amount_cents: quote.amount_cents,
+                        credits_to_add: quote.credits_to_add,
+                        created_at: nowIso,
+                    }),
+                    { expirationTtl: 86400 }
+                );
+
+                return jsonResponse(
+                    {
+                        checkout_id: yocoData.id,
+                        redirect_url: yocoData.redirectUrl,
+                        quote,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            return errorResponse(`Unknown account route '${path}'.`, 404, 'not_found', {}, {}, cors.headers);
         }
 
         // 2. Self-service usage inspection (authenticated, zero quota cost)
@@ -1916,6 +3078,9 @@ async function handleFetch(request, env, ctx, reqId) {
                     key_prefix: auth.record.key_prefix,
                     owner_name: auth.record.owner_name,
                     plan: auth.tier.plan,
+                    configured_plan: auth.tier.configured_plan,
+                    pass_expired: auth.tier.pass_expired,
+                    pass_expires_at: auth.record.pass_expires_at || null,
                     plan_label: auth.tier.label,
                     billing_mode: auth.tier.billing_mode,
                     active: auth.record.active !== false,
@@ -2488,16 +3653,6 @@ async function handleFetch(request, env, ctx, reqId) {
                     finalCreditsCharged = Math.max(0, rlState.chargedCredits - creditRefund);
                 }
 
-                // Async mirror to KV for admin backup observability
-                const usageKey = `usage:${auth.keyHash}:${rlState.periodKey}`;
-                const usageTtl = auth.tier.plan === 'free' ? FREE_KEY_TTL_SECONDS : 65 * 86400;
-                const mirror = env.API_KEYS_KV.put(usageKey, String(finalUsed), { expirationTtl: usageTtl });
-                if (ctx && typeof ctx.waitUntil === 'function') {
-                    ctx.waitUntil(mirror);
-                } else {
-                    await mirror;
-                }
-
                 const rem = computeRemainingForTier(auth.tier, finalUsed, finalCreditsBalance);
                 const hdrPeriod = auth.tier.billing_mode === 'credits' ? 'credits' : rlState.periodKey;
                 outHeaders.set('X-Plan', auth.tier.plan);
@@ -2567,145 +3722,6 @@ export default {
 
     async scheduled(event, env, ctx) {
         const upstreamBase = getUpstreamBase(env);
-        // 2b. Encrypted Burn-After-Reading Claim Links (/v1/claim/info & /v1/claim)
-        if ((path === '/v1/claim/info' || path === '/v1/claim') && request.method === 'POST') {
-            if (!env || !env.API_KEYS_KV) {
-                return errorResponse('Claim service is temporarily unavailable.', 503, 'claim_unavailable', {}, {}, cors.headers);
-            }
-            let body;
-            try {
-                body = await request.json();
-            } catch (_) {
-                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
-            }
-            const token = String(body?.token || '').trim();
-            if (!token || token.length < 16) {
-                return errorResponse('Invalid claim token format.', 400, 'invalid_claim_token', {}, {}, cors.headers);
-            }
-
-            const claimHash = await sha256Hex(token);
-            const kvKey = `claim:${claimHash}`;
-            const claimRec = await env.API_KEYS_KV.get(kvKey, { type: 'json' });
-            if (!claimRec || (claimRec.claim_expires_at && Date.now() > Date.parse(claimRec.claim_expires_at))) {
-                if (claimRec) {
-                    await env.API_KEYS_KV.delete(kvKey);
-                }
-                return errorResponse(
-                    'This claim link is invalid, expired, or has already been revealed.',
-                    404,
-                    'claim_not_found_or_used',
-                    {},
-                    {},
-                    cors.headers
-                );
-            }
-
-            if (path === '/v1/claim/info') {
-                return jsonResponse(
-                    {
-                        valid: true,
-                        account_id: claimRec.account_id,
-                        owner_name: claimRec.owner_name,
-                        key_prefix: claimRec.key_prefix,
-                        plan: claimRec.plan,
-                        plan_label: claimRec.plan_label,
-                        billing_mode: claimRec.billing_mode,
-                        period_quota: claimRec.period_quota,
-                        credits_balance: claimRec.credits_balance,
-                        expires_at: claimRec.expires_at || null,
-                        requires_pin: Boolean(claimRec.requires_pin),
-                        claim_expires_at: claimRec.claim_expires_at,
-                    },
-                    200,
-                    NO_STORE_HEADERS,
-                    cors.headers
-                );
-            }
-
-            const claimStub = env.RATE_LIMITER
-                ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${claimHash}`))
-                : null;
-
-            if (claimRec.requires_pin) {
-                const providedPin = String(body?.pin || '').trim();
-                const providedHash = providedPin ? await sha256Hex(`${token}:${providedPin}`) : '';
-                const pinOk = Boolean(providedPin && claimRec.pin_hash && await timingSafeEqualAsync(providedHash, claimRec.pin_hash));
-                if (!pinOk) {
-                    if (claimStub) {
-                        const failRes = await (
-                            await claimStub.fetch('https://do/claim-pin-fail', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ max_failures: CLAIM_PIN_MAX_FAILURES }),
-                            })
-                        ).json();
-                        if (failRes.locked) {
-                            await env.API_KEYS_KV.delete(kvKey);
-                            return errorResponse(
-                                'Too many incorrect PIN attempts. This claim link has been destroyed for security.',
-                                403,
-                                'claim_locked',
-                                {},
-                                {},
-                                cors.headers
-                            );
-                        }
-                        return errorResponse(
-                            `Incorrect PIN. ${failRes.remaining_attempts} attempt(s) remaining before this link self-destructs.`,
-                            403,
-                            'invalid_claim_pin',
-                            { remaining_attempts: failRes.remaining_attempts },
-                            {},
-                            cors.headers
-                        );
-                    }
-                    return errorResponse('Incorrect PIN.', 403, 'invalid_claim_pin', {}, {}, cors.headers);
-                }
-            }
-
-            if (claimStub) {
-                const burnRes = await (await claimStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
-                if (!burnRes.burned) {
-                    await env.API_KEYS_KV.delete(kvKey);
-                    return errorResponse(
-                        'This claim link has already been used.',
-                        404,
-                        'claim_not_found_or_used',
-                        {},
-                        {},
-                        cors.headers
-                    );
-                }
-            }
-
-            await env.API_KEYS_KV.delete(kvKey);
-
-            let apiKey;
-            try {
-                apiKey = await decryptClaimKey(claimRec.ciphertext_b64, claimRec.iv_b64, token);
-            } catch (_) {
-                return errorResponse('Failed to decrypt claimed API key.', 500, 'claim_decrypt_failed', {}, {}, cors.headers);
-            }
-
-            return jsonResponse(
-                {
-                    api_key: apiKey,
-                    account_id: claimRec.account_id,
-                    owner_name: claimRec.owner_name,
-                    key_prefix: claimRec.key_prefix,
-                    plan: claimRec.plan,
-                    plan_label: claimRec.plan_label,
-                    billing_mode: claimRec.billing_mode,
-                    period_quota: claimRec.period_quota,
-                    credits_balance: claimRec.credits_balance,
-                    expires_at: claimRec.expires_at || null,
-                },
-                200,
-                NO_STORE_HEADERS,
-                cors.headers
-            );
-        }
-
         if (!isUpstreamConfigured(upstreamBase)) {
             return;
         }

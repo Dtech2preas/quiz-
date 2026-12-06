@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Developer Dashboard — D-TECH CAPS Question API</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">Docs</a>
+            <a href="guides.html" class="nav-link">Guides</a>
+            <a href="dashboard.html" class="nav-link nav-cta active">Dashboard</a>
+        </nav>
+        <div id="gw-status" class="status-box">
+            <span class="dot"></span>
+            <span>CHECKING...</span>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="page-head" style="padding: 28px 30px;">
+        <p class="kicker">SELF-SERVE DEVELOPER PORTAL &bull; YOCO CHECKOUT</p>
+        <h1 style="font-size:1.85rem;">Developer Dashboard</h1>
+        <p class="lead">
+            Sign in to mint your free API key (<strong>100 questions / week</strong>), inspect real-time quota and credit balances, upgrade mid-month, or top up credits instantly with Yoco.
+        </p>
+    </section>
+
+    <div id="payment-banner" class="callout" style="display:none;"></div>
+
+    <!-- Loading Auth Session -->
+    <section id="auth-loading" class="state-box">
+        <strong><span class="spinner"></span> Checking your session...</strong>
+        <span>Connecting to D-TECH Auth &amp; Gateway.</span>
+    </section>
+
+    <!-- Signed-Out View -->
+    <section id="auth-view" class="dash-auth-grid" style="display:none;">
+        <div class="panel" style="margin:0;">
+            <div class="panel-head" style="margin-bottom:14px;">
+                <div class="mode-switcher" role="tablist">
+                    <button id="tab-signin" type="button" class="mode-btn key-mode active">Sign In</button>
+                    <button id="tab-signup" type="button" class="mode-btn">Create Free Account</button>
+                </div>
+            </div>
+
+            <button id="btn-google" type="button" class="google-btn">
+                <span>Continue with Google</span>
+            </button>
+
+            <div class="auth-divider">OR USE EMAIL &amp; PASSWORD</div>
+
+            <form id="auth-form" novalidate>
+                <div id="signup-name-wrap" style="display:none; margin-bottom:12px;">
+                    <label for="auth-name">Name / App or School</label>
+                    <input id="auth-name" type="text" placeholder="e.g. Apex Tutoring / My App" autocomplete="name" />
+                </div>
+                <div style="margin-bottom:12px;">
+                    <label for="auth-email">Email Address</label>
+                    <input id="auth-email" type="email" placeholder="you@school.co.za" autocomplete="email" required />
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label for="auth-password">Password</label>
+                    <input id="auth-password" type="password" placeholder="Min. 6 characters" autocomplete="current-password" required />
+                </div>
+
+                <div id="auth-error" class="callout err" style="display:none;"></div>
+                <div id="auth-notice" class="callout ok" style="display:none;"></div>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px;">
+                    <button id="btn-auth-submit" type="submit" style="flex:1 1 160px;">Sign In</button>
+                    <button id="btn-reset-pw" type="button" class="secondary sm">Forgot Password</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="panel" style="margin:0;">
+            <span class="badge ok">FREE DEVELOPER TIER</span>
+            <h2 style="margin:10px 0 8px;">What you get right after signing up</h2>
+            <p class="muted" style="margin:0 0 12px; font-size:0.9rem;">
+                Create your own API key immediately &mdash; no manual approval needed.
+            </p>
+            <ul class="price-list" style="margin-bottom:16px;">
+                <li><strong>100 questions / week</strong> &mdash; automatically resets every Monday (00:00 UTC), never deleted</li>
+                <li><strong>Up to 25 questions per request</strong> &bull; <strong>8 requests / minute</strong></li>
+                <li>All <strong>108 Grade 11 &amp; 12 CAPS topics</strong> + inline SVG diagrams &amp; worked memos</li>
+                <li><strong>Seamless upgrades &amp; top-ups:</strong> upgrade mid-month (pay only the difference) or add 12-month Credit Packs on the exact same API key via Yoco</li>
+            </ul>
+            <div class="callout" style="margin:0;">
+                <strong>Just want to try a sample right now?</strong><br />
+                No sign-up needed: <a href="playground.html?demo=1"><strong>Open the Instant Live Demo Playground &rarr;</strong></a> (30 free Qs/day per IP).
+            </div>
+        </div>
+    </section>
+
+    <!-- Signed-In Dashboard -->
+    <section id="dash-view" style="display:none;">
+        <div class="dash-header-bar">
+            <div class="dash-user-meta">
+                <div id="user-avatar" class="dash-avatar">DT</div>
+                <div>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <strong id="user-display-name" style="font-size:1rem;">Developer</strong>
+                        <span id="user-account-badge" class="badge">No Key Yet</span>
+                        <span id="user-plan-badge" class="badge ok">Free</span>
+                    </div>
+                    <div id="user-display-email" class="muted" style="font-size:0.82rem;"></div>
+                </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btn-refresh" type="button" class="secondary sm">Refresh</button>
+                <a href="playground.html" class="btn btn-secondary btn-sm">Open Playground</a>
+                <button id="btn-signout" type="button" class="secondary sm">Sign Out</button>
+            </div>
+        </div>
+
+        <!-- One-time API Key Reveal Box -->
+        <div id="key-reveal-box" class="key-reveal-box" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <strong style="color:#34d399; font-size:0.98rem;">Save your API key now &mdash; it is only shown once</strong>
+                <span class="badge ok">ACTIVE IMMEDIATELY</span>
+            </div>
+            <code id="revealed-key-val" class="key-reveal-value"></code>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy API Key</button>
+                <button id="btn-open-pg-key" type="button" class="btn-sm">Test This Key in Playground &rarr;</button>
+                <button id="btn-dismiss-reveal" type="button" class="secondary sm">I've Saved It</button>
+            </div>
+        </div>
+
+        <!-- Dashboard Error Callout -->
+        <div id="dash-error" class="callout err" style="display:none;"></div>
+
+        <!-- Pre-Provisioned Card -->
+        <div id="provision-card" class="panel" style="display:none;">
+            <span class="badge ok">STEP 1 OF 1</span>
+            <h2 style="margin:10px 0 6px;">Create Your Free Developer API Key</h2>
+            <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
+                You're signed in! Mint your API key to unlock <strong>100 questions/week</strong> (25/req, 8 RPM) across all 108 CAPS topics, plus instant Yoco upgrades and credit top-ups.
+            </p>
+            <div class="row" style="max-width:560px;">
+                <div class="grow">
+                    <label for="prov-owner-name">App, School, or Display Name</label>
+                    <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost App" />
+                </div>
+                <button id="btn-create-key" type="button" class="btn-demo">Generate My Free API Key</button>
+            </div>
+        </div>
+
+        <!-- Active Dashboard Content -->
+        <div id="provisioned-content" style="display:none;">
+            <div id="pass-expired-banner" class="callout warn" style="display:none;"></div>
+
+            <!-- Billing-Mode Adaptive Visual Summary -->
+            <div id="billing-visuals" class="dash-summary-grid"></div>
+
+            <!-- API Key & Quickstart Card -->
+            <div class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2 style="margin:0;">Your API Key &amp; Limits</h2>
+                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
+                            Upgrades and credit top-ups attach directly to this key &mdash; no code changes needed.
+                        </p>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div>
+                        <div class="dash-kv-row">
+                            <span class="muted">Account Reference</span>
+                            <code id="kv-account-id">-</code>
+                        </div>
+                        <div class="dash-kv-row">
+                            <span class="muted">Active Key Prefix</span>
+                            <code id="kv-key-prefix">-</code>
+                        </div>
+                        <div class="dash-kv-row">
+                            <span class="muted">What You Bought</span>
+                            <strong id="kv-plan-label">-</strong>
+                        </div>
+                        <div class="dash-kv-row">
+                            <span class="muted">Max Questions / Request</span>
+                            <span id="kv-max-count" class="mono">-</span>
+                        </div>
+                        <div class="dash-kv-row">
+                            <span class="muted">Rate Limit</span>
+                            <span id="kv-rpm" class="mono">-</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="code-block" style="margin:0;">
+                            <div class="code-head">
+                                <span>cURL Quickstart</span>
+                                <button type="button" class="copy-btn" id="btn-copy-curl">Copy</button>
+                            </div>
+<pre><code id="dash-curl-snippet">curl -sS -H "X-API-Key: YOUR_API_KEY" \
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5&amp;diagrams=svg"</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upgrade & Top-Up Storefront (Yoco) -->
+            <div id="storefront" class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2 style="margin:0;">Upgrade or Top Up (Yoco Instant Checkout)</h2>
+                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
+                            Upgrading a pass mid-month automatically subtracts what you already paid. Credit packs stack onto your existing key for 12 months.
+                        </p>
+                    </div>
+                    <div class="store-tabs" role="tablist">
+                        <button type="button" class="store-tab-btn active" data-store-tab="passes">Weekly &amp; Monthly Passes</button>
+                        <button type="button" class="store-tab-btn" data-store-tab="credits">Credit Packs</button>
+                        <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG Wallet</button>
+                    </div>
+                </div>
+
+                <div id="yoco-disabled-note" class="callout warn" style="display:none;">
+                    <strong>Yoco online checkout is currently in manual setup mode:</strong> card checkouts require <code>YOCO_SECRET_KEY</code> on the gateway. Meanwhile, you can request an instant upgrade by
+                    <a href="https://wa.me/27670015423?text=Hi%20Jonas%2C%20I%20would%20like%20to%20upgrade%20or%20top%20up%20my%20D-TECH%20API%20account." target="_blank" rel="noopener noreferrer">WhatsApp (067 001 5423)</a>
+                    or <a href="mailto:jonas@dtech-services.co.za">Email</a> with your Account Reference (<code id="fallback-acct-ref">-</code>).
+                </div>
+
+                <div id="store-passes" class="grid-4"></div>
+                <div id="store-credits" class="grid-4" style="display:none;"></div>
+                <div id="store-payg" class="grid-3" style="display:none;"></div>
+            </div>
+
+            <!-- Payments & Receipts History -->
+            <div class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2 style="margin:0;">Payments &amp; Receipts</h2>
+                        <p class="muted" style="margin:3px 0 0; font-size:0.85rem;">
+                            Verified Yoco transactions recorded to your account.
+                        </p>
+                    </div>
+                </div>
+                <div id="payments-container"></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <a href="terms.html">Terms</a> &bull; <a href="privacy.html">Privacy</a> &bull;
+    D-TECH CAPS Question Generation API &bull; 108 Parametric CAPS Topics &bull;
+    <a href="mailto:jonas@dtech-services.co.za">jonas@dtech-services.co.za</a> &bull;
+    WhatsApp <a href="https://wa.me/27670015423" target="_blank" rel="noopener noreferrer">067 001 5423</a>
+</footer>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import {
+    getAuth,
+    onAuthStateChanged,
+    GoogleAuthProvider,
+    signInWithPopup,
+    signInWithRedirect,
+    getRedirectResult,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    updateProfile,
+    sendPasswordResetEmail,
+    signOut,
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBOQhUlAfxduqp4dAuEBjuSlGxXipoy_yY",
+    authDomain: "dtech-api-5415b.firebaseapp.com",
+    projectId: "dtech-api-5415b",
+    storageBucket: "dtech-api-5415b.firebasestorage.app",
+    messagingSenderId: "683007654053",
+    appId: "1:683007654053:web:c3682aef62835a1ef5754c"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
+
+let currentUser = null;
+let lastOverview = null;
+let authMode = 'signin';
+let activeStoreTab = 'passes';
+let lastRevealedKey = '';
+
+function escapeHtml(v) {
+    return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function fmtNum(n) {
+    if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
+    if (Number(n) < 0) return 'Unlimited';
+    return Number(n).toLocaleString('en-ZA');
+}
+
+function fmtDate(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString('en-ZA', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtShortDate(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleDateString('en-ZA', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function showBanner(el, type, html) {
+    el.className = `callout ${type}`;
+    el.innerHTML = html;
+    el.style.display = 'block';
+}
+
+function hideEl(el) {
+    if (el) el.style.display = 'none';
+}
+
+// Health pill
+(async () => {
+    const gwPill = document.getElementById('gw-status');
+    try {
+        const resp = await fetch(`${GATEWAY_BASE}/health`);
+        if (resp.ok) {
+            const h = await resp.json();
+            gwPill.className = 'status-box ok';
+            gwPill.innerHTML = `<span class="dot"></span><span>ONLINE // ${escapeHtml(h.total_topics || 108)} TOPICS</span>`;
+            return;
+        }
+    } catch (_) {}
+    gwPill.className = 'status-box err';
+    gwPill.innerHTML = '<span class="dot"></span><span>GATEWAY OFFLINE</span>';
+})();
+
+// Auth UI mode switch
+const tabSignIn = document.getElementById('tab-signin');
+const tabSignUp = document.getElementById('tab-signup');
+const signupNameWrap = document.getElementById('signup-name-wrap');
+const btnAuthSubmit = document.getElementById('btn-auth-submit');
+const authErrorEl = document.getElementById('auth-error');
+const authNoticeEl = document.getElementById('auth-notice');
+
+function setAuthMode(mode) {
+    authMode = mode;
+    hideEl(authErrorEl);
+    hideEl(authNoticeEl);
+    if (mode === 'signup') {
+        tabSignUp.classList.add('active');
+        tabSignUp.classList.add('key-mode');
+        tabSignIn.classList.remove('active');
+        signupNameWrap.style.display = 'block';
+        btnAuthSubmit.textContent = 'Create Free Account';
+    } else {
+        tabSignIn.classList.add('active');
+        tabSignIn.classList.add('key-mode');
+        tabSignUp.classList.remove('active');
+        signupNameWrap.style.display = 'none';
+        btnAuthSubmit.textContent = 'Sign In';
+    }
+}
+
+tabSignIn.addEventListener('click', () => setAuthMode('signin'));
+tabSignUp.addEventListener('click', () => setAuthMode('signup'));
+
+document.getElementById('btn-google').addEventListener('click', async () => {
+    hideEl(authErrorEl);
+    try {
+        await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            await signInWithRedirect(auth, googleProvider);
+        } else {
+            showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Google sign-in failed.'));
+        }
+    }
+});
+
+document.getElementById('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideEl(authErrorEl);
+    hideEl(authNoticeEl);
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const name = document.getElementById('auth-name').value.trim();
+    if (!email || !password) {
+        showBanner(authErrorEl, 'err', 'Please enter both email and password.');
+        return;
+    }
+    btnAuthSubmit.disabled = true;
+    try {
+        if (authMode === 'signup') {
+            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            if (name && cred.user) {
+                await updateProfile(cred.user, { displayName: name });
+            }
+        } else {
+            await signInWithEmailAndPassword(auth, email, password);
+        }
+    } catch (err) {
+        showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Authentication failed.'));
+    } finally {
+        btnAuthSubmit.disabled = false;
+    }
+});
+
+document.getElementById('btn-reset-pw').addEventListener('click', async () => {
+    hideEl(authErrorEl);
+    hideEl(authNoticeEl);
+    const email = document.getElementById('auth-email').value.trim();
+    if (!email) {
+        showBanner(authErrorEl, 'err', 'Enter your email address first to reset your password.');
+        return;
+    }
+    try {
+        await sendPasswordResetEmail(auth, email);
+        showBanner(authNoticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
+    } catch (err) {
+        showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
+    }
+});
+
+document.getElementById('btn-signout').addEventListener('click', async () => {
+    lastRevealedKey = '';
+    hideEl(document.getElementById('key-reveal-box'));
+    await signOut(auth);
+});
+
+async function apiFetch(path, options = {}) {
+    if (!currentUser) throw new Error('Not authenticated.');
+    const token = await currentUser.getIdToken();
+    const resp = await fetch(`${GATEWAY_BASE}${path}`, {
+        ...options,
+        headers: {
+            Authorization: `Bearer ${token}`,
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(options.headers || {}),
+        },
+    });
+    const text = await resp.text();
+    let json = {};
+    try { json = JSON.parse(text); } catch (_) {}
+    if (!resp.ok) {
+        const msg = json.error || `HTTP ${resp.status}`;
+        const e = new Error(msg);
+        e.status = resp.status;
+        e.code = json.error_code;
+        throw e;
+    }
+    return json;
+}
+
+function renderAdaptiveBillingVisuals(data) {
+    const container = document.getElementById('billing-visuals');
+    const key = data.key;
+    const usage = data.usage;
+    const mode = key.billing_mode;
+    const creditsBal = Number(usage.credits_balance || 0);
+    const lifetimeAdded = Number(usage.credits_lifetime_added || 0);
+    const cards = [];
+
+    if (mode === 'weekly' || mode === 'monthly') {
+        const quota = Number(usage.period_quota || 0);
+        const used = Number(usage.used || 0);
+        const rem = Number(usage.remaining ?? Math.max(0, quota - used));
+        const pct = quota > 0 ? Math.min(100, Math.round((used / quota) * 100)) : 0;
+        const fillCls = pct >= 95 ? 'err' : pct >= 75 ? 'warn' : '';
+        const periodLabel = mode === 'weekly' ? `Weekly Quota (${usage.period})` : `Monthly Quota (${usage.period})`;
+        const passExpLine = key.pass_expires_at
+            ? `Pass Active Until: <strong>${escapeHtml(fmtShortDate(key.pass_expires_at))}</strong>`
+            : `Free Tier &bull; Renews Weekly`;
+
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span class="badge">${escapeHtml(periodLabel)}</span>
+                        <span class="muted" style="font-size:0.8rem;">${escapeHtml(passExpLine)}</span>
+                    </div>
+                    <div class="dash-big-num">${quota < 0 ? 'Unlimited' : fmtNum(rem)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">left</span></div>
+                    <div class="dash-big-sub">${fmtNum(used)} used of ${fmtNum(quota)} included questions (${pct}%)</div>
+                </div>
+                <div>
+                    <div class="meter-track"><div class="meter-fill ${fillCls}" style="width:${quota < 0 ? 15 : pct}%"></div></div>
+                    <div class="dash-kv-row" style="margin-top:10px;">
+                        <span class="muted">Next Quota Reset</span>
+                        <span class="mono">${escapeHtml(fmtShortDate(usage.next_reset_at))}</span>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span class="badge ${creditsBal > 0 ? 'ok' : ''}">Rollover Credit Wallet</span>
+                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Valid until ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-month validity'}</span>
+                    </div>
+                    <div class="dash-big-num" style="color:${creditsBal > 0 ? 'var(--ok)' : 'var(--text)'};">${fmtNum(creditsBal)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">credits</span></div>
+                    <div class="dash-big-sub">
+                        ${creditsBal > 0
+                            ? 'Included period quota is used first; these credits automatically cover any extra bursts.'
+                            : 'Optional top-ups that never go to waste &mdash; they protect your app if you exceed your period quota.'}
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="secondary sm" data-jump-tab="credits">Buy Credit Top-Up</button>
+                    <button type="button" class="btn-sm" data-jump-tab="passes">${key.effective_plan === 'free' ? 'Upgrade to Pass' : 'Upgrade Plan'}</button>
+                </div>
+            </div>
+        `);
+    } else if (mode === 'credits') {
+        const denom = Math.max(creditsBal, lifetimeAdded, 1);
+        const pctLeft = Math.min(100, Math.max(0, Math.round((creditsBal / denom) * 100)));
+        const fillCls = creditsBal <= 50 ? 'err' : pctLeft <= 20 ? 'warn' : 'ok';
+
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span class="badge ok">Prepaid Credit Wallet</span>
+                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Expires ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-month validity'}</span>
+                    </div>
+                    <div class="dash-big-num" style="color:var(--ok);">${fmtNum(creditsBal)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">credits left</span></div>
+                    <div class="dash-big-sub">${fmtNum(usage.credits_lifetime_used)} used &bull; ${fmtNum(lifetimeAdded)} total bought</div>
+                </div>
+                <div>
+                    <div class="meter-track"><div class="meter-fill ${fillCls}" style="width:${pctLeft}%"></div></div>
+                    <div class="dash-kv-row" style="margin-top:10px;">
+                        <span class="muted">Last Top-Up Note</span>
+                        <span>${escapeHtml(key.last_credit_note || 'Credit Pack Active')}</span>
+                    </div>
+                </div>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <span class="badge">How Your Plan Works</span>
+                    <h3 style="margin:10px 0 6px;">1 Credit = 1 Question</h3>
+                    <p class="muted" style="margin:0; font-size:0.86rem;">
+                        Errors, timeouts, and partial results are refunded automatically. You can stack more credits anytime or switch onto a Monthly Pass &mdash; your remaining credits stay in reserve.
+                    </p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn-demo btn-sm" data-jump-tab="credits">Top Up Credits</button>
+                    <button type="button" class="secondary sm" data-jump-tab="passes">Switch to Pass</button>
+                </div>
+            </div>
+        `);
+    } else if (mode === 'payg') {
+        const payg = usage.payg || { questions_used: usage.used, estimated_zar: 0, tier: 'standard', tier1_rate_zar: 0.025, tier2_rate_zar: 0.015 };
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span class="badge warn">Pay-As-You-Go (${escapeHtml(usage.period)})</span>
+                        <span class="muted" style="font-size:0.8rem;">Tier: ${escapeHtml(payg.tier)}</span>
+                    </div>
+                    <div class="dash-big-num">R${Number(payg.estimated_zar || 0).toFixed(2)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">est. this month</span></div>
+                    <div class="dash-big-sub">${fmtNum(usage.used)} metered questions generated in ${escapeHtml(usage.period)}</div>
+                </div>
+                <div class="dash-kv-row">
+                    <span class="muted">PAYG Rate Tiers</span>
+                    <span class="mono">R0.025/q (first 50k) &rarr; R0.015/q</span>
+                </div>
+            </div>
+        `);
+
+        cards.push(`
+            <div class="dash-metric-card">
+                <div>
+                    <span class="badge">Account Flexibility</span>
+                    <h3 style="margin:10px 0 6px;">Prepaid Wallet Available</h3>
+                    <p class="muted" style="margin:0; font-size:0.86rem;">
+                        Want strict spend control or predictable fixed pricing? Add a PAYG Wallet deposit or move to a Monthly Pass at any time.
+                    </p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn-sm" data-jump-tab="payg">Deposit PAYG Wallet</button>
+                    <button type="button" class="secondary sm" data-jump-tab="passes">Compare Passes</button>
+                </div>
+            </div>
+        `);
+    }
+
+    container.innerHTML = cards.join('');
+    container.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            setStoreTab(btn.dataset.jumpTab);
+            document.getElementById('storefront').scrollIntoView({ behavior: 'smooth' });
+        });
+    });
+}
+
+function renderStorefront(data) {
+    const quotes = data.quotes || { plans: {}, credit_packs: {}, payg_wallet: {} };
+    const plans = data.plans || {};
+    const packs = data.credit_packs || {};
+    const walletPacks = data.payg_wallet_packs || {};
+    const activeSlug = data.key.effective_plan;
+    const configuredSlug = data.key.configured_plan;
+    const yocoDisabled = !data.yoco_enabled;
+
+    document.getElementById('yoco-disabled-note').style.display = yocoDisabled ? 'block' : 'none';
+    document.getElementById('fallback-acct-ref').textContent = data.key.account_id;
+
+    // 1. Passes
+    const passDefs = [
+        { id: 'weekly', unit: 'per week (7 days)', sub: '~R0.010 / q', bullets: ['5,000 Qs / ISO week', '100 max/req &bull; 40 RPM'] },
+        { id: 'indie', unit: 'per month (30 days)', sub: '~R0.006 / q', featured: true, bullets: ['25,000 Qs / month', '200 max/req &bull; 60 RPM'] },
+        { id: 'school', unit: 'per month (30 days)', sub: '~R0.004 / q', bullets: ['200,000 Qs / month', '500 max/req &bull; 180 RPM'] },
+        { id: 'enterprise', unit: 'per month (30 days)', sub: '~R0.0025 / q', bullets: ['1,000,000 Qs / month', '500 max/req &bull; 600 RPM'] },
+    ];
+    document.getElementById('store-passes').innerHTML = passDefs.map((p) => {
+        const tier = plans[p.id] || {};
+        const q = quotes.plans[p.id] || {};
+        const isCurrent = configuredSlug === p.id && !data.key.pass_expired;
+        const isUpgrade = q.action === 'upgrade' && q.discount_zar > 0;
+        const btnText = isUpgrade
+            ? `Upgrade — Pay R${q.amount_zar}`
+            : isCurrent
+              ? `Extend (+${q.duration_days || 30}d) — R${q.amount_zar}`
+              : `Buy Pass — R${q.amount_zar ?? tier.price_zar}`;
+
+        return `
+            <div class="pricing-card ${p.featured ? 'featured' : ''}">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                        <span class="badge ${isCurrent ? 'ok' : ''}">${isCurrent ? 'CURRENT PLAN' : escapeHtml(p.id.toUpperCase())}</span>
+                    </div>
+                    <h3 style="margin:10px 0 4px;">${escapeHtml(tier.label || p.id)}</h3>
+                    <div class="price-amount">R${fmtNum(q.amount_zar ?? tier.price_zar)}</div>
+                    <div class="price-unit">${escapeHtml(p.unit)} &bull; ${escapeHtml(p.sub)}</div>
+                    ${isUpgrade ? `<div class="upgrade-tag">Mid-month upgrade: -R${fmtNum(q.discount_zar)} credited</div>` : ''}
+                    <ul class="price-list">${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+                </div>
+                <button type="button" class="${p.featured || isUpgrade ? 'btn' : 'btn btn-secondary'} btn-sm" data-checkout-type="plan" data-checkout-id="${escapeHtml(p.id)}">${escapeHtml(btnText)}</button>
+            </div>
+        `;
+    }).join('');
+
+    // 2. Credit Packs
+    const packIds = ['starter', 'builder', 'growth', 'bulk'];
+    document.getElementById('store-credits').innerHTML = packIds.map((id) => {
+        const pack = packs[id] || {};
+        const q = quotes.credit_packs[id] || {};
+        const perQ = pack.per_q_zar ? `R${Number(pack.per_q_zar).toFixed(3)} / q` : '';
+        return `
+            <div class="pricing-card ${id === 'builder' ? 'featured' : ''}">
+                <div>
+                    <span class="badge">12-MONTH VALIDITY</span>
+                    <h3 style="margin:10px 0 4px;">${escapeHtml(pack.label || id)}</h3>
+                    <div class="price-amount">R${fmtNum(pack.price_zar)}</div>
+                    <div class="price-unit">${fmtNum(pack.credits)} credits &bull; ${escapeHtml(perQ)}</div>
+                    <ul class="price-list">
+                        <li>Stacks onto your active key</li>
+                        <li>Rollover protection on Passes</li>
+                        <li>250 max/req &bull; 90 RPM</li>
+                    </ul>
+                </div>
+                <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}">Add ${fmtNum(q.credits_to_add || pack.credits)} Credits &mdash; R${fmtNum(pack.price_zar)}</button>
+            </div>
+        `;
+    }).join('');
+
+    // 3. PAYG Wallet Packs
+    const walletIds = ['payg_50', 'payg_100', 'payg_250'];
+    document.getElementById('store-payg').innerHTML = walletIds.map((id) => {
+        const w = walletPacks[id] || {};
+        return `
+            <div class="pricing-card">
+                <div>
+                    <span class="badge warn">PREPAID PAYG WALLET</span>
+                    <h3 style="margin:10px 0 4px;">${escapeHtml(w.label || id)}</h3>
+                    <div class="price-amount">R${fmtNum(w.price_zar)}</div>
+                    <div class="price-unit">${fmtNum(w.credits)} questions @ R0.025 / q</div>
+                    <ul class="price-list">
+                        <li>Zero monthly commitment</li>
+                        <li>Never spends beyond your deposit</li>
+                        <li>Valid 12 months &bull; stacks cleanly</li>
+                    </ul>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-checkout-type="payg_wallet" data-checkout-id="${escapeHtml(id)}">Deposit R${fmtNum(w.price_zar)}</button>
+            </div>
+        `;
+    }).join('');
+
+    document.querySelectorAll('[data-checkout-type]').forEach((btn) => {
+        btn.addEventListener('click', () => startCheckout(btn.dataset.checkoutType, btn.dataset.checkoutId, btn));
+    });
+}
+
+function renderPayments(payments) {
+    const el = document.getElementById('payments-container');
+    if (!Array.isArray(payments) || payments.length === 0) {
+        el.innerHTML = '<div class="state-box"><strong>No payments recorded yet</strong><span>When you buy a pass or credit pack with Yoco, your verified receipts will appear here.</span></div>';
+        return;
+    }
+    el.innerHTML = `
+        <div class="table-wrap" style="margin:0;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Item Bought</th>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Credits Added</th>
+                        <th>Status</th>
+                        <th>Reference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${payments.map((p) => `
+                        <tr>
+                            <td class="mono">${escapeHtml(fmtDate(p.created_at))}</td>
+                            <td><strong>${escapeHtml(p.item_label || p.item_id)}</strong></td>
+                            <td><span class="badge">${escapeHtml(p.action || p.item_type)}</span></td>
+                            <td class="mono">R${Number(p.amount_zar || 0).toFixed(2)}</td>
+                            <td class="mono">${Number(p.credits_added || 0) > 0 ? `+${fmtNum(p.credits_added)}` : '-'}</td>
+                            <td><span class="badge ok">${escapeHtml(p.status || 'succeeded')}</span></td>
+                            <td class="mono">${escapeHtml(p.payment_id || p.checkout_id || '-')}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+}
+
+function renderOverview(data) {
+    lastOverview = data;
+    const u = data.user || {};
+    const name = u.name || u.email || 'Developer';
+    document.getElementById('user-display-name').textContent = name;
+    document.getElementById('user-display-email').textContent = u.email || u.uid || '';
+    document.getElementById('user-avatar').textContent = name.trim().slice(0, 2).toUpperCase() || 'DT';
+
+    const acctBadge = document.getElementById('user-account-badge');
+    const planBadge = document.getElementById('user-plan-badge');
+    const dashErr = document.getElementById('dash-error');
+    hideEl(dashErr);
+
+    if (!data.provisioned) {
+        acctBadge.textContent = 'Not Provisioned';
+        planBadge.textContent = '100 Qs/wk Ready';
+        planBadge.className = 'badge';
+        document.getElementById('prov-owner-name').value = name;
+        document.getElementById('provision-card').style.display = 'block';
+        document.getElementById('provisioned-content').style.display = 'none';
+        return;
+    }
+
+    document.getElementById('provision-card').style.display = 'none';
+    document.getElementById('provisioned-content').style.display = 'block';
+
+    acctBadge.textContent = data.key.account_id;
+    planBadge.textContent = data.key.plan_label;
+    planBadge.className = data.key.effective_plan === 'free' ? 'badge' : 'badge ok';
+
+    const expBanner = document.getElementById('pass-expired-banner');
+    if (data.key.pass_expired) {
+        showBanner(
+            expBanner,
+            'warn',
+            `Your <strong>${escapeHtml(data.key.configured_plan)}</strong> pass expired on ${escapeHtml(fmtShortDate(data.key.pass_expires_at))}. Your key automatically fell back to the <strong>Free Account (100 Qs/week)</strong>${Number(data.usage.credits_balance || 0) > 0 ? ' plus your remaining rollover credits' : ''} so nothing breaks.`
+        );
+    } else {
+        hideEl(expBanner);
+    }
+
+    document.getElementById('kv-account-id').textContent = data.key.account_id;
+    document.getElementById('kv-key-prefix').textContent = data.key.key_prefix;
+    document.getElementById('kv-plan-label').textContent = `${data.key.plan_label} (${data.key.billing_mode})`;
+    document.getElementById('kv-max-count').textContent = `${data.usage.max_count_per_request} questions / request`;
+    document.getElementById('kv-rpm').textContent = `${data.usage.rate_limit_per_min} req / min`;
+
+    renderAdaptiveBillingVisuals(data);
+    renderStorefront(data);
+    renderPayments(data.payments);
+}
+
+async function loadOverview() {
+    const dashErr = document.getElementById('dash-error');
+    hideEl(dashErr);
+    try {
+        const data = await apiFetch('/v1/me/overview');
+        renderOverview(data);
+        return data;
+    } catch (err) {
+        showBanner(dashErr, 'err', `Failed to load dashboard: ${escapeHtml(err.message)}`);
+        return null;
+    }
+}
+
+async function startCheckout(itemType, itemId, btn) {
+    const dashErr = document.getElementById('dash-error');
+    hideEl(dashErr);
+    const origText = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Opening Yoco...';
+    }
+    try {
+        const res = await apiFetch('/v1/me/checkout', {
+            method: 'POST',
+            body: JSON.stringify({ item_type: itemType, item_id: itemId }),
+        });
+        if (res.redirect_url) {
+            window.location.href = res.redirect_url;
+        }
+    } catch (err) {
+        showBanner(dashErr, 'err', escapeHtml(err.message));
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+        }
+    }
+}
+
+function setStoreTab(tabName) {
+    activeStoreTab = tabName;
+    document.querySelectorAll('.store-tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.storeTab === tabName);
+    });
+    document.getElementById('store-passes').style.display = tabName === 'passes' ? 'grid' : 'none';
+    document.getElementById('store-credits').style.display = tabName === 'credits' ? 'grid' : 'none';
+    document.getElementById('store-payg').style.display = tabName === 'payg' ? 'grid' : 'none';
+}
+
+document.querySelectorAll('.store-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setStoreTab(btn.dataset.storeTab));
+});
+
+function showRevealedKey(apiKey) {
+    lastRevealedKey = apiKey;
+    document.getElementById('revealed-key-val').textContent = apiKey;
+    document.getElementById('key-reveal-box').style.display = 'block';
+    document.getElementById('dash-curl-snippet').textContent =
+        `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5&diagrams=svg"`;
+    try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
+}
+
+document.getElementById('btn-create-key').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-create-key');
+    const dashErr = document.getElementById('dash-error');
+    hideEl(dashErr);
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    try {
+        const ownerName = document.getElementById('prov-owner-name').value.trim();
+        const res = await apiFetch('/v1/me/keys/create', {
+            method: 'POST',
+            body: JSON.stringify({ owner_name: ownerName }),
+        });
+        showRevealedKey(res.api_key);
+        await loadOverview();
+    } catch (err) {
+        showBanner(dashErr, 'err', escapeHtml(err.message));
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate My Free API Key';
+    }
+});
+
+document.getElementById('btn-rotate-key').addEventListener('click', async () => {
+    if (!confirm('Rotate your API key? Your old key will stop working immediately. Your current plan, pass expiry, and credit balance will transfer automatically to the new key.')) {
+        return;
+    }
+    const btn = document.getElementById('btn-rotate-key');
+    const dashErr = document.getElementById('dash-error');
+    hideEl(dashErr);
+    btn.disabled = true;
+    btn.textContent = 'Rotating...';
+    try {
+        const res = await apiFetch('/v1/me/keys/rotate', { method: 'POST', body: '{}' });
+        showRevealedKey(res.api_key);
+        await loadOverview();
+    } catch (err) {
+        showBanner(dashErr, 'err', escapeHtml(err.message));
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Rotate Key';
+    }
+});
+
+document.getElementById('btn-refresh').addEventListener('click', loadOverview);
+
+document.getElementById('btn-copy-revealed').addEventListener('click', () => {
+    if (!lastRevealedKey) return;
+    navigator.clipboard.writeText(lastRevealedKey);
+    const b = document.getElementById('btn-copy-revealed');
+    b.textContent = 'Copied!';
+    setTimeout(() => { b.textContent = 'Copy API Key'; }, 1400);
+});
+
+document.getElementById('btn-open-pg-key').addEventListener('click', () => {
+    if (lastRevealedKey) {
+        try { sessionStorage.setItem('dtech_api_key', lastRevealedKey); } catch (_) {}
+    }
+    window.location.href = 'playground.html';
+});
+
+document.getElementById('btn-dismiss-reveal').addEventListener('click', () => {
+    hideEl(document.getElementById('key-reveal-box'));
+});
+
+document.getElementById('btn-copy-curl').addEventListener('click', () => {
+    const txt = document.getElementById('dash-curl-snippet').textContent;
+    navigator.clipboard.writeText(txt);
+    const b = document.getElementById('btn-copy-curl');
+    b.textContent = 'Copied';
+    setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+});
+
+async function handleQueryIntents(overview) {
+    const params = new URLSearchParams(window.location.search);
+    const payStatus = params.get('payment');
+    const payItem = params.get('item') || '';
+    const buyParam = params.get('buy') || '';
+    const banner = document.getElementById('payment-banner');
+
+    if (buyParam.includes(':')) {
+        const [bType] = buyParam.split(':');
+        if (bType === 'credit_pack') setStoreTab('credits');
+        else if (bType === 'payg_wallet') setStoreTab('payg');
+        else setStoreTab('passes');
+    }
+
+    if (payStatus === 'cancelled') {
+        showBanner(banner, 'warn', `Checkout was cancelled${payItem ? ` for <strong>${escapeHtml(payItem)}</strong>` : ''}. No charge was made.`);
+        return;
+    }
+    if (payStatus === 'failed') {
+        showBanner(banner, 'err', 'Payment failed or was declined by your bank. You can try again below or contact us on WhatsApp.');
+        return;
+    }
+    if (payStatus === 'success') {
+        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Payment received!</strong> Confirming with Yoco and updating your plan &amp; credits...');
+        const baselinePayments = overview && Array.isArray(overview.payments) ? overview.payments.length : 0;
+        for (let i = 0; i < 5; i++) {
+            await new Promise((r) => setTimeout(r, 2000));
+            const next = await loadOverview();
+            if (next && Array.isArray(next.payments) && next.payments.length > baselinePayments) {
+                showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan/credits have been updated below.');
+                return;
+            }
+        }
+        showBanner(banner, 'ok', '<strong>Payment submitted!</strong> If your updated balance takes a few more seconds to appear, click Refresh.');
+    }
+}
+
+getRedirectResult(auth).catch(() => {});
+
+onAuthStateChanged(auth, async (user) => {
+    document.getElementById('auth-loading').style.display = 'none';
+    if (!user) {
+        currentUser = null;
+        document.getElementById('dash-view').style.display = 'none';
+        document.getElementById('auth-view').style.display = 'grid';
+        return;
+    }
+    currentUser = user;
+    document.getElementById('auth-view').style.display = 'none';
+    document.getElementById('dash-view').style.display = 'block';
+    const overview = await loadOverview();
+    await handleQueryIntents(overview);
+});
+</script>
+</body>
+</html>
