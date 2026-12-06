@@ -1,0 +1,12 @@
+{$ORIGIN_DOMAIN:origin.dtech-services.co.za} {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    reverse_proxy api:8080
+}
