@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>D-TECH CAPS Question API — Developer Portal</title>
     <link rel="stylesheet" href="styles.css" />
+    <script>
+    (function () {
+        try {
+            var p = new URLSearchParams(window.location.search);
+            if (p.get('public') !== '1' && localStorage.getItem('dtech_logged_in') === '1') {
+                window.location.replace('dashboard.html');
+            }
+        } catch (_) {}
+    })();
+    </script>
 </head>
 <body>
 <header class="topbar">

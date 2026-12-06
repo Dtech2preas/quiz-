@@ -3,24 +3,30 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Developer Dashboard — D-TECH CAPS Question API</title>
+    <title>Dashboard — D-TECH CAPS Question API</title>
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 <header class="topbar">
     <div class="topbar-inner">
-        <a href="index.html" class="brand">
+        <a id="brand-link" href="index.html" class="brand">
             <span class="brand-mark"></span>
             <span>D-TECH CAPS API</span>
             <span class="version-tag">v2.1</span>
         </a>
-        <nav class="nav-links" aria-label="Primary navigation">
+        <nav id="nav-public" class="nav-links" aria-label="Primary navigation">
             <a href="index.html" class="nav-link">Overview</a>
             <a href="pricing.html" class="nav-link">Pricing</a>
             <a href="playground.html" class="nav-link">Playground</a>
             <a href="docs.html" class="nav-link">Docs</a>
             <a href="guides.html" class="nav-link">Guides</a>
             <a href="dashboard.html" class="nav-link nav-cta active">Dashboard</a>
+        </nav>
+        <nav id="nav-app" class="nav-links" style="display:none;" aria-label="Dashboard navigation">
+            <button type="button" class="nav-tab-btn active" data-app-tab="overview">Overview</button>
+            <button type="button" class="nav-tab-btn" data-app-tab="playground">Playground</button>
+            <button type="button" class="nav-tab-btn" data-app-tab="docs">Docs</button>
+            <button type="button" class="nav-tab-btn" data-app-tab="billing">Billing</button>
         </nav>
         <div id="gw-status" class="status-box">
             <span class="dot"></span>
@@ -104,127 +110,283 @@
                 </div>
             </div>
             <div class="dash-header-actions">
-                <a href="playground.html" class="btn btn-secondary btn-sm">Playground</a>
                 <button id="btn-refresh" type="button" class="secondary sm">Refresh</button>
                 <button id="btn-signout" type="button" class="secondary sm">Sign Out</button>
             </div>
         </div>
 
-        <div id="key-reveal-box" class="key-reveal-box" style="display:none;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                <strong style="color:#34d399; font-size:0.96rem;">Save your API key now &mdash; shown once</strong>
-                <span class="badge ok">ACTIVE</span>
-            </div>
-            <code id="revealed-key-val" class="key-reveal-value"></code>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy Key</button>
-                <button id="btn-open-pg-key" type="button" class="btn-sm">Test in Playground &rarr;</button>
-                <button id="btn-dismiss-reveal" type="button" class="secondary sm">Done</button>
-            </div>
-        </div>
-
         <div id="dash-error" class="callout err" style="display:none;"></div>
 
-        <div id="provision-card" class="panel" style="display:none;">
-            <h2 style="margin:0 0 6px;">Create your API key</h2>
-            <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
-                100 free questions/week &bull; 25/req &bull; 8 RPM
-            </p>
-
-            <div id="verify-email-box" class="callout warn" style="display:none; margin-bottom:14px;">
-                <strong>Verify your email first</strong>
-                <p style="margin:6px 0 10px; font-size:0.88rem;">
-                    Sent to <strong id="verify-email-addr">your email</strong>. Open the link, then click Continue.
-                </p>
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <button id="btn-check-verified" type="button" class="btn-demo btn-sm">I've Verified &mdash; Continue</button>
-                    <button id="btn-resend-verify" type="button" class="secondary sm">Resend Email</button>
+        <!-- TAB 1: OVERVIEW -->
+        <div id="app-tab-overview">
+            <div id="key-reveal-box" class="key-reveal-box" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <strong style="color:#34d399; font-size:0.96rem;">Save your API key now &mdash; shown once</strong>
+                    <span class="badge ok">ACTIVE</span>
                 </div>
-                <div id="verify-status" style="margin-top:8px; font-size:0.84rem;"></div>
+                <code id="revealed-key-val" class="key-reveal-value"></code>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy Key</button>
+                    <button id="btn-open-pg-key" type="button" class="btn-sm">Test in Playground &rarr;</button>
+                    <button id="btn-dismiss-reveal" type="button" class="secondary sm">Done</button>
+                </div>
             </div>
 
-            <div id="provision-form-wrap" class="row" style="max-width:540px;">
-                <div class="grow">
-                    <label for="prov-owner-name">App or Display Name</label>
-                    <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost" />
+            <div id="provision-card" class="panel" style="display:none;">
+                <h2 style="margin:0 0 6px;">Create your API key</h2>
+                <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
+                    100 free questions/week &bull; 25/req &bull; 8 RPM
+                </p>
+
+                <div id="verify-email-box" class="callout warn" style="display:none; margin-bottom:14px;">
+                    <strong>Verify your email first</strong>
+                    <p style="margin:6px 0 10px; font-size:0.88rem;">
+                        Sent to <strong id="verify-email-addr">your email</strong>. Open the link, then click Continue.
+                    </p>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                        <button id="btn-check-verified" type="button" class="btn-demo btn-sm">I've Verified &mdash; Continue</button>
+                        <button id="btn-resend-verify" type="button" class="secondary sm">Resend Email</button>
+                    </div>
+                    <div id="verify-status" style="margin-top:8px; font-size:0.84rem;"></div>
                 </div>
-                <button id="btn-create-key" type="button" class="btn-demo">Generate API Key</button>
+
+                <div id="provision-form-wrap" class="row" style="max-width:540px;">
+                    <div class="grow">
+                        <label for="prov-owner-name">App or Display Name</label>
+                        <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost" />
+                    </div>
+                    <button id="btn-create-key" type="button" class="btn-demo">Generate API Key</button>
+                </div>
+            </div>
+
+            <div id="overview-body" style="display:none;">
+                <div id="pass-expired-banner" class="callout warn" style="display:none;"></div>
+
+                <div id="billing-visuals" class="dash-summary-grid"></div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 style="margin:0;">API Key</h2>
+                        <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
+                    </div>
+
+                    <div class="grid-2">
+                        <div>
+                            <div class="dash-kv-row">
+                                <span class="muted">Account Ref</span>
+                                <code id="kv-account-id">-</code>
+                            </div>
+                            <div class="dash-kv-row">
+                                <span class="muted">Key Prefix</span>
+                                <code id="kv-key-prefix">-</code>
+                            </div>
+                            <div class="dash-kv-row">
+                                <span class="muted">Active Plan</span>
+                                <strong id="kv-plan-label">-</strong>
+                            </div>
+                            <div class="dash-kv-row">
+                                <span class="muted">Max / Request</span>
+                                <span id="kv-max-count" class="mono">-</span>
+                            </div>
+                            <div class="dash-kv-row">
+                                <span class="muted">Rate Limit</span>
+                                <span id="kv-rpm" class="mono">-</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="code-block" style="margin:0;">
+                                <div class="code-head">
+                                    <span>cURL Quickstart</span>
+                                    <button type="button" class="copy-btn" id="btn-copy-curl">Copy</button>
+                                </div>
+<pre><code id="dash-curl-snippet">curl -sS -H "X-API-Key: YOUR_API_KEY" \
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5&amp;diagrams=svg"</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div id="provisioned-content" style="display:none;">
-            <div id="pass-expired-banner" class="callout warn" style="display:none;"></div>
-
-            <div id="billing-visuals" class="dash-summary-grid"></div>
-
+        <!-- TAB 2: QUICK PLAYGROUND -->
+        <div id="app-tab-playground" style="display:none;">
             <div class="panel">
                 <div class="panel-head">
-                    <h2 style="margin:0;">API Key</h2>
-                    <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
+                    <h2 style="margin:0;">Playground</h2>
+                    <a href="playground.html" class="btn btn-secondary btn-sm">Full Playground &rarr;</a>
                 </div>
 
-                <div class="grid-2">
+                <div class="qpg-form">
                     <div>
-                        <div class="dash-kv-row">
-                            <span class="muted">Account Ref</span>
-                            <code id="kv-account-id">-</code>
-                        </div>
-                        <div class="dash-kv-row">
-                            <span class="muted">Key Prefix</span>
-                            <code id="kv-key-prefix">-</code>
-                        </div>
-                        <div class="dash-kv-row">
-                            <span class="muted">Active Plan</span>
-                            <strong id="kv-plan-label">-</strong>
-                        </div>
-                        <div class="dash-kv-row">
-                            <span class="muted">Max / Request</span>
-                            <span id="kv-max-count" class="mono">-</span>
-                        </div>
-                        <div class="dash-kv-row">
-                            <span class="muted">Rate Limit</span>
-                            <span id="kv-rpm" class="mono">-</span>
-                        </div>
+                        <label for="qpg-grade">Grade</label>
+                        <select id="qpg-grade">
+                            <option value="12">Grade 12</option>
+                            <option value="11">Grade 11</option>
+                        </select>
                     </div>
                     <div>
-                        <div class="code-block" style="margin:0;">
-                            <div class="code-head">
-                                <span>cURL Quickstart</span>
-                                <button type="button" class="copy-btn" id="btn-copy-curl">Copy</button>
-                            </div>
-<pre><code id="dash-curl-snippet">curl -sS -H "X-API-Key: YOUR_API_KEY" \
-  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5&amp;diagrams=svg"</code></pre>
-                        </div>
+                        <label for="qpg-subject">Subject</label>
+                        <select id="qpg-subject">
+                            <option value="mathematics">Mathematics</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="qpg-topic">Topic</label>
+                        <select id="qpg-topic">
+                            <option value="calculus">calculus</option>
+                            <option value="all">all</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="qpg-count">Count</label>
+                        <input id="qpg-count" class="mono" type="number" min="1" max="25" value="2" />
+                    </div>
+                    <div>
+                        <label for="qpg-diagrams">Diagrams</label>
+                        <select id="qpg-diagrams">
+                            <option value="svg">svg</option>
+                            <option value="none">none</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button id="btn-qpg-run" type="button" class="btn-demo" style="width:100%;">Run</button>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-top:12px;">
+                    <div class="grow">
+                        <label for="qpg-key">API Key (leave blank for Demo &mdash; max 5 Qs)</label>
+                        <input id="qpg-key" class="mono" type="password" placeholder="Optional: dtech_live_..." />
                     </div>
                 </div>
             </div>
 
-            <div id="storefront" class="panel">
+            <div class="panel">
+                <div class="tab-bar">
+                    <button type="button" class="tab-btn active" data-qpg-tab="preview">Preview</button>
+                    <button type="button" class="tab-btn" data-qpg-tab="json">JSON</button>
+                    <span id="qpg-meta" class="meta-bar">Click Run to test a question.</span>
+                </div>
+                <div id="qpg-preview">
+                    <div class="state-box"><strong>Ready to test</strong><span>Pick a topic above and click Run.</span></div>
+                </div>
+                <div id="qpg-json-wrap" style="display:none;">
+                    <div class="code-block" style="margin:0;">
+                        <div class="code-head">
+                            <span>Response JSON</span>
+                            <button id="btn-qpg-copy-json" type="button" class="copy-btn">Copy</button>
+                        </div>
+                        <pre><code id="qpg-json">{}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: QUICK DOCS -->
+        <div id="app-tab-docs" style="display:none;">
+            <div class="panel">
                 <div class="panel-head">
-                    <h2 style="margin:0;">Plans &amp; Top-Ups</h2>
+                    <h2 style="margin:0;">Quick Docs</h2>
+                    <a href="docs.html" class="btn btn-secondary btn-sm">Full Docs &rarr;</a>
+                </div>
+
+                <div class="url-bar" style="margin-top:0; margin-bottom:14px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <span class="badge">BASE URL</span>
+                        <code id="qdoc-base">https://qapi.dtech-services.co.za</code>
+                    </div>
+                    <span class="muted mono" style="font-size:0.8rem;">Header: <code>X-API-Key: &lt;key&gt;</code></span>
+                </div>
+
+                <div class="panel-head" style="border-bottom:none; padding-bottom:0; margin-bottom:8px;">
+                    <h3 style="margin:0;">Code Snippets</h3>
                     <div class="store-tabs" role="tablist">
-                        <button type="button" class="store-tab-btn active" data-store-tab="passes">Passes</button>
-                        <button type="button" class="store-tab-btn" data-store-tab="credits">Credits</button>
-                        <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG</button>
+                        <button type="button" class="store-tab-btn active" data-doc-lang="curl">cURL</button>
+                        <button type="button" class="store-tab-btn" data-doc-lang="js">JavaScript</button>
+                        <button type="button" class="store-tab-btn" data-doc-lang="py">Python</button>
                     </div>
                 </div>
 
-                <div id="yoco-disabled-note" class="callout warn" style="display:none;">
-                    Yoco checkout is not active yet. Request an upgrade on
-                    <a href="https://wa.me/27670015423?text=Hi%20Jonas%2C%20I%20would%20like%20to%20upgrade%20or%20top%20up%20my%20D-TECH%20API%20account." target="_blank" rel="noopener noreferrer">WhatsApp (067 001 5423)</a>
-                    or <a href="mailto:jonas@dtech-services.co.za">Email</a> with ref <code id="fallback-acct-ref">-</code>.
+                <div class="code-block" style="margin-top:6px;">
+                    <div class="code-head">
+                        <span id="qdoc-lang-label">cURL</span>
+                        <button id="btn-qdoc-copy" type="button" class="copy-btn">Copy</button>
+                    </div>
+                    <pre><code id="qdoc-code"></code></pre>
                 </div>
 
-                <div id="store-passes" class="store-grid"></div>
-                <div id="store-credits" class="store-grid" style="display:none;"></div>
-                <div id="store-payg" class="store-grid" style="display:none;"></div>
+                <h3 style="margin:18px 0 8px;">GET /v1/questions &mdash; Core Parameters</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Param</th><th>Default</th><th>Notes</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>grade</code> <span class="req-tag">REQ</span></td><td class="mono">-</td><td><code>11</code> or <code>12</code></td></tr>
+                            <tr><td><code>subject</code> <span class="req-tag">REQ</span></td><td class="mono">-</td><td>e.g. <code>mathematics</code>, <code>physical_sciences</code>, <code>accounting</code></td></tr>
+                            <tr><td><code>topic</code></td><td class="mono">all</td><td>Topic ID from <code>GET /v1/catalog</code> or <code>all</code></td></tr>
+                            <tr><td><code>difficulty</code></td><td class="mono">mixed</td><td><code>easy</code>, <code>medium</code>, <code>hard</code>, or <code>mixed</code></td></tr>
+                            <tr><td><code>count</code></td><td class="mono">20</td><td><code>1</code> up to your plan max (<code>25</code> on Free)</td></tr>
+                            <tr><td><code>diagrams</code></td><td class="mono">config</td><td><code>svg</code> (inline SVG), <code>config</code>, or <code>none</code></td></tr>
+                            <tr><td><code>mode</code></td><td class="mono">mcq</td><td><code>mcq</code> (with distractors) or <code>exam</code> (memo only)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 style="margin:18px 0 8px;">Key Response Headers</h3>
+                <div class="table-wrap" style="margin-bottom:0;">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Header</th><th>Meaning</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>X-Quota-Remaining</code></td><td>Questions left in the current week/month (or credits balance)</td></tr>
+                            <tr><td><code>X-Credits-Balance</code></td><td>Rollover credit wallet balance remaining</td></tr>
+                            <tr><td><code>X-RateLimit-Remaining</code></td><td>Requests remaining in the current UTC minute</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: BILLING -->
+        <div id="app-tab-billing" style="display:none;">
+            <div id="billing-unprovisioned" class="panel" style="display:none;">
+                <h2 style="margin:0 0 8px;">Create your free API key first</h2>
+                <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
+                    Mint your free API key on Overview before purchasing a pass or credit top-up.
+                </p>
+                <button id="btn-go-overview-prov" type="button" class="btn-demo btn-sm">Go to Overview</button>
             </div>
 
-            <div class="panel">
-                <div class="panel-head">
-                    <h2 style="margin:0;">Payments</h2>
+            <div id="billing-provisioned" style="display:none;">
+                <div id="storefront" class="panel">
+                    <div class="panel-head">
+                        <h2 style="margin:0;">Plans &amp; Top-Ups</h2>
+                        <div class="store-tabs" role="tablist">
+                            <button type="button" class="store-tab-btn active" data-store-tab="passes">Passes</button>
+                            <button type="button" class="store-tab-btn" data-store-tab="credits">Credits</button>
+                            <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG</button>
+                        </div>
+                    </div>
+
+                    <div id="yoco-disabled-note" class="callout warn" style="display:none;">
+                        Yoco checkout is not active yet. Request an upgrade on
+                        <a href="https://wa.me/27670015423?text=Hi%20Jonas%2C%20I%20would%20like%20to%20upgrade%20or%20top%20up%20my%20D-TECH%20API%20account." target="_blank" rel="noopener noreferrer">WhatsApp (067 001 5423)</a>
+                        or <a href="mailto:jonas@dtech-services.co.za">Email</a> with ref <code id="fallback-acct-ref">-</code>.
+                    </div>
+
+                    <div id="store-passes" class="store-grid"></div>
+                    <div id="store-credits" class="store-grid" style="display:none;"></div>
+                    <div id="store-payg" class="store-grid" style="display:none;"></div>
                 </div>
-                <div id="payments-container"></div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 style="margin:0;">Payments</h2>
+                    </div>
+                    <div id="payments-container"></div>
+                </div>
             </div>
         </div>
     </section>
@@ -271,8 +433,11 @@ const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
 let currentUser = null;
 let lastOverview = null;
 let authMode = 'signin';
+let activeAppTab = 'overview';
 let activeStoreTab = 'passes';
+let activeDocLang = 'curl';
 let lastRevealedKey = '';
+let qpgCatalog = null;
 
 function escapeHtml(v) {
     return String(v ?? '')
@@ -280,6 +445,50 @@ function escapeHtml(v) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+
+const SAFE_SVG_TAGS = new Set([
+    'svg', 'g', 'defs', 'marker', 'path', 'line', 'rect', 'circle', 'ellipse',
+    'polygon', 'polyline', 'text', 'tspan', 'title', 'desc',
+    'lineargradient', 'radialgradient', 'stop', 'clippath', 'use',
+]);
+
+function sanitizeSvg(rawSvg) {
+    if (!rawSvg || typeof rawSvg !== 'string') return '';
+    try {
+        const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+        const root = doc && doc.documentElement;
+        if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) {
+            return '';
+        }
+        const scrubNode = (el) => {
+            const tag = el.nodeName.toLowerCase();
+            if (!SAFE_SVG_TAGS.has(tag)) {
+                el.remove();
+                return;
+            }
+            for (const attr of Array.from(el.attributes)) {
+                const name = attr.name.toLowerCase();
+                const val = String(attr.value || '').trim();
+                if (name.startsWith('on')) {
+                    el.removeAttribute(attr.name);
+                } else if (name === 'href' || name === 'xlink:href') {
+                    if (!/^#[a-zA-Z0-9_-]+$/.test(val)) {
+                        el.removeAttribute(attr.name);
+                    }
+                } else if (/javascript:|data:\s*text\/html|vbscript:/i.test(val)) {
+                    el.removeAttribute(attr.name);
+                }
+            }
+            for (const child of Array.from(el.children)) {
+                scrubNode(child);
+            }
+        };
+        scrubNode(root);
+        return root.parentNode ? new XMLSerializer().serializeToString(root) : '';
+    } catch (_) {
+        return '';
+    }
 }
 
 function fmtNum(n) {
@@ -327,6 +536,38 @@ function hideEl(el) {
     gwPill.className = 'status-box err';
     gwPill.innerHTML = '<span class="dot"></span><span>GATEWAY OFFLINE</span>';
 })();
+
+// App Navigation Tabs
+function setAppTab(tabName) {
+    const valid = new Set(['overview', 'playground', 'docs', 'billing']);
+    const next = valid.has(tabName) ? tabName : 'overview';
+    activeAppTab = next;
+    document.querySelectorAll('[data-app-tab]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.appTab === next);
+    });
+    for (const id of valid) {
+        document.getElementById(`app-tab-${id}`).style.display = id === next ? 'block' : 'none';
+    }
+    if (next === 'playground' && !qpgCatalog) {
+        loadQuickCatalog();
+    }
+    if (next === 'docs') {
+        renderQuickDocSnippet();
+    }
+}
+
+document.querySelectorAll('[data-app-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setAppTab(btn.dataset.appTab));
+});
+
+document.getElementById('brand-link').addEventListener('click', (e) => {
+    if (currentUser) {
+        e.preventDefault();
+        setAppTab('overview');
+    }
+});
+
+document.getElementById('btn-go-overview-prov').addEventListener('click', () => setAppTab('overview'));
 
 // Auth UI mode switch
 const tabSignIn = document.getElementById('tab-signin');
@@ -422,6 +663,7 @@ document.getElementById('btn-reset-pw').addEventListener('click', async () => {
 document.getElementById('btn-signout').addEventListener('click', async () => {
     lastRevealedKey = '';
     hideEl(document.getElementById('key-reveal-box'));
+    try { localStorage.removeItem('dtech_logged_in'); } catch (_) {}
     await signOut(auth);
 });
 
@@ -466,23 +708,23 @@ function renderAdaptiveBillingVisuals(data) {
         const fillCls = pct >= 95 ? 'err' : pct >= 75 ? 'warn' : '';
         const periodLabel = mode === 'weekly' ? `Weekly Quota (${usage.period})` : `Monthly Quota (${usage.period})`;
         const passExpLine = key.pass_expires_at
-            ? `Pass Active Until: <strong>${escapeHtml(fmtShortDate(key.pass_expires_at))}</strong>`
-            : `Free Tier &bull; Renews Weekly`;
+            ? `Active Until: <strong>${escapeHtml(fmtShortDate(key.pass_expires_at))}</strong>`
+            : 'Renews Weekly';
 
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
                         <span class="badge">${escapeHtml(periodLabel)}</span>
                         <span class="muted" style="font-size:0.8rem;">${passExpLine}</span>
                     </div>
                     <div class="dash-big-num">${quota < 0 ? 'Unlimited' : fmtNum(rem)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">left</span></div>
-                    <div class="dash-big-sub">${fmtNum(used)} used of ${fmtNum(quota)} included questions (${pct}%)</div>
+                    <div class="dash-big-sub">${fmtNum(used)} / ${fmtNum(quota)} used (${pct}%)</div>
                 </div>
                 <div>
                     <div class="meter-track"><div class="meter-fill ${fillCls}" style="width:${quota < 0 ? 15 : pct}%"></div></div>
                     <div class="dash-kv-row" style="margin-top:10px;">
-                        <span class="muted">Next Quota Reset</span>
+                        <span class="muted">Next Reset</span>
                         <span class="mono">${escapeHtml(fmtShortDate(usage.next_reset_at))}</span>
                     </div>
                 </div>
@@ -492,20 +734,16 @@ function renderAdaptiveBillingVisuals(data) {
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                        <span class="badge ${creditsBal > 0 ? 'ok' : ''}">Rollover Credit Wallet</span>
-                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Valid until ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-month validity'}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                        <span class="badge ${creditsBal > 0 ? 'ok' : ''}">Credit Wallet</span>
+                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Valid until ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-mo validity'}</span>
                     </div>
                     <div class="dash-big-num" style="color:${creditsBal > 0 ? 'var(--ok)' : 'var(--text)'};">${fmtNum(creditsBal)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">credits</span></div>
-                    <div class="dash-big-sub">
-                        ${creditsBal > 0
-                            ? 'Included period quota is used first; these credits automatically cover any extra bursts.'
-                            : 'Optional top-ups that never go to waste &mdash; they protect your app if you exceed your period quota.'}
-                    </div>
+                    <div class="dash-big-sub">${creditsBal > 0 ? 'Used automatically after period quota.' : 'Optional top-up for overages.'}</div>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="secondary sm" data-jump-tab="credits">Buy Credit Top-Up</button>
-                    <button type="button" class="btn-sm" data-jump-tab="passes">${key.effective_plan === 'free' ? 'Upgrade to Pass' : 'Upgrade Plan'}</button>
+                    <button type="button" class="secondary sm" data-jump-tab="credits">Buy Credits</button>
+                    <button type="button" class="btn-sm" data-jump-tab="passes">${key.effective_plan === 'free' ? 'Upgrade' : 'Change Plan'}</button>
                 </div>
             </div>
         `);
@@ -517,18 +755,18 @@ function renderAdaptiveBillingVisuals(data) {
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
                         <span class="badge ok">Prepaid Credit Wallet</span>
-                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Expires ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-month validity'}</span>
+                        <span class="muted" style="font-size:0.8rem;">${key.credits_expires_at ? `Expires ${escapeHtml(fmtShortDate(key.credits_expires_at))}` : '12-mo validity'}</span>
                     </div>
-                    <div class="dash-big-num" style="color:var(--ok);">${fmtNum(creditsBal)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">credits left</span></div>
-                    <div class="dash-big-sub">${fmtNum(usage.credits_lifetime_used)} used &bull; ${fmtNum(lifetimeAdded)} total bought</div>
+                    <div class="dash-big-num" style="color:var(--ok);">${fmtNum(creditsBal)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">left</span></div>
+                    <div class="dash-big-sub">${fmtNum(usage.credits_lifetime_used)} used &bull; ${fmtNum(lifetimeAdded)} bought</div>
                 </div>
                 <div>
                     <div class="meter-track"><div class="meter-fill ${fillCls}" style="width:${pctLeft}%"></div></div>
                     <div class="dash-kv-row" style="margin-top:10px;">
-                        <span class="muted">Last Top-Up Note</span>
-                        <span>${escapeHtml(key.last_credit_note || 'Credit Pack Active')}</span>
+                        <span class="muted">Last Note</span>
+                        <span>${escapeHtml(key.last_credit_note || 'Active')}</span>
                     </div>
                 </div>
             </div>
@@ -537,33 +775,31 @@ function renderAdaptiveBillingVisuals(data) {
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <span class="badge">How Your Plan Works</span>
+                    <span class="badge">Prepaid Wallet</span>
                     <h3 style="margin:10px 0 6px;">1 Credit = 1 Question</h3>
-                    <p class="muted" style="margin:0; font-size:0.86rem;">
-                        Errors, timeouts, and partial results are refunded automatically. You can stack more credits anytime or switch onto a Monthly Pass &mdash; your remaining credits stay in reserve.
-                    </p>
+                    <p class="muted" style="margin:0; font-size:0.86rem;">Failed requests refund automatically. Top up or switch to a Pass anytime.</p>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn-demo btn-sm" data-jump-tab="credits">Top Up Credits</button>
+                    <button type="button" class="btn-demo btn-sm" data-jump-tab="credits">Top Up</button>
                     <button type="button" class="secondary sm" data-jump-tab="passes">Switch to Pass</button>
                 </div>
             </div>
         `);
     } else if (mode === 'payg') {
-        const payg = usage.payg || { questions_used: usage.used, estimated_zar: 0, tier: 'standard', tier1_rate_zar: 0.025, tier2_rate_zar: 0.015 };
+        const payg = usage.payg || { questions_used: usage.used, estimated_zar: 0, tier: 'standard' };
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                        <span class="badge warn">Pay-As-You-Go (${escapeHtml(usage.period)})</span>
-                        <span class="muted" style="font-size:0.8rem;">Tier: ${escapeHtml(payg.tier)}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                        <span class="badge warn">PAYG (${escapeHtml(usage.period)})</span>
+                        <span class="muted" style="font-size:0.8rem;">${escapeHtml(payg.tier)}</span>
                     </div>
-                    <div class="dash-big-num">R${Number(payg.estimated_zar || 0).toFixed(2)} <span style="font-size:1rem; font-weight:500; color:var(--muted);">est. this month</span></div>
-                    <div class="dash-big-sub">${fmtNum(usage.used)} metered questions generated in ${escapeHtml(usage.period)}</div>
+                    <div class="dash-big-num">R${Number(payg.estimated_zar || 0).toFixed(2)}</div>
+                    <div class="dash-big-sub">${fmtNum(usage.used)} questions this month</div>
                 </div>
                 <div class="dash-kv-row">
-                    <span class="muted">PAYG Rate Tiers</span>
-                    <span class="mono">R0.025/q (first 50k) &rarr; R0.015/q</span>
+                    <span class="muted">Rate</span>
+                    <span class="mono">R0.025/q &rarr; R0.015/q</span>
                 </div>
             </div>
         `);
@@ -571,15 +807,13 @@ function renderAdaptiveBillingVisuals(data) {
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <span class="badge">Account Flexibility</span>
-                    <h3 style="margin:10px 0 6px;">Prepaid Wallet Available</h3>
-                    <p class="muted" style="margin:0; font-size:0.86rem;">
-                        Want strict spend control or predictable fixed pricing? Add a PAYG Wallet deposit or move to a Monthly Pass at any time.
-                    </p>
+                    <span class="badge">Prepaid Wallet</span>
+                    <h3 style="margin:10px 0 6px;">Switch or Prepay</h3>
+                    <p class="muted" style="margin:0; font-size:0.86rem;">Add a PAYG Wallet deposit or move to a fixed Pass anytime.</p>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn-sm" data-jump-tab="payg">Deposit PAYG Wallet</button>
-                    <button type="button" class="secondary sm" data-jump-tab="passes">Compare Passes</button>
+                    <button type="button" class="btn-sm" data-jump-tab="payg">Deposit Wallet</button>
+                    <button type="button" class="secondary sm" data-jump-tab="passes">Passes</button>
                 </div>
             </div>
         `);
@@ -588,8 +822,8 @@ function renderAdaptiveBillingVisuals(data) {
     container.innerHTML = cards.join('');
     container.querySelectorAll('[data-jump-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
+            setAppTab('billing');
             setStoreTab(btn.dataset.jumpTab);
-            document.getElementById('storefront').scrollIntoView({ behavior: 'smooth' });
         });
     });
 }
@@ -599,19 +833,17 @@ function renderStorefront(data) {
     const plans = data.plans || {};
     const packs = data.credit_packs || {};
     const walletPacks = data.payg_wallet_packs || {};
-    const activeSlug = data.key.effective_plan;
     const configuredSlug = data.key.configured_plan;
     const yocoDisabled = !data.yoco_enabled;
 
     document.getElementById('yoco-disabled-note').style.display = yocoDisabled ? 'block' : 'none';
     document.getElementById('fallback-acct-ref').textContent = data.key.account_id;
 
-    // 1. Passes
     const passDefs = [
-        { id: 'weekly', unit: 'per week (7 days)', sub: '~R0.010 / q', bullets: ['5,000 Qs / ISO week', '100 max/req &bull; 40 RPM'] },
-        { id: 'indie', unit: 'per month (30 days)', sub: '~R0.006 / q', featured: true, bullets: ['25,000 Qs / month', '200 max/req &bull; 60 RPM'] },
-        { id: 'school', unit: 'per month (30 days)', sub: '~R0.004 / q', bullets: ['200,000 Qs / month', '500 max/req &bull; 180 RPM'] },
-        { id: 'enterprise', unit: 'per month (30 days)', sub: '~R0.0025 / q', bullets: ['1,000,000 Qs / month', '500 max/req &bull; 600 RPM'] },
+        { id: 'weekly', unit: 'per week', sub: '~R0.010 / q', bullets: ['5,000 Qs / week', '100 max/req &bull; 40 RPM'] },
+        { id: 'indie', unit: 'per month', sub: '~R0.006 / q', featured: true, bullets: ['25,000 Qs / month', '200 max/req &bull; 60 RPM'] },
+        { id: 'school', unit: 'per month', sub: '~R0.004 / q', bullets: ['200,000 Qs / month', '500 max/req &bull; 180 RPM'] },
+        { id: 'enterprise', unit: 'per month', sub: '~R0.0025 / q', bullets: ['1,000,000 Qs / month', '500 max/req &bull; 600 RPM'] },
     ];
     document.getElementById('store-passes').innerHTML = passDefs.map((p) => {
         const tier = plans[p.id] || {};
@@ -641,7 +873,6 @@ function renderStorefront(data) {
         `;
     }).join('');
 
-    // 2. Credit Packs
     const packIds = ['starter', 'builder', 'growth', 'bulk'];
     document.getElementById('store-credits').innerHTML = packIds.map((id) => {
         const pack = packs[id] || {};
@@ -666,21 +897,19 @@ function renderStorefront(data) {
         `;
     }).join('');
 
-    // 3. PAYG Wallet Packs
     const walletIds = ['payg_50', 'payg_100', 'payg_250'];
     document.getElementById('store-payg').innerHTML = walletIds.map((id) => {
         const w = walletPacks[id] || {};
         return `
             <div class="pricing-card">
                 <div>
-                    <span class="badge warn">PREPAID PAYG WALLET</span>
+                    <span class="badge warn">PAYG WALLET</span>
                     <h3 style="margin:10px 0 4px;">${escapeHtml(w.label || id)}</h3>
                     <div class="price-amount">R${fmtNum(w.price_zar)}</div>
-                    <div class="price-unit">${fmtNum(w.credits)} questions @ R0.025 / q</div>
+                    <div class="price-unit">${fmtNum(w.credits)} Qs @ R0.025 / q</div>
                     <ul class="price-list">
-                        <li>Zero monthly commitment</li>
-                        <li>Never spends beyond your deposit</li>
-                        <li>Valid 12 months &bull; stacks cleanly</li>
+                        <li>No monthly fee</li>
+                        <li>12-mo validity</li>
                     </ul>
                 </div>
                 <button type="button" class="btn btn-secondary btn-sm" data-checkout-type="payg_wallet" data-checkout-id="${escapeHtml(id)}">Deposit R${fmtNum(w.price_zar)}</button>
@@ -705,12 +934,12 @@ function renderPayments(payments) {
                 <thead>
                     <tr>
                         <th>Date</th>
-                        <th>Item Bought</th>
+                        <th>Item</th>
                         <th>Type</th>
                         <th>Amount</th>
-                        <th>Credits Added</th>
+                        <th>Credits</th>
                         <th>Status</th>
-                        <th>Reference</th>
+                        <th>Ref</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -754,12 +983,16 @@ function renderOverview(data) {
         document.getElementById('verify-email-box').style.display = isVerified ? 'none' : 'block';
         document.getElementById('provision-form-wrap').style.display = isVerified ? 'flex' : 'none';
         document.getElementById('provision-card').style.display = 'block';
-        document.getElementById('provisioned-content').style.display = 'none';
+        document.getElementById('overview-body').style.display = 'none';
+        document.getElementById('billing-unprovisioned').style.display = 'block';
+        document.getElementById('billing-provisioned').style.display = 'none';
         return;
     }
 
     document.getElementById('provision-card').style.display = 'none';
-    document.getElementById('provisioned-content').style.display = 'block';
+    document.getElementById('overview-body').style.display = 'block';
+    document.getElementById('billing-unprovisioned').style.display = 'none';
+    document.getElementById('billing-provisioned').style.display = 'block';
 
     acctBadge.textContent = data.key.account_id;
     planBadge.textContent = data.key.plan_label;
@@ -770,7 +1003,7 @@ function renderOverview(data) {
         showBanner(
             expBanner,
             'warn',
-            `Your <strong>${escapeHtml(data.key.configured_plan)}</strong> pass expired on ${escapeHtml(fmtShortDate(data.key.pass_expires_at))}. Your key automatically fell back to the <strong>Free Account (100 Qs/week)</strong>${Number(data.usage.credits_balance || 0) > 0 ? ' plus your remaining rollover credits' : ''} so nothing breaks.`
+            `Your <strong>${escapeHtml(data.key.configured_plan)}</strong> pass expired on ${escapeHtml(fmtShortDate(data.key.pass_expires_at))}. Your key automatically fell back to <strong>Free Account (100 Qs/week)</strong>${Number(data.usage.credits_balance || 0) > 0 ? ' plus your rollover credits' : ''}.`
         );
     } else {
         hideEl(expBanner);
@@ -812,10 +1045,10 @@ document.getElementById('btn-check-verified').addEventListener('click', async ()
         await currentUser.getIdToken(true);
         const data = await loadOverview(true);
         if (data && data.user && !data.user.email_verified) {
-            statusEl.innerHTML = '<span style="color:var(--warn);">Still unverified &mdash; please click the link in your email first, then try again.</span>';
+            statusEl.innerHTML = '<span style="color:var(--warn);">Still unverified &mdash; click the link in your email first, then retry.</span>';
         }
     } catch (err) {
-        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Could not refresh verification status.')}</span>`;
+        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to check verification status.')}</span>`;
     } finally {
         btn.disabled = false;
         btn.textContent = "I've Verified \u2014 Continue";
@@ -830,12 +1063,12 @@ document.getElementById('btn-resend-verify').addEventListener('click', async () 
     btn.textContent = 'Sending...';
     try {
         await sendEmailVerification(currentUser);
-        statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent! Check your inbox and spam folder.</span>';
+        statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent. Check your inbox and spam folder.</span>';
     } catch (err) {
-        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend verification email.')}</span>`;
+        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend email.')}</span>`;
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Resend Verification Email';
+        btn.textContent = 'Resend Email';
     }
 });
 
@@ -866,7 +1099,7 @@ async function startCheckout(itemType, itemId, btn) {
 
 function setStoreTab(tabName) {
     activeStoreTab = tabName;
-    document.querySelectorAll('.store-tab-btn').forEach((b) => {
+    document.querySelectorAll('[data-store-tab]').forEach((b) => {
         b.classList.toggle('active', b.dataset.storeTab === tabName);
     });
     document.getElementById('store-passes').style.display = tabName === 'passes' ? 'grid' : 'none';
@@ -874,7 +1107,7 @@ function setStoreTab(tabName) {
     document.getElementById('store-payg').style.display = tabName === 'payg' ? 'grid' : 'none';
 }
 
-document.querySelectorAll('.store-tab-btn').forEach((btn) => {
+document.querySelectorAll('[data-store-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setStoreTab(btn.dataset.storeTab));
 });
 
@@ -884,7 +1117,9 @@ function showRevealedKey(apiKey) {
     document.getElementById('key-reveal-box').style.display = 'block';
     document.getElementById('dash-curl-snippet').textContent =
         `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5&diagrams=svg"`;
+    document.getElementById('qpg-key').value = apiKey;
     try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
+    renderQuickDocSnippet();
 }
 
 document.getElementById('btn-create-key').addEventListener('click', async () => {
@@ -910,7 +1145,7 @@ document.getElementById('btn-create-key').addEventListener('click', async () => 
 });
 
 document.getElementById('btn-rotate-key').addEventListener('click', async () => {
-    if (!confirm('Rotate your API key? Your old key will stop working immediately. Your current plan, pass expiry, and credit balance will transfer automatically to the new key.')) {
+    if (!confirm('Rotate your API key? Your old key will stop working immediately. Your current plan and credits will transfer to the new key.')) {
         return;
     }
     const btn = document.getElementById('btn-rotate-key');
@@ -937,14 +1172,15 @@ document.getElementById('btn-copy-revealed').addEventListener('click', () => {
     navigator.clipboard.writeText(lastRevealedKey);
     const b = document.getElementById('btn-copy-revealed');
     b.textContent = 'Copied!';
-    setTimeout(() => { b.textContent = 'Copy API Key'; }, 1400);
+    setTimeout(() => { b.textContent = 'Copy Key'; }, 1400);
 });
 
 document.getElementById('btn-open-pg-key').addEventListener('click', () => {
     if (lastRevealedKey) {
         try { sessionStorage.setItem('dtech_api_key', lastRevealedKey); } catch (_) {}
+        document.getElementById('qpg-key').value = lastRevealedKey;
     }
-    window.location.href = 'playground.html';
+    setAppTab('playground');
 });
 
 document.getElementById('btn-dismiss-reveal').addEventListener('click', () => {
@@ -959,8 +1195,188 @@ document.getElementById('btn-copy-curl').addEventListener('click', () => {
     setTimeout(() => { b.textContent = 'Copy'; }, 1400);
 });
 
+// ===== Quick Playground (Inside Dashboard) =====
+const qpgGrade = document.getElementById('qpg-grade');
+const qpgSubject = document.getElementById('qpg-subject');
+const qpgTopic = document.getElementById('qpg-topic');
+const qpgCount = document.getElementById('qpg-count');
+const qpgDiagrams = document.getElementById('qpg-diagrams');
+const qpgKeyInput = document.getElementById('qpg-key');
+const qpgPreview = document.getElementById('qpg-preview');
+const qpgJsonWrap = document.getElementById('qpg-json-wrap');
+const qpgJson = document.getElementById('qpg-json');
+const qpgMeta = document.getElementById('qpg-meta');
+
+try {
+    const savedKey = sessionStorage.getItem('dtech_api_key');
+    if (savedKey) qpgKeyInput.value = savedKey;
+} catch (_) {}
+
+function populateQpgGrades() {
+    if (!qpgCatalog || !qpgCatalog.grades) return;
+    const grades = Object.keys(qpgCatalog.grades);
+    qpgGrade.innerHTML = grades.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(qpgCatalog.grades[g].label || `Grade ${g}`)}</option>`).join('');
+    if (grades.includes('12')) qpgGrade.value = '12';
+    populateQpgSubjects();
+}
+
+function populateQpgSubjects() {
+    if (!qpgCatalog || !qpgCatalog.grades) return;
+    const subjects = (qpgCatalog.grades[qpgGrade.value] && qpgCatalog.grades[qpgGrade.value].subjects) || {};
+    const keys = Object.keys(subjects);
+    qpgSubject.innerHTML = keys.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(subjects[s].label)} (${escapeHtml(subjects[s].topic_count)})</option>`).join('');
+    populateQpgTopics();
+}
+
+function populateQpgTopics() {
+    if (!qpgCatalog || !qpgCatalog.grades) return;
+    const topics = ((qpgCatalog.grades[qpgGrade.value] && qpgCatalog.grades[qpgGrade.value].subjects[qpgSubject.value]) || {}).topics || [];
+    qpgTopic.innerHTML = '<option value="all">all (Mixed)</option>' + topics.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)} (${escapeHtml(t.id)})</option>`).join('');
+    if (topics.some((t) => t.id === 'calculus')) qpgTopic.value = 'calculus';
+}
+
+qpgGrade.addEventListener('change', populateQpgSubjects);
+qpgSubject.addEventListener('change', populateQpgTopics);
+
+async function loadQuickCatalog() {
+    try {
+        const res = await fetch(`${GATEWAY_BASE}/v1/demo/catalog`);
+        if (res.ok) {
+            qpgCatalog = await res.json();
+            populateQpgGrades();
+        }
+    } catch (_) {}
+}
+
+document.querySelectorAll('[data-qpg-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-qpg-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        const showJson = btn.dataset.qpgTab === 'json';
+        qpgPreview.style.display = showJson ? 'none' : 'block';
+        qpgJsonWrap.style.display = showJson ? 'block' : 'none';
+    });
+});
+
+document.getElementById('btn-qpg-copy-json').addEventListener('click', () => {
+    navigator.clipboard.writeText(qpgJson.textContent);
+    const b = document.getElementById('btn-qpg-copy-json');
+    b.textContent = 'Copied';
+    setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+});
+
+document.getElementById('btn-qpg-run').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-qpg-run');
+    const apiKey = qpgKeyInput.value.trim();
+    const useDemo = !apiKey;
+    let cnt = Math.max(1, Number(qpgCount.value || 2));
+    if (useDemo) cnt = Math.min(5, cnt);
+    const qs = new URLSearchParams({
+        grade: qpgGrade.value || '12',
+        subject: qpgSubject.value || 'mathematics',
+        topic: qpgTopic.value || 'all',
+        count: String(cnt),
+        diagrams: qpgDiagrams.value || 'svg',
+    });
+    const url = `${GATEWAY_BASE}${useDemo ? '/v1/demo' : '/v1/questions'}?${qs.toString()}`;
+    btn.disabled = true;
+    btn.textContent = 'Running...';
+    const t0 = performance.now();
+    try {
+        const headers = useDemo ? {} : { 'X-API-Key': apiKey };
+        const res = await fetch(url, { headers });
+        const data = await res.json();
+        const rtt = Math.round(performance.now() - t0);
+        qpgJson.textContent = JSON.stringify(data, null, 2);
+        if (!res.ok) {
+            qpgMeta.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error_code || 'error'}`;
+            qpgPreview.innerHTML = `<div class="callout err"><strong>HTTP ${res.status}</strong> &mdash; ${escapeHtml(data.error || 'Request failed')}</div>`;
+            return;
+        }
+        const m = data.meta || {};
+        qpgMeta.textContent = `HTTP 200 • ${m.count || (data.questions || []).length} Qs • ${rtt}ms • ${useDemo ? 'Demo' : 'API Key'}`;
+        const list = data.questions || [];
+        if (!list.length) {
+            qpgPreview.innerHTML = '<div class="callout warn">No questions returned.</div>';
+            return;
+        }
+        qpgPreview.innerHTML = list.map((q, idx) => {
+            const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
+            return `
+                <div class="q-card">
+                    <div class="q-head">
+                        <span class="badge">#${idx + 1}</span>
+                        <span class="badge ${escapeHtml((q.difficulty || 'medium').toLowerCase())}">${escapeHtml((q.difficulty || 'medium').toUpperCase())}</span>
+                        <span class="badge">${escapeHtml((q.tags && q.tags.topic) || '')}</span>
+                    </div>
+                    <p class="q-text">${escapeHtml(q.question)}</p>
+                    ${q.diagram_svg ? `<div class="svg-box">${sanitizeSvg(q.diagram_svg)}</div>` : ''}
+                    <div class="ans-box">
+                        <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br />
+                        <strong>Memo:</strong> ${escapeHtml(q.explanation || '')}
+                    </div>
+                    ${wrongs.length ? `<div class="wrongs"><strong>Distractors:</strong> ${wrongs.map(escapeHtml).join(' &bull; ')}</div>` : ''}
+                </div>
+            `;
+        }).join('');
+        if (!useDemo) {
+            try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
+            loadOverview();
+        }
+    } catch (err) {
+        qpgMeta.textContent = `Error: ${err.message}`;
+        qpgPreview.innerHTML = `<div class="callout err">${escapeHtml(err.message)}</div>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run';
+    }
+});
+
+// ===== Quick Docs (Inside Dashboard) =====
+function getDocKey() {
+    try {
+        return lastRevealedKey || qpgKeyInput.value.trim() || sessionStorage.getItem('dtech_api_key') || 'dtech_live_YOUR_API_KEY';
+    } catch (_) {
+        return 'dtech_live_YOUR_API_KEY';
+    }
+}
+
+function renderQuickDocSnippet() {
+    const key = getDocKey();
+    const url = 'https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&topic=calculus&count=5&diagrams=svg';
+    const labelEl = document.getElementById('qdoc-lang-label');
+    const codeEl = document.getElementById('qdoc-code');
+    if (activeDocLang === 'js') {
+        labelEl.textContent = 'JavaScript (fetch)';
+        codeEl.textContent =
+`const res = await fetch("${url}", {\n  headers: { "X-API-Key": "${key}" }\n});\nconst data = await res.json();\nconsole.log(data.questions);`;
+    } else if (activeDocLang === 'py') {
+        labelEl.textContent = 'Python (requests)';
+        codeEl.textContent =
+`import requests\nr = requests.get(\n    "${url}",\n    headers={"X-API-Key": "${key}"},\n)\nprint(r.json()["questions"])`;
+    } else {
+        labelEl.textContent = 'cURL';
+        codeEl.textContent = `curl -sS -H "X-API-Key: ${key}" \\\n  "${url}"`;
+    }
+}
+
+document.querySelectorAll('[data-doc-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        activeDocLang = btn.dataset.docLang;
+        document.querySelectorAll('[data-doc-lang]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderQuickDocSnippet();
+    });
+});
+
+document.getElementById('btn-qdoc-copy').addEventListener('click', () => {
+    navigator.clipboard.writeText(document.getElementById('qdoc-code').textContent);
+    const b = document.getElementById('btn-qdoc-copy');
+    b.textContent = 'Copied';
+    setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+});
+
 async function handleQueryIntents(overview) {
     const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash.replace(/^#/, '');
     const payStatus = params.get('payment');
     const payItem = params.get('item') || '';
     const buyParam = params.get('buy') || '';
@@ -968,31 +1384,36 @@ async function handleQueryIntents(overview) {
 
     if (buyParam.includes(':')) {
         const [bType] = buyParam.split(':');
+        setAppTab('billing');
         if (bType === 'credit_pack') setStoreTab('credits');
         else if (bType === 'payg_wallet') setStoreTab('payg');
         else setStoreTab('passes');
+    } else if (payStatus) {
+        setAppTab('billing');
+    } else if (hash === 'billing' || hash === 'playground' || hash === 'docs' || hash === 'overview') {
+        setAppTab(hash);
     }
 
     if (payStatus === 'cancelled') {
-        showBanner(banner, 'warn', `Checkout was cancelled${payItem ? ` for <strong>${escapeHtml(payItem)}</strong>` : ''}. No charge was made.`);
+        showBanner(banner, 'warn', `Checkout cancelled${payItem ? ` for <strong>${escapeHtml(payItem)}</strong>` : ''}.`);
         return;
     }
     if (payStatus === 'failed') {
-        showBanner(banner, 'err', 'Payment failed or was declined by your bank. You can try again below or contact us on WhatsApp.');
+        showBanner(banner, 'err', 'Payment failed or declined. Try again below or contact WhatsApp.');
         return;
     }
     if (payStatus === 'success') {
-        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Payment received!</strong> Confirming with Yoco and updating your plan &amp; credits...');
+        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Payment received!</strong> Updating your plan...');
         const baselinePayments = overview && Array.isArray(overview.payments) ? overview.payments.length : 0;
         for (let i = 0; i < 5; i++) {
             await new Promise((r) => setTimeout(r, 2000));
             const next = await loadOverview();
             if (next && Array.isArray(next.payments) && next.payments.length > baselinePayments) {
-                showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan/credits have been updated below.');
+                showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits are updated.');
                 return;
             }
         }
-        showBanner(banner, 'ok', '<strong>Payment submitted!</strong> If your updated balance takes a few more seconds to appear, click Refresh.');
+        showBanner(banner, 'ok', '<strong>Payment submitted!</strong> Click Refresh if it takes a few seconds to appear.');
     }
 }
 
@@ -1000,13 +1421,23 @@ getRedirectResult(auth).catch(() => {});
 
 onAuthStateChanged(auth, async (user) => {
     document.getElementById('auth-loading').style.display = 'none';
+    const navPublic = document.getElementById('nav-public');
+    const navApp = document.getElementById('nav-app');
+
     if (!user) {
         currentUser = null;
+        try { localStorage.removeItem('dtech_logged_in'); } catch (_) {}
+        navApp.style.display = 'none';
+        navPublic.style.display = 'flex';
         document.getElementById('dash-view').style.display = 'none';
         document.getElementById('auth-view').style.display = 'block';
         return;
     }
+
     currentUser = user;
+    try { localStorage.setItem('dtech_logged_in', '1'); } catch (_) {}
+    navPublic.style.display = 'none';
+    navApp.style.display = 'flex';
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('dash-view').style.display = 'block';
     const overview = await loadOverview();

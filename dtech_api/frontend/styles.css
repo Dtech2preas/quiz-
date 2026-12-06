@@ -1623,6 +1623,38 @@ label { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; 
     background: var(--border);
 }
 
+.nav-tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    color: var(--muted);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.nav-tab-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+    transform: none;
+    filter: none;
+}
+
+.nav-tab-btn.active {
+    background: var(--surface-3);
+    color: var(--accent);
+    border-color: var(--border-strong);
+    font-weight: 600;
+}
+
+.qpg-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
 @media (max-width: 960px) {
     .dash-summary-grid {
         grid-template-columns: 1fr;
@@ -1649,7 +1681,7 @@ label { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; 
     .dash-header-actions {
         width: 100%;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
     }
     .dash-header-actions > * {
         width: 100%;
