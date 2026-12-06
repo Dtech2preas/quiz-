@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Setup script for Ubuntu 22.04 / 24.04 (ARM64 or AMD64) on Oracle Cloud, Azure, or any VPS.
+# Setup script for Oracle Linux 9 / RHEL 9 (dnf + firewalld) or Ubuntu 22.04/24.04 (apt + iptables).
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
@@ -15,6 +15,9 @@ TOTAL_MEM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo)"
 if [ "$TOTAL_MEM_MB" -lt 2048 ] && ! swapon --show | grep -q '/swapfile'; then
     $SUDO fallocate -l 2G /swapfile || $SUDO dd if=/dev/zero of=/swapfile bs=1M count=2048
     $SUDO chmod 600 /swapfile
+    if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled 2>/dev/null; then
+        $SUDO chcon -t swapfile_t /swapfile || $SUDO restorecon /swapfile || true
+    fi
     $SUDO mkswap /swapfile
     $SUDO swapon /swapfile
     if ! grep -q '^/swapfile ' /etc/fstab; then
@@ -25,35 +28,49 @@ else
     echo "    Memory OK (${TOTAL_MEM_MB} MB) or swap already active."
 fi
 
-echo "==> [2/5] Opening ports 80 and 443 (Oracle Ubuntu iptables + UFW safe)..."
-if command -v iptables >/dev/null 2>&1; then
-    for port in 80 443; do
-        if ! $SUDO iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; then
-            REJECT_LINE="$($SUDO iptables -L INPUT --line-numbers -n | awk '/REJECT|DROP/ {print $1; exit}')"
-            if [ -n "${REJECT_LINE:-}" ]; then
-                $SUDO iptables -I INPUT "$REJECT_LINE" -m state --state NEW -p tcp --dport "$port" -j ACCEPT
-            else
-                $SUDO iptables -A INPUT -m state --state NEW -p tcp --dport "$port" -j ACCEPT
+echo "==> [2/5] Opening ports 80 and 443..."
+if command -v firewall-cmd >/dev/null 2>&1 && $SUDO firewall-cmd --state >/dev/null 2>&1; then
+    $SUDO firewall-cmd --permanent --add-service=http >/dev/null
+    $SUDO firewall-cmd --permanent --add-service=https >/dev/null
+    $SUDO firewall-cmd --permanent --add-port=443/udp >/dev/null
+    $SUDO firewall-cmd --reload >/dev/null
+    echo "    Opened http, https, and 443/udp in firewalld."
+else
+    if command -v iptables >/dev/null 2>&1; then
+        for port in 80 443; do
+            if ! $SUDO iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; then
+                REJECT_LINE="$($SUDO iptables -L INPUT --line-numbers -n | awk '/REJECT|DROP/ {print $1; exit}')"
+                if [ -n "${REJECT_LINE:-}" ]; then
+                    $SUDO iptables -I INPUT "$REJECT_LINE" -m state --state NEW -p tcp --dport "$port" -j ACCEPT
+                else
+                    $SUDO iptables -A INPUT -m state --state NEW -p tcp --dport "$port" -j ACCEPT
+                fi
             fi
+        done
+        if command -v netfilter-persistent >/dev/null 2>&1; then
+            $SUDO netfilter-persistent save || true
+        elif [ -d /etc/iptables ]; then
+            $SUDO sh -c 'iptables-save > /etc/iptables/rules.v4' || true
         fi
-    done
-    if command -v netfilter-persistent >/dev/null 2>&1; then
-        $SUDO netfilter-persistent save || true
-    elif [ -d /etc/iptables ]; then
-        $SUDO sh -c 'iptables-save > /etc/iptables/rules.v4' || true
     fi
-fi
-if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    $SUDO ufw allow 80/tcp >/dev/null
-    $SUDO ufw allow 443/tcp >/dev/null
-    $SUDO ufw allow 443/udp >/dev/null
+    if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
+        $SUDO ufw allow 80/tcp >/dev/null
+        $SUDO ufw allow 443/tcp >/dev/null
+        $SUDO ufw allow 443/udp >/dev/null
+    fi
 fi
 
 echo "==> [3/5] Installing Docker & Compose plugin if missing..."
 if ! command -v docker >/dev/null 2>&1; then
-    $SUDO apt-get update -qq
-    if ! $SUDO apt-get install -y -qq docker.io docker-compose-v2; then
-        curl -fsSL https://get.docker.com | $SUDO sh
+    if command -v dnf >/dev/null 2>&1; then
+        $SUDO dnf install -y -q dnf-plugins-core git curl
+        $SUDO dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+        $SUDO dnf install -y -q docker-ce docker-ce-cli containerd.io docker-compose-plugin
+    else
+        $SUDO apt-get update -qq
+        if ! $SUDO apt-get install -y -qq docker.io docker-compose-v2; then
+            curl -fsSL https://get.docker.com | $SUDO sh
+        fi
     fi
     $SUDO systemctl enable --now docker
 fi
@@ -69,6 +86,10 @@ fi
 echo "==> [4/5] Checking .env configuration..."
 if [ ! -f "$ROOT_DIR/.env" ]; then
     cp "$ROOT_DIR/.env.vps.example" "$ROOT_DIR/.env"
+    if [ "$TOTAL_MEM_MB" -lt 1536 ]; then
+        sed -i 's/^UVICORN_WORKERS=.*/UVICORN_WORKERS=1/' "$ROOT_DIR/.env"
+        echo "    Adjusted UVICORN_WORKERS=1 for ${TOTAL_MEM_MB} MB RAM VM."
+    fi
     echo ""
     echo "ACTION REQUIRED: Created $ROOT_DIR/.env from .env.vps.example."
     echo "Edit .env and set your real GATEWAY_SECRET, then re-run:"
