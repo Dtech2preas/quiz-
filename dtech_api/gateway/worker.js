@@ -2563,7 +2563,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 existing.pass_started_at = existing.pass_started_at || nowIso;
                 existing.pass_expires_at = new Date(nextExpMs).toISOString();
                 existing.pass_paid_zar = Number(targetTier.price_zar || 0);
-                existing.last_credit_note = `Yoco: ${itemLabel} (${action})`;
+                existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
             } else if (itemType === 'credit_pack' || itemType === 'payg_wallet') {
                 const stub = getKeyLimiterStub(env, activeKeyHash);
                 const cResp = await stub.fetch('https://do/credits/adjust', {
@@ -2574,7 +2574,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 const cData = await cResp.json();
                 existing.credits_mirror = Number(cData.credits_balance || 0);
                 existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
-                existing.last_credit_note = `Yoco: ${itemLabel}`;
+                existing.last_credit_note = `Purchase: ${itemLabel}`;
                 const tierNow = resolveTierConfig(existing, nowMs);
                 if (existing.plan === 'free' || tierNow.pass_expired) {
                     existing.plan = 'credits';
@@ -2954,7 +2954,7 @@ async function handleFetch(request, env, ctx, reqId) {
             if (path === '/v1/me/checkout' && request.method === 'POST') {
                 if (!env.YOCO_SECRET_KEY) {
                     return errorResponse(
-                        'Online card checkout is not configured yet. Please configure YOCO_SECRET_KEY or contact support.',
+                        'Online checkout is temporarily unavailable. Please contact support to upgrade.',
                         503,
                         'payments_not_configured',
                         {},
@@ -3019,7 +3019,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 const yocoData = await yocoResp.json().catch(() => ({}));
                 if (!yocoResp.ok || !yocoData || !yocoData.id || !yocoData.redirectUrl) {
                     return errorResponse(
-                        yocoData?.displayMessage || yocoData?.message || 'Failed to create Yoco checkout session.',
+                        yocoData?.displayMessage || yocoData?.message || 'Failed to start checkout session. Please try again.',
                         502,
                         'yoco_checkout_failed',
                         {},

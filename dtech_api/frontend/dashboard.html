@@ -371,7 +371,7 @@
                     </div>
 
                     <div id="yoco-disabled-note" class="callout warn" style="display:none;">
-                        Yoco checkout is not active yet. Request an upgrade on
+                        Online checkout is not active yet. Request an upgrade on
                         <a href="https://wa.me/27670015423?text=Hi%20Jonas%2C%20I%20would%20like%20to%20upgrade%20or%20top%20up%20my%20D-TECH%20API%20account." target="_blank" rel="noopener noreferrer">WhatsApp (067 001 5423)</a>
                         or <a href="mailto:jonas@dtech-services.co.za">Email</a> with ref <code id="fallback-acct-ref">-</code>.
                     </div>
@@ -1078,7 +1078,7 @@ async function startCheckout(itemType, itemId, btn) {
     const origText = btn ? btn.textContent : '';
     if (btn) {
         btn.disabled = true;
-        btn.textContent = 'Opening Yoco...';
+        btn.textContent = 'Opening checkout...';
     }
     try {
         const res = await apiFetch('/v1/me/checkout', {
