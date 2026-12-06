@@ -35,6 +35,8 @@ const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/se
 const YOCO_CHECKOUTS_URL = 'https://payments.yoco.com/api/checkouts';
 const YOCO_WEBHOOK_TOLERANCE_SECONDS = 300;
 const CREDIT_VALIDITY_DAYS = 365;
+const KEY_ROTATION_REAUTH_MAX_AGE_SECONDS = 300;
+const KEY_ROTATION_COOLDOWN_SECONDS = 60;
 const ACCOUNT_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const VALID_DIFFICULTIES = new Set(['easy', 'medium', 'middle', 'med', 'hard', 'mixed', 'all']);
 const VALID_MODES = new Set(['mcq', 'exam']);
@@ -55,13 +57,15 @@ const NO_STORE_HEADERS = {
     Pragma: 'no-cache',
 };
 
+export const PURCHASABLE_PLANS = ['weekly', 'indie', 'indie_term', 'school', 'school_term', 'enterprise'];
+
 export const PLAN_TIERS = {
     free: {
         label: 'Free Account',
         billing_mode: 'weekly',
         period_quota: 100,
         monthly_quota: 100,
-        max_count: 25,
+        max_count: 20,
         rpm: 8,
         ttl_days: FREE_KEY_TTL_DAYS,
         duration_days: 7,
@@ -72,10 +76,10 @@ export const PLAN_TIERS = {
     weekly: {
         label: 'Weekly Pass',
         billing_mode: 'weekly',
-        period_quota: 5000,
-        monthly_quota: 5000,
-        max_count: 100,
-        rpm: 40,
+        period_quota: 3000,
+        monthly_quota: 3000,
+        max_count: 50,
+        rpm: 30,
         duration_days: 7,
         price_zar: 49,
         price_usd: 2.75,
@@ -86,32 +90,56 @@ export const PLAN_TIERS = {
         billing_mode: 'monthly',
         period_quota: 25000,
         monthly_quota: 25000,
-        max_count: 200,
+        max_count: 100,
         rpm: 60,
         duration_days: 30,
         price_zar: 149,
         price_usd: 8,
         rank: 2,
     },
+    indie_term: {
+        label: 'Indie Term Pass (90d)',
+        billing_mode: 'monthly',
+        period_quota: 25000,
+        monthly_quota: 25000,
+        max_count: 100,
+        rpm: 60,
+        duration_days: 90,
+        price_zar: 399,
+        price_usd: 22,
+        rank: 2.5,
+    },
     school: {
         label: 'School / Platform',
         billing_mode: 'monthly',
         period_quota: 200000,
         monthly_quota: 200000,
-        max_count: 500,
-        rpm: 180,
+        max_count: 150,
+        rpm: 120,
         duration_days: 30,
         price_zar: 799,
         price_usd: 43,
         rank: 3,
+    },
+    school_term: {
+        label: 'School Term Pass (90d)',
+        billing_mode: 'monthly',
+        period_quota: 200000,
+        monthly_quota: 200000,
+        max_count: 150,
+        rpm: 120,
+        duration_days: 90,
+        price_zar: 2199,
+        price_usd: 118,
+        rank: 3.5,
     },
     enterprise: {
         label: 'Enterprise',
         billing_mode: 'monthly',
         period_quota: 1000000,
         monthly_quota: 1000000,
-        max_count: 500,
-        rpm: 600,
+        max_count: 250,
+        rpm: 300,
         duration_days: 30,
         price_zar: 2499,
         price_usd: 135,
@@ -122,18 +150,18 @@ export const PLAN_TIERS = {
         billing_mode: 'credits',
         period_quota: 0,
         monthly_quota: 0,
-        max_count: 250,
+        max_count: 150,
         rpm: 90,
         price_zar: null,
         price_usd: null,
         rank: 0,
     },
     payg: {
-        label: 'Pay-As-You-Go',
+        label: 'Pay-As-You-Go (Invoiced)',
         billing_mode: 'payg',
         period_quota: -1,
         monthly_quota: -1,
-        max_count: 300,
+        max_count: 200,
         rpm: 120,
         price_zar: null,
         price_usd: null,
@@ -153,6 +181,13 @@ export const PLAN_TIERS = {
 };
 
 export const CREDIT_PACKS = {
+    micro: {
+        label: 'Micro Pack',
+        credits: 2000,
+        price_zar: 39,
+        price_usd: 2.25,
+        per_q_zar: 0.0195,
+    },
     starter: {
         label: 'Starter Pack',
         credits: 5000,
@@ -189,30 +224,6 @@ export const PAYG_PRICING = {
     tier2_rate_zar: 0.015,
     tier1_rate_usd: 0.0014,
     tier2_rate_usd: 0.0008,
-};
-
-export const PAYG_WALLET_PACKS = {
-    payg_50: {
-        label: 'PAYG Wallet R50',
-        credits: 2000,
-        price_zar: 50,
-        price_usd: 2.75,
-        per_q_zar: 0.025,
-    },
-    payg_100: {
-        label: 'PAYG Wallet R100',
-        credits: 4000,
-        price_zar: 100,
-        price_usd: 5.5,
-        per_q_zar: 0.025,
-    },
-    payg_250: {
-        label: 'PAYG Wallet R250',
-        credits: 10000,
-        price_zar: 250,
-        price_usd: 13.5,
-        per_q_zar: 0.025,
-    },
 };
 
 /**
@@ -958,7 +969,7 @@ async function fetchWithTimeout(resource, options = {}, timeoutMs = UPSTREAM_QUE
 
 function resolveTierConfig(record, nowMs = Date.now()) {
     const configuredPlan = record.plan in PLAN_TIERS ? record.plan : 'free';
-    const isPaidPass = ['weekly', 'indie', 'school', 'enterprise'].includes(configuredPlan);
+    const isPaidPass = PURCHASABLE_PLANS.includes(configuredPlan);
     const passExpMs = record.pass_expires_at ? Date.parse(record.pass_expires_at) : NaN;
     const passExpired = Boolean(isPaidPass && !Number.isNaN(passExpMs) && nowMs > passExpMs);
     const planSlug = passExpired ? 'free' : configuredPlan;
@@ -1016,13 +1027,13 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
     const nowMs = now instanceof Date ? now.getTime() : Date.now();
 
     if (type === 'plan') {
-        if (!['weekly', 'indie', 'school', 'enterprise'].includes(id) || !(id in PLAN_TIERS)) {
+        if (!PURCHASABLE_PLANS.includes(id) || !(id in PLAN_TIERS)) {
             return { ok: false, error: `Invalid purchasable plan '${id}'.` };
         }
         const target = PLAN_TIERS[id];
         const currentSlug = record && record.plan in PLAN_TIERS ? record.plan : 'free';
         const current = PLAN_TIERS[currentSlug];
-        const isCurrentPaidPass = ['weekly', 'indie', 'school', 'enterprise'].includes(currentSlug);
+        const isCurrentPaidPass = PURCHASABLE_PLANS.includes(currentSlug);
         const passExpMs = record && record.pass_expires_at ? Date.parse(record.pass_expires_at) : NaN;
         const passActive = Boolean(
             isCurrentPaidPass && (!record.pass_expires_at || (!Number.isNaN(passExpMs) && passExpMs > nowMs))
@@ -1037,11 +1048,32 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
             const paidSoFar = record && record.pass_paid_zar !== undefined && record.pass_paid_zar !== null
                 ? Number(record.pass_paid_zar)
                 : Number(current.price_zar || 0);
-            discountZar = Math.min(Number(current.price_zar || 0), Math.max(0, paidSoFar));
+            const maxCredit = Math.max(0, Math.min(Number(current.price_zar || 0), paidSoFar));
+            if ((current.duration_days || 30) > 30 && !Number.isNaN(passExpMs)) {
+                const totalDurationMs = current.duration_days * 86400 * 1000;
+                const remFraction = Math.min(1, Math.max(0, (passExpMs - nowMs) / totalDurationMs));
+                discountZar = Math.round(maxCredit * remFraction);
+            } else {
+                discountZar = maxCredit;
+            }
             amountZar = Math.max(10, target.price_zar - discountZar);
+            discountZar = Math.max(0, target.price_zar - amountZar);
         } else if (passActive && target.rank === (current.rank || 0)) {
             action = 'renew';
         }
+
+        const amountCents = Math.round(amountZar * 100);
+        const fullPriceCents = Math.round(target.price_zar * 100);
+        const discountCents = Math.max(0, fullPriceCents - amountCents);
+        const unitName = target.billing_mode === 'weekly' ? 'week' : 'month';
+        const durationDays = target.duration_days || 30;
+        const checkoutDisplayName = `D-TECH CAPS API — ${target.label}`;
+        const suffix = action === 'upgrade'
+            ? ` • Upgrade from ${current.label} (-R${discountZar} credit)`
+            : action === 'renew'
+                ? ' • Pass extension'
+                : '';
+        const checkoutDescription = `${target.period_quota.toLocaleString('en-US')} questions/${unitName} (${durationDays}-day pass) • Max ${target.max_count}/req • ${target.rpm} RPM${suffix}`;
 
         return {
             ok: true,
@@ -1050,11 +1082,15 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
             item_label: target.label,
             action,
             amount_zar: amountZar,
-            amount_cents: Math.round(amountZar * 100),
+            amount_cents: amountCents,
             discount_zar: discountZar,
+            discount_cents: discountCents,
             full_price_zar: target.price_zar,
+            full_price_cents: fullPriceCents,
             credits_to_add: 0,
-            duration_days: target.duration_days || 30,
+            duration_days: durationDays,
+            checkout_display_name: checkoutDisplayName,
+            checkout_description: checkoutDescription,
         };
     }
 
@@ -1063,6 +1099,7 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
             return { ok: false, error: `Invalid credit pack '${id}'.` };
         }
         const pack = CREDIT_PACKS[id];
+        const amountCents = Math.round(pack.price_zar * 100);
         return {
             ok: true,
             item_type: 'credit_pack',
@@ -1070,31 +1107,15 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
             item_label: pack.label,
             action: 'topup',
             amount_zar: pack.price_zar,
-            amount_cents: Math.round(pack.price_zar * 100),
+            amount_cents: amountCents,
             discount_zar: 0,
+            discount_cents: 0,
             full_price_zar: pack.price_zar,
+            full_price_cents: amountCents,
             credits_to_add: pack.credits,
             duration_days: CREDIT_VALIDITY_DAYS,
-        };
-    }
-
-    if (type === 'payg_wallet') {
-        if (!(id in PAYG_WALLET_PACKS)) {
-            return { ok: false, error: `Invalid PAYG wallet pack '${id}'.` };
-        }
-        const pack = PAYG_WALLET_PACKS[id];
-        return {
-            ok: true,
-            item_type: 'payg_wallet',
-            item_id: id,
-            item_label: pack.label,
-            action: 'payg_topup',
-            amount_zar: pack.price_zar,
-            amount_cents: Math.round(pack.price_zar * 100),
-            discount_zar: 0,
-            full_price_zar: pack.price_zar,
-            credits_to_add: pack.credits,
-            duration_days: CREDIT_VALIDITY_DAYS,
+            checkout_display_name: `D-TECH CAPS API — ${pack.label} (${pack.credits.toLocaleString('en-US')} Credits)`,
+            checkout_description: `${pack.credits.toLocaleString('en-US')} prepaid question credits • Valid 12 months • Stacks on active API key`,
         };
     }
 
@@ -1210,6 +1231,7 @@ export async function verifyFirebaseIdToken(token, env, nowSec = Math.floor(Date
             email: payload.email ? String(payload.email) : null,
             name: payload.name ? String(payload.name) : null,
             email_verified: Boolean(payload.email_verified),
+            auth_time: Number(payload.auth_time || 0),
         };
     } catch (err) {
         return { ok: false, error: err && err.message ? err.message : 'Invalid ID token.' };
@@ -1519,18 +1541,14 @@ export async function verifyYocoWebhookSignature(rawBody, headers, secret, nowSe
 
 function buildQuoteMapForRecord(record, now = new Date()) {
     const plans = {};
-    for (const id of ['weekly', 'indie', 'school', 'enterprise']) {
+    for (const id of PURCHASABLE_PLANS) {
         plans[id] = calculateCheckoutQuote(record, 'plan', id, now);
     }
     const credit_packs = {};
     for (const id of Object.keys(CREDIT_PACKS)) {
         credit_packs[id] = calculateCheckoutQuote(record, 'credit_pack', id, now);
     }
-    const payg_wallet = {};
-    for (const id of Object.keys(PAYG_WALLET_PACKS)) {
-        payg_wallet[id] = calculateCheckoutQuote(record, 'payg_wallet', id, now);
-    }
-    return { plans, credit_packs, payg_wallet };
+    return { plans, credit_packs };
 }
 
 function formatUserSyncPayload(record, keyHash, tier, state) {
@@ -2662,7 +2680,6 @@ async function handleFetch(request, env, ctx, reqId) {
                     plans: PLAN_TIERS,
                     credit_packs: CREDIT_PACKS,
                     payg: PAYG_PRICING,
-                    payg_wallet_packs: PAYG_WALLET_PACKS,
                     demo: {
                         max_count: DEMO_MAX_COUNT,
                         rpm: DEMO_RPM,
@@ -2714,7 +2731,6 @@ async function handleFetch(request, env, ctx, reqId) {
                             firestore_configured: isFirestoreConfigured(env),
                             plans: PLAN_TIERS,
                             credit_packs: CREDIT_PACKS,
-                            payg_wallet_packs: PAYG_WALLET_PACKS,
                         },
                         200,
                         NO_STORE_HEADERS,
@@ -2756,6 +2772,7 @@ async function handleFetch(request, env, ctx, reqId) {
                             credits_expires_at: record.credits_expires_at || null,
                             allow_credit_overage: tier.allow_credit_overage,
                             last_credit_note: record.last_credit_note || null,
+                            rotated_at: record.rotated_at || null,
                             created_at: record.created_at || null,
                         },
                         usage: {
@@ -2764,26 +2781,25 @@ async function handleFetch(request, env, ctx, reqId) {
                             period_quota: tier.period_quota,
                             used: state.used,
                             remaining,
-                            credits_balance: state.credits_balance,
-                            credits_lifetime_added: state.credits_lifetime_added,
-                            credits_lifetime_used: state.credits_lifetime_used,
-                            payg,
-                            max_count_per_request: tier.max_count,
-                            rate_limit_per_min: tier.rpm,
-                        },
-                        quotes,
-                        payments,
-                        yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
-                        firestore_configured: isFirestoreConfigured(env),
-                        plans: PLAN_TIERS,
-                        credit_packs: CREDIT_PACKS,
-                        payg_wallet_packs: PAYG_WALLET_PACKS,
+                        credits_balance: state.credits_balance,
+                        credits_lifetime_added: state.credits_lifetime_added,
+                        credits_lifetime_used: state.credits_lifetime_used,
+                        payg,
+                        max_count_per_request: tier.max_count,
+                        rate_limit_per_min: tier.rpm,
                     },
-                    200,
-                    NO_STORE_HEADERS,
-                    cors.headers
-                );
-            }
+                    quotes,
+                    payments,
+                    yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
+                    firestore_configured: isFirestoreConfigured(env),
+                    plans: PLAN_TIERS,
+                    credit_packs: CREDIT_PACKS,
+                },
+                200,
+                NO_STORE_HEADERS,
+                cors.headers
+            );
+        }
 
             if (path === '/v1/me/keys/create' && request.method === 'POST') {
                 if (!fbAuth.email_verified) {
@@ -2864,6 +2880,36 @@ async function handleFetch(request, env, ctx, reqId) {
             }
 
             if (path === '/v1/me/keys/rotate' && request.method === 'POST') {
+                if (!fbAuth.email_verified) {
+                    return errorResponse(
+                        'Please verify your email address before replacing your API key.',
+                        403,
+                        'email_not_verified',
+                        { email: fbAuth.email || null },
+                        {},
+                        cors.headers
+                    );
+                }
+
+                const nowSec = Math.floor(nowMs / 1000);
+                const authAge = fbAuth.auth_time > 0 ? Math.max(0, nowSec - fbAuth.auth_time) : Infinity;
+                if (authAge > KEY_ROTATION_REAUTH_MAX_AGE_SECONDS) {
+                    return errorResponse(
+                        'For your security, please re-verify your account identity before replacing your API key.',
+                        403,
+                        'recent_auth_required',
+                        {
+                            max_age_seconds: KEY_ROTATION_REAUTH_MAX_AGE_SECONDS,
+                            auth_age_seconds: Number.isFinite(authAge) ? authAge : null,
+                        },
+                        {},
+                        cors.headers
+                    );
+                }
+
+                let body = {};
+                try { body = await request.json(); } catch (_) {}
+
                 const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
                 const oldHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
                 const existing = oldHash ? await env.API_KEYS_KV.get(`key:${oldHash}`, { type: 'json' }) : null;
@@ -2874,6 +2920,38 @@ async function handleFetch(request, env, ctx, reqId) {
                     return errorResponse('Suspended API keys cannot be rotated.', 403, 'key_revoked', {}, {}, cors.headers);
                 }
 
+                const accountId = resolveAccountId(existing, oldHash);
+                const confirmRevoke = body?.confirm_revoke === true;
+                const confirmRef = String(body?.confirm_account_id || '').trim().toUpperCase();
+                if (!confirmRevoke || confirmRef !== accountId) {
+                    return errorResponse(
+                        'Confirm permanent deactivation of your current key by entering your Account Ref.',
+                        400,
+                        'rotation_confirmation_required',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+
+                if (existing.rotated_at) {
+                    const lastRotMs = Date.parse(existing.rotated_at);
+                    if (!Number.isNaN(lastRotMs)) {
+                        const elapsedSec = Math.floor((nowMs - lastRotMs) / 1000);
+                        if (elapsedSec < KEY_ROTATION_COOLDOWN_SECONDS) {
+                            const retryAfter = Math.max(1, KEY_ROTATION_COOLDOWN_SECONDS - elapsedSec);
+                            return errorResponse(
+                                `API key was recently replaced. Please wait ${retryAfter} seconds before replacing it again.`,
+                                429,
+                                'rotation_cooldown',
+                                { retry_after_seconds: retryAfter },
+                                { 'Retry-After': String(retryAfter) },
+                                cors.headers
+                            );
+                        }
+                    }
+                }
+
                 const weekKey = getIsoWeekKey(now);
                 const monthKey = getMonthKey(now);
                 const weekState = await getAuthoritativeState(env, oldHash, weekKey, existing.credits_mirror || 0);
@@ -2882,7 +2960,6 @@ async function handleFetch(request, env, ctx, reqId) {
 
                 const newKey = generateApiKey();
                 const newHash = await sha256Hex(newKey);
-                const accountId = resolveAccountId(existing, newHash);
                 const newRecord = {
                     ...existing,
                     account_id: accountId,
@@ -2938,7 +3015,7 @@ async function handleFetch(request, env, ctx, reqId) {
 
                 return jsonResponse(
                     {
-                        message: 'API key rotated. Your old key has been revoked and your plan & credits transferred.',
+                        message: 'New API key generated. Your previous key has been permanently deactivated. Store this new key safely — it will never be shown again.',
                         api_key: newKey,
                         key_prefix: newRecord.key_prefix,
                         account_id: accountId,
@@ -2992,9 +3069,31 @@ async function handleFetch(request, env, ctx, reqId) {
                     item_type: quote.item_type,
                     item_id: quote.item_id,
                     item_label: quote.item_label,
+                    item_description: quote.checkout_description,
                     action: quote.action,
                     expected_amount_cents: String(quote.amount_cents),
                     credits_to_add: String(quote.credits_to_add || 0),
+                };
+
+                const yocoPayload = {
+                    amount: quote.amount_cents,
+                    currency: 'ZAR',
+                    subtotalAmount: quote.full_price_cents,
+                    totalDiscount: quote.discount_cents,
+                    lineItems: [
+                        {
+                            displayName: quote.checkout_display_name,
+                            description: `${quote.checkout_description} • Ref ${accountId}`,
+                            quantity: 1,
+                            pricingDetails: {
+                                price: quote.full_price_cents,
+                            },
+                        },
+                    ],
+                    successUrl: `${portalOrigin}/dashboard.html?payment=success&item=${encodeURIComponent(quote.item_id)}`,
+                    cancelUrl: `${portalOrigin}/dashboard.html?payment=cancelled&item=${encodeURIComponent(quote.item_id)}`,
+                    failureUrl: `${portalOrigin}/dashboard.html?payment=failed&item=${encodeURIComponent(quote.item_id)}`,
+                    metadata,
                 };
 
                 const yocoResp = await fetchWithTimeout(
@@ -3005,14 +3104,7 @@ async function handleFetch(request, env, ctx, reqId) {
                             Authorization: `Bearer ${String(env.YOCO_SECRET_KEY).trim()}`,
                             'Content-Type': 'application/json',
                         },
-                        body: JSON.stringify({
-                            amount: quote.amount_cents,
-                            currency: 'ZAR',
-                            successUrl: `${portalOrigin}/dashboard.html?payment=success&item=${encodeURIComponent(quote.item_id)}`,
-                            cancelUrl: `${portalOrigin}/dashboard.html?payment=cancelled&item=${encodeURIComponent(quote.item_id)}`,
-                            failureUrl: `${portalOrigin}/dashboard.html?payment=failed&item=${encodeURIComponent(quote.item_id)}`,
-                            metadata,
-                        }),
+                        body: JSON.stringify(yocoPayload),
                     },
                     12000
                 );

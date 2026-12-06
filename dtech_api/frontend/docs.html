@@ -256,7 +256,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                                 <td><code>count</code></td>
                                 <td class="mono">integer</td>
                                 <td class="mono">20</td>
-                                <td>Number of questions (<code>1</code>–<code>500</code>). Also bounded by your plan's <code>max_count</code> (<code>25</code> on <code>free</code>, <code>100</code> on <code>weekly</code>, <code>200</code> on <code>indie</code>, <code>250</code> on <code>credits</code>, <code>300</code> on <code>payg</code>, <code>500</code> on <code>school</code>/<code>enterprise</code>). Free signed-up accounts include 100 Qs/week (8 RPM); admin-issued guest sandbox keys auto-expire after 48 hours.</td>
+                                <td>Number of questions (<code>1</code>–<code>250</code>). Also bounded by your plan's <code>max_count</code> (<code>20</code> on <code>free</code>, <code>50</code> on <code>weekly</code>, <code>100</code> on <code>indie</code>/<code>indie_term</code>, <code>150</code> on <code>school</code>/<code>school_term</code>/<code>credits</code>, <code>200</code> on <code>payg</code>, <code>250</code> on <code>enterprise</code>). Free signed-up accounts include 100 Qs/week (8 RPM); admin-issued guest sandbox keys auto-expire after 48 hours.</td>
                             </tr>
                             <tr>
                                 <td><code>mode</code></td>
@@ -412,7 +412,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                         </thead>
                         <tbody>
                             <tr><td class="mono">400</td><td><code>invalid_parameters</code></td><td>Missing <code>grade</code>/<code>subject</code> or invalid enum/range. Fix request fields.</td></tr>
-                            <tr><td class="mono">400</td><td><code>plan_count_limit_exceeded</code></td><td><code>count</code> exceeds your tier's <code>max_count</code> (e.g. >25 on <code>free</code>). Lower <code>count</code>.</td></tr>
+                            <tr><td class="mono">400</td><td><code>plan_count_limit_exceeded</code></td><td><code>count</code> exceeds your tier's <code>max_count</code> (e.g. &gt;20 on <code>free</code>). Lower <code>count</code>.</td></tr>
                             <tr><td class="mono">400</td><td><code>invalid_json</code> / <code>invalid_body</code></td><td>Malformed JSON body on <code>POST /v1/questions</code>.</td></tr>
                             <tr><td class="mono">401</td><td><code>missing_api_key</code> / <code>invalid_api_key</code></td><td>Include a valid key via <code>X-API-Key</code> or <code>Authorization: Bearer</code>.</td></tr>
                             <tr><td class="mono">403</td><td><code>key_revoked</code> / <code>key_expired</code></td><td>Key was suspended/revoked or passed <code>expires_at</code>.</td></tr>

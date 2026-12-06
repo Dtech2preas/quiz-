@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import worker, {
     RateLimiterDO,
+    PURCHASABLE_PLANS,
     PLAN_TIERS,
     CREDIT_PACKS,
     PAYG_PRICING,
-    PAYG_WALLET_PACKS,
     getIsoWeekKey,
     calculatePaygCost,
     calculateCheckoutQuote,
@@ -297,21 +297,35 @@ const env = createMockEnv();
 console.log(`Using SQL backend: ${DatabaseSync ? 'node:sqlite' : 'FallbackSqlEngine'}`);
 
 // Check static pricing exports
+assert.ok(PURCHASABLE_PLANS.includes('indie_term'));
+assert.ok(PURCHASABLE_PLANS.includes('school_term'));
 assert.equal(PLAN_TIERS.free.billing_mode, 'weekly');
 assert.equal(PLAN_TIERS.free.period_quota, 100);
-assert.equal(PLAN_TIERS.free.max_count, 25);
+assert.equal(PLAN_TIERS.free.max_count, 20);
 assert.equal(PLAN_TIERS.free.rpm, 8);
 assert.equal(PLAN_TIERS.weekly.billing_mode, 'weekly');
-assert.equal(PLAN_TIERS.weekly.period_quota, 5000);
+assert.equal(PLAN_TIERS.weekly.period_quota, 3000);
+assert.equal(PLAN_TIERS.weekly.max_count, 50);
+assert.equal(PLAN_TIERS.weekly.rpm, 30);
 assert.equal(PLAN_TIERS.weekly.price_zar, 49);
 assert.equal(PLAN_TIERS.indie.period_quota, 25000);
+assert.equal(PLAN_TIERS.indie.max_count, 100);
 assert.equal(PLAN_TIERS.indie.price_zar, 149);
+assert.equal(PLAN_TIERS.indie_term.duration_days, 90);
+assert.equal(PLAN_TIERS.indie_term.price_zar, 399);
+assert.equal(PLAN_TIERS.school.max_count, 150);
+assert.equal(PLAN_TIERS.school.rpm, 120);
+assert.equal(PLAN_TIERS.school_term.duration_days, 90);
+assert.equal(PLAN_TIERS.school_term.price_zar, 2199);
+assert.equal(PLAN_TIERS.enterprise.max_count, 250);
+assert.equal(PLAN_TIERS.enterprise.rpm, 300);
 assert.equal(PLAN_TIERS.credits.billing_mode, 'credits');
 assert.equal(PLAN_TIERS.payg.billing_mode, 'payg');
+assert.equal(CREDIT_PACKS.micro.credits, 2000);
+assert.equal(CREDIT_PACKS.micro.price_zar, 39);
 assert.equal(CREDIT_PACKS.starter.credits, 5000);
 assert.equal(CREDIT_PACKS.starter.price_zar, 79);
 assert.equal(PAYG_PRICING.tier1_rate_zar, 0.025);
-assert.equal(PAYG_WALLET_PACKS.payg_50.credits, 2000);
 assert.match(getIsoWeekKey(new Date('2026-12-04T12:00:00Z')), /^\d{4}-W\d{2}$/);
 assert.equal(calculatePaygCost(10000).estimated_zar, 250);
 assert.equal(calculatePaygCost(60000).estimated_zar, 1400); // 50k*0.025 + 10k*0.015 = 1250 + 150
@@ -451,21 +465,22 @@ assert.equal(calculatePaygCost(60000).estimated_zar, 1400); // 50k*0.025 + 10k*0
     assert.equal(created.status, 201);
     const key = created.json.api_key;
     assert.equal(created.json.billing_mode, 'weekly');
-    assert.equal(created.json.period_quota, 5000);
+    assert.equal(created.json.period_quota, 3000);
+    assert.equal(created.json.max_count_per_request, 50);
 
     const expectedWeek = getIsoWeekKey();
-    const r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=100', { headers: { 'X-API-Key': key } });
+    const r = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=50', { headers: { 'X-API-Key': key } });
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('X-Billing-Mode'), 'weekly');
     assert.equal(r.headers.get('X-Quota-Period'), expectedWeek);
-    assert.equal(r.headers.get('X-Quota-Limit'), '5000');
-    assert.equal(r.headers.get('X-Quota-Remaining'), '4900');
+    assert.equal(r.headers.get('X-Quota-Limit'), '3000');
+    assert.equal(r.headers.get('X-Quota-Remaining'), '2950');
 
-    // Test limit enforcement by updating custom_quota to 120 and requesting 30
+    // Test limit enforcement by updating custom_quota to 70 and requesting 30
     await callWorker(env, '/v1/admin/keys/update', {
         method: 'POST',
         headers: ADMIN_HDRS,
-        body: { key_hash: created.json.key_hash, custom_quota: 120 },
+        body: { key_hash: created.json.key_hash, custom_quota: 70 },
     });
     const blocked = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=30', { headers: { 'X-API-Key': key } });
     assert.equal(blocked.status, 429);
@@ -933,7 +948,11 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     const pricingResp = await callWorker(env, '/v1/pricing');
     assert.equal(pricingResp.status, 200);
     assert.equal(pricingResp.json.plans.indie.price_zar, 149);
+    assert.equal(pricingResp.json.plans.indie_term.price_zar, 399);
     assert.equal(pricingResp.json.plans.free.period_quota, 100);
+    assert.equal(pricingResp.json.plans.free.max_count, 20);
+    assert.equal(pricingResp.json.credit_packs.micro.price_zar, 39);
+    assert.equal(pricingResp.json.payg_wallet_packs, undefined);
 
     // Before key creation -> provisioned: false
     const ovBefore = await callWorker(env, '/v1/me/overview', {
@@ -956,7 +975,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(unverifiedResp.status, 403);
     assert.equal(unverifiedResp.json.error_code, 'email_not_verified');
 
-    // Create free account key (100/wk, 25/req, 8 RPM, permanent — no KV TTL!)
+    // Create free account key (100/wk, 20/req, 8 RPM, permanent — no KV TTL!)
     const created = await callWorker(env, '/v1/me/keys/create', {
         method: 'POST',
         headers: { Authorization: `Bearer ${validJwt}`, 'Content-Type': 'application/json' },
@@ -966,8 +985,9 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(created.json.plan, 'free');
     assert.equal(created.json.billing_mode, 'weekly');
     assert.equal(created.json.period_quota, 100);
-    assert.equal(created.json.max_count_per_request, 25);
+    assert.equal(created.json.max_count_per_request, 20);
     assert.equal(created.json.rate_limit_per_min, 8);
+    const aliceAccountId = created.json.account_id;
     const key1 = created.json.api_key;
     const key1Hash = sha256Hex(key1);
     assert.equal(env.API_KEYS_KV.meta.get(`key:${key1Hash}`).expirationTtl, undefined);
@@ -987,15 +1007,65 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(qRes.status, 200);
     assert.equal(qRes.headers.get('X-Quota-Remaining'), '85');
 
-    // Rotate key -> preserves usage (15), revokes key1
+    // Hardened Rotate Security Gates:
+    // 1) Unverified email blocked (403 email_not_verified)
+    const aliceUnverifiedJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { email_verified: false });
+    const rotUnverified = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${aliceUnverifiedJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: aliceAccountId },
+    });
+    assert.equal(rotUnverified.status, 403);
+    assert.equal(rotUnverified.json.error_code, 'email_not_verified');
+
+    // 2) Stale auth_time (>5m old) blocked (403 recent_auth_required)
+    const staleAuthJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', {
+        auth_time: Math.floor(Date.now() / 1000) - 600,
+    });
+    const rotStale = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${staleAuthJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: aliceAccountId },
+    });
+    assert.equal(rotStale.status, 403);
+    assert.equal(rotStale.json.error_code, 'recent_auth_required');
+
+    // 3) Missing or mismatched explicit confirmation blocked (400 rotation_confirmation_required)
+    const rotNoConf = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${validJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    assert.equal(rotNoConf.status, 400);
+    assert.equal(rotNoConf.json.error_code, 'rotation_confirmation_required');
+
+    const rotWrongRef = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${validJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: 'DT-WRONG1' },
+    });
+    assert.equal(rotWrongRef.status, 400);
+    assert.equal(rotWrongRef.json.error_code, 'rotation_confirmation_required');
+
+    // 4) Valid fresh auth + exact Account Ref confirmation -> rotates & revokes key1
     const rot = await callWorker(env, '/v1/me/keys/rotate', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${validJwt}` },
+        headers: { Authorization: `Bearer ${validJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: aliceAccountId },
     });
     assert.equal(rot.status, 200);
     assert.equal(rot.json.migrated_used, 15);
     const key2 = rot.json.api_key;
     assert.notEqual(key2, key1);
+
+    // 5) Immediate second rotation blocked by 60s cooldown (429 rotation_cooldown)
+    const rotCooldown = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${validJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: aliceAccountId },
+    });
+    assert.equal(rotCooldown.status, 429);
+    assert.equal(rotCooldown.json.error_code, 'rotation_cooldown');
 
     const oldKeyReq = await callWorker(env, '/v1/usage', { headers: { 'X-API-Key': key1 } });
     assert.equal(oldKeyReq.status, 401);
@@ -1005,12 +1075,22 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(newKeyUsage.json.used, 15);
     assert.equal(newKeyUsage.json.remaining, 85);
 
-    console.log('[PASS] 12. Firebase RS256 JWT verification, /v1/me key create & rotate');
+    console.log('[PASS] 12. Firebase RS256 JWT verification, /v1/me key create & hardened rotate');
 }
 
-// 13. Yoco Checkout, Standard Webhooks HMAC, Idempotency, Mid-Month Upgrade & Credit Top-Ups
+// 13. Yoco Itemized Checkout, Standard Webhooks HMAC, Idempotency, Mid-Month Upgrade, Term Passes & Credit Top-Ups
 {
     const aliceJwt = signFirebaseJwt(rsaPriv, 'test-kid-1');
+    const capturedCheckouts = [];
+    yocoCheckoutHandler = async (_url, init) => {
+        const body = JSON.parse(init.body || '{}');
+        capturedCheckouts.push(body);
+        const id = `chk_mock_${crypto.randomUUID().slice(0, 8)}`;
+        return new Response(
+            JSON.stringify({ id, redirectUrl: `https://c.yoco.com/checkout/${id}`, amount: body.amount }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+    };
 
     // Stale webhook timestamp -> fails signature verification (401)
     const sampleEvt = JSON.stringify({ id: 'evt_stale', type: 'payment.succeeded', payload: { status: 'successful', amount: 14900, currency: 'ZAR' } });
@@ -1019,7 +1099,16 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     const staleResp = await callWorker(env, '/v1/webhooks/yoco', { method: 'POST', headers: staleHdrs, body: sampleEvt });
     assert.equal(staleResp.status, 401);
 
-    // A) Buy Indie Pass (R149)
+    // Deprecated payg_wallet checkout rejected 400
+    const badWalletCo = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${aliceJwt}`, 'Content-Type': 'application/json', Origin: 'https://quiz-api.dtech-services.co.za' },
+        body: { item_type: 'payg_wallet', item_id: 'payg_50' },
+    });
+    assert.equal(badWalletCo.status, 400);
+    assert.equal(badWalletCo.json.error_code, 'invalid_checkout_item');
+
+    // A) Buy Indie Pass (R149) & verify itemized Yoco checkout payload
     const co1 = await callWorker(env, '/v1/me/checkout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${aliceJwt}`, 'Content-Type': 'application/json', Origin: 'https://quiz-api.dtech-services.co.za' },
@@ -1028,6 +1117,16 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(co1.status, 200);
     assert.equal(co1.json.quote.amount_cents, 14900);
     assert.equal(co1.json.quote.action, 'purchase');
+    const yocoBody1 = capturedCheckouts[capturedCheckouts.length - 1];
+    assert.equal(yocoBody1.amount, 14900);
+    assert.equal(yocoBody1.subtotalAmount, 14900);
+    assert.equal(yocoBody1.totalDiscount, 0);
+    assert.equal(yocoBody1.lineItems.length, 1);
+    assert.match(yocoBody1.lineItems[0].displayName, /Indie \/ Tutor/);
+    assert.match(yocoBody1.lineItems[0].description, /25,000/);
+    assert.match(yocoBody1.lineItems[0].description, /Ref DT-/);
+    assert.equal(yocoBody1.lineItems[0].quantity, 1);
+    assert.equal(yocoBody1.lineItems[0].pricingDetails.price, 14900);
 
     const whBody1 = JSON.stringify({
         id: 'evt_indie_1',
@@ -1060,7 +1159,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(whDup.status, 200);
     assert.equal(whDup.json.duplicate, true);
 
-    // B) Mid-month Upgrade quote (indie R149 -> school R799 = R650 difference!)
+    // B) Mid-month Upgrade quote (indie R149 -> school R799 = R650 difference!) + itemized discount check
     const ovAfterIndie = await callWorker(env, '/v1/me/overview', {
         headers: { Authorization: `Bearer ${aliceJwt}` },
     });
@@ -1078,6 +1177,13 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     });
     assert.equal(co2.status, 200);
     assert.equal(co2.json.quote.amount_cents, 65000);
+    const yocoBody2 = capturedCheckouts[capturedCheckouts.length - 1];
+    assert.equal(yocoBody2.subtotalAmount, 79900);
+    assert.equal(yocoBody2.totalDiscount, 14900);
+    assert.equal(yocoBody2.amount, 65000);
+    assert.equal(yocoBody2.subtotalAmount - yocoBody2.totalDiscount, yocoBody2.amount);
+    assert.equal(yocoBody2.lineItems[0].pricingDetails.price, 79900);
+    assert.match(yocoBody2.lineItems[0].description, /Upgrade/);
 
     const whBody2 = JSON.stringify({
         id: 'evt_school_upg',
@@ -1126,7 +1232,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(wh3.json.plan, 'school');
     assert.equal(wh3.json.credits_balance, 5000);
 
-    // D) Bob signs up on Free, buys PAYG Wallet R50 (+2000 credits) -> upgrades from free to credits mode
+    // D) Bob signs up on Free, buys Micro Credit Pack (R39 / 2000 credits) -> upgrades from free to credits mode
     const bobJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: 'firebase_uid_bob_02', email: 'bob@tutor.co.za', name: 'Bob Tutor' });
     await callWorker(env, '/v1/me/keys/create', {
         method: 'POST',
@@ -1136,30 +1242,82 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     const coBob = await callWorker(env, '/v1/me/checkout', {
         method: 'POST',
         headers: { Authorization: `Bearer ${bobJwt}`, 'Content-Type': 'application/json' },
-        body: { item_type: 'payg_wallet', item_id: 'payg_50' },
+        body: { item_type: 'credit_pack', item_id: 'micro' },
     });
-    assert.equal(coBob.json.quote.amount_cents, 5000);
+    assert.equal(coBob.status, 200);
+    assert.equal(coBob.json.quote.amount_cents, 3900);
     assert.equal(coBob.json.quote.credits_to_add, 2000);
+    const yocoBodyBob = capturedCheckouts[capturedCheckouts.length - 1];
+    assert.equal(yocoBodyBob.subtotalAmount, 3900);
+    assert.equal(yocoBodyBob.totalDiscount, 0);
+    assert.match(yocoBodyBob.lineItems[0].displayName, /Micro Pack/);
+
     const whBodyBob = JSON.stringify({
-        id: 'evt_bob_payg',
+        id: 'evt_bob_micro',
         type: 'payment.succeeded',
         createdDate: '2026-12-06T02:12:00Z',
         payload: {
-            id: 'pay_bob_payg',
+            id: 'pay_bob_micro',
             status: 'successful',
-            amount: 5000,
+            amount: 3900,
             currency: 'ZAR',
             metadata: { checkoutId: coBob.json.checkout_id },
         },
     });
     const whBob = await callWorker(env, '/v1/webhooks/yoco', {
         method: 'POST',
-        headers: signYocoHeaders(whBodyBob, YOCO_WHSEC, 'msg_bob_payg'),
+        headers: signYocoHeaders(whBodyBob, YOCO_WHSEC, 'msg_bob_micro'),
         body: whBodyBob,
     });
     assert.equal(whBob.status, 200);
     assert.equal(whBob.json.plan, 'credits');
     assert.equal(whBob.json.credits_balance, 2000);
+
+    // E) Dave buys 90-day Indie Term Pass (R399) -> 90d expiry + prorated upgrade quote to School
+    const daveJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: 'firebase_uid_dave_04', email: 'dave@school.co.za', name: 'Dave Term' });
+    await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${daveJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    const coDave = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${daveJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'indie_term' },
+    });
+    assert.equal(coDave.status, 200);
+    assert.equal(coDave.json.quote.amount_cents, 39900);
+    assert.equal(coDave.json.quote.duration_days, 90);
+    const whBodyDave = JSON.stringify({
+        id: 'evt_dave_term',
+        type: 'payment.succeeded',
+        createdDate: '2026-12-06T02:14:00Z',
+        payload: {
+            id: 'pay_dave_term',
+            status: 'successful',
+            amount: 39900,
+            currency: 'ZAR',
+            metadata: { checkoutId: coDave.json.checkout_id },
+        },
+    });
+    const whDave = await callWorker(env, '/v1/webhooks/yoco', {
+        method: 'POST',
+        headers: signYocoHeaders(whBodyDave, YOCO_WHSEC, 'msg_dave_term'),
+        body: whBodyDave,
+    });
+    assert.equal(whDave.status, 200);
+    assert.equal(whDave.json.plan, 'indie_term');
+    const termDaysOut = (Date.parse(whDave.json.pass_expires_at) - Date.now()) / 86400000;
+    assert.ok(termDaysOut > 89 && termDaysOut <= 90.1);
+
+    const ovDave = await callWorker(env, '/v1/me/overview', {
+        headers: { Authorization: `Bearer ${daveJwt}` },
+    });
+    assert.equal(ovDave.json.quotes.plans.school.action, 'upgrade');
+    assert.equal(
+        ovDave.json.quotes.plans.school.full_price_cents - ovDave.json.quotes.plans.school.discount_cents,
+        ovDave.json.quotes.plans.school.amount_cents
+    );
 
     const ovAliceFinal = await callWorker(env, '/v1/me/overview', {
         headers: { Authorization: `Bearer ${aliceJwt}` },
@@ -1167,7 +1325,8 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(ovAliceFinal.json.payments.length, 3);
     assert.equal(ovAliceFinal.json.usage.credits_balance, 5000);
 
-    console.log('[PASS] 13. Yoco checkout, HMAC webhooks, idempotency, mid-month upgrade, top-ups & Firestore receipts');
+    yocoCheckoutHandler = null;
+    console.log('[PASS] 13. Yoco itemized checkout, HMAC webhooks, idempotency, mid-month upgrade, 90d term & micro pack');
 }
 
 // 14. Soft pass expiry falls back to Free (100/wk) + preserves rollover credits

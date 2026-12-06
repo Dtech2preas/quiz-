@@ -104,13 +104,15 @@
             <div>
                 <label for="new-plan">Plan Tier</label>
                 <select id="new-plan">
-                    <option value="free">free — Free Account / Sandbox [weekly] (100/wk, max 25, 8 rpm)</option>
-                    <option value="weekly">weekly — Weekly Pass [weekly] (5,000/wk, max 100, 40 rpm)</option>
-                    <option value="indie">indie — Indie / Tutor [monthly] (25,000/mo, max 200, 60 rpm)</option>
-                    <option value="school">school — School / Platform [monthly] (200,000/mo, max 500, 180 rpm)</option>
-                    <option value="enterprise">enterprise — Enterprise [monthly] (1,000,000/mo, max 500, 600 rpm)</option>
-                    <option value="credits">credits — Prepaid Credits [credits] (max 250, 90 rpm)</option>
-                    <option value="payg">payg — Pay-As-You-Go [payg] (max 300, 120 rpm)</option>
+                    <option value="free">free — Free Account / Sandbox [weekly] (100/wk, max 20, 8 rpm)</option>
+                    <option value="weekly">weekly — Weekly Pass [weekly] (3,000/wk, max 50, 30 rpm)</option>
+                    <option value="indie">indie — Indie / Tutor [monthly] (25,000/mo, max 100, 60 rpm)</option>
+                    <option value="indie_term">indie_term — Indie Term Pass 90d [monthly] (25,000/mo, max 100, 60 rpm)</option>
+                    <option value="school">school — School / Platform [monthly] (200,000/mo, max 150, 120 rpm)</option>
+                    <option value="school_term">school_term — School Term Pass 90d [monthly] (200,000/mo, max 150, 120 rpm)</option>
+                    <option value="enterprise">enterprise — Enterprise [monthly] (1,000,000/mo, max 250, 300 rpm)</option>
+                    <option value="credits">credits — Prepaid Credits [credits] (max 150, 90 rpm)</option>
+                    <option value="payg">payg — Pay-As-You-Go (Invoiced) [payg] (max 200, 120 rpm)</option>
                     <option value="unlimited">unlimited — Unlimited Internal [monthly] (max 500, 600 rpm)</option>
                 </select>
             </div>
@@ -193,6 +195,7 @@
             <button id="cp-close" type="button" class="secondary sm">Close</button>
         </div>
         <div class="actions" style="margin-bottom:12px;">
+            <button type="button" class="secondary sm cp-pack" data-pack="micro">Micro (+2,000 / R39)</button>
             <button type="button" class="secondary sm cp-pack" data-pack="starter">Starter (+5,000 / R79)</button>
             <button type="button" class="secondary sm cp-pack" data-pack="builder">Builder (+25,000 / R249)</button>
             <button type="button" class="secondary sm cp-pack" data-pack="growth">Growth (+100,000 / R699)</button>

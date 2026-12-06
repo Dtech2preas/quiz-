@@ -121,21 +121,29 @@
         <div id="app-tab-overview">
             <div id="key-reveal-box" class="key-reveal-box" style="display:none;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <strong style="color:#34d399; font-size:0.96rem;">Save your API key now &mdash; shown once</strong>
+                    <strong style="color:#34d399; font-size:0.96rem;">New API Key Ready</strong>
                     <span class="badge ok">ACTIVE</span>
                 </div>
+                <div class="callout warn" style="margin:10px 0; font-size:0.86rem;">
+                    <strong>Store this API key safely right now &mdash; it will NEVER be shown again.</strong>
+                    We only store an irreversible SHA-256 hash and cannot recover lost keys.
+                </div>
                 <code id="revealed-key-val" class="key-reveal-value"></code>
+                <label style="display:flex; align-items:center; gap:8px; margin:10px 0; font-size:0.86rem; text-transform:none; font-family:var(--font-sans); color:var(--text); cursor:pointer;">
+                    <input id="chk-saved-key" type="checkbox" style="width:auto;" />
+                    <span>I have copied and stored this API key safely</span>
+                </label>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <button id="btn-copy-revealed" type="button" class="btn-demo btn-sm">Copy Key</button>
                     <button id="btn-open-pg-key" type="button" class="btn-sm">Test in Playground &rarr;</button>
-                    <button id="btn-dismiss-reveal" type="button" class="secondary sm">Done</button>
+                    <button id="btn-dismiss-reveal" type="button" class="secondary sm" disabled>Done</button>
                 </div>
             </div>
 
             <div id="provision-card" class="panel" style="display:none;">
                 <h2 style="margin:0 0 6px;">Create your API key</h2>
                 <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
-                    100 free questions/week &bull; 25/req &bull; 8 RPM
+                    100 free questions/week &bull; 20/req &bull; 8 RPM &bull; <strong>Shown once only (store it safely)</strong>
                 </p>
 
                 <div id="verify-email-box" class="callout warn" style="display:none; margin-bottom:14px;">
@@ -167,7 +175,7 @@
                 <div class="panel">
                     <div class="panel-head">
                         <h2 style="margin:0;">API Key</h2>
-                        <button id="btn-rotate-key" type="button" class="danger sm">Rotate Key</button>
+                        <button id="btn-rotate-key" type="button" class="danger sm">Replace API Key</button>
                     </div>
 
                     <div class="grid-2">
@@ -192,6 +200,9 @@
                                 <span class="muted">Rate Limit</span>
                                 <span id="kv-rpm" class="mono">-</span>
                             </div>
+                            <p class="muted" style="margin:10px 0 0; font-size:0.8rem; line-height:1.45;">
+                                One active key per account. Full key is hidden forever &mdash; if lost or compromised, use <strong>Replace API Key</strong> (requires fresh identity verification and immediately deactivates your current key).
+                            </p>
                         </div>
                         <div>
                             <div class="code-block" style="margin:0;">
@@ -201,6 +212,54 @@
                                 </div>
 <pre><code id="dash-curl-snippet">curl -sS -H "X-API-Key: YOUR_API_KEY" \
   "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5&amp;diagrams=svg"</code></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="rotate-security-panel" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border);">
+                        <div class="callout err" style="margin-bottom:12px; font-size:0.86rem;">
+                            <strong>Permanent Key Replacement:</strong> Replacing your API key immediately and permanently deactivates your current key. Only one active key is allowed per account.
+                        </div>
+
+                        <div id="rotate-unverified-box" class="callout warn" style="display:none; font-size:0.86rem;">
+                            <strong>Verified email required</strong>
+                            <p style="margin:6px 0 10px;">Verify your email address first before replacing your API key.</p>
+                            <button id="btn-rotate-resend-verify" type="button" class="secondary sm">Resend Verification Email</button>
+                        </div>
+
+                        <div id="rotate-verified-form" style="max-width:540px;">
+                            <div id="rotate-pw-wrap" style="display:none; margin-bottom:12px;">
+                                <label for="rotate-password">Step 1: Confirm Your Account Password</label>
+                                <input id="rotate-password" type="password" autocomplete="current-password" placeholder="Enter your password to verify identity" />
+                                <div style="margin-top:6px;">
+                                    <button id="btn-rotate-forgot-pw" type="button" class="secondary sm" style="border:none; background:transparent; padding:0; color:var(--muted);">Forgot password? (Send reset email)</button>
+                                </div>
+                            </div>
+
+                            <div id="rotate-google-wrap" style="display:none; margin-bottom:12px;">
+                                <label>Step 1: Re-verify Identity with Google</label>
+                                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                    <button id="btn-rotate-google-reauth" type="button" class="secondary sm">Re-verify with Google</button>
+                                    <span id="rotate-google-status" class="muted" style="font-size:0.82rem;">Fresh Google sign-in confirmation required.</span>
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom:12px;">
+                                <label for="rotate-confirm-ref">Step 2: Type your Account Ref (<code id="rotate-expected-ref">DT-XXXXXX</code>) to confirm</label>
+                                <input id="rotate-confirm-ref" class="mono" type="text" placeholder="DT-XXXXXX" autocomplete="off" />
+                            </div>
+
+                            <label style="display:flex; align-items:flex-start; gap:8px; margin-bottom:12px; font-size:0.85rem; text-transform:none; font-family:var(--font-sans); color:var(--text); cursor:pointer;">
+                                <input id="rotate-confirm-revoke" type="checkbox" style="width:auto; margin-top:3px;" />
+                                <span>I understand my current API key will be permanently deactivated immediately and the new key will only be shown once.</span>
+                            </label>
+
+                            <div id="rotate-error" class="callout err" style="display:none; margin-bottom:10px;"></div>
+                            <div id="rotate-notice" class="callout ok" style="display:none; margin-bottom:10px;"></div>
+
+                            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                                <button id="btn-rotate-submit" type="button" class="danger sm">Verify &amp; Replace Key</button>
+                                <button id="btn-rotate-cancel" type="button" class="secondary sm">Cancel</button>
                             </div>
                         </div>
                     </div>
@@ -239,7 +298,7 @@
                     </div>
                     <div>
                         <label for="qpg-count">Count</label>
-                        <input id="qpg-count" class="mono" type="number" min="1" max="25" value="2" />
+                        <input id="qpg-count" class="mono" type="number" min="1" max="250" value="2" />
                     </div>
                     <div>
                         <label for="qpg-diagrams">Diagrams</label>
@@ -326,7 +385,7 @@
                             <tr><td><code>subject</code> <span class="req-tag">REQ</span></td><td class="mono">-</td><td>e.g. <code>mathematics</code>, <code>physical_sciences</code>, <code>accounting</code></td></tr>
                             <tr><td><code>topic</code></td><td class="mono">all</td><td>Topic ID from <code>GET /v1/catalog</code> or <code>all</code></td></tr>
                             <tr><td><code>difficulty</code></td><td class="mono">mixed</td><td><code>easy</code>, <code>medium</code>, <code>hard</code>, or <code>mixed</code></td></tr>
-                            <tr><td><code>count</code></td><td class="mono">20</td><td><code>1</code> up to your plan max (<code>25</code> on Free)</td></tr>
+                            <tr><td><code>count</code></td><td class="mono">20</td><td><code>1</code> up to your plan max (<code>20</code> on Free)</td></tr>
                             <tr><td><code>diagrams</code></td><td class="mono">config</td><td><code>svg</code> (inline SVG), <code>config</code>, or <code>none</code></td></tr>
                             <tr><td><code>mode</code></td><td class="mono">mcq</td><td><code>mcq</code> (with distractors) or <code>exam</code> (memo only)</td></tr>
                         </tbody>
@@ -365,8 +424,7 @@
                         <h2 style="margin:0;">Plans &amp; Top-Ups</h2>
                         <div class="store-tabs" role="tablist">
                             <button type="button" class="store-tab-btn active" data-store-tab="passes">Passes</button>
-                            <button type="button" class="store-tab-btn" data-store-tab="credits">Credits</button>
-                            <button type="button" class="store-tab-btn" data-store-tab="payg">PAYG</button>
+                            <button type="button" class="store-tab-btn" data-store-tab="credits">Credit Packs</button>
                         </div>
                     </div>
 
@@ -378,7 +436,17 @@
 
                     <div id="store-passes" class="store-grid"></div>
                     <div id="store-credits" class="store-grid" style="display:none;"></div>
-                    <div id="store-payg" class="store-grid" style="display:none;"></div>
+
+                    <div class="callout" style="margin-top:16px; margin-bottom:0; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <div style="font-size:0.86rem;">
+                            <strong>Schools &amp; Enterprise &mdash; EFT / B2B Invoice &amp; Metered PAYG</strong><br />
+                            <span class="muted">Need school PO billing, annual invoicing, or approved postpaid PAYG metering? Quote Account Ref <code id="b2b-acct-ref">-</code>.</span>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <a id="b2b-wa-link" href="https://wa.me/27670015423" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">WhatsApp Support</a>
+                            <a id="b2b-mail-link" href="mailto:jonas@dtech-services.co.za" class="btn btn-secondary btn-sm">Request Invoice</a>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="panel">
@@ -405,6 +473,10 @@ import {
     getAuth,
     onAuthStateChanged,
     GoogleAuthProvider,
+    EmailAuthProvider,
+    reauthenticateWithCredential,
+    reauthenticateWithPopup,
+    reauthenticateWithRedirect,
     signInWithPopup,
     signInWithRedirect,
     getRedirectResult,
@@ -438,6 +510,7 @@ let activeStoreTab = 'passes';
 let activeDocLang = 'curl';
 let lastRevealedKey = '';
 let qpgCatalog = null;
+let googleReauthTs = 0;
 
 function escapeHtml(v) {
     return String(v ?? '')
@@ -807,12 +880,12 @@ function renderAdaptiveBillingVisuals(data) {
         cards.push(`
             <div class="dash-metric-card">
                 <div>
-                    <span class="badge">Prepaid Wallet</span>
-                    <h3 style="margin:10px 0 6px;">Switch or Prepay</h3>
-                    <p class="muted" style="margin:0; font-size:0.86rem;">Add a PAYG Wallet deposit or move to a fixed Pass anytime.</p>
+                    <span class="badge">Invoiced PAYG</span>
+                    <h3 style="margin:10px 0 6px;">Metered B2B Account</h3>
+                    <p class="muted" style="margin:0; font-size:0.86rem;">Add prepaid backup Credits or switch to a fixed Pass anytime.</p>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn-sm" data-jump-tab="payg">Deposit Wallet</button>
+                    <button type="button" class="btn-sm" data-jump-tab="credits">Buy Credit Pack</button>
                     <button type="button" class="secondary sm" data-jump-tab="passes">Passes</button>
                 </div>
             </div>
@@ -829,21 +902,27 @@ function renderAdaptiveBillingVisuals(data) {
 }
 
 function renderStorefront(data) {
-    const quotes = data.quotes || { plans: {}, credit_packs: {}, payg_wallet: {} };
+    const quotes = data.quotes || { plans: {}, credit_packs: {} };
     const plans = data.plans || {};
     const packs = data.credit_packs || {};
-    const walletPacks = data.payg_wallet_packs || {};
     const configuredSlug = data.key.configured_plan;
     const yocoDisabled = !data.yoco_enabled;
+    const acctRef = data.key.account_id || '-';
 
     document.getElementById('yoco-disabled-note').style.display = yocoDisabled ? 'block' : 'none';
-    document.getElementById('fallback-acct-ref').textContent = data.key.account_id;
+    document.getElementById('fallback-acct-ref').textContent = acctRef;
+    document.getElementById('b2b-acct-ref').textContent = acctRef;
+    const b2bMsg = `Hi Jonas / D-TECH, I need B2B EFT/Invoice or Postpaid PAYG assistance for Account Ref ${acctRef}.`;
+    document.getElementById('b2b-wa-link').href = `https://wa.me/27670015423?text=${encodeURIComponent(b2bMsg)}`;
+    document.getElementById('b2b-mail-link').href = `mailto:jonas@dtech-services.co.za?subject=${encodeURIComponent(`D-TECH CAPS API — B2B Billing (${acctRef})`)}&body=${encodeURIComponent(b2bMsg)}`;
 
     const passDefs = [
-        { id: 'weekly', unit: 'per week', sub: '~R0.010 / q', bullets: ['5,000 Qs / week', '100 max/req &bull; 40 RPM'] },
-        { id: 'indie', unit: 'per month', sub: '~R0.006 / q', featured: true, bullets: ['25,000 Qs / month', '200 max/req &bull; 60 RPM'] },
-        { id: 'school', unit: 'per month', sub: '~R0.004 / q', bullets: ['200,000 Qs / month', '500 max/req &bull; 180 RPM'] },
-        { id: 'enterprise', unit: 'per month', sub: '~R0.0025 / q', bullets: ['1,000,000 Qs / month', '500 max/req &bull; 600 RPM'] },
+        { id: 'weekly', unit: 'per week', sub: '~R0.016 / q', bullets: ['3,000 Qs / week', '50 max/req &bull; 30 RPM'] },
+        { id: 'indie', unit: 'per month', sub: '~R0.006 / q', featured: true, bullets: ['25,000 Qs / month', '100 max/req &bull; 60 RPM'] },
+        { id: 'indie_term', unit: 'per 90-day term', sub: 'Save R48 vs monthly', bullets: ['25,000 Qs / month &times; 3', '100 max/req &bull; 60 RPM'] },
+        { id: 'school', unit: 'per month', sub: '~R0.004 / q', bullets: ['200,000 Qs / month', '150 max/req &bull; 120 RPM'] },
+        { id: 'school_term', unit: 'per 90-day term', sub: 'Save R198 vs monthly', bullets: ['200,000 Qs / month &times; 3', '150 max/req &bull; 120 RPM'] },
+        { id: 'enterprise', unit: 'per month', sub: '~R0.0025 / q', bullets: ['1,000,000 Qs / month', '250 max/req &bull; 300 RPM'] },
     ];
     document.getElementById('store-passes').innerHTML = passDefs.map((p) => {
         const tier = plans[p.id] || {};
@@ -860,7 +939,7 @@ function renderStorefront(data) {
             <div class="pricing-card ${p.featured ? 'featured' : ''}">
                 <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                        <span class="badge ${isCurrent ? 'ok' : ''}">${isCurrent ? 'CURRENT' : escapeHtml(p.id.toUpperCase())}</span>
+                        <span class="badge ${isCurrent ? 'ok' : ''}">${isCurrent ? 'CURRENT' : escapeHtml(p.id.toUpperCase().replace('_', ' '))}</span>
                     </div>
                     <h3 style="margin:10px 0 4px;">${escapeHtml(tier.label || p.id)}</h3>
                     <div class="price-amount">R${fmtNum(q.amount_zar ?? tier.price_zar)}</div>
@@ -873,7 +952,7 @@ function renderStorefront(data) {
         `;
     }).join('');
 
-    const packIds = ['starter', 'builder', 'growth', 'bulk'];
+    const packIds = ['micro', 'starter', 'builder', 'growth', 'bulk'];
     document.getElementById('store-credits').innerHTML = packIds.map((id) => {
         const pack = packs[id] || {};
         const q = quotes.credit_packs[id] || {};
@@ -888,31 +967,11 @@ function renderStorefront(data) {
                     <div class="price-amount">R${fmtNum(pack.price_zar)}</div>
                     <div class="price-unit">${fmtNum(pack.credits)} credits &bull; ${escapeHtml(perQ)}</div>
                     <ul class="price-list">
-                        <li>Stacks on active key</li>
-                        <li>250 max/req &bull; 90 RPM</li>
+                        <li>Stacks as automatic overage backup</li>
+                        <li>150 max/req &bull; 90 RPM</li>
                     </ul>
                 </div>
                 <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}">Add ${escapeHtml(shortCred)} &mdash; R${fmtNum(pack.price_zar)}</button>
-            </div>
-        `;
-    }).join('');
-
-    const walletIds = ['payg_50', 'payg_100', 'payg_250'];
-    document.getElementById('store-payg').innerHTML = walletIds.map((id) => {
-        const w = walletPacks[id] || {};
-        return `
-            <div class="pricing-card">
-                <div>
-                    <span class="badge warn">PAYG WALLET</span>
-                    <h3 style="margin:10px 0 4px;">${escapeHtml(w.label || id)}</h3>
-                    <div class="price-amount">R${fmtNum(w.price_zar)}</div>
-                    <div class="price-unit">${fmtNum(w.credits)} Qs @ R0.025 / q</div>
-                    <ul class="price-list">
-                        <li>No monthly fee</li>
-                        <li>12-mo validity</li>
-                    </ul>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm" data-checkout-type="payg_wallet" data-checkout-id="${escapeHtml(id)}">Deposit R${fmtNum(w.price_zar)}</button>
             </div>
         `;
     }).join('');
@@ -1003,11 +1062,38 @@ function renderOverview(data) {
         showBanner(
             expBanner,
             'warn',
-            `Your <strong>${escapeHtml(data.key.configured_plan)}</strong> pass expired on ${escapeHtml(fmtShortDate(data.key.pass_expires_at))}. Your key automatically fell back to <strong>Free Account (100 Qs/week)</strong>${Number(data.usage.credits_balance || 0) > 0 ? ' plus your rollover credits' : ''}.`
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span>Your <strong>${escapeHtml(data.key.configured_plan)}</strong> pass expired on ${escapeHtml(fmtShortDate(data.key.pass_expires_at))}. Your key automatically fell back to <strong>Free Account (100 Qs/week)</strong>${Number(data.usage.credits_balance || 0) > 0 ? ' plus your rollover credits' : ''}.</span>
+                <button type="button" class="btn-sm" data-exp-jump="passes">Renew Pass</button>
+            </div>`
         );
+    } else if (data.key.pass_expires_at) {
+        const daysLeft = Math.ceil((Date.parse(data.key.pass_expires_at) - Date.now()) / 86400000);
+        if (Number.isFinite(daysLeft) && daysLeft >= 0 && daysLeft <= 5) {
+            const leftLabel = daysLeft === 0 ? 'less than 1 day' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`;
+            showBanner(
+                expBanner,
+                'warn',
+                `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span>Your <strong>${escapeHtml(data.key.plan_label)}</strong> expires in <strong>${escapeHtml(leftLabel)}</strong> (${escapeHtml(fmtShortDate(data.key.pass_expires_at))}). Passes do not auto-renew &mdash; extend early or add a small Credit Pack as automatic overage backup.</span>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-sm" data-exp-jump="passes">Extend Pass</button>
+                        <button type="button" class="secondary sm" data-exp-jump="credits">Add Backup Credits</button>
+                    </div>
+                </div>`
+            );
+        } else {
+            hideEl(expBanner);
+        }
     } else {
         hideEl(expBanner);
     }
+    expBanner.querySelectorAll('[data-exp-jump]').forEach((b) => {
+        b.addEventListener('click', () => {
+            setAppTab('billing');
+            setStoreTab(b.dataset.expJump);
+        });
+    });
 
     document.getElementById('kv-account-id').textContent = data.key.account_id;
     document.getElementById('kv-key-prefix').textContent = data.key.key_prefix;
@@ -1098,13 +1184,12 @@ async function startCheckout(itemType, itemId, btn) {
 }
 
 function setStoreTab(tabName) {
-    activeStoreTab = tabName;
+    activeStoreTab = tabName === 'credits' ? 'credits' : 'passes';
     document.querySelectorAll('[data-store-tab]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.storeTab === tabName);
+        b.classList.toggle('active', b.dataset.storeTab === activeStoreTab);
     });
-    document.getElementById('store-passes').style.display = tabName === 'passes' ? 'grid' : 'none';
-    document.getElementById('store-credits').style.display = tabName === 'credits' ? 'grid' : 'none';
-    document.getElementById('store-payg').style.display = tabName === 'payg' ? 'grid' : 'none';
+    document.getElementById('store-passes').style.display = activeStoreTab === 'passes' ? 'grid' : 'none';
+    document.getElementById('store-credits').style.display = activeStoreTab === 'credits' ? 'grid' : 'none';
 }
 
 document.querySelectorAll('[data-store-tab]').forEach((btn) => {
@@ -1114,6 +1199,10 @@ document.querySelectorAll('[data-store-tab]').forEach((btn) => {
 function showRevealedKey(apiKey) {
     lastRevealedKey = apiKey;
     document.getElementById('revealed-key-val').textContent = apiKey;
+    const chkSaved = document.getElementById('chk-saved-key');
+    const btnDismiss = document.getElementById('btn-dismiss-reveal');
+    if (chkSaved) chkSaved.checked = false;
+    if (btnDismiss) btnDismiss.disabled = true;
     document.getElementById('key-reveal-box').style.display = 'block';
     document.getElementById('dash-curl-snippet').textContent =
         `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5&diagrams=svg"`;
@@ -1121,6 +1210,10 @@ function showRevealedKey(apiKey) {
     try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
     renderQuickDocSnippet();
 }
+
+document.getElementById('chk-saved-key').addEventListener('change', (e) => {
+    document.getElementById('btn-dismiss-reveal').disabled = !e.target.checked;
+});
 
 document.getElementById('btn-create-key').addEventListener('click', async () => {
     const btn = document.getElementById('btn-create-key');
@@ -1144,24 +1237,173 @@ document.getElementById('btn-create-key').addEventListener('click', async () => 
     }
 });
 
-document.getElementById('btn-rotate-key').addEventListener('click', async () => {
-    if (!confirm('Rotate your API key? Your old key will stop working immediately. Your current plan and credits will transfer to the new key.')) {
+function getUserProviderFlags() {
+    const list = currentUser && Array.isArray(currentUser.providerData) ? currentUser.providerData : [];
+    const hasPassword = list.some((p) => p && p.providerId === 'password');
+    const hasGoogle = list.some((p) => p && p.providerId === 'google.com');
+    return { hasPassword, hasGoogle };
+}
+
+function resetRotateSecurityPanel() {
+    const panel = document.getElementById('rotate-security-panel');
+    document.getElementById('rotate-password').value = '';
+    document.getElementById('rotate-confirm-ref').value = '';
+    document.getElementById('rotate-confirm-revoke').checked = false;
+    hideEl(document.getElementById('rotate-error'));
+    hideEl(document.getElementById('rotate-notice'));
+    const gStatus = document.getElementById('rotate-google-status');
+    if (gStatus) {
+        gStatus.textContent = googleReauthTs && Date.now() - googleReauthTs < 240000
+            ? 'Google identity freshly confirmed.'
+            : 'Fresh Google sign-in confirmation required.';
+    }
+    if (panel) panel.style.display = 'none';
+}
+
+document.getElementById('btn-rotate-key').addEventListener('click', () => {
+    const panel = document.getElementById('rotate-security-panel');
+    const isOpen = panel.style.display === 'block';
+    if (isOpen) {
+        resetRotateSecurityPanel();
         return;
     }
-    const btn = document.getElementById('btn-rotate-key');
-    const dashErr = document.getElementById('dash-error');
-    hideEl(dashErr);
+    hideEl(document.getElementById('rotate-error'));
+    hideEl(document.getElementById('rotate-notice'));
+    const isVerified = Boolean(lastOverview && lastOverview.user && lastOverview.user.email_verified);
+    document.getElementById('rotate-unverified-box').style.display = isVerified ? 'none' : 'block';
+    document.getElementById('rotate-verified-form').style.display = isVerified ? 'block' : 'none';
+    const acctRef = (lastOverview && lastOverview.key && lastOverview.key.account_id) || 'DT-XXXXXX';
+    document.getElementById('rotate-expected-ref').textContent = acctRef;
+
+    const { hasPassword, hasGoogle } = getUserProviderFlags();
+    document.getElementById('rotate-pw-wrap').style.display = hasPassword || !hasGoogle ? 'block' : 'none';
+    document.getElementById('rotate-google-wrap').style.display = hasGoogle ? 'block' : 'none';
+    panel.style.display = 'block';
+});
+
+document.getElementById('btn-rotate-cancel').addEventListener('click', resetRotateSecurityPanel);
+
+document.getElementById('btn-rotate-resend-verify').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-rotate-resend-verify');
+    const errEl = document.getElementById('rotate-error');
+    const noticeEl = document.getElementById('rotate-notice');
+    hideEl(errEl);
+    hideEl(noticeEl);
+    if (!currentUser) return;
     btn.disabled = true;
-    btn.textContent = 'Rotating...';
     try {
-        const res = await apiFetch('/v1/me/keys/rotate', { method: 'POST', body: '{}' });
+        await sendEmailVerification(currentUser);
+        showBanner(noticeEl, 'ok', 'Verification email sent. Check your inbox and click Refresh above after verifying.');
+    } catch (err) {
+        showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to resend verification email.'));
+    } finally {
+        btn.disabled = false;
+    }
+});
+
+document.getElementById('btn-rotate-forgot-pw').addEventListener('click', async () => {
+    const errEl = document.getElementById('rotate-error');
+    const noticeEl = document.getElementById('rotate-notice');
+    hideEl(errEl);
+    hideEl(noticeEl);
+    const email = (currentUser && currentUser.email) || '';
+    if (!email) {
+        showBanner(errEl, 'err', 'No account email found.');
+        return;
+    }
+    try {
+        await sendPasswordResetEmail(auth, email);
+        showBanner(noticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
+    } catch (err) {
+        showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
+    }
+});
+
+document.getElementById('btn-rotate-google-reauth').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-rotate-google-reauth');
+    const statusEl = document.getElementById('rotate-google-status');
+    const errEl = document.getElementById('rotate-error');
+    hideEl(errEl);
+    if (!currentUser) return;
+    btn.disabled = true;
+    btn.textContent = 'Verifying...';
+    try {
+        await reauthenticateWithPopup(currentUser, googleProvider);
+        await currentUser.getIdToken(true);
+        googleReauthTs = Date.now();
+        statusEl.innerHTML = '<span style="color:var(--ok);">Identity confirmed! You may proceed below.</span>';
+    } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            await reauthenticateWithRedirect(currentUser, googleProvider);
+        } else {
+            showBanner(errEl, 'err', escapeHtml(err?.message || 'Google verification failed.'));
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Re-verify with Google';
+    }
+});
+
+document.getElementById('btn-rotate-submit').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-rotate-submit');
+    const errEl = document.getElementById('rotate-error');
+    const noticeEl = document.getElementById('rotate-notice');
+    hideEl(errEl);
+    hideEl(noticeEl);
+
+    const expectedRef = String((lastOverview && lastOverview.key && lastOverview.key.account_id) || '').trim().toUpperCase();
+    const typedRef = document.getElementById('rotate-confirm-ref').value.trim().toUpperCase();
+    const confirmedRevoke = document.getElementById('rotate-confirm-revoke').checked;
+
+    if (!expectedRef || typedRef !== expectedRef) {
+        showBanner(errEl, 'err', `Enter your exact Account Ref (<code>${escapeHtml(expectedRef || 'DT-XXXXXX')}</code>) to confirm.`);
+        return;
+    }
+    if (!confirmedRevoke) {
+        showBanner(errEl, 'err', 'Tick the confirmation checkbox acknowledging that your current key will be deactivated immediately.');
+        return;
+    }
+
+    const { hasPassword, hasGoogle } = getUserProviderFlags();
+    const pw = document.getElementById('rotate-password').value;
+
+    btn.disabled = true;
+    btn.textContent = 'Verifying & Replacing...';
+    try {
+        if (hasPassword && pw) {
+            const cred = EmailAuthProvider.credential(currentUser.email, pw);
+            await reauthenticateWithCredential(currentUser, cred);
+        } else if (hasGoogle) {
+            if (!googleReauthTs || Date.now() - googleReauthTs >= 240000) {
+                await reauthenticateWithPopup(currentUser, googleProvider);
+                googleReauthTs = Date.now();
+            }
+        } else {
+            showBanner(errEl, 'err', 'Enter your account password to verify your identity.');
+            return;
+        }
+
+        await currentUser.getIdToken(true);
+        const res = await apiFetch(
+            '/v1/me/keys/rotate',
+            {
+                method: 'POST',
+                body: JSON.stringify({ confirm_revoke: true, confirm_account_id: typedRef }),
+            },
+            true
+        );
+        resetRotateSecurityPanel();
         showRevealedKey(res.api_key);
         await loadOverview();
     } catch (err) {
-        showBanner(dashErr, 'err', escapeHtml(err.message));
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            await reauthenticateWithRedirect(currentUser, googleProvider);
+            return;
+        }
+        showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to replace API key.'));
     } finally {
         btn.disabled = false;
-        btn.textContent = 'Rotate Key';
+        btn.textContent = 'Verify & Replace Key';
     }
 });
 
@@ -1170,6 +1412,10 @@ document.getElementById('btn-refresh').addEventListener('click', () => loadOverv
 document.getElementById('btn-copy-revealed').addEventListener('click', () => {
     if (!lastRevealedKey) return;
     navigator.clipboard.writeText(lastRevealedKey);
+    const chkSaved = document.getElementById('chk-saved-key');
+    const btnDismiss = document.getElementById('btn-dismiss-reveal');
+    if (chkSaved) chkSaved.checked = true;
+    if (btnDismiss) btnDismiss.disabled = false;
     const b = document.getElementById('btn-copy-revealed');
     b.textContent = 'Copied!';
     setTimeout(() => { b.textContent = 'Copy Key'; }, 1400);
@@ -1385,8 +1631,7 @@ async function handleQueryIntents(overview) {
     if (buyParam.includes(':')) {
         const [bType] = buyParam.split(':');
         setAppTab('billing');
-        if (bType === 'credit_pack') setStoreTab('credits');
-        else if (bType === 'payg_wallet') setStoreTab('payg');
+        if (bType === 'credit_pack' || bType === 'payg_wallet') setStoreTab('credits');
         else setStoreTab('passes');
     } else if (payStatus) {
         setAppTab('billing');

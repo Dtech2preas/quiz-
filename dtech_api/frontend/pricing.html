@@ -81,7 +81,7 @@
                     <div class="price-unit">Permanent weekly free tier</div>
                     <ul class="price-list">
                         <li><strong>100</strong> questions / ISO week (resets Mon)</li>
-                        <li>Max <strong>25</strong> questions / request</li>
+                        <li>Max <strong>20</strong> questions / request</li>
                         <li><strong>8 req/min</strong> burst rate limit</li>
                         <li>All 108 CAPS topics + SVG</li>
                     </ul>
@@ -100,11 +100,11 @@
                     </div>
                     <h3 style="margin:10px 0 6px;">Weekly Pass</h3>
                     <div class="price-amount" data-zar="R49" data-usd="$2.75">R49</div>
-                    <div class="price-unit" data-zar="per week (~R0.010 / q)" data-usd="per week (~$0.0006 / q)">per week (~R0.010 / q)</div>
+                    <div class="price-unit" data-zar="per week (~R0.016 / q)" data-usd="per week (~$0.0009 / q)">per week (~R0.016 / q)</div>
                     <ul class="price-list">
-                        <li><strong>5,000</strong> questions / ISO week</li>
-                        <li>Max <strong>100</strong> questions / request</li>
-                        <li><strong>40 req/min</strong> burst rate limit</li>
+                        <li><strong>3,000</strong> questions / ISO week</li>
+                        <li>Max <strong>50</strong> questions / request</li>
+                        <li><strong>30 req/min</strong> burst rate limit</li>
                         <li>Ideal for bootcamps &amp; cram sprints</li>
                     </ul>
                 </div>
@@ -122,7 +122,7 @@
                     <div class="price-unit" data-zar="per month (~R0.006 / q)" data-usd="per month (~$0.0003 / q)">per month (~R0.006 / q)</div>
                     <ul class="price-list">
                         <li><strong>25,000</strong> questions / UTC month</li>
-                        <li>Max <strong>200</strong> questions / request</li>
+                        <li>Max <strong>100</strong> questions / request</li>
                         <li><strong>60 req/min</strong> burst rate limit</li>
                         <li>Mid-month upgrades &amp; credit rollover</li>
                     </ul>
@@ -141,8 +141,8 @@
                     <div class="price-unit" data-zar="per month (~R0.004 / q)" data-usd="per month (~$0.0002 / q)">per month (~R0.004 / q)</div>
                     <ul class="price-list">
                         <li><strong>200,000</strong> questions / UTC month</li>
-                        <li>Max <strong>500</strong> questions / request</li>
-                        <li><strong>180 req/min</strong> burst rate limit</li>
+                        <li>Max <strong>150</strong> questions / request</li>
+                        <li><strong>120 req/min</strong> burst rate limit</li>
                         <li>Automatic credit overage rollover</li>
                     </ul>
                 </div>
@@ -160,8 +160,8 @@
                     <div class="price-unit" data-zar="per month (~R0.0025 / q)" data-usd="per month (~$0.0001 / q)">per month (~R0.0025 / q)</div>
                     <ul class="price-list">
                         <li><strong>1,000,000+</strong> questions / UTC month</li>
-                        <li>Max <strong>500</strong> questions / request</li>
-                        <li><strong>600 req/min</strong> high-concurrency limit</li>
+                        <li>Max <strong>250</strong> questions / request</li>
+                        <li><strong>300 req/min</strong> high-concurrency limit</li>
                         <li>Dedicated CORS allowlist &amp; SLA</li>
                     </ul>
                 </div>
@@ -169,6 +169,25 @@
                     <a href="dashboard.html?buy=plan:enterprise" class="btn btn-secondary btn-sm">Buy Online</a>
                     <button type="button" class="secondary sm" data-select-plan="Enterprise (R2,499+/mo — 1,000,000+/mo)">B2B Invoice</button>
                 </div>
+            </div>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;">
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                <div>
+                    <span class="badge ok">90-DAY TERM PASS</span>
+                    <h3 style="margin:8px 0 4px;">Indie Term Pass &mdash; <span class="mono" data-zar="R399" data-usd="$22">R399</span> / 90 days</h3>
+                    <p class="muted" style="margin:0; font-size:0.84rem;">25,000 Qs/month &bull; 100/req &bull; 60 RPM &bull; <strong>Save R48 vs monthly</strong></p>
+                </div>
+                <a href="dashboard.html?buy=plan:indie_term" class="btn btn-secondary btn-sm">Buy 90d Term &rarr;</a>
+            </div>
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                <div>
+                    <span class="badge ok">90-DAY SCHOOL TERM</span>
+                    <h3 style="margin:8px 0 4px;">School Term Pass &mdash; <span class="mono" data-zar="R2,199" data-usd="$118">R2,199</span> / 90 days</h3>
+                    <p class="muted" style="margin:0; font-size:0.84rem;">200,000 Qs/month &bull; 150/req &bull; 120 RPM &bull; <strong>Save R198 vs monthly</strong></p>
+                </div>
+                <a href="dashboard.html?buy=plan:school_term" class="btn btn-secondary btn-sm">Buy 90d Term &rarr;</a>
             </div>
         </div>
     </section>
@@ -199,11 +218,19 @@
                 </thead>
                 <tbody>
                     <tr>
+                        <td><strong>Micro Pack</strong> <code>micro</code></td>
+                        <td class="mono">2,000 credits</td>
+                        <td class="mono price-cell" data-zar="R39" data-usd="$2.25">R39</td>
+                        <td class="mono price-cell" data-zar="R0.020 / q" data-usd="$0.0011 / q">R0.020 / q</td>
+                        <td class="muted">Max 150/req &bull; 90 req/min</td>
+                        <td><a href="dashboard.html?buy=credit_pack:micro" class="btn btn-secondary btn-sm">Buy in Dashboard</a></td>
+                    </tr>
+                    <tr>
                         <td><strong>Starter Pack</strong> <code>starter</code></td>
                         <td class="mono">5,000 credits</td>
                         <td class="mono price-cell" data-zar="R79" data-usd="$4.50">R79</td>
                         <td class="mono price-cell" data-zar="R0.016 / q" data-usd="$0.0009 / q">R0.016 / q</td>
-                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td class="muted">Max 150/req &bull; 90 req/min</td>
                         <td><a href="dashboard.html?buy=credit_pack:starter" class="btn btn-secondary btn-sm">Buy in Dashboard</a></td>
                     </tr>
                     <tr>
@@ -211,7 +238,7 @@
                         <td class="mono">25,000 credits</td>
                         <td class="mono price-cell" data-zar="R249" data-usd="$13.50">R249</td>
                         <td class="mono price-cell" data-zar="R0.010 / q" data-usd="$0.0005 / q">R0.010 / q</td>
-                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td class="muted">Max 150/req &bull; 90 req/min</td>
                         <td><a href="dashboard.html?buy=credit_pack:builder" class="btn btn-secondary btn-sm">Buy in Dashboard</a></td>
                     </tr>
                     <tr>
@@ -219,7 +246,7 @@
                         <td class="mono">100,000 credits</td>
                         <td class="mono price-cell" data-zar="R699" data-usd="$38">R699</td>
                         <td class="mono price-cell" data-zar="R0.007 / q" data-usd="$0.0004 / q">R0.007 / q</td>
-                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td class="muted">Max 150/req &bull; 90 req/min</td>
                         <td><a href="dashboard.html?buy=credit_pack:growth" class="btn btn-secondary btn-sm">Buy in Dashboard</a></td>
                     </tr>
                     <tr>
@@ -227,7 +254,7 @@
                         <td class="mono">300,000 credits</td>
                         <td class="mono price-cell" data-zar="R1,599" data-usd="$86">R1,599</td>
                         <td class="mono price-cell" data-zar="R0.005 / q" data-usd="$0.0003 / q">R0.005 / q</td>
-                        <td class="muted">Max 250/req &bull; 90 req/min</td>
+                        <td class="muted">Max 150/req &bull; 90 req/min</td>
                         <td><a href="dashboard.html?buy=credit_pack:bulk" class="btn btn-secondary btn-sm">Buy in Dashboard</a></td>
                     </tr>
                 </tbody>
@@ -241,7 +268,7 @@
             <div>
                 <h2 style="margin:0;">3. Per-Question Pay-As-You-Go (PAYG) &amp; Cost Estimator</h2>
                 <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
-                    Zero monthly commitment — billed strictly on verified <code>HTTP 200</code> questions delivered (plan slug <code>payg</code>, max 300/req, 120 req/min). Supports optional hard monthly safety caps.
+                    Zero monthly commitment — billed strictly on verified <code>HTTP 200</code> questions delivered (plan slug <code>payg</code>, max 200/req, 120 req/min). Supports optional hard monthly safety caps.
                 </p>
             </div>
             <span class="badge">TIERED METERING</span>
@@ -271,9 +298,9 @@
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px;">
                     <p class="muted" style="margin:0; font-size:0.82rem; flex:1 1 220px;">
-                        Available via prepaid Rand wallet (R50 / R100 / R250 online deposits) or vetted monthly postpaid B2B invoice with configurable spend caps.
+                        Postpaid B2B / Invoiced metered billing for approved platforms and schools with configurable monthly spend caps. For instant self-serve pay-as-you-need, use Prepaid Credit Packs above (from R39).
                     </p>
-                    <a href="dashboard.html?buy=payg_wallet:payg_50" class="btn btn-secondary btn-sm">Open PAYG Wallet &rarr;</a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-select-plan="Pay-As-You-Go (Per Question — R0.025/q)">Request Invoiced PAYG &rarr;</button>
                 </div>
             </div>
 
@@ -359,15 +386,18 @@
                     <label for="req-plan">Billing Model / Plan (Optional)</label>
                     <select id="req-plan">
                         <option value="Indie / Tutor (R149/mo — 25,000/mo)">Indie / Tutor — R149/mo (25,000/mo)</option>
+                        <option value="Indie Term Pass (R399/90d — 25,000/mo)">Indie Term Pass — R399 / 90 days (Save R48)</option>
                         <option value="Free Account (R0 — 100 Q/week)">Free Account — R0 (100 Qs/week)</option>
-                        <option value="Weekly Pass (R49/wk — 5,000/wk)">Weekly Pass — R49/wk (5,000/wk)</option>
+                        <option value="Weekly Pass (R49/wk — 3,000/wk)">Weekly Pass — R49/wk (3,000/wk)</option>
                         <option value="School / Platform (R799/mo — 200,000/mo)">School / Platform — R799/mo (200,000/mo)</option>
+                        <option value="School Term Pass (R2,199/90d — 200,000/mo)">School Term Pass — R2,199 / 90 days (Save R198)</option>
                         <option value="Enterprise (R2,499+/mo — 1,000,000+/mo)">Enterprise — R2,499+/mo (1,000,000+/mo)</option>
+                        <option value="Micro Credit Pack (2,000 credits — R39)">Micro Credit Pack — 2,000 (R39)</option>
                         <option value="Starter Credit Pack (5,000 credits — R79)">Starter Credit Pack — 5,000 (R79)</option>
                         <option value="Builder Credit Pack (25,000 credits — R249)">Builder Credit Pack — 25,000 (R249)</option>
                         <option value="Growth Credit Pack (100,000 credits — R699)">Growth Credit Pack — 100,000 (R699)</option>
                         <option value="Bulk Credit Pack (300,000 credits — R1,599)">Bulk Credit Pack — 300,000 (R1,599)</option>
-                        <option value="Pay-As-You-Go (Per Question — R0.025/q)">Pay-As-You-Go — R0.025 → R0.015/q</option>
+                        <option value="Pay-As-You-Go (Per Question — R0.025/q)">Pay-As-You-Go (Invoiced) — R0.025 &rarr; R0.015/q</option>
                         <option value="Not sure yet — please advise">Not sure yet — please advise</option>
                     </select>
                 </div>
@@ -497,6 +527,7 @@ function calcSub(q) {
 
 function calcCredits(q) {
     const packs = [
+        { name: 'Micro (2k)', credits: 2000, zar: 39, usd: 2.25 },
         { name: 'Starter (5k)', credits: 5000, zar: 79, usd: 4.5 },
         { name: 'Builder (25k)', credits: 25000, zar: 249, usd: 13.5 },
         { name: 'Growth (100k)', credits: 100000, zar: 699, usd: 38 },
