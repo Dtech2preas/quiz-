@@ -942,6 +942,20 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(ovBefore.status, 200);
     assert.equal(ovBefore.json.provisioned, false);
 
+    // Unverified email cannot generate a free API key -> 403 email_not_verified
+    const unverifiedJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', {
+        sub: 'firebase_uid_unverified',
+        email: 'unverified@school.co.za',
+        email_verified: false,
+    });
+    const unverifiedResp = await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${unverifiedJwt}`, 'Content-Type': 'application/json' },
+        body: { owner_name: 'Unverified User' },
+    });
+    assert.equal(unverifiedResp.status, 403);
+    assert.equal(unverifiedResp.json.error_code, 'email_not_verified');
+
     // Create free account key (100/wk, 25/req, 8 RPM, permanent — no KV TTL!)
     const created = await callWorker(env, '/v1/me/keys/create', {
         method: 'POST',

@@ -150,7 +150,20 @@
             <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
                 You're signed in! Mint your API key to unlock <strong>100 questions/week</strong> (25/req, 8 RPM) across all 108 CAPS topics, plus instant Yoco upgrades and credit top-ups.
             </p>
-            <div class="row" style="max-width:560px;">
+
+            <div id="verify-email-box" class="callout warn" style="display:none; margin-bottom:14px;">
+                <strong>Email verification required before creating your free API key</strong>
+                <p style="margin:6px 0 10px; font-size:0.88rem;">
+                    We sent a confirmation link to <strong id="verify-email-addr">your email</strong>. Click the link in your inbox (or spam folder), then click <em>I've Verified — Continue</em> below.
+                </p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <button id="btn-check-verified" type="button" class="btn-demo btn-sm">I've Verified &mdash; Continue</button>
+                    <button id="btn-resend-verify" type="button" class="secondary sm">Resend Verification Email</button>
+                </div>
+                <div id="verify-status" style="margin-top:8px; font-size:0.84rem;"></div>
+            </div>
+
+            <div id="provision-form-wrap" class="row" style="max-width:560px;">
                 <div class="grow">
                     <label for="prov-owner-name">App, School, or Display Name</label>
                     <input id="prov-owner-name" type="text" placeholder="e.g. StudyBoost App" />
@@ -278,6 +291,7 @@ import {
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
     updateProfile,
+    sendEmailVerification,
     sendPasswordResetEmail,
     signOut,
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
@@ -414,8 +428,11 @@ document.getElementById('auth-form').addEventListener('submit', async (e) => {
     try {
         if (authMode === 'signup') {
             const cred = await createUserWithEmailAndPassword(auth, email, password);
-            if (name && cred.user) {
-                await updateProfile(cred.user, { displayName: name });
+            if (cred.user) {
+                if (name) {
+                    await updateProfile(cred.user, { displayName: name });
+                }
+                await sendEmailVerification(cred.user).catch(() => {});
             }
         } else {
             await signInWithEmailAndPassword(auth, email, password);
@@ -449,9 +466,9 @@ document.getElementById('btn-signout').addEventListener('click', async () => {
     await signOut(auth);
 });
 
-async function apiFetch(path, options = {}) {
+async function apiFetch(path, options = {}, forceRefreshToken = false) {
     if (!currentUser) throw new Error('Not authenticated.');
-    const token = await currentUser.getIdToken();
+    const token = await currentUser.getIdToken(forceRefreshToken === true);
     const resp = await fetch(`${GATEWAY_BASE}${path}`, {
         ...options,
         headers: {
@@ -768,10 +785,14 @@ function renderOverview(data) {
     hideEl(dashErr);
 
     if (!data.provisioned) {
+        const isVerified = Boolean(data.user && data.user.email_verified);
         acctBadge.textContent = 'Not Provisioned';
-        planBadge.textContent = '100 Qs/wk Ready';
-        planBadge.className = 'badge';
+        planBadge.textContent = isVerified ? '100 Qs/wk Ready' : 'Verify Email';
+        planBadge.className = isVerified ? 'badge' : 'badge warn';
         document.getElementById('prov-owner-name').value = name;
+        document.getElementById('verify-email-addr').textContent = u.email || 'your email';
+        document.getElementById('verify-email-box').style.display = isVerified ? 'none' : 'block';
+        document.getElementById('provision-form-wrap').style.display = isVerified ? 'flex' : 'none';
         document.getElementById('provision-card').style.display = 'block';
         document.getElementById('provisioned-content').style.display = 'none';
         return;
@@ -806,11 +827,11 @@ function renderOverview(data) {
     renderPayments(data.payments);
 }
 
-async function loadOverview() {
+async function loadOverview(forceRefreshToken = false) {
     const dashErr = document.getElementById('dash-error');
     hideEl(dashErr);
     try {
-        const data = await apiFetch('/v1/me/overview');
+        const data = await apiFetch('/v1/me/overview', {}, forceRefreshToken);
         renderOverview(data);
         return data;
     } catch (err) {
@@ -818,6 +839,45 @@ async function loadOverview() {
         return null;
     }
 }
+
+document.getElementById('btn-check-verified').addEventListener('click', async () => {
+    const statusEl = document.getElementById('verify-status');
+    const btn = document.getElementById('btn-check-verified');
+    if (!currentUser) return;
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    statusEl.textContent = '';
+    try {
+        await currentUser.reload();
+        await currentUser.getIdToken(true);
+        const data = await loadOverview(true);
+        if (data && data.user && !data.user.email_verified) {
+            statusEl.innerHTML = '<span style="color:var(--warn);">Still unverified &mdash; please click the link in your email first, then try again.</span>';
+        }
+    } catch (err) {
+        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Could not refresh verification status.')}</span>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "I've Verified \u2014 Continue";
+    }
+});
+
+document.getElementById('btn-resend-verify').addEventListener('click', async () => {
+    const statusEl = document.getElementById('verify-status');
+    const btn = document.getElementById('btn-resend-verify');
+    if (!currentUser) return;
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    try {
+        await sendEmailVerification(currentUser);
+        statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent! Check your inbox and spam folder.</span>';
+    } catch (err) {
+        statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend verification email.')}</span>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Resend Verification Email';
+    }
+});
 
 async function startCheckout(itemType, itemId, btn) {
     const dashErr = document.getElementById('dash-error');
@@ -910,7 +970,7 @@ document.getElementById('btn-rotate-key').addEventListener('click', async () => 
     }
 });
 
-document.getElementById('btn-refresh').addEventListener('click', loadOverview);
+document.getElementById('btn-refresh').addEventListener('click', () => loadOverview(true));
 
 document.getElementById('btn-copy-revealed').addEventListener('click', () => {
     if (!lastRevealedKey) return;

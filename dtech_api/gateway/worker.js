@@ -2786,6 +2786,16 @@ async function handleFetch(request, env, ctx, reqId) {
             }
 
             if (path === '/v1/me/keys/create' && request.method === 'POST') {
+                if (!fbAuth.email_verified) {
+                    return errorResponse(
+                        'Please verify your email address before generating your free API key. Check your inbox for the verification link, then refresh.',
+                        403,
+                        'email_not_verified',
+                        { email: fbAuth.email || null },
+                        {},
+                        cors.headers
+                    );
+                }
                 let body = {};
                 try { body = await request.json(); } catch (_) {}
                 const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
