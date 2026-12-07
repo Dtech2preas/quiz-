@@ -2939,6 +2939,52 @@ async function handleAdminRequest(request, env, url) {
 async function handleFetch(request, env, ctx, reqId) {
     const url = new URL(request.url);
         const path = url.pathname;
+
+        if (path.startsWith('/__/auth/') || path.startsWith('/__/firebase/')) {
+            const fbOrigin = `https://${getFirebaseProjectId(env)}.firebaseapp.com`;
+            const targetUrl = new URL(path + url.search, fbOrigin);
+            const stripHeaders = [
+                'host',
+                'cf-connecting-ip',
+                'cf-ipcountry',
+                'cf-ray',
+                'cf-visitor',
+                'x-forwarded-for',
+                'x-forwarded-proto',
+                'x-real-ip',
+            ];
+            const reqHeaders = new Headers(request.headers);
+            for (const h of stripHeaders) {
+                reqHeaders.delete(h);
+            }
+            const method = String(request.method || 'GET').toUpperCase();
+            try {
+                const upstreamResp = await fetch(targetUrl.toString(), {
+                    method,
+                    headers: reqHeaders,
+                    body: method === 'GET' || method === 'HEAD' ? undefined : request.body,
+                    redirect: 'manual',
+                });
+                const outHeaders = new Headers(upstreamResp.headers);
+                const loc = outHeaders.get('Location');
+                if (loc && loc.startsWith(`${fbOrigin}/`)) {
+                    outHeaders.set('Location', `${url.origin}${loc.slice(fbOrigin.length)}`);
+                }
+                outHeaders.set('X-DTech-Auth-Proxy', '1');
+                return new Response(upstreamResp.body, {
+                    status: upstreamResp.status,
+                    statusText: upstreamResp.statusText,
+                    headers: outHeaders,
+                });
+            } catch (err) {
+                return errorResponse(
+                    `Failed to proxy Firebase Auth request: ${err?.message || 'upstream_error'}`,
+                    502,
+                    'auth_proxy_error'
+                );
+            }
+        }
+
         const isAdminRoute = path.startsWith('/v1/admin/');
         const isMeRoute = path === '/v1/me' || path.startsWith('/v1/me/');
         const isAuthApiRoute = isMeRoute || path === '/v1/usage' || path === '/v1/catalog' || path === '/v1/questions';
