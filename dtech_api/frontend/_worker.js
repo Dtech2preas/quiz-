@@ -32,6 +32,7 @@ async function proxyToFirebaseAuth(request) {
     if (loc && loc.startsWith(`${FIREBASE_AUTH_ORIGIN}/`)) {
         outHeaders.set('Location', `${url.origin}${loc.slice(FIREBASE_AUTH_ORIGIN.length)}`);
     }
+    outHeaders.set('X-DTech-Auth-Proxy', '1');
 
     return new Response(upstreamResp.body, {
         status: upstreamResp.status,
@@ -44,7 +45,11 @@ export default {
     async fetch(request, env) {
         const url = new URL(request.url);
         if (url.pathname.startsWith('/__/auth/') || url.pathname.startsWith('/__/firebase/')) {
-            return proxyToFirebaseAuth(request);
+            try {
+                return await proxyToFirebaseAuth(request);
+            } catch (err) {
+                return new Response(`Auth proxy error: ${err?.message || 'upstream_failed'}`, { status: 502 });
+            }
         }
         return env.ASSETS.fetch(request);
     },
