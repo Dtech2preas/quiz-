@@ -319,6 +319,7 @@ assert.equal(PLAN_TIERS.school_term.duration_days, 90);
 assert.equal(PLAN_TIERS.school_term.price_zar, 2199);
 assert.equal(PLAN_TIERS.enterprise.max_count, 250);
 assert.equal(PLAN_TIERS.enterprise.rpm, 300);
+assert.equal(PLAN_TIERS.unlimited.max_count, 1000);
 assert.equal(PLAN_TIERS.credits.billing_mode, 'credits');
 assert.equal(PLAN_TIERS.payg.billing_mode, 'payg');
 assert.equal(CREDIT_PACKS.micro.credits, 2000);
@@ -821,12 +822,16 @@ assert.equal(calculatePaygCost(60000).estimated_zar, 1400); // 50k*0.025 + 10k*0
     r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=4', { headers: ip1 });
     assert.equal(r.status, 500);
 
+    let lastDemoUpstreamQs = null;
     upstreamHandler = async (url) => {
-        const count = Number(new URL(url).searchParams.get('count') || 3);
+        const u = new URL(url);
+        lastDemoUpstreamQs = u.searchParams;
+        const count = Number(u.searchParams.get('count') || 3);
         return new Response(JSON.stringify({ meta: { count }, questions: [] }), { status: 200 });
     };
     r = await callWorker(env, '/v1/demo?grade=12&subject=mathematics&count=2', { headers: ip1 });
     assert.equal(r.status, 200);
+    assert.equal(lastDemoUpstreamQs.get('diagrams'), 'none');
     assert.equal(r.headers.get('X-Quota-Used'), '5'); // 3 + 2 (failed 4 was refunded!)
 
     // RPM burst limit (5 calls/min) on distinct IP
@@ -1467,6 +1472,8 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(verify1Dup.status, 200);
     assert.equal(verify1Dup.json.fulfilled_count, 0);
     assert.equal(verify1Dup.json.duplicate_count, 1);
+    assert.equal(verify1Dup.json.already_fulfilled.length, 1);
+    assert.equal(verify1Dup.json.already_fulfilled[0].receipt.item_id, 'starter');
 
     // Late Yoco webhook after verify already fulfilled -> duplicate: true, balance remains 5000
     const lateWhBody = JSON.stringify({
@@ -1524,4 +1531,122 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     console.log('[PASS] 15. /v1/me/checkout/verify reconciliation, KV discovery, KV payment mirror & webhook dedupe');
 }
 
-console.log('\nAll 15 worker billing, auth & Yoco test suites PASSED!');
+// 16. Unlimited 1000-question stress capacity, downgrade protection, and failed checkout reporting
+{
+    const prevUpstream = upstreamHandler;
+    upstreamHandler = async (url) => {
+        const u = new URL(url);
+        const count = Number(u.searchParams.get('count') || 20);
+        return new Response(
+            JSON.stringify({ meta: { count }, questions: Array.from({ length: count }, (_, i) => ({ id: i })) }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+    };
+
+    // Unlimited key requesting count=1000 succeeds
+    const unlimitedRes = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Stress Tester', plan: 'unlimited' },
+    });
+    assert.equal(unlimitedRes.status, 201);
+    assert.equal(unlimitedRes.json.max_count_per_request, 1000);
+    const stressResp = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=1000', {
+        headers: { 'X-API-Key': unlimitedRes.json.api_key },
+    });
+    assert.equal(stressResp.status, 200);
+    assert.equal(stressResp.json.meta.count, 1000);
+
+    // Free key requesting count=21 rejected cleanly
+    const freeRes = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Free Tester', plan: 'free' },
+    });
+    const overFree = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=21', {
+        headers: { 'X-API-Key': freeRes.json.api_key },
+    });
+    assert.equal(overFree.status, 400);
+    assert.equal(overFree.json.error_code, 'plan_count_limit_exceeded');
+
+    // Active School account cannot downgrade to Indie/Weekly
+    const aliceJwt = signFirebaseJwt(rsaPriv, 'test-kid-1');
+    const aliceOv = await callWorker(env, '/v1/me/overview', {
+        headers: { Authorization: `Bearer ${aliceJwt}` },
+    });
+    assert.equal(aliceOv.status, 200);
+    assert.equal(aliceOv.json.quotes.plans.indie.purchasable, false);
+    assert.equal(aliceOv.json.quotes.plans.indie.action, 'downgrade_blocked');
+    const badDowngrade = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${aliceJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'indie' },
+    });
+    assert.equal(badDowngrade.status, 400);
+    assert.equal(badDowngrade.json.error_code, 'downgrade_not_allowed');
+
+    // Unlimited account cannot purchase lower tiers (unlimited_plan_active), while failed checkout reports failed[]
+    const frankJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: 'firebase_uid_frank_06', email: 'frank@ed.co.za', name: 'Frank Unlimited' });
+    const frankCreate = await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${frankJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    const frankHash = sha256Hex(frankCreate.json.api_key);
+    const frankRec = await env.API_KEYS_KV.get(`key:${frankHash}`, { type: 'json' });
+
+    const mockFrankCos = new Map();
+    yocoCheckoutHandler = async (urlStr, init) => {
+        const method = String(init.method || 'GET').toUpperCase();
+        if (method === 'POST') {
+            const body = JSON.parse(init.body || '{}');
+            const id = `chk_fail_${crypto.randomUUID().slice(0, 8)}`;
+            const rec = {
+                id,
+                redirectUrl: `https://c.yoco.com/checkout/${id}`,
+                amount: body.amount,
+                currency: 'ZAR',
+                status: 'created',
+                metadata: body.metadata || {},
+            };
+            mockFrankCos.set(id, rec);
+            return new Response(JSON.stringify(rec), { status: 200 });
+        }
+        const id = decodeURIComponent(urlStr.split('/').pop() || '');
+        return new Response(JSON.stringify(mockFrankCos.get(id) || {}), { status: mockFrankCos.has(id) ? 200 : 404 });
+    };
+
+    const failCo = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${frankJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'school' },
+    });
+    assert.equal(failCo.status, 200);
+    mockFrankCos.get(failCo.json.checkout_id).status = 'failed';
+    const failVerify = await callWorker(env, '/v1/me/checkout/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${frankJwt}`, 'Content-Type': 'application/json' },
+        body: { checkout_id: failCo.json.checkout_id },
+    });
+    assert.equal(failVerify.status, 200);
+    assert.equal(failVerify.json.failed_count, 1);
+    assert.equal(failVerify.json.failed[0].item_id, 'school');
+    assert.equal(await env.API_KEYS_KV.get(`yoco_co:${failCo.json.checkout_id}`), null);
+
+    // Promote Frank to unlimited -> plan checkout blocked 400 unlimited_plan_active
+    frankRec.plan = 'unlimited';
+    await env.API_KEYS_KV.put(`key:${frankHash}`, JSON.stringify(frankRec));
+    const blockedUnlim = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${frankJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'indie' },
+    });
+    assert.equal(blockedUnlim.status, 400);
+    assert.equal(blockedUnlim.json.error_code, 'unlimited_plan_active');
+
+    yocoCheckoutHandler = null;
+    upstreamHandler = prevUpstream;
+    console.log('[PASS] 16. Unlimited 1000-count stress cap, downgrade block & failed checkout reporting');
+}
+
+console.log('\nAll 16 worker billing, auth & Yoco test suites PASSED!');

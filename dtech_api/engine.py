@@ -23,7 +23,7 @@ from sanitizer import sanitize_pool
 from svg_renderer import render_diagrams_batch
 
 
-MAX_COUNT = 500
+MAX_COUNT = 1000
 DEFAULT_COUNT = 20
 DEFAULT_SEED = 2026
 _CACHE_MAX_ENTRIES = 128
@@ -432,11 +432,16 @@ def _run_topic_pool(
 
 
 def _matches_filter(
-    q: Dict[str, Any], difficulty: str, subtopic_needle: Optional[str]
+    q: Dict[str, Any],
+    difficulty: str,
+    subtopic_needle: Optional[str],
+    exclude_diagrams: bool = False,
 ) -> bool:
     if difficulty != "mixed" and str(q.get("difficulty", "")).lower() != difficulty:
         return False
     if subtopic_needle and subtopic_needle not in _get_subtopic(q).lower():
+        return False
+    if exclude_diagrams and q.get("diagram") is not None:
         return False
     return True
 
@@ -445,11 +450,16 @@ def _filter_pool(
     pool: List[Dict[str, Any]],
     difficulty: str,
     subtopic_filter: Optional[str],
+    exclude_diagrams: bool = False,
 ) -> List[Dict[str, Any]]:
     needle = subtopic_filter.strip().lower() if subtopic_filter else None
-    if difficulty == "mixed" and not needle:
+    if difficulty == "mixed" and not needle and not exclude_diagrams:
         return list(pool)
-    return [q for q in pool if _matches_filter(q, difficulty, needle)]
+    filtered = [q for q in pool if _matches_filter(q, difficulty, needle, exclude_diagrams)]
+    if not filtered and exclude_diagrams:
+        # Diagram-heavy topics fall back gracefully so diagrams=none never yields 0 questions.
+        filtered = [q for q in pool if _matches_filter(q, difficulty, needle, False)]
+    return filtered
 
 
 def _spawn_background_refresh(
@@ -485,6 +495,7 @@ def _deal_from_deck(
     difficulty: str,
     subtopic_filter: Optional[str],
     rng: random.Random,
+    exclude_diagrams: bool = False,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     """Deal a stratified, non-repeating batch from a rotating cached topic deck."""
     cache_key = (spec.grade, spec.subject, spec.id)
@@ -503,7 +514,7 @@ def _deal_from_deck(
                 matching_count = 0
                 fresh_count = 0
                 for idx, q in enumerate(deck.pool):
-                    if _matches_filter(q, difficulty, None):
+                    if _matches_filter(q, difficulty, None, exclude_diagrams):
                         matching_count += 1
                         if idx not in deck.used_indices:
                             fresh_count += 1
@@ -534,11 +545,19 @@ def _deal_from_deck(
         fresh_items: List[Tuple[int, Dict[str, Any]]] = []
         used_items: List[Tuple[int, Dict[str, Any]]] = []
         for idx, q in enumerate(deck.pool):
-            if _matches_filter(q, difficulty, needle):
+            if _matches_filter(q, difficulty, needle, exclude_diagrams):
                 if idx in deck.used_indices:
                     used_items.append((idx, q))
                 else:
                     fresh_items.append((idx, q))
+
+        if not fresh_items and not used_items and exclude_diagrams:
+            for idx, q in enumerate(deck.pool):
+                if _matches_filter(q, difficulty, needle, False):
+                    if idx in deck.used_indices:
+                        used_items.append((idx, q))
+                    else:
+                        fresh_items.append((idx, q))
 
         picked = _pick_stratified_indices(
             fresh_items, target_count, rng, deck.recent_templates
@@ -580,6 +599,7 @@ def _sample_single_topic(
     seed: Optional[int],
     fresh: bool,
     rng: random.Random,
+    exclude_diagrams: bool = False,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     if seed is not None or fresh:
         if subtopic_filter is None:
@@ -590,23 +610,24 @@ def _sample_single_topic(
                 target_count=lazy_target,
                 target_difficulty=difficulty,
             )
-            filtered = _filter_pool(pool, difficulty, subtopic_filter)
+            filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
             if len(filtered) < target_count:
                 pool = _run_topic_pool(spec, seed=seed)
-                filtered = _filter_pool(pool, difficulty, subtopic_filter)
+                filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
         else:
             pool = _run_topic_pool(spec, seed=seed)
-            filtered = _filter_pool(pool, difficulty, subtopic_filter)
+            filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
         return _sample_stratified(filtered, target_count, rng), False
 
     dealt, from_cache = _deal_from_deck(
-        spec, target_count, difficulty, subtopic_filter, rng
+        spec, target_count, difficulty, subtopic_filter, rng, exclude_diagrams=exclude_diagrams
     )
     if len(dealt) < target_count and subtopic_filter is None:
         seen_q = {_norm_q_key(q) for q in dealt}
-        for _ in range(_MAX_TOPUP_PASSES - 1):
+        max_passes = 6 if target_count > 300 else _MAX_TOPUP_PASSES
+        for _ in range(max_passes - 1):
             extra_pool = _run_topic_pool(spec, seed=secrets.randbits(31))
-            extra_filtered = _filter_pool(extra_pool, difficulty, subtopic_filter)
+            extra_filtered = _filter_pool(extra_pool, difficulty, subtopic_filter, exclude_diagrams)
             added = 0
             for q in extra_filtered:
                 qk = _norm_q_key(q)
@@ -629,6 +650,7 @@ def _format_question(
         q.pop("wrong_answers_pool", None)
     if diagrams == "none":
         q.pop("diagram", None)
+        q.pop("diagram_svg", None)
     return q
 
 
@@ -641,7 +663,7 @@ def generate_questions(
     subtopic: Optional[str] = None,
     seed: Optional[int] = None,
     fresh: bool = False,
-    diagrams: str = "config",
+    diagrams: str = "none",
     mode: str = "mcq",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[int, str]]]:
     """Generate formatted Grade 11/12 CAPS questions.
@@ -664,12 +686,13 @@ def generate_questions(
             ),
         )
 
-    diagrams_mode = str(diagrams or "config").strip().lower()
+    diagrams_mode = str(diagrams or "none").strip().lower()
     if diagrams_mode not in ("config", "svg", "none"):
         return (
             None,
-            (400, f"Invalid diagrams='{diagrams}'. Use config, svg, or none."),
+            (400, f"Invalid diagrams='{diagrams}'. Use none, config, or svg."),
         )
+    exclude_diagrams = diagrams_mode == "none"
 
     quiz_mode = str(mode or "mcq").strip().lower()
     if quiz_mode not in ("mcq", "exam"):
@@ -696,6 +719,7 @@ def generate_questions(
             seed=seed,
             fresh=fresh,
             rng=rng,
+            exclude_diagrams=exclude_diagrams,
         )
         any_cached = from_cache
     else:
@@ -721,13 +745,13 @@ def generate_questions(
                         target_count=lazy_target,
                         target_difficulty=diff_key,
                     )
-                    filtered = _filter_pool(pool, diff_key, subtopic)
+                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
                     if len(filtered) < want:
                         pool = _run_topic_pool(sp, seed=sub_seed)
-                        filtered = _filter_pool(pool, diff_key, subtopic)
+                        filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
                 else:
                     pool = _run_topic_pool(sp, seed=sub_seed)
-                    filtered = _filter_pool(pool, diff_key, subtopic)
+                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
                 take = _sample_stratified(filtered, want, rng)
                 chosen_ids = {id(q) for q in take}
                 for q in take:
@@ -737,7 +761,9 @@ def generate_questions(
                         selected_keys.add(qk)
                 leftover_pools.extend(q for q in filtered if id(q) not in chosen_ids)
             else:
-                take, from_cache = _deal_from_deck(sp, want, diff_key, subtopic, rng)
+                take, from_cache = _deal_from_deck(
+                    sp, want, diff_key, subtopic, rng, exclude_diagrams=exclude_diagrams
+                )
                 if from_cache:
                     any_cached = True
                 for q in take:
@@ -757,7 +783,7 @@ def generate_questions(
                         continue
                     sub_seed = (seed + idx) if seed is not None else None
                     pool = _run_topic_pool(sp, seed=sub_seed)
-                    filtered = _filter_pool(pool, diff_key, subtopic)
+                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
                     take = _sample_stratified(filtered, count - len(selected_raw), rng)
                     for q in take:
                         qk = _norm_q_key(q)
@@ -782,7 +808,12 @@ def generate_questions(
                     if want > 0:
                         continue
                     take, from_cache = _deal_from_deck(
-                        sp, count - len(selected_raw), diff_key, subtopic, rng
+                        sp,
+                        count - len(selected_raw),
+                        diff_key,
+                        subtopic,
+                        rng,
+                        exclude_diagrams=exclude_diagrams,
                     )
                     if from_cache:
                         any_cached = True
@@ -798,7 +829,12 @@ def generate_questions(
                         if len(selected_raw) >= count:
                             break
                         take, from_cache = _deal_from_deck(
-                            sp, count - len(selected_raw), diff_key, subtopic, rng
+                            sp,
+                            count - len(selected_raw),
+                            diff_key,
+                            subtopic,
+                            rng,
+                            exclude_diagrams=exclude_diagrams,
                         )
                         if from_cache:
                             any_cached = True
@@ -835,6 +871,7 @@ def generate_questions(
             "difficulty": diff_key,
             "mode": quiz_mode,
             "diagrams": diagrams_mode,
+            "diagrams_beta": diagrams_mode == "svg",
             "seed": effective_seed,
             "requested_count": count,
             "count": len(formatted),

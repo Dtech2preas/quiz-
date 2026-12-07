@@ -14,11 +14,11 @@
 
 const DEFAULT_CLOUD_RUN_URL = 'https://REPLACE_WITH_YOUR_CLOUD_RUN_URL.run.app';
 const CATALOG_CACHE_TTL_SECONDS = 600;
-const ABSOLUTE_MAX_COUNT = 500;
+const ABSOLUTE_MAX_COUNT = 1000;
 const MAX_POST_BODY_BYTES = 16384;
 const UPSTREAM_HEALTH_TIMEOUT_MS = 8000;
 const UPSTREAM_CATALOG_TIMEOUT_MS = 12000;
-const UPSTREAM_QUESTIONS_TIMEOUT_MS = 28000;
+const UPSTREAM_QUESTIONS_TIMEOUT_MS = 55000;
 const DEFAULT_ALLOWED_ORIGINS = ['https://quiz-api.dtech-services.co.za'];
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_SECONDS = 900;
@@ -172,7 +172,7 @@ export const PLAN_TIERS = {
         billing_mode: 'monthly',
         period_quota: -1,
         monthly_quota: -1,
-        max_count: 500,
+        max_count: 1000,
         rpm: 600,
         price_zar: 0,
         price_usd: 0,
@@ -1044,6 +1044,47 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
             isCurrentPaidPass && (!record.pass_expires_at || (!Number.isNaN(passExpMs) && passExpMs > nowMs))
         );
 
+        if (currentSlug === 'unlimited') {
+            return {
+                ok: true,
+                purchasable: false,
+                action: 'blocked_unlimited',
+                error: 'Unlimited plan is already active on this account.',
+                item_type: 'plan',
+                item_id: id,
+                item_label: target.label,
+                amount_zar: target.price_zar,
+                amount_cents: Math.round(target.price_zar * 100),
+                discount_zar: 0,
+                discount_cents: 0,
+                full_price_zar: target.price_zar,
+                full_price_cents: Math.round(target.price_zar * 100),
+                credits_to_add: 0,
+                duration_days: target.duration_days || 30,
+            };
+        }
+
+        if (passActive && target.rank < (current.rank || 0)) {
+            const expShort = record && record.pass_expires_at ? ` until ${String(record.pass_expires_at).slice(0, 10)}` : '';
+            return {
+                ok: true,
+                purchasable: false,
+                action: 'downgrade_blocked',
+                error: `You already have an active ${current.label} pass${expShort}. Upgrade, extend your current pass, or wait until it expires.`,
+                item_type: 'plan',
+                item_id: id,
+                item_label: target.label,
+                amount_zar: target.price_zar,
+                amount_cents: Math.round(target.price_zar * 100),
+                discount_zar: 0,
+                discount_cents: 0,
+                full_price_zar: target.price_zar,
+                full_price_cents: Math.round(target.price_zar * 100),
+                credits_to_add: 0,
+                duration_days: target.duration_days || 30,
+            };
+        }
+
         let action = 'purchase';
         let discountZar = 0;
         let amountZar = target.price_zar;
@@ -1082,6 +1123,7 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
 
         return {
             ok: true,
+            purchasable: true,
             item_type: 'plan',
             item_id: id,
             item_label: target.label,
@@ -1107,6 +1149,7 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
         const amountCents = Math.round(pack.price_zar * 100);
         return {
             ok: true,
+            purchasable: true,
             item_type: 'credit_pack',
             item_id: id,
             item_label: pack.label,
@@ -1708,7 +1751,9 @@ async function fulfillYocoOrder(env, params) {
         existing.allow_credit_overage = true;
         existing.expires_at = null;
         existing.auto_expires = false;
-        existing.pass_started_at = existing.pass_started_at || nowIso;
+        existing.pass_started_at = (action === 'purchase' || Number.isNaN(prevExpMs) || prevExpMs <= nowMs)
+            ? nowIso
+            : (existing.pass_started_at || nowIso);
         existing.pass_expires_at = new Date(nextExpMs).toISOString();
         existing.pass_paid_zar = Number(targetTier.price_zar || 0);
         existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
@@ -1780,7 +1825,15 @@ async function fulfillYocoOrder(env, params) {
 }
 
 async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
-    const result = { checked: 0, fulfilled: [], duplicates: [], pending: [], errors: [] };
+    const result = {
+        checked: 0,
+        fulfilled: [],
+        duplicates: [],
+        already_fulfilled: [],
+        failed: [],
+        pending: [],
+        errors: [],
+    };
     if (!env || !env.YOCO_SECRET_KEY || !env.API_KEYS_KV || !uid) {
         return result;
     }
@@ -1857,14 +1910,32 @@ async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
                 });
                 if (outcome.ok) {
                     resolvedIds.push(coId);
-                    if (outcome.fulfilled) result.fulfilled.push(outcome);
-                    else if (outcome.duplicate) result.duplicates.push(coId);
+                    if (outcome.fulfilled) {
+                        result.fulfilled.push(outcome);
+                    } else if (outcome.duplicate) {
+                        result.duplicates.push(coId);
+                        const paymentsList = await listMergedPayments(env, uid);
+                        const matchedReceipt = paymentsList.find(
+                            (p) => (p && p.checkout_id && String(p.checkout_id) === coId)
+                                || (p && outcome.payment_id && p.payment_id && String(p.payment_id) === String(outcome.payment_id))
+                        ) || null;
+                        result.already_fulfilled.push({ checkout_id: coId, receipt: matchedReceipt });
+                    }
                 } else {
                     result.errors.push({ checkout_id: coId, code: outcome.code, message: outcome.message });
                 }
             } else if (YOCO_TERMINAL_FAIL_STATUSES.has(coStatus)) {
                 resolvedIds.push(coId);
+                const coMeta = await env.API_KEYS_KV.get(`yoco_co:${coId}`, { type: 'json' }).catch(() => null);
                 await env.API_KEYS_KV.delete(`yoco_co:${coId}`).catch(() => {});
+                result.failed.push({
+                    checkout_id: coId,
+                    status: coStatus,
+                    item_type: coMeta?.item_type || co?.metadata?.item_type || null,
+                    item_id: coMeta?.item_id || co?.metadata?.item_id || null,
+                    item_label: coMeta?.item_label || co?.metadata?.item_label || null,
+                    amount_zar: Number(co.amount || coMeta?.expected_amount_cents || 0) / 100,
+                });
             } else {
                 result.pending.push({ checkout_id: coId, status: coStatus || 'pending' });
             }
@@ -3377,6 +3448,10 @@ async function handleFetch(request, env, ctx, reqId) {
                 if (!quote.ok) {
                     return errorResponse(quote.error || 'Invalid purchase selection.', 400, 'invalid_checkout_item', {}, {}, cors.headers);
                 }
+                if (quote.purchasable === false) {
+                    const code = quote.action === 'blocked_unlimited' ? 'unlimited_plan_active' : 'downgrade_not_allowed';
+                    return errorResponse(quote.error || 'Plan change not available while higher tier is active.', 400, code, { quote }, {}, cors.headers);
+                }
 
                 const reqOrigin = (request.headers.get('Origin') || '').trim();
                 const allowedOrigins = getAllowedOrigins(env, false);
@@ -3410,9 +3485,9 @@ async function handleFetch(request, env, ctx, reqId) {
                             },
                         },
                     ],
-                    successUrl: `${portalOrigin}/dashboard.html?payment=success&item=${encodeURIComponent(quote.item_id)}`,
-                    cancelUrl: `${portalOrigin}/dashboard.html?payment=cancelled&item=${encodeURIComponent(quote.item_id)}`,
-                    failureUrl: `${portalOrigin}/dashboard.html?payment=failed&item=${encodeURIComponent(quote.item_id)}`,
+                    successUrl: `${portalOrigin}/dashboard.html?payment=success&item=${encodeURIComponent(quote.item_id)}&item_type=${encodeURIComponent(quote.item_type)}`,
+                    cancelUrl: `${portalOrigin}/dashboard.html?payment=cancelled&item=${encodeURIComponent(quote.item_id)}&item_type=${encodeURIComponent(quote.item_type)}`,
+                    failureUrl: `${portalOrigin}/dashboard.html?payment=failed&item=${encodeURIComponent(quote.item_id)}&item_type=${encodeURIComponent(quote.item_type)}`,
                     metadata,
                 };
 
@@ -3490,6 +3565,7 @@ async function handleFetch(request, env, ctx, reqId) {
                         checked: summary.checked,
                         fulfilled_count: summary.fulfilled.length,
                         duplicate_count: summary.duplicates.length,
+                        failed_count: summary.failed.length,
                         pending_count: summary.pending.length,
                         fulfilled: summary.fulfilled.map((f) => ({
                             plan: f.plan,
@@ -3498,6 +3574,8 @@ async function handleFetch(request, env, ctx, reqId) {
                             credits_balance: f.credits_balance,
                             receipt: f.receipt,
                         })),
+                        already_fulfilled: summary.already_fulfilled,
+                        failed: summary.failed,
                         pending: summary.pending,
                         errors: summary.errors,
                     },
@@ -3809,7 +3887,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 difficulty: String(params.difficulty || 'mixed'),
                 count: String(requestedCount),
                 mode: String(params.mode || 'mcq'),
-                diagrams: String(params.diagrams || 'svg'),
+                diagrams: String(params.diagrams || 'none'),
                 fresh: 'false',
             });
             if (params.subtopic) {

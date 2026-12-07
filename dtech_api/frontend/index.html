@@ -43,7 +43,7 @@
     <section class="page-head">
         <h1>Exam-ready CAPS questions, generated on demand.</h1>
         <p class="lead">
-            A REST API that returns marked-ready questions, worked memos and SVG diagrams across 108 CAPS topics.
+            A REST API that returns marked-ready questions, worked memos and optional Beta SVG diagrams across 108 CAPS topics.
             Every answer is computed, not guessed by AI, so the maths is always right.
         </p>
         <div class="hero-cta">
@@ -134,7 +134,7 @@
                     </div>
 <pre><code id="quickstart-curl">curl -sS --compressed \
   -H "X-API-Key: $DTECH_API_KEY" \
-  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;topic=calculus&amp;difficulty=hard&amp;count=5&amp;diagrams=svg"</code></pre>
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;topic=calculus&amp;difficulty=hard&amp;count=5"</code></pre>
                 </div>
             </div>
             <div>
@@ -151,7 +151,7 @@
     "topic": "calculus",
     "difficulty": "hard",
     "mode": "mcq",
-    "diagrams": "svg",
+    "diagrams": "none",
     "seed": 41892301,
     "requested_count": 5,
     "count": 5,
@@ -180,7 +180,7 @@
             <div>
                 <h2 style="margin:0;">Sample Output Preview (No API Key Needed)</h2>
                 <p class="muted" style="margin:3px 0 0; font-size:0.86rem;">
-                    Actual rendered question, MCQ distractors, worked memo, and inline SVG returned by <code>diagrams=svg</code> for Grade 12 CAPS Mathematics.
+                    Actual rendered question, MCQ distractors, worked memo, and optional Beta inline SVG returned by <code>diagrams=svg</code> for Grade 12 CAPS Mathematics.
                 </p>
             </div>
             <a href="dashboard.html" class="btn btn-sm">Sign Up Free (100 Qs/week) &rarr;</a>

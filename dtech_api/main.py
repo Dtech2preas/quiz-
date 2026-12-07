@@ -106,11 +106,11 @@ def get_questions(
     subject: str = Query(..., description="Subject ID from /v1/catalog"),
     topic: str = Query("all", description="Topic ID, comma-separated IDs, or 'all'"),
     difficulty: str = Query("mixed", description="easy | medium | middle | hard | mixed"),
-    count: int = Query(20, ge=1, le=500, description="Number of questions (1-500)"),
+    count: int = Query(20, ge=1, le=1000, description="Number of questions (1-1000)"),
     subtopic: Optional[str] = Query(default=None, description="Optional subtopic filter"),
     seed: Optional[int] = Query(default=None, description="Optional reproducible seed"),
     fresh: bool = Query(default=False, description="Force fresh parametric run bypassing pool cache"),
-    diagrams: str = Query("config", description="config | svg | none"),
+    diagrams: str = Query("none", description="none (default) | config | svg (beta)"),
     mode: str = Query("mcq", description="mcq | exam"),
 ) -> JSONResponse:
     status, data = handle_questions(

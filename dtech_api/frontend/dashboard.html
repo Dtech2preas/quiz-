@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard — D-TECH CAPS Question API</title>
     <link rel="stylesheet" href="styles.css" />
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -211,7 +218,7 @@
                                     <button type="button" class="copy-btn" id="btn-copy-curl">Copy</button>
                                 </div>
 <pre><code id="dash-curl-snippet">curl -sS -H "X-API-Key: YOUR_API_KEY" \
-  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5&amp;diagrams=svg"</code></pre>
+  "https://qapi.dtech-services.co.za/v1/questions?grade=12&amp;subject=mathematics&amp;count=5"</code></pre>
                             </div>
                         </div>
                     </div>
@@ -297,25 +304,80 @@
                         </select>
                     </div>
                     <div>
-                        <label for="qpg-count">Count</label>
-                        <input id="qpg-count" class="mono" type="number" min="1" max="250" value="2" />
-                    </div>
-                    <div>
-                        <label for="qpg-diagrams">Diagrams</label>
-                        <select id="qpg-diagrams">
-                            <option value="svg">svg</option>
-                            <option value="none">none</option>
+                        <label for="qpg-difficulty">Difficulty</label>
+                        <select id="qpg-difficulty">
+                            <option value="mixed">mixed (all)</option>
+                            <option value="easy">easy</option>
+                            <option value="medium">medium</option>
+                            <option value="hard">hard</option>
                         </select>
                     </div>
                     <div>
-                        <button id="btn-qpg-run" type="button" class="btn-demo" style="width:100%;">Run</button>
+                        <label for="qpg-mode">Mode</label>
+                        <select id="qpg-mode">
+                            <option value="mcq">mcq (distractors)</option>
+                            <option value="exam">exam (memo only)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="lbl-qpg-count" for="qpg-count">Count</label>
+                        <input id="qpg-count" class="mono" type="number" min="1" max="1000" value="3" />
                     </div>
                 </div>
 
+                <div class="toggle-row">
+                    <label class="toggle-chip" for="qpg-svg-beta">
+                        <input id="qpg-svg-beta" type="checkbox" />
+                        <span>Include SVGs</span>
+                        <span class="beta-pill">BETA</span>
+                    </label>
+                    <label class="toggle-chip" for="qpg-fresh">
+                        <input id="qpg-fresh" type="checkbox" />
+                        <span>Force Fresh Pool</span>
+                    </label>
+                    <label class="toggle-chip" for="qpg-show-answers">
+                        <input id="qpg-show-answers" type="checkbox" checked />
+                        <span>Show Answers &amp; Memos</span>
+                    </label>
+                </div>
+
+                <details class="adv-panel">
+                    <summary>Advanced Parameters (Method, Diagram Spec, Subtopic, Seed)</summary>
+                    <div class="form-grid">
+                        <div>
+                            <label for="qpg-method">HTTP Method</label>
+                            <select id="qpg-method" class="mono">
+                                <option value="GET">GET</option>
+                                <option value="POST">POST (JSON)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="qpg-diagrams">Diagrams Mode</label>
+                            <select id="qpg-diagrams">
+                                <option value="none">none (text only — default)</option>
+                                <option value="config">config (JSON spec only)</option>
+                                <option value="svg">svg (inline SVG — Beta)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="qpg-subtopic">Subtopic Filter (optional)</label>
+                            <input id="qpg-subtopic" type="text" placeholder="e.g. stationary_points" />
+                        </div>
+                        <div>
+                            <label for="qpg-seed">Seed (optional integer)</label>
+                            <input id="qpg-seed" class="mono" type="number" placeholder="Random if blank" />
+                        </div>
+                    </div>
+                </details>
+
                 <div class="row" style="margin-top:12px;">
                     <div class="grow">
-                        <label for="qpg-key">API Key (leave blank for Demo &mdash; max 5 Qs)</label>
+                        <label id="lbl-qpg-key" for="qpg-key">API Key (leave blank for Demo &mdash; max 5 Qs)</label>
                         <input id="qpg-key" class="mono" type="password" placeholder="Optional: dtech_live_..." />
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button id="btn-qpg-run" type="button" class="btn-demo">Run</button>
+                        <button id="btn-qpg-download" type="button" class="secondary" disabled>Download JSON</button>
                     </div>
                 </div>
             </div>
@@ -326,14 +388,18 @@
                     <button type="button" class="tab-btn" data-qpg-tab="json">JSON</button>
                     <span id="qpg-meta" class="meta-bar">Click Run to test a question.</span>
                 </div>
-                <div id="qpg-preview">
-                    <div class="state-box"><strong>Ready to test</strong><span>Pick a topic above and click Run.</span></div>
+                <div id="qpg-preview-pane">
+                    <div id="qpg-pager" class="pg-pager" style="display:none;"></div>
+                    <div id="qpg-preview">
+                        <div class="state-box"><strong>Ready to test</strong><span>Pick a topic above and click Run.</span></div>
+                    </div>
                 </div>
                 <div id="qpg-json-wrap" style="display:none;">
+                    <div id="qpg-json-note" class="callout warn" style="display:none; margin:0 0 10px;"></div>
                     <div class="code-block" style="margin:0;">
                         <div class="code-head">
                             <span>Response JSON</span>
-                            <button id="btn-qpg-copy-json" type="button" class="copy-btn">Copy</button>
+                            <button id="btn-qpg-copy-json" type="button" class="copy-btn">Copy Full JSON</button>
                         </div>
                         <pre><code id="qpg-json">{}</code></pre>
                     </div>
@@ -385,8 +451,8 @@
                             <tr><td><code>subject</code> <span class="req-tag">REQ</span></td><td class="mono">-</td><td>e.g. <code>mathematics</code>, <code>physical_sciences</code>, <code>accounting</code></td></tr>
                             <tr><td><code>topic</code></td><td class="mono">all</td><td>Topic ID from <code>GET /v1/catalog</code> or <code>all</code></td></tr>
                             <tr><td><code>difficulty</code></td><td class="mono">mixed</td><td><code>easy</code>, <code>medium</code>, <code>hard</code>, or <code>mixed</code></td></tr>
-                            <tr><td><code>count</code></td><td class="mono">20</td><td><code>1</code> up to your plan max (<code>20</code> on Free)</td></tr>
-                            <tr><td><code>diagrams</code></td><td class="mono">config</td><td><code>svg</code> (inline SVG), <code>config</code>, or <code>none</code></td></tr>
+                            <tr><td><code>count</code></td><td class="mono">20</td><td><code>1</code> up to your plan max (<code>20</code> on Free, up to <code>1000</code> on Unlimited)</td></tr>
+                            <tr><td><code>diagrams</code></td><td class="mono">none</td><td><code>none</code> (default), <code>svg</code> (Beta inline SVG), or <code>config</code></td></tr>
                             <tr><td><code>mode</code></td><td class="mono">mcq</td><td><code>mcq</code> (with distractors) or <code>exam</code> (memo only)</td></tr>
                         </tbody>
                     </table>
@@ -434,6 +500,7 @@
                         or <a href="mailto:jonas@dtech-services.co.za">Email</a> with ref <code id="fallback-acct-ref">-</code>.
                     </div>
 
+                    <div id="store-passes-note" class="callout ok" style="display:none; margin-bottom:12px;"></div>
                     <div id="store-passes" class="store-grid"></div>
                     <div id="store-credits" class="store-grid" style="display:none;"></div>
 
@@ -906,10 +973,20 @@ function renderStorefront(data) {
     const plans = data.plans || {};
     const packs = data.credit_packs || {};
     const configuredSlug = data.key.configured_plan;
+    const isUnlimitedPlan = configuredSlug === 'unlimited';
     const yocoDisabled = !data.yoco_enabled;
     const acctRef = data.key.account_id || '-';
 
     document.getElementById('yoco-disabled-note').style.display = yocoDisabled ? 'block' : 'none';
+    const passesNoteEl = document.getElementById('store-passes-note');
+    if (passesNoteEl) {
+        if (isUnlimitedPlan) {
+            passesNoteEl.textContent = 'Unlimited plan is active on this account — all subscription tiers are already unlocked.';
+            passesNoteEl.style.display = 'block';
+        } else {
+            passesNoteEl.style.display = 'none';
+        }
+    }
     document.getElementById('fallback-acct-ref').textContent = acctRef;
     document.getElementById('b2b-acct-ref').textContent = acctRef;
     const b2bMsg = `Hi Jonas / D-TECH, I need B2B EFT/Invoice or Postpaid PAYG assistance for Account Ref ${acctRef}.`;
@@ -929,11 +1006,16 @@ function renderStorefront(data) {
         const q = quotes.plans[p.id] || {};
         const isCurrent = configuredSlug === p.id && !data.key.pass_expired;
         const isUpgrade = q.action === 'upgrade' && q.discount_zar > 0;
-        const btnText = isUpgrade
-            ? `Upgrade — R${q.amount_zar}`
-            : isCurrent
-              ? `Extend — R${q.amount_zar}`
-              : `Buy — R${q.amount_zar ?? tier.price_zar}`;
+        const isBlocked = q.purchasable === false || isUnlimitedPlan;
+        const btnText = isUnlimitedPlan
+            ? 'Unlimited Active'
+            : isBlocked
+              ? 'Included in Active Plan'
+              : isUpgrade
+                ? `Upgrade — R${q.amount_zar}`
+                : isCurrent
+                  ? `Extend — R${q.amount_zar}`
+                  : `Buy — R${q.amount_zar ?? tier.price_zar}`;
 
         return `
             <div class="pricing-card ${p.featured ? 'featured' : ''}">
@@ -945,9 +1027,10 @@ function renderStorefront(data) {
                     <div class="price-amount">R${fmtNum(q.amount_zar ?? tier.price_zar)}</div>
                     <div class="price-unit">${escapeHtml(p.unit)} &bull; ${escapeHtml(p.sub)}</div>
                     ${isUpgrade ? `<div class="upgrade-tag">-R${fmtNum(q.discount_zar)} upgrade credit</div>` : ''}
+                    ${isBlocked && q.error ? `<div class="muted" style="font-size:0.76rem; margin-top:6px;">${escapeHtml(q.error)}</div>` : ''}
                     <ul class="price-list">${p.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
                 </div>
-                <button type="button" class="${p.featured || isUpgrade ? 'btn' : 'btn btn-secondary'} btn-sm" data-checkout-type="plan" data-checkout-id="${escapeHtml(p.id)}">${escapeHtml(btnText)}</button>
+                <button type="button" class="${p.featured || isUpgrade ? 'btn' : 'btn btn-secondary'} btn-sm" data-checkout-type="plan" data-checkout-id="${escapeHtml(p.id)}" ${isBlocked || yocoDisabled ? 'disabled' : ''} title="${escapeHtml(q.error || '')}">${escapeHtml(btnText)}</button>
             </div>
         `;
     }).join('');
@@ -971,7 +1054,7 @@ function renderStorefront(data) {
                         <li>150 max/req &bull; 90 RPM</li>
                     </ul>
                 </div>
-                <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}">Add ${escapeHtml(shortCred)} &mdash; R${fmtNum(pack.price_zar)}</button>
+                <button type="button" class="btn btn-sm" data-checkout-type="credit_pack" data-checkout-id="${escapeHtml(id)}" ${yocoDisabled ? 'disabled' : ''}>Add ${escapeHtml(shortCred)} &mdash; R${fmtNum(pack.price_zar)}</button>
             </div>
         `;
     }).join('');
@@ -1104,6 +1187,7 @@ function renderOverview(data) {
     renderAdaptiveBillingVisuals(data);
     renderStorefront(data);
     renderPayments(data.payments);
+    if (typeof syncQpgLimits === 'function') syncQpgLimits();
 }
 
 async function loadOverview(forceRefreshToken = false) {
@@ -1160,6 +1244,7 @@ document.getElementById('btn-resend-verify').addEventListener('click', async () 
 
 async function startCheckout(itemType, itemId, btn) {
     const dashErr = document.getElementById('dash-error');
+    const banner = document.getElementById('payment-banner');
     hideEl(dashErr);
     const origText = btn ? btn.textContent : '';
     if (btn) {
@@ -1173,12 +1258,25 @@ async function startCheckout(itemType, itemId, btn) {
         });
         if (res.redirect_url) {
             if (res.checkout_id) {
-                try { sessionStorage.setItem('dtech_pending_checkout', res.checkout_id); } catch (_) {}
+                try {
+                    sessionStorage.setItem('dtech_pending_checkout', res.checkout_id);
+                    sessionStorage.setItem(
+                        'dtech_pending_checkout_meta',
+                        JSON.stringify({
+                            checkout_id: res.checkout_id,
+                            item_type: itemType,
+                            item_id: itemId,
+                            item_label: (res.quote && res.quote.item_label) || itemId,
+                            amount_zar: res.quote ? res.quote.amount_zar : null,
+                        })
+                    );
+                } catch (_) {}
             }
             window.location.href = res.redirect_url;
         }
     } catch (err) {
-        showBanner(dashErr, 'err', escapeHtml(err.message));
+        showBanner(banner, 'err', `<strong>Checkout unavailable:</strong> ${escapeHtml(err.message)}`);
+        if (banner) banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         if (btn) {
             btn.disabled = false;
             btn.textContent = origText;
@@ -1208,7 +1306,7 @@ function showRevealedKey(apiKey) {
     if (btnDismiss) btnDismiss.disabled = true;
     document.getElementById('key-reveal-box').style.display = 'block';
     document.getElementById('dash-curl-snippet').textContent =
-        `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5&diagrams=svg"`;
+        `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5"`;
     document.getElementById('qpg-key').value = apiKey;
     try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
     renderQuickDocSnippet();
@@ -1410,12 +1508,29 @@ document.getElementById('btn-rotate-submit').addEventListener('click', async () 
     }
 });
 
+function getPendingCheckoutMeta() {
+    try {
+        const raw = sessionStorage.getItem('dtech_pending_checkout_meta');
+        return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function clearPendingCheckoutStorage() {
+    try {
+        sessionStorage.removeItem('dtech_pending_checkout');
+        sessionStorage.removeItem('dtech_pending_checkout_meta');
+    } catch (_) {}
+}
+
 function cleanPaymentQueryParams() {
     try {
         const u = new URL(window.location.href);
-        if (u.searchParams.has('payment') || u.searchParams.has('item')) {
+        if (u.searchParams.has('payment') || u.searchParams.has('item') || u.searchParams.has('item_type')) {
             u.searchParams.delete('payment');
             u.searchParams.delete('item');
+            u.searchParams.delete('item_type');
             const qs = u.searchParams.toString();
             window.history.replaceState({}, '', u.pathname + (qs ? `?${qs}` : '') + '#billing');
         }
@@ -1432,13 +1547,108 @@ async function verifyPendingCheckout(explicitCheckoutId = '') {
             method: 'POST',
             body: JSON.stringify(coId ? { checkout_id: coId } : {}),
         });
-        if (res && (res.fulfilled_count > 0 || res.duplicate_count > 0 || (res.checked > 0 && (!res.pending_count || res.pending_count === 0)))) {
-            try { sessionStorage.removeItem('dtech_pending_checkout'); } catch (_) {}
+        if (
+            res
+            && (res.fulfilled_count > 0
+                || res.duplicate_count > 0
+                || res.failed_count > 0
+                || (res.checked > 0 && (!res.pending_count || res.pending_count === 0)))
+        ) {
+            clearPendingCheckoutStorage();
         }
-        return res;
-    } catch (_) {
-        return null;
+        return { ok: true, data: res };
+    } catch (err) {
+        return { ok: false, error: err?.message || 'Could not reach payment verification endpoint.' };
     }
+}
+
+function formatConfirmedPaymentMsg(verifyData, overview, pendingMeta, fallbackItem = '') {
+    const fulfilledItem = Array.isArray(verifyData?.fulfilled) && verifyData.fulfilled[0] ? verifyData.fulfilled[0] : null;
+    const alreadyItem = Array.isArray(verifyData?.already_fulfilled) && verifyData.already_fulfilled[0]
+        ? verifyData.already_fulfilled[0]
+        : null;
+    const receipt = fulfilledItem?.receipt || alreadyItem?.receipt || null;
+    const label = receipt?.item_label || pendingMeta?.item_label || fallbackItem || (overview?.key?.plan_label) || 'Your plan update';
+    const amountZar = receipt?.amount_zar ?? pendingMeta?.amount_zar ?? null;
+    const amountTxt = amountZar !== null && amountZar !== undefined ? ` (R${Number(amountZar).toFixed(2)})` : '';
+
+    if (receipt && Number(receipt.credits_added || 0) > 0) {
+        const bal = fulfilledItem?.credits_balance ?? overview?.usage?.credits_balance;
+        const balTxt = bal !== undefined && bal !== null ? ` &bull; Wallet balance: ${fmtNum(bal)} credits` : '';
+        return `<strong>Payment confirmed!</strong> Added <strong>+${fmtNum(receipt.credits_added)} credits</strong> via <strong>${escapeHtml(label)}</strong>${amountTxt}${balTxt}.`;
+    }
+
+    const exp = fulfilledItem?.pass_expires_at || overview?.key?.pass_expires_at || null;
+    const expTxt = exp ? ` &bull; Active until ${escapeHtml(fmtShortDate(exp))}` : '';
+    return `<strong>Payment confirmed!</strong> <strong>${escapeHtml(label)}</strong>${amountTxt} is now active${expTxt}.`;
+}
+
+function bindPaymentBannerActions(banner, coId, fallbackItem) {
+    const retryBtn = banner.querySelector('#btn-retry-verify');
+    if (retryBtn) {
+        retryBtn.addEventListener('click', () => runPaymentVerificationFlow(coId, fallbackItem));
+    }
+}
+
+async function runPaymentVerificationFlow(explicitCoId = '', fallbackItem = '') {
+    const banner = document.getElementById('payment-banner');
+    const pendingMeta = getPendingCheckoutMeta();
+    const coId = explicitCoId || pendingMeta?.checkout_id || '';
+    const itemName = pendingMeta?.item_label || fallbackItem || '';
+
+    showBanner(
+        banner,
+        'ok',
+        `<span class="spinner"></span> <strong>Verifying payment${itemName ? ` for ${escapeHtml(itemName)}` : ''}...</strong>`
+    );
+
+    let lastErr = '';
+    for (let i = 0; i < 4; i++) {
+        if (i > 0) {
+            await new Promise((r) => setTimeout(r, 2000));
+        }
+        const v = await verifyPendingCheckout(coId);
+        if (!v.ok) {
+            lastErr = v.error;
+            continue;
+        }
+        const res = v.data;
+        if (res.fulfilled_count > 0 || res.duplicate_count > 0) {
+            const ov = await loadOverview(true);
+            showBanner(banner, 'ok', formatConfirmedPaymentMsg(res, ov, pendingMeta, fallbackItem));
+            return;
+        }
+        if (res.failed_count > 0) {
+            const failObj = res.failed[0] || {};
+            const fName = failObj.item_label || itemName || 'your order';
+            await loadOverview(true);
+            showBanner(
+                banner,
+                'err',
+                `<strong>Payment ${escapeHtml(failObj.status || 'failed')}</strong> for <strong>${escapeHtml(fName)}</strong>. No charge was applied — you can try again below.`
+            );
+            return;
+        }
+        lastErr = '';
+    }
+
+    await loadOverview(true);
+    if (lastErr) {
+        showBanner(
+            banner,
+            'err',
+            `<strong>Could not verify payment${itemName ? ` for ${escapeHtml(itemName)}` : ''}:</strong> ${escapeHtml(lastErr)} ` +
+            `<button id="btn-retry-verify" type="button" class="secondary sm" style="margin-left:8px;">Retry Verification</button>`
+        );
+    } else {
+        showBanner(
+            banner,
+            'warn',
+            `<strong>Payment still processing${itemName ? ` for ${escapeHtml(itemName)}` : ''}.</strong> Wait a few seconds and check again. ` +
+            `<button id="btn-retry-verify" type="button" class="secondary sm" style="margin-left:8px;">Check Again</button>`
+        );
+    }
+    bindPaymentBannerActions(banner, coId, fallbackItem);
 }
 
 document.getElementById('btn-refresh').addEventListener('click', async () => {
@@ -1447,12 +1657,23 @@ document.getElementById('btn-refresh').addEventListener('click', async () => {
     const origText = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Refreshing...';
+    const pendingMeta = getPendingCheckoutMeta();
     try {
-        const verifyRes = await verifyPendingCheckout();
-        await loadOverview(true);
-        if (verifyRes && verifyRes.fulfilled_count > 0) {
+        const v = await verifyPendingCheckout();
+        const ov = await loadOverview(true);
+        if (v.ok && v.data && v.data.fulfilled_count > 0) {
             setAppTab('billing');
-            showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits have been activated.');
+            showBanner(banner, 'ok', formatConfirmedPaymentMsg(v.data, ov, pendingMeta, ''));
+        } else if (v.ok && v.data && v.data.failed_count > 0) {
+            const failObj = v.data.failed[0] || {};
+            setAppTab('billing');
+            showBanner(
+                banner,
+                'err',
+                `<strong>Payment ${escapeHtml(failObj.status || 'failed')}</strong> for <strong>${escapeHtml(failObj.item_label || 'your order')}</strong>. No charge was made.`
+            );
+        } else if (!v.ok) {
+            showBanner(banner, 'warn', `Account refreshed, but payment check failed: ${escapeHtml(v.error)}`);
         }
     } finally {
         btn.disabled = false;
@@ -1496,18 +1717,75 @@ document.getElementById('btn-copy-curl').addEventListener('click', () => {
 const qpgGrade = document.getElementById('qpg-grade');
 const qpgSubject = document.getElementById('qpg-subject');
 const qpgTopic = document.getElementById('qpg-topic');
+const qpgDifficulty = document.getElementById('qpg-difficulty');
+const qpgMode = document.getElementById('qpg-mode');
 const qpgCount = document.getElementById('qpg-count');
+const lblQpgCount = document.getElementById('lbl-qpg-count');
+const qpgSvgBeta = document.getElementById('qpg-svg-beta');
+const qpgFresh = document.getElementById('qpg-fresh');
+const qpgShowAnswers = document.getElementById('qpg-show-answers');
+const qpgMethod = document.getElementById('qpg-method');
 const qpgDiagrams = document.getElementById('qpg-diagrams');
+const qpgSubtopic = document.getElementById('qpg-subtopic');
+const qpgSeed = document.getElementById('qpg-seed');
 const qpgKeyInput = document.getElementById('qpg-key');
+const lblQpgKey = document.getElementById('lbl-qpg-key');
+const qpgPreviewPane = document.getElementById('qpg-preview-pane');
+const qpgPager = document.getElementById('qpg-pager');
 const qpgPreview = document.getElementById('qpg-preview');
 const qpgJsonWrap = document.getElementById('qpg-json-wrap');
+const qpgJsonNote = document.getElementById('qpg-json-note');
 const qpgJson = document.getElementById('qpg-json');
 const qpgMeta = document.getElementById('qpg-meta');
+const btnQpgDownload = document.getElementById('btn-qpg-download');
+
+let lastQpgResponse = null;
+let qpgAllQuestions = [];
+let qpgPage = 1;
+let qpgPageSize = 10;
+const JSON_PREVIEW_CHAR_CAP = 120000;
 
 try {
     const savedKey = sessionStorage.getItem('dtech_api_key');
     if (savedKey) qpgKeyInput.value = savedKey;
 } catch (_) {}
+
+function syncQpgLimits() {
+    const hasKey = Boolean(qpgKeyInput.value.trim());
+    const planMax = Number(lastOverview?.key?.max_count_per_request || 1000);
+    if (!hasKey) {
+        qpgCount.max = '5';
+        lblQpgCount.textContent = 'Count (1–5 Demo)';
+        lblQpgKey.textContent = 'API Key (leave blank for Demo — max 5 Qs)';
+    } else {
+        const effMax = Math.max(1, planMax);
+        qpgCount.max = String(effMax);
+        lblQpgCount.textContent = `Count (1–${effMax})`;
+        lblQpgKey.textContent = `API Key Connected (plan max ${effMax} Qs/request)`;
+    }
+}
+
+qpgKeyInput.addEventListener('input', syncQpgLimits);
+syncQpgLimits();
+
+qpgSvgBeta.addEventListener('change', () => {
+    if (qpgSvgBeta.checked) {
+        qpgDiagrams.value = 'svg';
+    } else if (qpgDiagrams.value === 'svg') {
+        qpgDiagrams.value = 'none';
+    }
+});
+
+qpgDiagrams.addEventListener('change', () => {
+    qpgSvgBeta.checked = qpgDiagrams.value === 'svg';
+});
+
+qpgShowAnswers.addEventListener('change', () => {
+    const hide = !qpgShowAnswers.checked;
+    qpgPreview.querySelectorAll('.q-card').forEach((card) => {
+        card.classList.toggle('hide-answers', hide);
+    });
+});
 
 function populateQpgGrades() {
     if (!qpgCatalog || !qpgCatalog.grades) return;
@@ -1549,77 +1827,196 @@ document.querySelectorAll('[data-qpg-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('[data-qpg-tab]').forEach((b) => b.classList.toggle('active', b === btn));
         const showJson = btn.dataset.qpgTab === 'json';
-        qpgPreview.style.display = showJson ? 'none' : 'block';
+        qpgPreviewPane.style.display = showJson ? 'none' : 'block';
         qpgJsonWrap.style.display = showJson ? 'block' : 'none';
     });
 });
 
+function renderQpgJsonPanel(data, forceFull = false) {
+    if (!data) {
+        qpgJsonNote.style.display = 'none';
+        qpgJson.textContent = '{}';
+        return;
+    }
+    const qs = Array.isArray(data.questions) ? data.questions : [];
+    const previewObj = !forceFull && qs.length > 25
+        ? { ...data, questions: qs.slice(0, 10), _preview_note: `Showing 10 of ${qs.length} questions. Use Download JSON or Copy Full JSON for all ${qs.length}.` }
+        : data;
+    let formatted = JSON.stringify(previewObj, null, 2);
+    const truncated = !forceFull && (qs.length > 25 || formatted.length > JSON_PREVIEW_CHAR_CAP);
+    if (truncated && formatted.length > JSON_PREVIEW_CHAR_CAP) {
+        formatted = formatted.slice(0, JSON_PREVIEW_CHAR_CAP) + '\n... [truncated in browser view — use Download JSON or Copy Full JSON]';
+    }
+    qpgJson.textContent = formatted;
+    if (truncated) {
+        qpgJsonNote.innerHTML = `Large batch (${fmtNum(qs.length)} questions): showing compact preview so your browser stays fast. Use <strong>Download JSON</strong> or <strong>Copy Full JSON</strong> for all data, or <button id="btn-qpg-render-full" type="button" class="secondary sm" style="margin-left:6px;">Render Full JSON</button>`;
+        qpgJsonNote.style.display = 'block';
+        const fullBtn = document.getElementById('btn-qpg-render-full');
+        if (fullBtn) {
+            fullBtn.addEventListener('click', () => renderQpgJsonPanel(data, true));
+        }
+    } else {
+        qpgJsonNote.style.display = 'none';
+    }
+}
+
+function renderQpgPage() {
+    const total = qpgAllQuestions.length;
+    if (!total) {
+        qpgPager.style.display = 'none';
+        qpgPreview.innerHTML = '<div class="callout warn">No questions returned.</div>';
+        return;
+    }
+    const totalPages = Math.max(1, Math.ceil(total / qpgPageSize));
+    if (qpgPage > totalPages) qpgPage = totalPages;
+    if (qpgPage < 1) qpgPage = 1;
+    const startIdx = (qpgPage - 1) * qpgPageSize;
+    const endIdx = Math.min(total, startIdx + qpgPageSize);
+    const slice = qpgAllQuestions.slice(startIdx, endIdx);
+
+    if (total > qpgPageSize) {
+        qpgPager.style.display = 'flex';
+        qpgPager.innerHTML = `
+            <span class="muted">Showing <strong>${startIdx + 1}&ndash;${endIdx}</strong> of <strong>${fmtNum(total)}</strong></span>
+            <div class="pg-pager-controls">
+                <label style="margin:0; font-size:0.78rem; color:var(--muted);">Per page
+                    <select id="qpg-page-size">
+                        <option value="10" ${qpgPageSize === 10 ? 'selected' : ''}>10</option>
+                        <option value="25" ${qpgPageSize === 25 ? 'selected' : ''}>25</option>
+                        <option value="50" ${qpgPageSize === 50 ? 'selected' : ''}>50</option>
+                    </select>
+                </label>
+                <button id="btn-qpg-prev" type="button" class="secondary sm" ${qpgPage <= 1 ? 'disabled' : ''}>Prev</button>
+                <span class="mono" style="font-size:0.78rem;">${qpgPage} / ${totalPages}</span>
+                <button id="btn-qpg-next" type="button" class="secondary sm" ${qpgPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+        `;
+        qpgPager.querySelector('#qpg-page-size').addEventListener('change', (e) => {
+            qpgPageSize = Number(e.target.value || 10);
+            qpgPage = 1;
+            renderQpgPage();
+        });
+        qpgPager.querySelector('#btn-qpg-prev').addEventListener('click', () => {
+            if (qpgPage > 1) { qpgPage -= 1; renderQpgPage(); qpgPreviewPane.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+        qpgPager.querySelector('#btn-qpg-next').addEventListener('click', () => {
+            if (qpgPage < totalPages) { qpgPage += 1; renderQpgPage(); qpgPreviewPane.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+    } else {
+        qpgPager.style.display = 'none';
+    }
+
+    const hideCls = qpgShowAnswers.checked ? '' : ' hide-answers';
+    qpgPreview.innerHTML = `<div class="${total > 20 ? 'q-list-viewport' : ''}">${slice.map((q, i) => {
+        const idx = startIdx + i;
+        const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
+        return `
+            <div class="q-card${hideCls}">
+                <div class="q-head">
+                    <span class="badge">#${idx + 1}</span>
+                    <span class="badge ${escapeHtml((q.difficulty || 'medium').toLowerCase())}">${escapeHtml((q.difficulty || 'medium').toUpperCase())}</span>
+                    <span class="badge">${escapeHtml((q.tags && q.tags.topic) || '')}</span>
+                    ${q.tags && q.tags.subtopic ? `<span class="badge">${escapeHtml(q.tags.subtopic)}</span>` : ''}
+                </div>
+                <p class="q-text">${escapeHtml(q.question)}</p>
+                ${q.diagram_svg ? `<div class="svg-box">${sanitizeSvg(q.diagram_svg)}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
+                <div class="ans-box">
+                    <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br />
+                    <strong>Memo:</strong> ${escapeHtml(q.explanation || '')}
+                </div>
+                ${wrongs.length ? `<div class="wrongs"><strong>Distractors:</strong> ${wrongs.map(escapeHtml).join(' &bull; ')}</div>` : ''}
+            </div>
+        `;
+    }).join('')}</div>`;
+
+    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+        window.MathJax.typesetPromise([qpgPreview]).catch(() => {});
+    }
+}
+
 document.getElementById('btn-qpg-copy-json').addEventListener('click', () => {
-    navigator.clipboard.writeText(qpgJson.textContent);
+    const raw = lastQpgResponse ? JSON.stringify(lastQpgResponse, null, 2) : qpgJson.textContent;
+    navigator.clipboard.writeText(raw);
     const b = document.getElementById('btn-qpg-copy-json');
-    b.textContent = 'Copied';
-    setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+    b.textContent = 'Copied Full JSON';
+    setTimeout(() => { b.textContent = 'Copy Full JSON'; }, 1400);
+});
+
+btnQpgDownload.addEventListener('click', () => {
+    if (!lastQpgResponse) return;
+    const blob = new Blob([JSON.stringify(lastQpgResponse, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const cnt = lastQpgResponse?.meta?.count || qpgAllQuestions.length || 0;
+    a.download = `dtech_g${qpgGrade.value}_${qpgSubject.value}_${qpgTopic.value}_${cnt}q.json`;
+    a.click();
 });
 
 document.getElementById('btn-qpg-run').addEventListener('click', async () => {
     const btn = document.getElementById('btn-qpg-run');
     const apiKey = qpgKeyInput.value.trim();
     const useDemo = !apiKey;
-    let cnt = Math.max(1, Number(qpgCount.value || 2));
-    if (useDemo) cnt = Math.min(5, cnt);
-    const qs = new URLSearchParams({
+    const maxCap = useDemo ? 5 : Math.max(1, Number(lastOverview?.key?.max_count_per_request || 1000));
+    const cnt = Math.max(1, Math.min(maxCap, Number(qpgCount.value || 3)));
+    const diagramsVal = qpgDiagrams.value || (qpgSvgBeta.checked ? 'svg' : 'none');
+    const payload = {
         grade: qpgGrade.value || '12',
         subject: qpgSubject.value || 'mathematics',
         topic: qpgTopic.value || 'all',
-        count: String(cnt),
-        diagrams: qpgDiagrams.value || 'svg',
-    });
-    const url = `${GATEWAY_BASE}${useDemo ? '/v1/demo' : '/v1/questions'}?${qs.toString()}`;
+        difficulty: qpgDifficulty.value || 'mixed',
+        mode: qpgMode.value || 'mcq',
+        count: cnt,
+        diagrams: diagramsVal,
+    };
+    if (qpgSubtopic.value.trim()) payload.subtopic = qpgSubtopic.value.trim();
+    if (qpgSeed.value.trim()) payload.seed = Number(qpgSeed.value.trim());
+    if (qpgFresh.checked && !useDemo) payload.fresh = true;
+
+    const method = useDemo ? 'GET' : (qpgMethod.value || 'GET');
+    let url = `${GATEWAY_BASE}${useDemo ? '/v1/demo' : '/v1/questions'}`;
+    const fetchOpts = { method, headers: useDemo ? {} : { 'X-API-Key': apiKey } };
+    if (method === 'POST') {
+        fetchOpts.headers['Content-Type'] = 'application/json';
+        fetchOpts.body = JSON.stringify(payload);
+    } else {
+        const qs = new URLSearchParams();
+        Object.entries(payload).forEach(([k, v]) => qs.set(k, String(v)));
+        url = `${url}?${qs.toString()}`;
+    }
+
     btn.disabled = true;
     btn.textContent = 'Running...';
     const t0 = performance.now();
     try {
-        const headers = useDemo ? {} : { 'X-API-Key': apiKey };
-        const res = await fetch(url, { headers });
+        const res = await fetch(url, fetchOpts);
         const data = await res.json();
         const rtt = Math.round(performance.now() - t0);
-        qpgJson.textContent = JSON.stringify(data, null, 2);
+        lastQpgResponse = data;
         if (!res.ok) {
+            qpgAllQuestions = [];
+            qpgPager.style.display = 'none';
+            btnQpgDownload.disabled = true;
+            renderQpgJsonPanel(data, true);
             qpgMeta.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error_code || 'error'}`;
             qpgPreview.innerHTML = `<div class="callout err"><strong>HTTP ${res.status}</strong> &mdash; ${escapeHtml(data.error || 'Request failed')}</div>`;
             return;
         }
         const m = data.meta || {};
-        qpgMeta.textContent = `HTTP 200 • ${m.count || (data.questions || []).length} Qs • ${rtt}ms • ${useDemo ? 'Demo' : 'API Key'}`;
-        const list = data.questions || [];
-        if (!list.length) {
-            qpgPreview.innerHTML = '<div class="callout warn">No questions returned.</div>';
-            return;
-        }
-        qpgPreview.innerHTML = list.map((q, idx) => {
-            const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
-            return `
-                <div class="q-card">
-                    <div class="q-head">
-                        <span class="badge">#${idx + 1}</span>
-                        <span class="badge ${escapeHtml((q.difficulty || 'medium').toLowerCase())}">${escapeHtml((q.difficulty || 'medium').toUpperCase())}</span>
-                        <span class="badge">${escapeHtml((q.tags && q.tags.topic) || '')}</span>
-                    </div>
-                    <p class="q-text">${escapeHtml(q.question)}</p>
-                    ${q.diagram_svg ? `<div class="svg-box">${sanitizeSvg(q.diagram_svg)}</div>` : ''}
-                    <div class="ans-box">
-                        <strong>Answer:</strong> ${escapeHtml(q.correct_answer)}<br />
-                        <strong>Memo:</strong> ${escapeHtml(q.explanation || '')}
-                    </div>
-                    ${wrongs.length ? `<div class="wrongs"><strong>Distractors:</strong> ${wrongs.map(escapeHtml).join(' &bull; ')}</div>` : ''}
-                </div>
-            `;
-        }).join('');
+        qpgAllQuestions = Array.isArray(data.questions) ? data.questions : [];
+        qpgPage = 1;
+        btnQpgDownload.disabled = qpgAllQuestions.length === 0;
+        renderQpgJsonPanel(data, false);
+        qpgMeta.textContent = `HTTP 200 • ${m.count || qpgAllQuestions.length} Qs • ${rtt}ms • ${useDemo ? 'Demo' : 'API Key'} • diagrams=${m.diagrams || diagramsVal}`;
+        renderQpgPage();
         if (!useDemo) {
             try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
             loadOverview();
         }
     } catch (err) {
+        lastQpgResponse = null;
+        qpgAllQuestions = [];
+        qpgPager.style.display = 'none';
+        btnQpgDownload.disabled = true;
         qpgMeta.textContent = `Error: ${err.message}`;
         qpgPreview.innerHTML = `<div class="callout err">${escapeHtml(err.message)}</div>`;
     } finally {
@@ -1639,7 +2036,7 @@ function getDocKey() {
 
 function renderQuickDocSnippet() {
     const key = getDocKey();
-    const url = 'https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&topic=calculus&count=5&diagrams=svg';
+    const url = 'https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&topic=calculus&count=5';
     const labelEl = document.getElementById('qdoc-lang-label');
     const codeEl = document.getElementById('qdoc-code');
     if (activeDocLang === 'js') {
@@ -1690,46 +2087,55 @@ async function handleQueryIntents(overview) {
         setAppTab(hash);
     }
 
+    const pendingMeta = getPendingCheckoutMeta();
+    const itemLabel = pendingMeta?.item_label || payItem;
+
     if (payStatus === 'cancelled') {
         cleanPaymentQueryParams();
-        try { sessionStorage.removeItem('dtech_pending_checkout'); } catch (_) {}
-        showBanner(banner, 'warn', `Checkout cancelled${payItem ? ` for <strong>${escapeHtml(payItem)}</strong>` : ''}.`);
+        const v = await verifyPendingCheckout();
+        if (v.ok && v.data && v.data.fulfilled_count > 0) {
+            const ov = await loadOverview(true);
+            showBanner(banner, 'ok', formatConfirmedPaymentMsg(v.data, ov, pendingMeta, payItem));
+            return;
+        }
+        clearPendingCheckoutStorage();
+        showBanner(
+            banner,
+            'warn',
+            `Checkout cancelled${itemLabel ? ` for <strong>${escapeHtml(itemLabel)}</strong>` : ''}. No charge was made.`
+        );
         return;
     }
     if (payStatus === 'failed') {
         cleanPaymentQueryParams();
-        showBanner(banner, 'err', 'Payment failed or declined. Try again below or contact WhatsApp.');
+        const v = await verifyPendingCheckout();
+        if (v.ok && v.data && v.data.fulfilled_count > 0) {
+            const ov = await loadOverview(true);
+            showBanner(banner, 'ok', formatConfirmedPaymentMsg(v.data, ov, pendingMeta, payItem));
+            return;
+        }
+        clearPendingCheckoutStorage();
+        showBanner(
+            banner,
+            'err',
+            `<strong>Payment failed or declined</strong>${itemLabel ? ` for <strong>${escapeHtml(itemLabel)}</strong>` : ''}. No charge was made &mdash; try another card below or contact WhatsApp.`
+        );
         return;
     }
     if (payStatus === 'success') {
         cleanPaymentQueryParams();
-        let coId = '';
-        try { coId = sessionStorage.getItem('dtech_pending_checkout') || ''; } catch (_) {}
-        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Verifying payment</strong> &amp; activating your plan...');
-        for (let i = 0; i < 4; i++) {
-            if (i > 0) {
-                await new Promise((r) => setTimeout(r, 2000));
-            }
-            const verifyRes = await verifyPendingCheckout(coId);
-            if (verifyRes && (verifyRes.fulfilled_count > 0 || verifyRes.duplicate_count > 0)) {
-                await loadOverview(true);
-                showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits are updated.');
-                return;
-            }
-        }
-        await loadOverview(true);
-        showBanner(banner, 'warn', '<strong>Payment still verifying.</strong> Wait a few seconds and click Refresh to sync your plan.');
+        await runPaymentVerificationFlow('', payItem);
         return;
     }
 
     let pendingCoId = '';
     try { pendingCoId = sessionStorage.getItem('dtech_pending_checkout') || ''; } catch (_) {}
     if (pendingCoId) {
-        const verifyRes = await verifyPendingCheckout(pendingCoId);
-        if (verifyRes && verifyRes.fulfilled_count > 0) {
-            await loadOverview(true);
+        const v = await verifyPendingCheckout(pendingCoId);
+        if (v.ok && v.data && v.data.fulfilled_count > 0) {
+            const ov = await loadOverview(true);
             setAppTab('billing');
-            showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits are updated.');
+            showBanner(banner, 'ok', formatConfirmedPaymentMsg(v.data, ov, pendingMeta, ''));
         }
     }
 }

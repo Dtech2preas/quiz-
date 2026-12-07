@@ -105,10 +105,10 @@
 
         <div class="preset-bar">
             <span class="muted mono" style="font-size:0.74rem; text-transform:uppercase;">Quick Presets:</span>
-            <button type="button" class="preset-chip" data-grade="12" data-subject="mathematics" data-topic="calculus" data-diagrams="svg">G12 Calculus + SVG</button>
-            <button type="button" class="preset-chip" data-grade="12" data-subject="physical_sciences" data-topic="electric_circuits" data-diagrams="svg">G12 Physics Circuits + SVG</button>
+            <button type="button" class="preset-chip" data-grade="12" data-subject="mathematics" data-topic="calculus" data-diagrams="none">G12 Calculus</button>
             <button type="button" class="preset-chip" data-grade="12" data-subject="accounting" data-topic="inventory" data-diagrams="none">G12 Accounting</button>
-            <button type="button" class="preset-chip" data-grade="12" data-subject="technical_sciences" data-topic="electricity" data-diagrams="svg">G12 Tech Sciences + SVG</button>
+            <button type="button" class="preset-chip" data-grade="12" data-subject="mathematics" data-topic="calculus" data-diagrams="svg">G12 Calculus (Beta SVG)</button>
+            <button type="button" class="preset-chip" data-grade="12" data-subject="physical_sciences" data-topic="electric_circuits" data-diagrams="svg">G12 Circuits (Beta SVG)</button>
         </div>
 
         <div class="form-grid">
@@ -140,9 +140,9 @@
             <div>
                 <label for="sel-diagrams">Diagrams</label>
                 <select id="sel-diagrams">
-                    <option value="svg">svg (rendered inline)</option>
-                    <option value="config">config (JSON only)</option>
-                    <option value="none">none</option>
+                    <option value="none">none (text only — default)</option>
+                    <option value="config">config (JSON spec only)</option>
+                    <option value="svg">svg (inline SVG — Beta)</option>
                 </select>
             </div>
         </div>
@@ -198,14 +198,15 @@
         </div>
 
         <div id="tab-preview">
-            <div class="callout">Click a <strong>Quick Preset</strong> or <strong>Generate Questions</strong> above to inspect formatted CAPS questions, worked memos, distractors, and inline SVG diagrams.</div>
+            <div class="callout">Click a <strong>Quick Preset</strong> or <strong>Generate Questions</strong> above to inspect formatted CAPS questions, worked memos, and optional Beta SVG diagrams.</div>
         </div>
 
         <div id="tab-json" class="hidden">
+            <div id="json-note" class="callout warn hidden" style="margin:0 0 10px;"></div>
             <div class="code-block" style="margin:0;">
                 <div class="code-head">
                     <span>JSON Payload</span>
-                    <button id="btn-copy-json" type="button" class="copy-btn">Copy JSON</button>
+                    <button id="btn-copy-json" type="button" class="copy-btn">Copy Full JSON</button>
                 </div>
                 <pre id="json-pre">{}</pre>
             </div>
@@ -285,8 +286,15 @@ const btnCopySnippet = document.getElementById('btn-copy-snippet');
 const metaBar = document.getElementById('meta-bar');
 const tabPreview = document.getElementById('tab-preview');
 const jsonPre = document.getElementById('json-pre');
+const jsonNote = document.getElementById('json-note');
 const headersTbody = document.getElementById('headers-tbody');
 const snippetPre = document.getElementById('snippet-pre');
+
+let pgAllQuestions = [];
+let pgPage = 1;
+let pgPageSize = 10;
+let currentMaxCount = 1000;
+const JSON_PREVIEW_CHAR_CAP = 120000;
 
 const API_BASE = 'https://qapi.dtech-services.co.za';
 const ALLOWED_GATEWAY_RE = /^https:\/\/([a-z0-9-]+\.)?dtech-services\.co\.za$/i;
@@ -408,8 +416,9 @@ function applyModeUi() {
     } else {
         endpointBadge.textContent = `AUTHENTICATED // ${selMethod.value} /v1/questions`;
         endpointBadge.className = 'badge';
-        lblCount.textContent = 'Count (1–500)';
-        inpCount.max = '500';
+        const cap = Math.max(1, Number(currentMaxCount || 1000));
+        lblCount.textContent = `Count (1–${cap}, plan limit applies)`;
+        inpCount.max = String(cap);
         btnGenerate.className = '';
         btnGenerate.textContent = 'Run API Request';
     }
@@ -637,10 +646,16 @@ async function refreshUsage() {
         const extraCreds = mode !== 'credits' && Number(u.credits_balance || 0) > 0
             ? ` &bull; Overage Credits: <strong class="mono">${Number(u.credits_balance).toLocaleString()}</strong>`
             : '';
+        const maxPerReq = Math.max(1, Number(u.max_count_per_request || 1000));
+        currentMaxCount = maxPerReq;
+        if (!isDemoMode) {
+            inpCount.max = String(maxPerReq);
+            lblCount.textContent = `Count (1–${maxPerReq})`;
+        }
         quotaBar.innerHTML =
             `<strong>${escapeHtml(u.owner_name)}</strong> (${escapeHtml(u.account_id || '')}) &bull; Plan: <span class="badge">${escapeHtml(u.plan_label)}</span> ` +
             `<span class="badge">${escapeHtml(mode)}</span> ` +
-            `&bull; Max/req: <strong class="mono">${u.max_count_per_request}</strong> ` +
+            `&bull; Max/req: <strong class="mono">${maxPerReq}</strong> ` +
             `&bull; Balance: <strong class="mono">${escapeHtml(remTxt)}</strong>${extraCreds}`;
         quotaBar.style.color = 'var(--text)';
         renderQuotaProgress(progUsed, progTotal);
@@ -748,7 +763,6 @@ async function generate() {
         const data = await res.json();
         const rtt = Math.round(performance.now() - t0);
         lastResponse = data;
-        jsonPre.textContent = JSON.stringify(data, null, 2);
         renderHeadersTable(res, res.status, rtt);
 
         const qPlan = res.headers.get('X-Plan');
@@ -779,6 +793,7 @@ async function generate() {
         }
 
         if (!res.ok) {
+            renderJsonPayload(data, true);
             metaBar.textContent = `HTTP ${res.status} (${rtt}ms) — ${data.error_code || 'error'}`;
             const extraCta = data.error_code === 'demo_quota_exceeded'
                 ? `<br/><br/><a href="pricing.html#onboarding" class="btn btn-sm">Request Free 48-Hour Sandbox Key (500 Qs) &rarr;</a>`
@@ -789,10 +804,15 @@ async function generate() {
         }
 
         const m = data.meta || {};
+        pgAllQuestions = Array.isArray(data.questions) ? data.questions : [];
+        pgPage = 1;
+        renderJsonPayload(data, false);
         metaBar.textContent = `HTTP 200 • ${m.count} Qs • Server ${m.generation_ms}ms • RTT ${rtt}ms • Seed ${m.seed} • Cache ${m.cached_pool}`;
         btnDownload.disabled = false;
-        renderQuestions(data.questions || []);
+        renderQuestionsPage();
     } catch (err) {
+        lastResponse = null;
+        pgAllQuestions = [];
         metaBar.textContent = `Request failed: ${err.message}`;
         tabPreview.innerHTML = `<div class="callout err">Network error: ${escapeHtml(err.message)}</div>`;
     } finally {
@@ -801,12 +821,67 @@ async function generate() {
     }
 }
 
-function renderQuestions(questions) {
-    if (!questions.length) {
+function renderJsonPayload(data, forceFull = false) {
+    if (!data) {
+        jsonNote.classList.add('hidden');
+        jsonPre.textContent = '{}';
+        return;
+    }
+    const qs = Array.isArray(data.questions) ? data.questions : [];
+    const previewObj = !forceFull && qs.length > 25
+        ? { ...data, questions: qs.slice(0, 10), _preview_note: `Showing 10 of ${qs.length} questions. Use Download JSON or Copy Full JSON for all ${qs.length}.` }
+        : data;
+    let formatted = JSON.stringify(previewObj, null, 2);
+    const truncated = !forceFull && (qs.length > 25 || formatted.length > JSON_PREVIEW_CHAR_CAP);
+    if (truncated && formatted.length > JSON_PREVIEW_CHAR_CAP) {
+        formatted = formatted.slice(0, JSON_PREVIEW_CHAR_CAP) + '\n... [truncated in browser view — use Download JSON or Copy Full JSON]';
+    }
+    jsonPre.textContent = formatted;
+    if (truncated) {
+        jsonNote.innerHTML = `Large batch (${qs.length.toLocaleString()} questions): showing compact JSON preview to keep your browser responsive. Use <strong>Download JSON</strong> or <strong>Copy Full JSON</strong> for all data, or <button id="btn-pg-render-full" type="button" class="secondary sm" style="margin-left:6px;">Render Full JSON</button>`;
+        jsonNote.classList.remove('hidden');
+        const fullBtn = document.getElementById('btn-pg-render-full');
+        if (fullBtn) {
+            fullBtn.addEventListener('click', () => renderJsonPayload(data, true));
+        }
+    } else {
+        jsonNote.classList.add('hidden');
+    }
+}
+
+function renderQuestionsPage() {
+    const total = pgAllQuestions.length;
+    if (!total) {
         tabPreview.innerHTML = '<div class="callout warn">No questions matched your filter criteria.</div>';
         return;
     }
-    tabPreview.innerHTML = questions.map((q, idx) => {
+    const totalPages = Math.max(1, Math.ceil(total / pgPageSize));
+    if (pgPage > totalPages) pgPage = totalPages;
+    if (pgPage < 1) pgPage = 1;
+    const startIdx = (pgPage - 1) * pgPageSize;
+    const endIdx = Math.min(total, startIdx + pgPageSize);
+    const slice = pgAllQuestions.slice(startIdx, endIdx);
+
+    const pagerHtml = total > pgPageSize ? `
+        <div class="pg-pager">
+            <span class="muted">Showing <strong>${startIdx + 1}&ndash;${endIdx}</strong> of <strong>${total.toLocaleString()}</strong></span>
+            <div class="pg-pager-controls">
+                <label style="margin:0; font-size:0.78rem; color:var(--muted);">Per page
+                    <select id="pg-page-size">
+                        <option value="10" ${pgPageSize === 10 ? 'selected' : ''}>10</option>
+                        <option value="25" ${pgPageSize === 25 ? 'selected' : ''}>25</option>
+                        <option value="50" ${pgPageSize === 50 ? 'selected' : ''}>50</option>
+                    </select>
+                </label>
+                <button id="btn-pg-prev" type="button" class="secondary sm" ${pgPage <= 1 ? 'disabled' : ''}>Prev</button>
+                <span class="mono" style="font-size:0.78rem;">${pgPage} / ${totalPages}</span>
+                <button id="btn-pg-next" type="button" class="secondary sm" ${pgPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+        </div>
+    ` : '';
+
+    const cardsHtml = slice.map((q, i) => {
+        const idx = startIdx + i;
         const diff = (q.difficulty || 'medium').toLowerCase();
         const tags = q.tags || {};
         const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
@@ -830,6 +905,22 @@ function renderQuestions(questions) {
         `;
     }).join('');
 
+    tabPreview.innerHTML = `${pagerHtml}<div class="${total > 20 ? 'q-list-viewport' : ''}">${cardsHtml}</div>`;
+
+    if (total > pgPageSize) {
+        document.getElementById('pg-page-size').addEventListener('change', (e) => {
+            pgPageSize = Number(e.target.value || 10);
+            pgPage = 1;
+            renderQuestionsPage();
+        });
+        document.getElementById('btn-pg-prev').addEventListener('click', () => {
+            if (pgPage > 1) { pgPage -= 1; renderQuestionsPage(); tabPreview.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+        document.getElementById('btn-pg-next').addEventListener('click', () => {
+            if (pgPage < totalPages) { pgPage += 1; renderQuestionsPage(); tabPreview.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+    }
+
     if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
         window.MathJax.typesetPromise([tabPreview]).catch(() => {});
     }
@@ -840,7 +931,7 @@ document.querySelectorAll('.preset-chip').forEach((chip) => {
         const g = chip.dataset.grade || '12';
         const s = chip.dataset.subject || 'mathematics';
         const t = chip.dataset.topic || 'calculus';
-        const d = chip.dataset.diagrams || 'svg';
+        const d = chip.dataset.diagrams || 'none';
         if (Array.from(selGrade.options).some((o) => o.value === g)) {
             selGrade.value = g;
             populateSubjects();
@@ -928,8 +1019,9 @@ btnCopyUrl.addEventListener('click', () => {
 
 btnCopyJson.addEventListener('click', () => {
     const orig = btnCopyJson.textContent;
-    navigator.clipboard.writeText(jsonPre.textContent).then(() => {
-        btnCopyJson.textContent = 'Copied';
+    const raw = lastResponse ? JSON.stringify(lastResponse, null, 2) : jsonPre.textContent;
+    navigator.clipboard.writeText(raw).then(() => {
+        btnCopyJson.textContent = 'Copied Full JSON';
         setTimeout(() => { btnCopyJson.textContent = orig; }, 1400);
     });
 });
@@ -957,7 +1049,7 @@ connectAndLoadCatalog().then((ok) => {
         if (Array.from(selTopic.options).some((o) => o.value === 'calculus')) {
             selTopic.value = 'calculus';
         }
-        selDiagrams.value = 'svg';
+        selDiagrams.value = urlQuery.get('diagrams') || 'none';
         generate();
     }
 });

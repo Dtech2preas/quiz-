@@ -256,7 +256,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                                 <td><code>count</code></td>
                                 <td class="mono">integer</td>
                                 <td class="mono">20</td>
-                                <td>Number of questions (<code>1</code>–<code>250</code>). Also bounded by your plan's <code>max_count</code> (<code>20</code> on <code>free</code>, <code>50</code> on <code>weekly</code>, <code>100</code> on <code>indie</code>/<code>indie_term</code>, <code>150</code> on <code>school</code>/<code>school_term</code>/<code>credits</code>, <code>200</code> on <code>payg</code>, <code>250</code> on <code>enterprise</code>). Free signed-up accounts include 100 Qs/week (8 RPM); admin-issued guest sandbox keys auto-expire after 48 hours.</td>
+                                <td>Number of questions (<code>1</code>–<code>250</code> on paid plans, up to <code>1000</code> on Unlimited keys). Bounded by your plan's <code>max_count</code> (<code>20</code> on <code>free</code>, <code>50</code> on <code>weekly</code>, <code>100</code> on <code>indie</code>/<code>indie_term</code>, <code>150</code> on <code>school</code>/<code>school_term</code>/<code>credits</code>, <code>200</code> on <code>payg</code>, <code>250</code> on <code>enterprise</code>, <code>1000</code> on <code>unlimited</code>). Free signed-up accounts include 100 Qs/week (8 RPM); admin-issued guest sandbox keys auto-expire after 48 hours.</td>
                             </tr>
                             <tr>
                                 <td><code>mode</code></td>
@@ -267,8 +267,8 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr>
                                 <td><code>diagrams</code></td>
                                 <td class="mono">string</td>
-                                <td class="mono">"config"</td>
-                                <td><code>svg</code> attaches rendered inline <code>diagram_svg</code> strings; <code>config</code> keeps JSON <code>diagram</code> specs only; <code>none</code> omits diagram fields.</td>
+                                <td class="mono">"none"</td>
+                                <td><code>none</code> (default, prioritizes text-only questions and omits diagram fields); <code>config</code> includes JSON <code>diagram</code> specs; <code>svg</code> (<strong>Beta opt-in</strong>) attaches rendered inline <code>diagram_svg</code> strings.</td>
                             </tr>
                             <tr>
                                 <td><code>subtopic</code></td>
@@ -292,7 +292,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                     </table>
                 </div>
 
-                <h3>POST Request Example (MCQ Mode with Inline SVG)</h3>
+                <h3>POST Request Example (MCQ Mode, Optional Beta Inline SVG)</h3>
                 <div class="code-block">
                     <div class="code-head">
                         <span>cURL // POST /v1/questions</span>
@@ -336,7 +336,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr><td><code>topics_included</code></td><td class="mono">string[]</td><td>Array of topic IDs included in this batch.</td></tr>
                             <tr><td><code>difficulty</code></td><td class="mono">string</td><td>Canonical difficulty filter applied.</td></tr>
                             <tr><td><code>mode</code></td><td class="mono">string</td><td><code>"mcq"</code> or <code>"exam"</code>.</td></tr>
-                            <tr><td><code>diagrams</code></td><td class="mono">string</td><td><code>"svg"</code>, <code>"config"</code>, or <code>"none"</code>.</td></tr>
+                            <tr><td><code>diagrams</code></td><td class="mono">string</td><td><code>"none"</code> (default), <code>"config"</code>, or <code>"svg"</code> (Beta).</td></tr>
                             <tr><td><code>seed</code></td><td class="mono">integer</td><td>Effective seed used for sampling and sanitization.</td></tr>
                             <tr><td><code>requested_count</code></td><td class="mono">integer</td><td>Count requested by the caller.</td></tr>
                             <tr><td><code>count</code></td><td class="mono">integer</td><td>Actual number of questions returned (this is the exact count billed to your quota).</td></tr>
@@ -360,7 +360,7 @@ Authorization: Bearer dtech_live_0123456789abcdef0123456789abcdef</code></pre>
                             <tr><td><code>difficulty</code></td><td class="mono">string</td><td><code>"easy"</code>, <code>"medium"</code>, or <code>"hard"</code>.</td></tr>
                             <tr><td><code>tags</code></td><td class="mono">object</td><td>Metadata object containing <code>topic</code>, and typically <code>subtopic</code> / <code>cognitive_level</code> / <code>paper</code>.</td></tr>
                             <tr><td><code>diagram</code></td><td class="mono">object | null</td><td>Diagram configuration spec when <code>diagrams</code> is <code>"config"</code> or <code>"svg"</code>. Omitted when <code>"none"</code>.</td></tr>
-                            <tr><td><code>diagram_svg</code></td><td class="mono">string</td><td>Present when <code>diagrams="svg"</code> and the question uses a diagram. Contains standalone <code>&lt;svg&gt;...&lt;/svg&gt;</code> markup.</td></tr>
+                            <tr><td><code>diagram_svg</code></td><td class="mono">string</td><td>Present when opt-in Beta <code>diagrams="svg"</code> is requested and the question uses a diagram. Contains standalone <code>&lt;svg&gt;...&lt;/svg&gt;</code> markup.</td></tr>
                         </tbody>
                     </table>
                 </div>

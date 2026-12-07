@@ -408,7 +408,7 @@ $remaining = $quotaHeaders['x-quota-remaining'] ?? 'unknown';</code></pre>
                     <h2 style="margin:0;">5. Rendering LaTeX &amp; Inline SVGs in Your Frontend</h2>
                     <span class="badge">UI INTEGRATION</span>
                 </div>
-                <p>Math, Physics, and Chemistry prompts use standard <code>$...$</code> inline LaTeX delimiters. Diagram questions return a self-contained SVG string in <code>q.diagram_svg</code> when <code>diagrams=svg</code>.</p>
+                <p>Math, Physics, and Chemistry prompts use standard <code>$...$</code> inline LaTeX delimiters. Diagram rendering defaults to <code>diagrams=none</code>; pass <code>diagrams=svg</code> (Beta opt-in) to receive self-contained SVG strings in <code>q.diagram_svg</code>.</p>
                 <div class="code-block">
                     <div class="code-head">
                         <span>JavaScript // Build Shuffled MCQ Options, Inject SVG &amp; Typeset MathJax</span>
@@ -475,7 +475,7 @@ function mountQuestion(container, q) {
                 </div>
                 <ul style="padding-left:20px; margin:6px 0;">
                     <li><strong>Target a specific <code>topic</code> ID instead of <code>topic=all</code>:</strong> Generating a single topic is fastest for focused practice and low latency, whereas <code>topic=all</code> samples evenly across every topic in the subject.</li>
-                    <li><strong>Use <code>diagrams=none</code> or <code>diagrams=config</code> for text-only quizzes:</strong> Skipping inline SVG rendering reduces payload size when visual diagrams aren't displayed.</li>
+                    <li><strong>Diagrams default to <code>none</code> (opt in to Beta SVGs with <code>diagrams=svg</code>):</strong> Production batches default to fast text-first questions, keeping payloads tiny unless you explicitly enable SVG Beta or <code>diagrams=config</code>.</li>
                     <li><strong>Request GZip compression:</strong> Send <code>Accept-Encoding: gzip</code> (or <code>curl --compressed</code>) to cut JSON transfer size by ~95%.</li>
                     <li><strong>Use deterministic <code>seed</code> values selectively:</strong> Pass an explicit integer <code>seed</code> for reproducible printable exams, or omit <code>seed</code> for varied interactive practice sets.</li>
                 </ul>

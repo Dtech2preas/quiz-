@@ -113,7 +113,7 @@ def handle_questions(params: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
     topic = params.get("topic") or "all"
     difficulty = params.get("difficulty") or "mixed"
     subtopic = params.get("subtopic") or None
-    diagrams = params.get("diagrams") or "config"
+    diagrams = params.get("diagrams") or "none"
     mode = params.get("mode") or "mcq"
 
     payload, gen_err = generate_questions(
