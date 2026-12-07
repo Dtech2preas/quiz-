@@ -265,7 +265,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A triangular roof truss panel has adjacent sides ${b}$ m and ${c}$ m enclosing an angle of ${ang}^\\circ$. Calculate its area (to 2 d.p.).",
             corr,
             wrongs,
-            f"Area $= \\frac{{1}}{{2}}bc\\sin A = 0.5 \\times {b} \\times {c} \\times \\sin({ang}^\\circ) = {corr}$.",
+            f"Area $= \\frac{{1}}{{2}}bc\\sin A = 0.5 \\times {b} \\times {c} \\times \\sin({ang}^\\circ) = {fmt_num(area, 2)}\\text{{ m}}^2$.",
             "Routine Procedures",
         )
 

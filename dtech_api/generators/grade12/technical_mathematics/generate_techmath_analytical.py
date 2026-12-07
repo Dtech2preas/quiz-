@@ -15,6 +15,7 @@ if _HERE not in sys.path:
 
 from _techmath_common import (  # noqa: E402
     expr_distractors,
+    fmt_frac,
     fmt_num,
     get_target_counts,
     make_adder,
@@ -305,7 +306,7 @@ def generate() -> List[Dict[str, Any]]:
             f"Find the equation of the tangent to the circle $x^2 + y^2 = {r2}$ at the point $P({x1}; {y1})$ in simplified form $ax + by = c$.",
             corr,
             wrongs,
-            f"Radius slope $m_r = {y1}/{x1}$, so tangent slope $m_t = -{x1}/{y1}$. Using $y - ({y1}) = m_t(x - ({x1}))$ simplifies to ${corr}$.",
+            f"Radius slope $m_r = {fmt_frac(y1, x1)}$, so tangent slope $m_t = {fmt_frac(-x1, y1)}$. Using $y - ({y1}) = m_t(x - ({x1}))$ simplifies to ${corr}$.",
             "Complex Procedures",
             diagram=diag,
         )
@@ -421,7 +422,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A chord of the circle $x^2 + y^2 = {rad2}$ has its midpoint at $M({mx}; {my})$. Find the equation of the chord in the form $ax + by = c$.",
             corr,
             wrongs,
-            f"The line from the origin $O(0;0)$ to midpoint $M({mx}; {my})$ is perpendicular to the chord. Using $m_{{OM}} = {my}/{mx}$ gives chord gradient $-{mx}/{my}$ and equation ${corr}$.",
+            f"The line from the origin $O(0;0)$ to midpoint $M({mx}; {my})$ is perpendicular to the chord. Using $m_{{OM}} = {fmt_frac(my, mx)}$ gives chord gradient ${fmt_frac(-mx, my)}$ and equation ${corr}$.",
             "Problem Solving",
         )
 
@@ -480,7 +481,7 @@ def generate() -> List[Dict[str, Any]]:
             f"Calculate the angle of inclination (to 1 d.p., $0^\\circ \\le \\theta < 180^\\circ$) of the tangent to $x^2 + y^2 = {r2}$ at $P({px}; {py})$.",
             corr,
             wrongs,
-            f"Radius gradient $m_r = {py}/{px}$, so tangent gradient $m_t = -{px}/{py} = {fmt_num(m_t, 3)}$. Thus $\\theta = {corr}$.",
+            f"Radius gradient $m_r = {fmt_frac(py, px)}$, so tangent gradient $m_t = {fmt_frac(-px, py)} = {fmt_num(m_t, 3)}$. Thus $\\theta = {corr}$.",
             "Complex Procedures",
         )
 

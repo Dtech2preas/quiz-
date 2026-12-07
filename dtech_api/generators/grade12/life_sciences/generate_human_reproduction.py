@@ -381,7 +381,7 @@ def generate_questions():
         if r.random() < 0.5:
             q = (
                 f"In a regional maternity registry recording ${n_births}$ births, monozygotic twins occur at ${mz_rate}$ per $1\\,000$ births "
-                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. How many dizygotic (two-zygote) twin pairs are expected?"
+                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. How many dizygotic (two-zygote) twin pairs are expected (to 1 decimal place)?"
             )
             ans, wrongs = bio_numeric_distractors(
                 dz_cnt, unit=" pairs", decimals=1,
@@ -392,7 +392,7 @@ def generate_questions():
             tot_cnt = round(mz_cnt + dz_cnt, 1)
             q = (
                 f"Out of ${n_births}$ births in a clinic survey, monozygotic twins occur at ${mz_rate}$ per $1\\,000$ births "
-                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. Calculate the total expected number of twin deliveries (both types combined)."
+                f"and dizygotic twins at ${dz_rate}$ per $1\\,000$ births. Calculate the total expected number of twin deliveries (both types combined, to 1 decimal place)."
             )
             ans, wrongs = bio_numeric_distractors(
                 tot_cnt, unit=" pairs", decimals=1,

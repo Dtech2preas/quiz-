@@ -52,7 +52,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A vehicle of mass ${mass}$ kg moves at ${fmt_num(vel, 1)}$ m/s {direction}. Calculate the magnitude and direction of its linear momentum.",
             corr,
             wrongs,
-            f"$p = mv = {mass} \\times {fmt_num(vel, 1)} = {corr}$.",
+            f"$p = mv = {mass} \\times {fmt_num(vel, 1)} =$ {corr}.",
             "Knowledge",
         )
 
@@ -76,7 +76,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A steel block of mass ${fmt_num(mass, 2)}$ kg hits a buffer wall at ${fmt_num(v1, 1)}$ m/s east and rebounds straight back at ${fmt_num(v2, 1)}$ m/s west. Calculate the magnitude of the change in momentum (to 2 d.p.).",
             corr,
             wrongs,
-            f"Taking east as positive: $\\Delta p = m(v_f - v_i) = {fmt_num(mass, 2)}(-{fmt_num(v2, 1)} - {fmt_num(v1, 1)}) = -{corr}$, so magnitude is ${corr}$.",
+            f"Taking east as positive: $\\Delta p = m(v_f - v_i) = {fmt_num(mass, 2)}(-{fmt_num(v2, 1)} - {fmt_num(v1, 1)}) = -$ {corr}, so magnitude is {corr}.",
             "Routine Procedures",
         )
 
@@ -105,7 +105,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A constant net force of ${f_net}$ N acts on an engineering trolley for ${fmt_num(dt, 2)}$ s. Calculate the impulse exerted on the trolley (to 2 d.p.).",
             corr,
             wrongs,
-            f"Impulse $= F_{{\\text{{net}}}} \\Delta t = {f_net} \\times {fmt_num(dt, 2)} = {corr}$.",
+            f"Impulse $= F_{{\\text{{net}}}} \\Delta t = {f_net} \\times {fmt_num(dt, 2)} =$ {corr}.",
             "Knowledge",
             diagram=diag,
         )
@@ -127,7 +127,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A forklift of mass ${mass}$ kg has a momentum magnitude of ${fmt_num(p, 1)}\\text{{ kg}}\\cdot\\text{{m/s}}$. Calculate its speed.",
             corr,
             wrongs,
-            f"$v = p / m = {fmt_num(p, 1)} / {mass} = {corr}$.",
+            f"$v = p / m = {fmt_num(p, 1)} / {mass} =$ {corr}.",
             "Knowledge",
         )
 
@@ -164,7 +164,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A railway truck of mass ${m1}$ kg moving right at ${v1}$ m/s collides and couples with a {m2} kg truck moving right at ${v2}$ m/s. Calculate their combined velocity after coupling (to 2 d.p.).",
             corr,
             wrongs,
-            f"Conserving momentum: $({m1})({v1}) + ({m2})({v2}) = ({m1+m2})v_f \\implies v_f = {corr}$.",
+            f"Conserving momentum: $({m1})({v1}) + ({m2})({v2}) = ({m1+m2})v_f \\implies v_f =$ {corr}.",
             "Routine Procedures",
             diagram=diag,
         )
@@ -187,7 +187,7 @@ def generate() -> List[Dict[str, Any]]:
             f"During a crash test, a ${mass}$ kg dummy travelling at ${fmt_num(v_i, 1)}$ m/s is brought to rest by an airbag in ${fmt_num(dt, 2)}$ s. Calculate the magnitude of the average net force exerted on the dummy (to 1 d.p.).",
             corr,
             wrongs,
-            f"$|F_{{\\text{{net}}}}| = \\dfrac{{m|\\Delta v|}}{{\\Delta t}} = \\dfrac{{{mass} \\times {fmt_num(v_i, 1)}}}{{{fmt_num(dt, 2)}}} = {corr}$.",
+            f"$|F_{{\\text{{net}}}}| = \\dfrac{{m|\\Delta v|}}{{\\Delta t}} = \\dfrac{{{mass} \\times {fmt_num(v_i, 1)}}}{{{fmt_num(dt, 2)}}} =$ {corr}.",
             "Routine Procedures",
         )
 
@@ -210,7 +210,7 @@ def generate() -> List[Dict[str, Any]]:
             f"Two stationary trolleys of masses ${fmt_num(m_a, 1)}$ kg (left) and ${fmt_num(m_b, 1)}$ kg (right) are pushed apart by an internal spring. If the ${fmt_num(m_a, 1)}$ kg trolley moves left at ${fmt_num(v_a, 1)}$ m/s, calculate the velocity of the ${fmt_num(m_b, 1)}$ kg trolley.",
             corr,
             wrongs,
-            f"Initial momentum is 0, so $0 = -{fmt_num(m_a, 1)}({fmt_num(v_a, 1)}) + {fmt_num(m_b, 1)}v_B \\implies v_B = {corr}$.",
+            f"Initial momentum is 0, so $0 = -{fmt_num(m_a, 1)}({fmt_num(v_a, 1)}) + {fmt_num(m_b, 1)}v_B \\implies v_B =$ {corr}.",
             "Routine Procedures",
         )
 
@@ -234,7 +234,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A ${fmt_num(m1, 1)}$ kg ball moving east at ${fmt_num(v1i, 1)}$ m/s collides head-on with a ${fmt_num(m2, 1)}$ kg ball moving east at ${fmt_num(v2i, 1)}$ m/s. Immediately after impact, the ${fmt_num(m1, 1)}$ kg ball has velocity ${fmt_num(v1f, 1)}$ m/s (east positive). Calculate the velocity of the ${fmt_num(m2, 1)}$ kg ball (to 2 d.p.).",
             corr,
             wrongs,
-            f"By conservation of momentum: ${fmt_num(m1, 1)}({fmt_num(v1i, 1)}) + {fmt_num(m2, 1)}({fmt_num(v2i, 1)}) = {fmt_num(m1, 1)}({fmt_num(v1f, 1)}) + {fmt_num(m2, 1)}v_{{2f}} \\implies v_{{2f}} = {corr}$.",
+            f"By conservation of momentum: ${fmt_num(m1, 1)}({fmt_num(v1i, 1)}) + {fmt_num(m2, 1)}({fmt_num(v2i, 1)}) = {fmt_num(m1, 1)}({fmt_num(v1f, 1)}) + {fmt_num(m2, 1)}v_{{2f}} \\implies v_{{2f}} =$ {corr}.",
             "Complex Procedures",
         )
 
@@ -260,7 +260,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A ${m1}$ kg car moving at ${v1}$ m/s collides and locks together with a stationary ${m2}$ kg van on a frictionless test track. Calculate the mechanical kinetic energy lost during the impact in kJ (to 2 d.p.).",
             corr,
             wrongs,
-            f"$v_f = {fmt_num(vf, 2)}$ m/s. $\\Delta E_k = E_{{k,i}} - E_{{k,f}} = {fmt_num(ke_i/1000, 2)} - {fmt_num(ke_f/1000, 2)} = {corr}$.",
+            f"$v_f = {fmt_num(vf, 2)}$ m/s. $\\Delta E_k = E_{{k,i}} - E_{{k,f}} = {fmt_num(ke_i/1000, 2)} - {fmt_num(ke_f/1000, 2)} =$ {corr}.",
             "Problem Solving",
         )
 
@@ -290,7 +290,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A ${m1}$ kg trolley moving east at ${v1}$ m/s collides head-on and sticks to a ${m2}$ kg trolley moving west at ${v2}$ m/s. Calculate their final velocity and direction.",
             corr,
             wrongs,
-            f"Take east positive: $p_{{\\text{{total}}}} = ({m1})({v1}) - ({m2})({v2}) = {p_net}\\text{{ kg}}\\cdot\\text{{m/s}}$. Dividing by {m1+m2} kg gives ${corr}$.",
+            f"Take east positive: $p_{{\\text{{total}}}} = ({m1})({v1}) - ({m2})({v2}) = {p_net}\\text{{ kg}}\\cdot\\text{{m/s}}$. Dividing by {m1+m2} kg gives {corr}.",
             "Complex Procedures",
         )
 
@@ -314,7 +314,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A ${fmt_num(mass, 2)}$ kg hammer strikes an anvil downward at ${fmt_num(v1, 1)}$ m/s and rebounds upward at ${fmt_num(v2, 1)}$ m/s. If contact lasts ${fmt_num(dt, 2)}$ s, calculate the magnitude of the average net force during contact (to 1 d.p.).",
             corr,
             wrongs,
-            f"$|\\Delta p| = {fmt_num(mass, 2)}({fmt_num(v1, 1)} + {fmt_num(v2, 1)}) = {fmt_num(mass*(v1+v2), 2)}$ N·s, so $|F_{{\\text{{net}}}}| = |\\Delta p| / {fmt_num(dt, 2)} = {corr}$.",
+            f"$|\\Delta p| = {fmt_num(mass, 2)}({fmt_num(v1, 1)} + {fmt_num(v2, 1)}) = {fmt_num(mass*(v1+v2), 2)}$ N·s, so $|F_{{\\text{{net}}}}| = |\\Delta p| / {fmt_num(dt, 2)} =$ {corr}.",
             "Problem Solving",
         )
 

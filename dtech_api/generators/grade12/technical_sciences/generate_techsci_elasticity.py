@@ -96,7 +96,7 @@ def generate() -> List[Dict[str, Any]]:
             f"An alloy bar of original length ${fmt_num(l0_m, 2)}$ m extends by ${fmt_num(dl_mm, 2)}$ mm under tension. Calculate the tensile strain.",
             corr,
             wrongs,
-            f"$\\varepsilon = \\dfrac{{\\Delta L}}{{L_0}} = \\dfrac{{{dl_mm/1000:.5f}}}{{{fmt_num(l0_m, 2)}}} = {corr}$.",
+            f"$\\varepsilon = \\dfrac{{\\Delta L}}{{L_0}} = \\dfrac{{{dl_mm/1000:.5f}}}{{{fmt_num(l0_m, 2)}}} =$ {corr}.",
             "Knowledge",
         )
 

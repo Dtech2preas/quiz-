@@ -102,7 +102,7 @@ def generate_questions():
         f_calc = 1.0 / t_sec
         ans, wrongs = phys_numeric_distractors(
             f_calc, unit=r"\text{ Hz}", decimals=1,
-            custom_vals=[t_sec, 1.0 / (t_sec / 2.0), 0.5 * f_calc, f_calc * 2.0],
+            custom_vals=[1.0 / (2.0 * t_sec), 1.0 / (t_sec / 2.0), 0.25 * f_calc, f_calc * 2.0],
         )
         q = (
             f"The AC voltage-time graph shows one full cycle completed in $T = {t_sec:.3f}\\text{{ s}}$ with peak voltage $V_{{\\max}} = {vmax}\\text{{ V}}$. "

@@ -53,7 +53,7 @@ def generate_questions():
             q = f"What is the endocrine source and primary physiological function of {horm}?"
             ans = f"Secreted by {gland}; {role}."
             wrongs = [f"Secreted by {g[1]}; {g[2]}." for g in GLAND_HORMONE_MAP if g[0] != horm][:6]
-            exp = f"{horm} is produced by {gland} to {role}."
+            exp = f"{horm} is produced by the {gland} and {role}."
         return add_q("easy", "Endocrine Glands and Hormones", q, ans, wrongs, exp, "Knowledge / Comprehension", diag)
 
     def b_easy_homeostasis_terms(r: random.Random) -> bool:

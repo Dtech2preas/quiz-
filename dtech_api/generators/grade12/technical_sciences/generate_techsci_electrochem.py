@@ -40,6 +40,27 @@ REDOX_SPECIES: List[Tuple[str, str, int, float, float]] = [
     ("Au", "Au³⁺", 3, 1.50, 197.0),
 ]
 
+_ION_TEX: Dict[str, str] = {
+    "Mg²⁺": r"\text{Mg}^{2+}",
+    "Al³⁺": r"\text{Al}^{3+}",
+    "Mn²⁺": r"\text{Mn}^{2+}",
+    "Zn²⁺": r"\text{Zn}^{2+}",
+    "Cr³⁺": r"\text{Cr}^{3+}",
+    "Fe²⁺": r"\text{Fe}^{2+}",
+    "Cd²⁺": r"\text{Cd}^{2+}",
+    "Co²⁺": r"\text{Co}^{2+}",
+    "Ni²⁺": r"\text{Ni}^{2+}",
+    "Sn²⁺": r"\text{Sn}^{2+}",
+    "Pb²⁺": r"\text{Pb}^{2+}",
+    "Cu²⁺": r"\text{Cu}^{2+}",
+    "Ag⁺": r"\text{Ag}^{+}",
+    "Au³⁺": r"\text{Au}^{3+}",
+}
+
+
+def _ion_tex(ion: str) -> str:
+    return _ION_TEX.get(ion, f"\\text{{{ion}}}")
+
 OX_SPECIES: List[Tuple[str, str, int]] = [
     ("MnO₄⁻", "Mn", 7),
     ("Cr₂O₇²⁻", "Cr", 6),
@@ -102,10 +123,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "easy",
             "Standard Cell EMF",
-            f"A standard galvanic cell uses the half-cells ${a_sym}/{a_ion}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and ${c_sym}/{c_ion}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V). Calculate the standard cell EMF $E^\\circ_{{\\text{{cell}}}}$ (to 2 d.p.).",
+            f"A standard galvanic cell uses the half-cells $\\text{{{a_sym}}}/{_ion_tex(a_ion)}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and $\\text{{{c_sym}}}/{_ion_tex(c_ion)}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V). Calculate the standard cell EMF $E^\\circ_{{\\text{{cell}}}}$ (to 2 d.p.).",
             corr,
             wrongs,
-            f"Cathode is ${c_sym}$ (higher $E^\\circ$), anode is ${a_sym}$. $E^\\circ_{{\\text{{cell}}}} = E^\\circ_{{\\text{{cathode}}}} - E^\\circ_{{\\text{{anode}}}} = {fmt_num(c_e0, 2)} - ({fmt_num(a_e0, 2)}) = {corr}$.",
+            f"Cathode is $\\text{{{c_sym}}}$ (higher $E^\\circ$), anode is $\\text{{{a_sym}}}$. $E^\\circ_{{\\text{{cell}}}} = E^\\circ_{{\\text{{cathode}}}} - E^\\circ_{{\\text{{anode}}}} = {fmt_num(c_e0, 2)} - ({fmt_num(a_e0, 2)}) =$ {corr}.",
             "Routine Procedures",
             diagram=diag,
         )
@@ -138,12 +159,12 @@ def generate() -> List[Dict[str, Any]]:
         ask_electron = r.random() < 0.5
         if ask_electron:
             ans = f"From {a_sym} (anode) to {c_sym} (cathode)"
-            q_txt = f"In a galvanic cell constructed from ${a_sym}/{a_ion}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and ${c_sym}/{c_ion}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V), in which direction do electrons flow in the external wire?"
-            exp = f"${a_sym}$ has the more negative $E^\\circ$, so it oxidizes (anode) and sends electrons through the wire to ${c_sym}$ (cathode)."
+            q_txt = f"In a galvanic cell constructed from $\\text{{{a_sym}}}/{_ion_tex(a_ion)}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and $\\text{{{c_sym}}}/{_ion_tex(c_ion)}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V), in which direction do electrons flow in the external wire?"
+            exp = f"$\\text{{{a_sym}}}$ has the more negative $E^\\circ$, so it oxidizes (anode) and sends electrons through the wire to $\\text{{{c_sym}}}$ (cathode)."
         else:
             ans = f"{a_sym} is the anode; {c_sym} is the cathode"
-            q_txt = f"A voltaic cell combines ${a_sym}/{a_ion}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and ${c_sym}/{c_ion}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V). Identify the anode and cathode."
-            exp = f"Lower $E^\\circ$ (${a_sym}$) undergoes oxidation at the anode; higher $E^\\circ$ (${c_sym}$) undergoes reduction at the cathode."
+            q_txt = f"A voltaic cell combines $\\text{{{a_sym}}}/{_ion_tex(a_ion)}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) and $\\text{{{c_sym}}}/{_ion_tex(c_ion)}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V). Identify the anode and cathode."
+            exp = f"Lower $E^\\circ$ ($\\text{{{a_sym}}}$) undergoes oxidation at the anode; higher $E^\\circ$ ($\\text{{{c_sym}}}$) undergoes reduction at the cathode."
         cands = [
             f"From {a_sym} (anode) to {c_sym} (cathode)",
             f"From {c_sym} (anode) to {a_sym} (cathode)",
@@ -199,6 +220,7 @@ def generate() -> List[Dict[str, Any]]:
     def b_easy_faraday_moles_charge(r: random.Random) -> bool:
         sym, ion, n_e, _, _ = r.choice([m for m in REDOX_SPECIES if m[2] in (1, 2, 3)])
         moles = round(r.uniform(0.05, 4.50), 2)
+        q_c_str = f"{round(moles * n_e * FARADAY):,}".replace(",", " ")
         q_kc = round((moles * n_e * FARADAY) / 1000.0, 2)
         corr, wrongs = numeric_distractors(
             q_kc,
@@ -210,10 +232,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "easy",
             "Faraday Constant & Moles",
-            f"Calculate the total charge in kilocoulombs (kC, to 2 d.p.) needed to reduce ${fmt_num(moles, 2)}$ mol of ${ion}$ ions to solid {sym} ($n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$).",
+            f"Calculate the total charge in kilocoulombs (kC, to 2 d.p.) needed to reduce ${fmt_num(moles, 2)}$ mol of ${_ion_tex(ion)}$ ions to solid {sym} ($n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$).",
             corr,
             wrongs,
-            f"$Q = n_{{\\text{{mol}}}} \\cdot n_{{e^-}} \\cdot F = {fmt_num(moles, 2)} \\times {n_e} \\times 96\\,500 = {corr}$.",
+            f"$Q = n_{{\\text{{mol}}}} \\cdot n_{{e^-}} \\cdot F = {fmt_num(moles, 2)} \\times {n_e} \\times 96\\,500 =$ {q_c_str} C = {corr}.",
             "Routine Procedures",
         )
 
@@ -270,10 +292,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "medium",
             "Faraday's Laws of Electrolysis",
-            f"Calculate the total charge (in Coulombs, nearest whole number) required to deposit ${fmt_num(mass_g, 1)}$ g of {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$) from aqueous ${ion}$ ($n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$).",
+            f"Calculate the total charge (in Coulombs, nearest whole number) required to deposit ${fmt_num(mass_g, 1)}$ g of {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$) from aqueous ${_ion_tex(ion)}$ ($n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$).",
             corr,
             wrongs,
-            f"$n_{{\\text{{{sym}}}}} = {fmt_num(mass_g, 1)}/{fmt_num(molar_m, 1)}$, so $n_{{e^-}} = {n_e} n_{{\\text{{{sym}}}}}$ and $Q = n_{{e^-}} F = {corr}$.",
+            f"$n_{{\\text{{{sym}}}}} = {fmt_num(mass_g, 1)}/{fmt_num(molar_m, 1)}$, so $n_{{e^-}} = {n_e} n_{{\\text{{{sym}}}}}$ and $Q = n_{{e^-}} F =$ {corr}.",
             "Complex Procedures",
         )
 
@@ -319,10 +341,10 @@ def generate() -> List[Dict[str, Any]]:
             return add_q(
                 "medium",
                 "Cell Spontaneity",
-                f"When solid {a_sym} ($E^\\circ = {fmt_num(a_e0, 2)}$ V) is immersed in aqueous ${c_ion}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V), calculate $E^\\circ_{{\\text{{cell}}}}$ for the reaction ${a_sym} + {c_ion} \\rightarrow$ products.",
+                f"When solid {a_sym} ($E^\\circ = {fmt_num(a_e0, 2)}$ V) is immersed in aqueous ${_ion_tex(c_ion)}$ ($E^\\circ = {fmt_num(c_e0, 2)}$ V), calculate $E^\\circ_{{\\text{{cell}}}}$ for the reaction $\\text{{{a_sym}}} + {_ion_tex(c_ion)} \\rightarrow$ products.",
                 corr,
                 wrongs,
-                f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ_{{\\text{{red}}}} - E^\\circ_{{\\text{{ox}}}} = {fmt_num(c_e0, 2)} - ({fmt_num(a_e0, 2)}) = {corr}$ (> 0, spontaneous).",
+                f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ_{{\\text{{red}}}} - E^\\circ_{{\\text{{ox}}}} = {fmt_num(c_e0, 2)} - ({fmt_num(a_e0, 2)}) =$ {corr} (> 0, spontaneous).",
                 "Routine Procedures",
             )
         emf_neg = round(a_e0 - c_e0, 2)
@@ -335,10 +357,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "medium",
             "Cell Spontaneity",
-            f"Calculate $E^\\circ_{{\\text{{cell}}}}$ (including sign) to test whether solid {c_sym} ($E^\\circ = {fmt_num(c_e0, 2)}$ V) can spontaneously reduce aqueous ${a_ion}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V).",
+            f"Calculate $E^\\circ_{{\\text{{cell}}}}$ (including sign) to test whether solid {c_sym} ($E^\\circ = {fmt_num(c_e0, 2)}$ V) can spontaneously reduce aqueous ${_ion_tex(a_ion)}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V).",
             corr,
             wrongs,
-            f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ({a_sym}) - E^\\circ({c_sym}) = {fmt_num(a_e0, 2)} - ({fmt_num(c_e0, 2)}) = {corr}$ (< 0, non-spontaneous).",
+            f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ(\\text{{{a_sym}}}) - E^\\circ(\\text{{{c_sym}}}) = {fmt_num(a_e0, 2)} - ({fmt_num(c_e0, 2)}) =$ {corr} (< 0, non-spontaneous).",
             "Complex Procedures",
         )
 
@@ -358,10 +380,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "medium",
             "Faraday's Laws of Electrolysis",
-            f"An electrolytic refining tank deposits ${fmt_num(mass_g, 1)}$ g of pure {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$, $n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$) from ${ion}$ in ${mins}$ minutes. Calculate the steady current required (to 2 d.p.).",
+            f"An electrolytic refining tank deposits ${fmt_num(mass_g, 1)}$ g of pure {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$, $n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$) from ${_ion_tex(ion)}$ in ${mins}$ minutes. Calculate the steady current required (to 2 d.p.).",
             corr,
             wrongs,
-            f"$I = \\dfrac{{m n F}}{{M t}} = \\dfrac{{{fmt_num(mass_g, 1)} \\times {n_e} \\times 96\\,500}}{{{fmt_num(molar_m, 1)} \\times {mins*60}}} = {corr}$.",
+            f"$I = \\dfrac{{m n F}}{{M t}} = \\dfrac{{{fmt_num(mass_g, 1)} \\times {n_e} \\times 96\\,500}}{{{fmt_num(molar_m, 1)} \\times {mins*60}}} =$ {corr}.",
             "Routine Procedures",
         )
 
@@ -407,10 +429,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "hard",
             "Unknown Half-Cell Potential",
-            f"A standard galvanic cell with ${a_sym}/{a_ion}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) as the ANODE and unknown half-cell $X/X^{{2+}}$ as the CATHODE has a measured standard EMF of ${fmt_num(emf, 2)}$ V. Calculate $E^\\circ$ for $X^{{2+}}/X$ (to 2 d.p.).",
+            f"A standard galvanic cell with $\\text{{{a_sym}}}/{_ion_tex(a_ion)}$ ($E^\\circ = {fmt_num(a_e0, 2)}$ V) as the ANODE and unknown half-cell $\\text{{X}}^{{2+}}/\\text{{X}}$ as the CATHODE has a measured standard EMF of ${fmt_num(emf, 2)}$ V. Calculate $E^\\circ$ for $\\text{{X}}^{{2+}}/\\text{{X}}$ (to 2 d.p.).",
             corr,
             wrongs,
-            f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ(X) - E^\\circ({a_sym}) \\implies E^\\circ(X) = {fmt_num(emf, 2)} + ({fmt_num(a_e0, 2)}) = {corr}$.",
+            f"$E^\\circ_{{\\text{{cell}}}} = E^\\circ(\\text{{X}}) - E^\\circ(\\text{{{a_sym}}}) \\implies E^\\circ(\\text{{X}}) = {fmt_num(emf, 2)} + ({fmt_num(a_e0, 2)}) =$ {corr}.",
             "Complex Procedures",
         )
 

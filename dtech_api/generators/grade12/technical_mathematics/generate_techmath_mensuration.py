@@ -158,7 +158,7 @@ def generate() -> List[Dict[str, Any]]:
             f"An irregular engineering site is divided into 4 equal strips of width $a = {a}$ m with mid-ordinates {mids_str} m. Use the mid-ordinate rule to approximate the area.",
             corr,
             wrongs,
-            f"$A = a(m_1 + m_2 + m_3 + m_4) = {a} \\times ({fmt_num(sum(mids), 1)}) = {corr}$.",
+            f"$A = a(m_1 + m_2 + m_3 + m_4) = {a} \\times ({fmt_num(sum(mids), 1)}) = {fmt_num(area, 1)}\\text{{ m}}^2$.",
             "Routine Procedures",
             diagram=diag,
         )
@@ -263,7 +263,7 @@ def generate() -> List[Dict[str, Any]]:
                 f"A machined casting has volume ${base_vol}\\text{{ cm}}^3$. If all its linear dimensions are multiplied by a scale factor $k = {k}$, what is the new volume?",
                 corr,
                 wrongs,
-                f"Volume scales by $k^3$: ${base_vol} \\times {k}^3 = {corr}$.",
+                f"Volume scales by $k^3$: ${base_vol} \\times {k}^3 = {fmt_num(new_vol, 0)}\\text{{ cm}}^3$.",
                 "Routine Procedures",
             )
         base_sa = r.randint(30, 300)
@@ -376,7 +376,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A solid lead sphere of radius ${r_sph}$ cm is melted and recast into a solid right cylinder of radius ${r_cyl}$ cm. Calculate the height of the cylinder (to 2 d.p.).",
             corr,
             wrongs,
-            f"Equate volumes: $\\frac{{4}}{{3}}\\pi({r_sph})^3 = \\pi({r_cyl})^2 h \\implies h = \\frac{{4({r_sph})^3}}{{3({r_cyl})^2}} = {corr}$.",
+            f"Equate volumes: $\\frac{{4}}{{3}}\\pi({r_sph})^3 = \\pi({r_cyl})^2 h \\implies h = \\frac{{4({r_sph})^3}}{{3({r_cyl})^2}} = {fmt_num(h_cyl, 2)}\\text{{ cm}}$.",
             "Problem Solving",
         )
 

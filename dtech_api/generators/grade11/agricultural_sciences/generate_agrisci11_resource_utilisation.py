@@ -143,10 +143,10 @@ def generate_agrisci11_resource_utilisation():
                     gross_m3 = (net_mm * 10 * ha) / (eff / 100.0)
                     hrs = round(gross_m3 / flow_m3_hr, 1)
                     q = (f"A {ha}-ha field needs {net_mm} mm net irrigation via a system with {eff}% efficiency. "
-                         f"If the borehole pump delivers {flow_m3_hr} $\\text{{m}}^3$/hour, how many hours must the pump run?")
+                         f"If the borehole pump delivers {flow_m3_hr} $\\text{{m}}^3$/hour, how many hours must the pump run (rounded to 1 decimal place)?")
                     w = [f"{v:.1f} hours" for v in [
                         round((net_mm * 10 * ha) / flow_m3_hr, 1),
-                        round(hrs * (eff / 100.0), 1),
+                        round(((net_mm * 10 * ha) * (eff / 100.0)) / flow_m3_hr, 1),
                         round(hrs * 1.5, 1), round(hrs * 0.5, 1),
                         round(hrs + 8.0, 1), round(max(1.0, hrs - 7.0), 1),
                     ] if abs(v - hrs) > 0.3]

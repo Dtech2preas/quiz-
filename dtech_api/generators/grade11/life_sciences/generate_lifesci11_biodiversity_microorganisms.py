@@ -52,7 +52,7 @@ def generate_biodiversity_microorganisms():
         ("Tuberculosis (TB)", "Bacterium (*Mycobacterium tuberculosis*)", "Airborne droplet infection forming lung tubercles and chronic cough", "Full course of prescribed antibiotics (DOTS)"),
         ("Cholera", "Bacterium (*Vibrio cholerae*)", "Waterborne infection causing severe watery diarrhoea and dehydration", "Clean drinking water, sanitation and oral rehydration"),
         ("Malaria", "Protist (*Plasmodium*)", "Transmitted by female *Anopheles* mosquito vector, destroying red blood cells and liver cells", "Insecticide-treated bed nets, antimalarial drugs, vector control"),
-        ("Candidiasis (thrush) / Ringworm", "Fungus", "Opportunistic fungal growth on mucous membranes or keratinised skin", "Topical or oral antifungal medication"),
+        ("Candidiasis (thrush) / Ringworm", "Fungus", "Opportunistic infection causing white plaques on mucous membranes or circular scaly skin rashes", "Topical or oral antifungal medication"),
     ]
     all_dis = [d[0] for d in diseases]
     all_k = ["Virus", "Virus (retrovirus)", "Bacterium (*Mycobacterium tuberculosis*)", "Bacterium (*Vibrio cholerae*)", "Protist (*Plasmodium*)", "Fungus", "Prion protein", "Multicellular tapeworm"]

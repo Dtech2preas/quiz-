@@ -114,12 +114,12 @@ def generate_questions():
         neither = n_tot - (only_a + both + only_b)
         diag = {
             "type": "venn_diagram",
-            "config": {"label_a": "Bus", "label_b": "Train", "only_a": str(only_a), "both": str(both), "only_b": str(only_b), "neither": str(neither), "title": f"Commuter Routes (n={n_tot})"},
+            "config": {"label_a": "Bus", "label_b": "Train", "only_a": str(only_a), "both": str(both), "only_b": str(only_b), "neither": "?", "title": f"Commuter Routes (n={n_tot})"},
         }
         pct_neither = round((neither / n_tot) * 100.0, 1)
         q = (
             f"Of {n_tot} commuters mapped in {r.choice(SA_TOWNS)}, {only_a + both} use Bus, {only_b + both} use Train, "
-            f"and {both} transfer between BOTH Bus and Train. What percentage use NEITHER Bus nor Train?"
+            f"and {both} transfer between BOTH Bus and Train. What percentage use NEITHER Bus nor Train (to 1 d.p.)?"
         )
         ans, wrs = ml_numeric_distractors(pct_neither, unit="%", decimals=1, max_val=100.0, custom_vals=[round((both / n_tot) * 100.0, 1), round((only_a + only_b) / n_tot * 100.0, 1), round(100.0 - pct_neither, 1)])
         exp = f"Using Bus or Train = ({only_a + both}) + ({only_b + both}) - {both} = {only_a + both + only_b}. Neither = {neither}/{n_tot} × 100 = {pct_neither:.1f}%."

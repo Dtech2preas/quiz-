@@ -119,12 +119,12 @@ def generate_agrisci11_chemistry():
     med_ph = 0
     for ph_lo in [4.0, 4.5, 5.0, 5.5, 6.0]:
         for diff_ph in [1, 2, 3, 4]:
-            for crop in ["maize", "wheat", "apples", "tea", "blueberries", "lucerne", "sorghum", "tomatoes"]:
+            for crop, setting in [("maize", "field"), ("wheat", "field"), ("apples", "orchard"), ("tea", "plantation"), ("blueberries", "berry block"), ("lucerne", "pasture"), ("sorghum", "field"), ("tomatoes", "plot")]:
                 if med_ph >= 140 or b.done("medium"):
                     break
                 ph_hi = ph_lo + diff_ph
                 factor = 10 ** diff_ph
-                q = f"Soil A in a {crop} orchard has pH {ph_lo:.1f}, while Soil B has pH {ph_hi:.1f}. How many times higher is the hydrogen ion ($\\text{{H}}^+$) concentration in Soil A compared to Soil B?"
+                q = f"Soil A in a {crop} {setting} has pH {ph_lo:.1f}, while Soil B has pH {ph_hi:.1f}. How many times higher is the hydrogen ion ($\\text{{H}}^+$) concentration in Soil A compared to Soil B?"
                 w = [f"{v:,} times" for v in [diff_ph, diff_ph * 10, 2 ** diff_ph, factor * 10, max(2, factor // 10), factor + 50] if v != factor]
                 if b.add_q("medium", "Acids, Bases and Soil pH", q, f"{factor:,} times", w,
                            f"Each 1-unit drop on the pH scale increases $[\\text{{H}}^+]$ by a factor of 10: $10^{{{diff_ph}}} = {factor:,}$ times."):
@@ -183,7 +183,7 @@ def generate_agrisci11_chemistry():
                 pure_tons = target_ca_ha * area_ha
                 actual_tons = round(pure_tons / (purity / 100.0), 2)
                 q = (f"A soil recommendation requires {target_ca_ha:.1f} t/ha of pure $\\text{{CaCO}}_3$ across a {area_ha}-hectare maize block. "
-                     f"If the available agricultural lime has a purity (neutralising value) of {purity}%, calculate the total tonnes of commercial lime needed.")
+                     f"If the available agricultural lime has a purity (neutralising value) of {purity}%, calculate the total tonnes of commercial lime needed (rounded to 2 decimal places).")
                 w = [f"{v:.2f} t" for v in [
                     pure_tons, round(pure_tons * (purity / 100.0), 2), round(actual_tons * 1.2, 2),
                     round(actual_tons * 0.8, 2), round(actual_tons + 8.5, 2), round(max(1.0, actual_tons - 7.5), 2),

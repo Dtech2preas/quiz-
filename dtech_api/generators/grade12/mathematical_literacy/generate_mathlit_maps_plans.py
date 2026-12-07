@@ -148,14 +148,20 @@ def generate_questions():
     # ── HARD POOL ─────────────────────────────────────────────────────────────
     def b_hard_route_comparison(r: random.Random) -> bool:
         t1, t2 = r.sample(SA_TOWNS, 2)
-        d_toll = r.randint(280, 480)
-        d_free = d_toll + r.randint(55, 135)
-        cons = round(r.uniform(6.8, 9.5), 1)
-        petrol = round(r.uniform(22.0, 25.0), 2)
-        toll_fee = r.randint(95, 240)
-        cost_toll = round((d_toll / 100.0) * cons * petrol + toll_fee, 2)
-        cost_free = round((d_free / 100.0) * cons * petrol, 2)
-        diff = round(abs(cost_toll - cost_free), 2)
+        for _ in range(25):
+            d_toll = r.randint(280, 480)
+            d_free = d_toll + r.randint(55, 135)
+            cons = round(r.uniform(6.8, 9.5), 1)
+            petrol = round(r.uniform(22.0, 25.0), 2)
+            toll_fee = r.randint(95, 240)
+            cost_toll_raw = (d_toll / 100.0) * cons * petrol + toll_fee
+            cost_free_raw = (d_free / 100.0) * cons * petrol
+            cost_toll = round(cost_toll_raw, 2)
+            cost_free = round(cost_free_raw, 2)
+            diff_raw = round(abs(cost_toll_raw - cost_free_raw), 2)
+            diff = round(abs(cost_toll - cost_free), 2)
+            if diff == diff_raw:
+                break
         cheaper = "Toll Highway" if cost_toll < cost_free else "Regional Bypass"
 
         diag = {

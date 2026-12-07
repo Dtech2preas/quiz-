@@ -185,7 +185,7 @@ def generate_questions():
         q = (
             f"{comp} owns existing equipment costing {fmt_rand(old_cost)} (accumulated depreciation at start: {fmt_rand(old_acc)}) "
             f"and purchased additional equipment costing {fmt_rand(new_cost)} with {months_new} months remaining in the financial year. "
-            f"Depreciation is written off at {m_txt}. Calculate total depreciation for the year."
+            f"Depreciation is written off at {m_txt}. Calculate total depreciation for the year (to the nearest Rand)."
         )
         ans, wrs = acc_rand_distractors(
             tot_dep, 0,

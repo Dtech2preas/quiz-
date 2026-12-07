@@ -59,7 +59,7 @@ CONDITIONS = [
     "at standard temperature ($25^\\circ\\text{C}$) and $1.0\\text{ mol}\\cdot\\text{dm}^{-3}$ electrolyte concentration",
     "under standard thermodynamic conditions ($298\\text{ K}$, $1.0\\text{ mol}\\cdot\\text{dm}^{-3}$)",
     "using a high-resistance digital voltmeter at $25^\\circ\\text{C}$",
-    "in a freshly assembled electrochemical cell at standard state",
+    "at standard state ($298\\text{ K}$, $1.0\\text{ mol}\\cdot\\text{dm}^{-3}$)",
     "initially at $298\\text{ K}$ with $1.0\\text{ mol}\\cdot\\text{dm}^{-3}$ solutions",
 ]
 
@@ -162,8 +162,9 @@ def generate_questions():
             ]
             exp = f"The species with the more negative reduction potential (${an_sym}$, ${e_an:+.2f}\\text{{ V}}$) is the stronger reducing agent and oxidises at the anode."
         elif variant == "eflow":
+            an_tex, ca_tex = _sym_tex(an_sym), _sym_tex(ca_sym)
             q = (
-                f"In a cell combining ${an_sym}/{an_ion_tex}$ ($E^\\theta = {e_an:+.2f}\\text{{ V}}$) and ${ca_sym}/{ca_ion_tex}$ ($E^\\theta = {e_ca:+.2f}\\text{{ V}}$) {cond}, "
+                f"In a cell combining ${an_tex}/{an_ion_tex}$ ($E^\\theta = {e_an:+.2f}\\text{{ V}}$) and ${ca_tex}/{ca_ion_tex}$ ($E^\\theta = {e_ca:+.2f}\\text{{ V}}$) {cond}, "
                 f"in which direction do electrons flow through the external circuit?"
             )
             ans = f"From the {an_sym} anode to the {ca_sym} cathode"
@@ -172,9 +173,9 @@ def generate_questions():
                 f"Through the salt bridge from {an_sym} to {ca_sym}",
                 f"Through the aqueous electrolyte from {ca_sym} to {an_sym}",
                 f"Alternating back and forth in the connecting wire",
-                f"No electron flow occurs when $E^\\theta_{{cell}} > 0$",
+                f"No electron flow occurs when $E^\\theta_{{\\text{{cell}}}} > 0$",
             ]
-            exp = f"Oxidation at the ${an_sym}$ anode releases electrons that travel via the external wire to the ${ca_sym}$ cathode."
+            exp = f"Oxidation at the ${an_tex}$ anode releases electrons that travel via the external wire to the ${ca_tex}$ cathode."
         else:
             q = (
                 f"In a working ${an_sym}/{ca_sym}$ galvanic cell using a $\\text{{KNO}}_3$ salt bridge {cond}, "
@@ -506,7 +507,9 @@ def generate_questions():
             ]
             exp = f"Adding product ion ${an_ion_tex}$ favours the reverse reaction, reducing the measured cell EMF."
         else:
-            q = f"Why does the voltmeter reading of a ${an_sym}/{ca_sym}$ galvanic cell eventually drop to $0.00\\text{{ V}}$?"
+            art = "an" if an_sym[0].lower() in "aeio" else "a"
+            an_tex, ca_tex = _sym_tex(an_sym), _sym_tex(ca_sym)
+            q = f"Why does the voltmeter reading of {art} ${an_tex}/{ca_tex}$ galvanic cell eventually drop to $0.00\\text{{ V}}$?"
             ans = "The cell reaction reaches dynamic chemical equilibrium where forward and reverse rates are equal."
             wrongs = [
                 "The standard reduction potentials of the two metals become equal.",
@@ -515,7 +518,7 @@ def generate_questions():
                 "The cathode dissolves completely into the anode beaker.",
                 "Electrons stop existing inside the metallic electrodes.",
             ]
-            exp = "At dynamic chemical equilibrium there is no net electron transfer, so $V = 0.00\\text{{ V}}$."
+            exp = "At dynamic chemical equilibrium there is no net electron transfer, so $V = 0.00\\text{ V}$."
         return add_q("hard", "Non-Standard Cell Potential and Equilibrium", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
 
     builders = {

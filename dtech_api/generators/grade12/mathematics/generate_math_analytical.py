@@ -404,12 +404,13 @@ def generate_math_analytical():
         if area2 < 4:
             return False
         area = area2 / 2.0
-        ans, wrongs = numeric_distractors(area, decimals=1 if area2 % 2 else 0, unit=" units^2", allow_negative=False)
+        area_s = str(int(area)) if area2 % 2 == 0 else f"{area:.1f}"
+        ans, wrongs = numeric_distractors(area, decimals=1 if area2 % 2 else 0, unit=" units²", allow_negative=False)
         return add_q(
             "hard", "Coordinate Geometry",
             f"Calculate the area of $\\triangle ABC$ with vertices $A({ax}; {ay})$, $B({bx}; {by})$, and $C({cx}; {cy})$.",
             ans, wrongs,
-            f"Using vector/shoelace determinant $\\frac{{1}}{{2}}|({bx-ax})({cy-ay}) - ({cx-ax})({by-ay})| = {area}$.",
+            f"Using vector/shoelace determinant $\\frac{{1}}{{2}}|({bx-ax})({cy-ay}) - ({cx-ax})({by-ay})| = {area_s}$.",
             "Problem Solving",
         )
 

@@ -69,7 +69,7 @@ def generate_questions():
         q_charge = i_val * t_sec
         ans, wrongs = phys_numeric_distractors(
             q_charge, unit=r"\text{ C}", decimals=1,
-            custom_vals=[i_val * mins, i_val / t_sec, t_sec / i_val, q_charge * 0.5],
+            custom_vals=[i_val * mins, i_val * t_sec / 2.0, q_charge + i_val, q_charge * 0.5],
         )
         q = f"A constant current of ${i_val:.2f}\\text{{ A}}$ flows through a conductor for ${mins}\\text{{ min}}$. Calculate the total charge that passes a cross-section of the conductor."
         exp = f"$Q = I\\Delta t = ({i_val:.2f})({mins} \\times 60) = {q_charge:.1f}\\text{{ C}}$."

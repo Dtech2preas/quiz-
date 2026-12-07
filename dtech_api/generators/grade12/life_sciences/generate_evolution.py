@@ -168,7 +168,7 @@ def generate_questions():
         q = (
             f"During hominid evolution, an earlier specimen had a cranial capacity of ${c1}\\text{{ cm}}^3$, "
             f"whereas a later Homo specimen had a cranial capacity of ${c2}\\text{{ cm}}^3$. "
-            f"Calculate the percentage increase in cranial capacity."
+            f"Calculate the percentage increase in cranial capacity (to 2 decimal places)."
         )
         exp = f"$\\%\\text{{ increase}} = \\frac{{{c2} - {c1}}}{{{c1}}} \\times 100\\% = {pct_inc:.2f}\\%$."
         return add_q("medium", "Cranial Capacity Quantitative Trends", q, ans, wrongs, exp, "Routine Procedures")
@@ -294,7 +294,7 @@ def generate_questions():
         q = (
             f"Between {f1['species']} (${f1['age_ma']:.2f}\\text{{ Ma}}$, cranial volume ${f1['cranial_cc']}\\text{{ cm}}^3$) "
             f"and {f2['species']} (${f2['age_ma']:.2f}\\text{{ Ma}}$, cranial volume ${f2['cranial_cc']}\\text{{ cm}}^3$), "
-            f"calculate the average rate of cranial capacity expansion in $\\text{{cm}}^3$ per million years."
+            f"calculate the average rate of cranial capacity expansion in $\\text{{cm}}^3$ per million years (to 1 decimal place)."
         )
         exp = f"$\\text{{Rate}} = \\frac{{{f2['cranial_cc']} - {f1['cranial_cc']}}}{{{f1['age_ma']:.2f} - {f2['age_ma']:.2f}}} = \\frac{{{dcc}}}{{{dt:.2f}}} = {rate:.1f}\\text{{ cm}}^3/\\text{{Ma}}$."
         return add_q("hard", "Rate of Evolutionary Brain Expansion", q, ans, wrongs, exp, "Higher-Order Reasoning")

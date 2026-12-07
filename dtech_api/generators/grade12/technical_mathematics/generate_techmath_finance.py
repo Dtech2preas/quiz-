@@ -123,7 +123,7 @@ def generate() -> List[Dict[str, Any]]:
             f"Determine the effective annual interest rate equivalent to a nominal rate of {fmt_num(nom, 1)}% p.a. compounded {lbl} (correct to 2 d.p.).",
             corr,
             wrongs,
-            f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{nom/100:.3f}}}{{{m}}}\\right)^{{{m}}} \\implies i_{{\\text{{eff}}}} = {corr}$.",
+            f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{nom/100:.3f}}}{{{m}}}\\right)^{{{m}}} \\implies i_{{\\text{{eff}}}} = {eff:.2f}\\%$.",
             "Routine Procedures",
         )
 
@@ -144,7 +144,7 @@ def generate() -> List[Dict[str, Any]]:
             f"An account yields an effective annual interest rate of {fmt_num(eff, 2)}% p.a. Calculate the equivalent nominal annual rate compounded {lbl} (to 2 d.p.).",
             corr,
             wrongs,
-            f"$i^{{({m})}} = {m}\\left[(1 + {eff/100:.4f})^{{1/{m}}} - 1\\right] = {corr}$.",
+            f"$i^{{({m})}} = {m}\\left[(1 + {eff/100:.4f})^{{1/{m}}} - 1\\right] = {nom:.2f}\\%$.",
             "Complex Procedures",
         )
 
@@ -168,7 +168,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A generator bought for {fmt_rand(p, 0)} has a book value of {fmt_rand(a_val, 2)} after {years} years on the reducing-balance method. Calculate the annual depreciation rate (to 1 d.p.).",
             corr,
             wrongs,
-            f"$i = 1 - \\sqrt[{years}]{{{fmt_rand(a_val, 2)}/{fmt_rand(p, 0)}}} = {corr}$ p.a.",
+            f"$i = 1 - \\sqrt[{years}]{{{fmt_rand(a_val, 2)}/{fmt_rand(p, 0)}}} = {rate_calc:.1f}\\%$ p.a.",
             "Complex Procedures",
         )
 
@@ -227,7 +227,7 @@ def generate() -> List[Dict[str, Any]]:
             f"How many years will it take for {fmt_rand(p, 0)} to grow to {fmt_rand(a_val, 2)} if interest is {fmt_num(rate, 1)}% p.a. compounded {lbl} (answer to 2 d.p.)?",
             corr,
             wrongs,
-            f"Using $n = \\frac{{\\ln(A/P)}}{{\\ln(1+i)}} = {fmt_num(n_periods, 2)}$ periods; dividing by {m} gives ${corr}$.",
+            f"Using $n = \\frac{{\\ln(A/P)}}{{\\ln(1+i)}} = {fmt_num(n_periods, 2)}$ periods; dividing by {m} gives ${fmt_num(years, 2)}$ years.",
             "Complex Procedures",
         )
 

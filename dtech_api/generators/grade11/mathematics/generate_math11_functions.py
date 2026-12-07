@@ -115,6 +115,7 @@ def generate_math11_functions():
                     med_quad += 1
 
     # 2b. Exponential y-intercepts (120)
+    from fractions import Fraction
     med_exp = 0
     for a in [1, 2, 3, -1]:
         for base in [2, 3, 4]:
@@ -124,16 +125,23 @@ def generate_math11_functions():
                         break
                     if p == 0:
                         continue
-                    y_int = round(a * (base ** (-p)) + q_val, 2)
+                    exact_f = Fraction(a) * (Fraction(base) ** (-p)) + q_val
+                    is_exact = (exact_f * 100).denominator == 1
+                    y_int = round(float(exact_f), 2)
                     if y_int == int(y_int):
                         y_int = int(y_int)
                     p_str = f"x - {p}" if p > 0 else f"x + {abs(p)}"
                     q_str = f"+ {q_val}" if q_val > 0 else (f"- {abs(q_val)}" if q_val < 0 else "")
-                    q = f"Find the $y$-intercept of the exponential function $f(x) = {a} \\cdot {base}^{{{p_str}}} {q_str}$."
+                    a_lead = "" if a == 1 else ("-" if a == -1 else f"{a} \\cdot ")
+                    q_tail = f" {q_str}" if q_str else ""
+                    round_note = "" if is_exact else " (correct to 2 decimal places)"
+                    q = f"Find the $y$-intercept of the exponential function $f(x) = {a_lead}{base}^{{{p_str}}}{q_tail}${round_note}."
                     corr = f"$(0; {y_int})$"
-                    wrongs = [f"$(0; {q_val})$", f"$(0; {a + q_val})$", f"$(0; {y_int + 1})$", f"$(0; {y_int - 1})$", f"$({y_int}; 0)$", f"$(0; {a * base + q_val})$"]
+                    wrongs = [f"$(0; {q_val})$", f"$(0; {a + q_val})$", f"$(0; {round(y_int + 1, 2) if isinstance(y_int, float) else y_int + 1})$", f"$(0; {round(y_int - 1, 2) if isinstance(y_int, float) else y_int - 1})$", f"$({y_int}; 0)$", f"$(0; {a * base + q_val})$"]
+                    eq_sym = "=" if is_exact else "\\approx"
+                    q_expl = f" {q_str}" if q_val != 0 else ""
                     if b.add_q("medium", "Exponential Functions", q, corr, wrongs,
-                               f"Substitute $x = 0$: $y = {a} \\cdot {base}^{{{-p}}} + ({q_val}) = {y_int}$.",
+                               f"Substitute $x = 0$: $y = {a_lead}{base}^{{{-p}}}{q_expl} {eq_sym} {y_int}$.",
                                diagram={"type": "exponential_log_graph", "only_exp": True, "title": "Exponential Graph Sketch"}):
                         med_exp += 1
 
@@ -200,11 +208,13 @@ def generate_math11_functions():
                     avg = (y2 - y1) / (x2 - x1)
                     if avg == int(avg):
                         avg = int(avg)
-                    b_str = f"+ {b_coef}x" if b_coef > 0 else (f"- {abs(b_coef)}x" if b_coef < 0 else "")
-                    q = f"Calculate the average gradient of $f(x) = {a}x^2 {b_str}$ between $x = {x1}$ and $x = {x2}$."
+                    a_str = "" if a == 1 else ("-" if a == -1 else str(a))
+                    b_str = " + x" if b_coef == 1 else (" - x" if b_coef == -1 else (f" + {b_coef}x" if b_coef > 0 else (f" - {abs(b_coef)}x" if b_coef < 0 else "")))
+                    q = f"Calculate the average gradient of $f(x) = {a_str}x^2{b_str}$ between $x = {x1}$ and $x = {x2}$."
                     corr = f"${avg}$"
                     wrongs = [f"${avg + o}$" for o in [-4, -2, -1, 1, 2, 3, 5] if avg + o != avg]
-                    if b.add_q("hard", "Average Gradient", q, corr, wrongs, f"Average gradient $= \\frac{{f({x2}) - f({x1})}}{{{x2} - ({x1})}} = {avg}$."):
+                    x1_den = f"({x1})" if x1 < 0 else str(x1)
+                    if b.add_q("hard", "Average Gradient", q, corr, wrongs, f"Average gradient $= \\frac{{f({x2}) - f({x1})}}{{{x2} - {x1_den}}} = {avg}$."):
                         hard_grad += 1
 
     # 3b. Axes of symmetry of hyperbola (70)

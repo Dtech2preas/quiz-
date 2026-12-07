@@ -90,7 +90,7 @@ def generate_biodiversity_animals():
 
     # Coelom, gut & blood-system traits across all 6 phyla (fill easy to 300)
     ph_matrix = [
-        ("Porifera (sponges)", "Absent (cellular pores only)", "No gut (intracellular filter feeding)", "Absent (diffusion in water)"),
+        ("Porifera (sponges)", "Absent (cellular pores only)", "No gut (intracellular filter feeding)", "Absent (diffusion)"),
         ("Cnidaria (jellyfish)", "Acoelomate", "Blind gut (one opening)", "Absent (diffusion)"),
         ("Platyhelminthes (flatworms)", "Acoelomate", "Blind gut (one opening)", "Absent (diffusion)"),
         ("Annelida (earthworms)", "True coelom", "Through-gut (mouth and anus)", "Closed circulatory system"),
@@ -108,7 +108,7 @@ def generate_biodiversity_animals():
                     [x for x in ["No gut (intracellular filter feeding)", "Blind gut (one opening)", "Through-gut (mouth and anus)", "External mycelial absorption", "Photosynthetic stroma", "Ruminant four-chamber stomach only", "Phloem sieve tubes"] if x != gut_t],
                     f"{ph_n}: {gut_t}.")
             g.add_q("easy", "Circulatory Systems", f"In {ctx}, what type of **blood/transport system** does {ph_n} have?", blood_t,
-                    [x for x in ["Absent (diffusion in water)", "Absent (diffusion)", "Closed circulatory system", "Open circulatory system", "Xylem and phloem vessels", "Lymphatic lacteals only", "Single-celled contractile vacuole"] if x != blood_t],
+                    [x for x in ["Water vascular system", "Absent (diffusion)", "Closed circulatory system", "Open circulatory system", "Xylem and phloem vessels", "Lymphatic lacteals only", "Single-celled contractile vacuole"] if x != blood_t],
                     f"{ph_n}: {blood_t}.")
 
     # ==========================================================
@@ -168,7 +168,7 @@ def generate_biodiversity_animals():
         for i in range(52):
             if g.done("hard"):
                 break
-            tag = ["Cladogram Synthesis", "Biomechanics & Scaling", "Parasite Adaptation", "Symmetry Ecology", "Evolutionary Zoology", "Physiological Constraint", "Comparative Cladistics", "Invertebrate Adaptation", "CAPS Exam Synthesis", "Body Plan Trade-off", "Phylogenetic Node", "Respiratory Scaling", "Intestinal Parasitism", "Adaptive Morphology", "Zoological Reasoning", "Moulting Biology", "Host-Parasite Coevolution", "Marine vs Terrestrial", "Structural Limits", "Organismal Diversity", "Morphological Analysis", "Exam Evaluation", "Animal Phylogeny", "Functional Design", "Ecological Niche", "Bio Synthesis"][i % 26]
+            tag = ["Cladogram Synthesis", "Biomechanics & Scaling", "Animal Evolution", "Symmetry Ecology", "Evolutionary Zoology", "Physiological Constraint", "Comparative Cladistics", "Invertebrate Adaptation", "CAPS Exam Synthesis", "Body Plan Trade-off", "Phylogenetic Node", "Respiratory Scaling", "Structural Adaptation", "Adaptive Morphology", "Zoological Reasoning", "Body Cavity Analysis", "Comparative Anatomy", "Marine vs Terrestrial", "Structural Limits", "Organismal Diversity", "Morphological Analysis", "Exam Evaluation", "Animal Phylogeny", "Functional Design", "Ecological Niche", "Bio Synthesis"][i % 26]
             g.add_q("hard", "Phylogenetics & Evolutionary Constraints", f"[{tag} #{i+1}] {q_t}", corr, wr, corr + ".")
 
     g.save()

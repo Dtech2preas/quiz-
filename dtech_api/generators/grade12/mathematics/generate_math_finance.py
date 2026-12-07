@@ -45,9 +45,9 @@ def generate_math_finance():
             wrongs = _money_distractors(A, [A_comp, P * i * n, P * (1 + i) ** (n - 1), P + rate * n * 10])
             return add_q(
                 "easy", "Simple Interest",
-                f"Calculate the accumulated amount if ${_rand_money(P)}$ is invested for ${n}$ years at ${rate}\\%$ p.a. simple interest.",
+                f"Calculate the accumulated amount if {_rand_money(P)} is invested for ${n}$ years at ${rate}\\%$ p.a. simple interest.",
                 ans, wrongs,
-                f"$A = P(1 + in) = {P}(1 + {i} \\times {n}) = {ans}$.",
+                f"$A = P(1 + in) = {P}(1 + {i} \\times {n})$ = {ans}.",
                 "Knowledge",
             )
         A = P * ((1 + i) ** n)
@@ -56,9 +56,9 @@ def generate_math_finance():
         wrongs = _money_distractors(A, [A_simp, P * ((1 + i) ** (n - 1)), P * ((1 + i) ** (n + 1)), P * ((1 + i / 2) ** n)])
         return add_q(
             "easy", "Compound Interest",
-            f"Calculate the final value of ${_rand_money(P)}$ invested for ${n}$ years at ${rate}\\%$ p.a. compounded annually.",
+            f"Calculate the final value of {_rand_money(P)} invested for ${n}$ years at ${rate}\\%$ p.a. compounded annually.",
             ans, wrongs,
-            f"$A = P(1 + i)^n = {P}(1 + {i})^{{{n}}} = {ans}$.",
+            f"$A = P(1 + i)^n = {P}(1 + {i})^{{{n}}}$ = {ans}.",
             "Knowledge",
         )
 
@@ -73,9 +73,9 @@ def generate_math_finance():
             wrongs = _money_distractors(A, [P * max(0.05, 1 - i * n), P * ((1 + i) ** n), P * ((1 - i) ** (n - 1)), P - A])
             return add_q(
                 "easy", "Depreciation",
-                f"A delivery vehicle worth ${_rand_money(P)}$ depreciates at ${rate}\\%$ p.a. on a reducing-balance basis. Calculate its book value after ${n}$ years.",
+                f"A delivery vehicle worth {_rand_money(P)} depreciates at ${rate}\\%$ p.a. on a reducing-balance basis. Calculate its book value after ${n}$ years.",
                 ans, wrongs,
-                f"$A = P(1 - i)^n = {P}(1 - {i})^{{{n}}} = {ans}$.",
+                f"$A = P(1 - i)^n = {P}(1 - {i})^{{{n}}}$ = {ans}.",
                 "Knowledge",
             )
         A = P * (1 - i * n)
@@ -85,9 +85,9 @@ def generate_math_finance():
         wrongs = _money_distractors(A, [P * ((1 - i) ** n), P - A, P * (1 + i * n), A + P * i])
         return add_q(
             "easy", "Depreciation",
-            f"Office equipment costing ${_rand_money(P)}$ depreciates at ${rate}\\%$ p.a. on the straight-line method. Determine its book value after ${n}$ years.",
+            f"Office equipment costing {_rand_money(P)} depreciates at ${rate}\\%$ p.a. on the straight-line method. Determine its book value after ${n}$ years.",
             ans, wrongs,
-            f"$A = P(1 - in) = {P}(1 - {i} \\times {n}) = {ans}$.",
+            f"$A = P(1 - in) = {P}(1 - {i} \\times {n})$ = {ans}.",
             "Knowledge",
         )
 
@@ -102,9 +102,9 @@ def generate_math_finance():
             wrongs = _money_distractors(A, [P * ((1 + nom / 100.0) ** yrs), P * (1 + (nom / 100.0) * yrs), P * ((1 + (nom / 100.0) / m) ** yrs)])
             return add_q(
                 "easy", "Compounding Periods",
-                f"Calculate the future value of ${_rand_money(P)}$ invested for ${yrs}$ years at ${nom}\\%$ p.a. compounded {label}.",
+                f"Calculate the future value of {_rand_money(P)} invested for ${yrs}$ years at ${nom}\\%$ p.a. compounded {label}.",
                 ans, wrongs,
-                f"With $m = {m}$, $i = \\frac{{{nom / 100.0}}}{{{m}}}$ and $n = {yrs} \\times {m} = {yrs * m}$, giving $A = {ans}$.",
+                f"With $m = {m}$, $i = \\frac{{{nom / 100.0}}}{{{m}}}$ and $n = {yrs} \\times {m} = {yrs * m}$, giving $A =$ {ans}.",
                 "Routine Procedures",
             )
         n_total = yrs * m
@@ -152,7 +152,7 @@ def generate_math_finance():
         wrongs = _money_distractors(F, [x * n, x * (1 - (1 + i) ** (-n)) / i, F * (1 + i), x * (((1 + rate / 100.0) ** yrs - 1) / (rate / 100.0))])
         return add_q(
             "medium", "Future Value Annuities",
-            f"Starting one month from now, equal monthly deposits of ${_rand_money(x)}$ are made into an account earning ${rate}\\%$ p.a. compounded monthly for ${yrs}$ years. Calculate the accumulated value immediately after the last deposit.",
+            f"Starting one month from now, equal monthly deposits of {_rand_money(x)} are made into an account earning ${rate}\\%$ p.a. compounded monthly for ${yrs}$ years. Calculate the accumulated value immediately after the last deposit.",
             ans, wrongs,
             f"$F = \\frac{{x[(1 + i)^n - 1]}}{{i}}$ with $x = {x}, i = \\frac{{{rate/100}}}{{12}}, n = {n}$ yields {ans}.",
             "Routine Procedures",
@@ -169,7 +169,7 @@ def generate_math_finance():
         wrongs = _money_distractors(x, [loan / n, loan * i / ((1 + i) ** n - 1), x * 1.12, x * 0.88])
         return add_q(
             "medium", "Present Value Annuities",
-            f"A loan of ${_rand_money(loan)}$ is repaid in equal monthly instalments over ${yrs}$ years starting one month after the loan is granted, at ${rate}\\%$ p.a. compounded monthly. Calculate the monthly instalment.",
+            f"A loan of {_rand_money(loan)} is repaid in equal monthly instalments over ${yrs}$ years starting one month after the loan is granted, at ${rate}\\%$ p.a. compounded monthly. Calculate the monthly instalment.",
             ans, wrongs,
             f"$x = \\frac{{P \\cdot i}}{{1 - (1 + i)^{{-n}}}}$ with $P = {loan}, n = {n}, i = \\frac{{{rate/100}}}{{12}}$ gives {ans}.",
             "Routine Procedures",
@@ -197,7 +197,7 @@ def generate_math_finance():
         )
         return add_q(
             "medium", "Loan Term (Logarithms)",
-            f"How many years (correct to TWO decimal places) will it take ${_rand_money(P)}$ to grow to ${_rand_money(A)}$ at ${rate}\\%$ p.a. compounded {label}?",
+            f"How many years (correct to TWO decimal places) will it take {_rand_money(P)} to grow to {_rand_money(A)} at ${rate}\\%$ p.a. compounded {label}?",
             ans, wrongs,
             f"${A} = {P}(1 + {i:.6f})^{{{m}t}} \\implies {m}t = \\frac{{\\ln({mult})}}{{\\ln(1 + {i:.6f})}} = {n_periods:.2f} \\implies t = {yrs:.2f}$ years.",
             "Complex Procedures",
@@ -224,7 +224,7 @@ def generate_math_finance():
         )
         return add_q(
             "medium", "Interest Rates",
-            f"Calculate the annual nominal interest rate (correct to TWO decimal places), compounded {label}, required for ${_rand_money(P)}$ to accumulate to ${_rand_money(A)}$ in ${yrs}$ years.",
+            f"Calculate the annual nominal interest rate (correct to TWO decimal places), compounded {label}, required for {_rand_money(P)} to accumulate to {_rand_money(A)} in ${yrs}$ years.",
             ans, wrongs,
             f"$1 + \\frac{{r}}{{{m}}} = \\left(\\frac{{{A}}}{{{P}}}\\right)^{{\\frac{{1}}{{{n}}}}} \\implies r = {i_nom:.2f}\\%$ p.a.",
             "Complex Procedures",
@@ -247,9 +247,9 @@ def generate_math_finance():
         wrongs = _money_distractors(bal, [P - x * k, bal * 1.1, bal * 0.9, x * k])
         return add_q(
             "hard", "Loan Balance",
-            f"A home loan of ${_rand_money(P)}$ is repaid over ${yrs}$ years at ${rate}\\%$ p.a. compounded monthly with a monthly instalment of ${_rand_money(x)}$. Calculate the outstanding balance immediately after the ${k}^{{\\text{{th}}}}$ payment.",
+            f"A home loan of {_rand_money(P)} is repaid over ${yrs}$ years at ${rate}\\%$ p.a. compounded monthly with a monthly instalment of {_rand_money(x)}. Calculate the outstanding balance immediately after the ${k}^{{\\text{{th}}}}$ payment.",
             ans, wrongs,
-            f"Remaining payments $= {n} - {k} = {rem}$. $B = x\\frac{{1 - (1 + i)^{{-{rem}}}}}{{i}} = {ans}$ (matches forward accumulation $\\approx {_rand_money(bal_alt)}$).",
+            f"Remaining payments $= {n} - {k} = {rem}$. $B = x\\frac{{1 - (1 + i)^{{-{rem}}}}}{{i}}$ = {ans} (matches forward accumulation $\\approx$ {_rand_money(bal_alt)}).",
             "Complex Procedures",
         )
 
@@ -269,9 +269,9 @@ def generate_math_finance():
         wrongs = _money_distractors(x, [no_defer_x, P * ((1 + i) ** (defer_m + 1)) * i / (1 - (1 + i) ** (-n)), P * ((1 + i) ** (defer_m - 1)) * i / (1 - (1 + i) ** (-n))])
         return add_q(
             "hard", "Deferred Annuities",
-            f"A borrower takes a loan of ${_rand_money(P)}$ at ${rate}\\%$ p.a. compounded monthly. Due to a grace period, the first of ${n}$ equal monthly instalments is paid at the end of month ${defer_m + 1}$. Calculate the monthly instalment.",
+            f"A borrower takes a loan of {_rand_money(P)} at ${rate}\\%$ p.a. compounded monthly. Due to a grace period, the first of ${n}$ equal monthly instalments is paid at the end of month ${defer_m + 1}$. Calculate the monthly instalment.",
             ans, wrongs,
-            f"The loan accumulates interest for ${defer_m}$ months to ${_rand_money(P_grown)}$ one month before the first payment. Solving PV annuity with $n = {n}$ gives $x = {ans}$.",
+            f"The loan accumulates interest for ${defer_m}$ months to {_rand_money(P_grown)} one month before the first payment. Solving PV annuity with $n = {n}$ gives $x =$ {ans}.",
             "Problem Solving",
         )
 
@@ -299,9 +299,9 @@ def generate_math_finance():
         )
         return add_q(
             "hard", "Sinking Funds",
-            f"A printer bought a machine for ${_rand_money(old_cost)}$. Replacement cost inflates at ${infl}\\%$ p.a., while the old machine depreciates at ${dep_rate}\\%$ p.a. on reducing balance and is sold for scrap after ${yrs}$ years. Calculate the monthly sinking fund deposit (starting in 1 month at ${fund_rate}\\%$ p.a. compounded monthly) needed to replace it.",
+            f"A printer bought a machine for {_rand_money(old_cost)}. Replacement cost inflates at ${infl}\\%$ p.a., while the old machine depreciates at ${dep_rate}\\%$ p.a. on reducing balance and is sold for scrap after ${yrs}$ years. Calculate the monthly sinking fund deposit (starting in 1 month at ${fund_rate}\\%$ p.a. compounded monthly) needed to replace it.",
             ans, wrongs,
-            f"New cost $= {_rand_money(new_cost)}$; scrap $= {_rand_money(scrap)}$; sinking fund target $= {_rand_money(target_f)}$. Solving FV annuity for ${n}$ deposits gives $x = {ans}$.",
+            f"New cost = {_rand_money(new_cost)}; scrap = {_rand_money(scrap)}; sinking fund target = {_rand_money(target_f)}. Solving FV annuity for ${n}$ deposits gives $x =$ {ans}.",
             "Problem Solving",
         )
 
@@ -325,9 +325,9 @@ def generate_math_finance():
         )
         return add_q(
             "hard", "Final Smaller Payment",
-            f"A loan of ${_rand_money(P)}$ at ${rate}\\%$ p.a. compounded monthly is repaid in monthly instalments of ${_rand_money(x)}$, followed by one final smaller payment 1 month after the last full instalment. Calculate the value of the final smaller payment.",
+            f"A loan of {_rand_money(P)} at ${rate}\\%$ p.a. compounded monthly is repaid in monthly instalments of {_rand_money(x)}, followed by one final smaller payment 1 month after the last full instalment. Calculate the value of the final smaller payment.",
             ans, wrongs,
-            f"$n = {n_exact:.4f}$, so there are ${n_full}$ full payments. Balance after ${n_full}$ payments is ${_rand_money(bal_after_full)}$; with 1 month's interest, final payment $= {ans}$.",
+            f"$n = {n_exact:.4f}$, so there are ${n_full}$ full payments. Balance after ${n_full}$ payments is {_rand_money(bal_after_full)}; with 1 month's interest, final payment = {ans}.",
             "Problem Solving",
         )
 
@@ -346,9 +346,9 @@ def generate_math_finance():
         wrongs = _money_distractors(F, [F_n, F_1m_wait, x * n_deps, x * (((1 + i) ** (n_deps + 1) - 1) / i)])
         return add_q(
             "hard", "Future Value Annuities",
-            f"${_rand_money(x)}$ is deposited into a savings account immediately ($t = 0$) and then at the end of every month for ${yrs}$ years, including a final deposit at the end of year ${yrs}$. If interest is ${rate}\\%$ p.a. compounded monthly, calculate the accumulated balance immediately after the final deposit.",
+            f"{_rand_money(x)} is deposited into a savings account immediately ($t = 0$) and then at the end of every month for ${yrs}$ years, including a final deposit at the end of year ${yrs}$. If interest is ${rate}\\%$ p.a. compounded monthly, calculate the accumulated balance immediately after the final deposit.",
             ans, wrongs,
-            f"Because a deposit occurs at $t = 0$ as well as all ${n_months}$ month-ends, there are $n = {n_deps}$ deposits, giving $F = {ans}$.",
+            f"Because a deposit occurs at $t = 0$ as well as all ${n_months}$ month-ends, there are $n = {n_deps}$ deposits, giving $F =$ {ans}.",
             "Problem Solving",
         )
 
@@ -374,9 +374,9 @@ def generate_math_finance():
         )
         return add_q(
             "hard", "Timelines",
-            f"${_rand_money(P)}$ is invested for ${y1 + y2}$ years. For the first ${y1}$ years, interest is ${r1}\\%$ p.a. compounded quarterly; at the end of year ${y1}$, an extra ${_rand_money(dep)}$ is deposited and the rate changes to ${r2}\\%$ p.a. compounded monthly for the remaining ${y2}$ years. Calculate the final accumulated value.",
+            f"{_rand_money(P)} is invested for ${y1 + y2}$ years. For the first ${y1}$ years, interest is ${r1}\\%$ p.a. compounded quarterly; at the end of year ${y1}$, an extra {_rand_money(dep)} is deposited and the rate changes to ${r2}\\%$ p.a. compounded monthly for the remaining ${y2}$ years. Calculate the final accumulated value.",
             ans, wrongs,
-            f"After ${y1}$ years + deposit: ${_rand_money(step1)}$. Compounding monthly for ${y2}$ years gives {ans}.",
+            f"After ${y1}$ years + deposit: {_rand_money(step1)}. Compounding monthly for ${y2}$ years gives {ans}.",
             "Complex Procedures",
         )
 

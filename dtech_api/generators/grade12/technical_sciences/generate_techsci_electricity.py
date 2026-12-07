@@ -234,10 +234,10 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "medium",
             "Parallel-Plate Capacitors",
-            f"A parallel-plate capacitor with air between plates of area ${area_cm2}\\text{{ cm}}^2$ has plate separation $d = {fmt_num(d_mm, 1)}$ mm. Calculate its capacitance ($\\varepsilon_0 = 8.85 \\times 10^{{-12}}\\text{{ F/m}}$).",
+            f"A parallel-plate capacitor with air between plates of area ${area_cm2}\\text{{ cm}}^2$ has plate separation $d = {fmt_num(d_mm, 1)}$ mm. Calculate its capacitance in scientific notation to 2 d.p. ($\\varepsilon_0 = 8.85 \\times 10^{{-12}}\\text{{ F/m}}$).",
             corr,
             wrongs,
-            f"$C = \\dfrac{{\\varepsilon_0 A}}{{d}} = \\dfrac{{(8.85 \\times 10^{{-12}})({area_cm2} \\times 10^{{-4}})}}{{{d_mm} \\times 10^{{-3}}}} = {corr}$.",
+            f"$C = \\dfrac{{\\varepsilon_0 A}}{{d}} = \\dfrac{{(8.85 \\times 10^{{-12}})({area_cm2} \\times 10^{{-4}})}}{{{d_mm} \\times 10^{{-3}}}} =$ {corr}.",
             "Routine Procedures",
         )
 

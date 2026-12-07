@@ -302,12 +302,13 @@ def generate_math_geometry():
         dc = r.randint(4, 28)
         bc = bd + dc
         ab = math.sqrt(bd * bc)
+        ab_s = str(int(ab)) if ab == int(ab) else f"{ab:.2f}"
         ans, wrongs = numeric_distractors(ab, decimals=2 if ab != int(ab) else 0, unit=" cm", allow_negative=False)
         return add_q(
             "hard", "Similarity",
             f"In circle geometry, $\\triangle ABD \\;|||\\; \\triangle CBA$ so that $AB^2 = BD \\cdot BC$, where points $B, D, C$ lie on a straight line. If $BD = {bd}\\text{{ cm}}$ and $DC = {dc}\\text{{ cm}}$, calculate the length of $AB$ (correct to TWO decimal places where applicable).",
             ans, wrongs,
-            f"$BC = {bd} + {dc} = {bc}\\text{{ cm}}$. From similarity, $AB = \\sqrt{{{bd} \\times {bc}}} = {ans}$.",
+            f"$BC = {bd} + {dc} = {bc}\\text{{ cm}}$. From similarity, $AB = \\sqrt{{{bd} \\times {bc}}} = {ab_s}\\text{{ cm}}$.",
             "Problem Solving",
         )
 

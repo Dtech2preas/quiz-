@@ -155,18 +155,45 @@ def generate_agrisci11_plant_studies():
          ["Large brightly coloured petals with sweet nectar", "Sticky spiky pollen grains", "Heavy scented tubular corollas", "Brightly coloured bracts attracting sunbirds", "Hidden anthers inside closed keels", "Fleshy sweet pericarps"]),
         ("Insect-pollinated flowers (e.g. sunflower, apple)", "Brightly coloured petals, nectar glands, scent, and sticky/spiky pollen grains",
          ["Feathery protruding stigmas and no nectar", "Microscopic smooth pollen blown by wind", "Dull green reduced floral bracts", "Long pendulous anthers with dry pollen", "Absence of petals and fragrance", "Sporangia on frond undersides"]),
+    ]
+    dorm_items = [
         ("Scarification of hard seed coats", "Mechanical scratching or acid treatment of an impermeable testa to allow water imbibition",
          ["Cold stratification at 4 °C", "Storage at high humidity", "Adding gibberellic acid inhibitors", "Drying seeds at 60 °C", "Applying abscisic acid", "Deep planting below 25 cm"]),
         ("Stratification of dormant seeds", "Exposing moist seeds to prolonged cold temperatures to break physiological dormancy",
          ["Mechanical nicking of the seed coat", "Spraying with contact herbicide", "Burning surface litter", "Heating seeds in dry sand", "Soaking in concentrated brine", "Exposing seeds to total darkness only"]),
     ]
-    for title_p, corr, wr in poll_items:
-        for ctx in range(1, 50):
-            if b.done("medium"):
-                break
-            crop_hint = ["agronomy", "horticulture", "seed science", "crop breeding", "botany", "orchard management", "pasture production", "floriculture", "nursery practice", "grain production", "plant physiology", "field trials", "seed testing", "germination labs", "greenhouse propagation", "commercial farming", "organic seed banks", "perennial crop care", "vegetable seed production", "forage establishment", "agroforestry", "viticulture", "citriculture", "mixed cropping", "cereal farming", "legume establishment", "commercial nurseries", "crop improvement", "sustainable farming", "plant reproduction", "applied botany", "seed conditioning", "germination management", "field botany", "farm management", "plant breeding", "horticultural propagation", "grain breeding", "fruit production", "cover cropping", "seed technology", "nursery management", "crop ecology", "plant sciences"][(ctx - 1) % 44]
-            q = f"In {crop_hint}, which adaptation or method correctly describes **{title_p}**?"
-            b.add_q("medium", "Plant Reproduction & Pollination", q, corr, wr, f"{title_p}: {corr}.")
+    poll_hints = [
+        "agronomy", "horticulture", "crop breeding", "botany", "orchard management",
+        "pasture production", "floriculture", "grain production", "plant physiology", "field trials",
+        "greenhouse propagation", "commercial farming", "perennial crop care", "agroforestry", "viticulture",
+        "citriculture", "mixed cropping", "cereal farming", "plant reproduction", "applied botany",
+        "field botany", "plant breeding", "fruit production", "crop ecology",
+        "flower biology", "pollination ecology", "apiary management", "deciduous fruit farming", "subtropical fruit farming",
+        "olive production", "macadamia farming", "avocado orchards", "sunflower production", "forage breeding",
+        "hybrid crop production", "meadow management", "veld restoration", "vineyard management", "canola farming",
+        "stone fruit cultivation", "citrus pollination", "grain crop ecology", "plant sciences", "farm management",
+    ]
+    dorm_hints = [
+        "seed science", "horticulture", "nursery practice", "plant physiology", "seed testing",
+        "germination labs", "greenhouse propagation", "organic seed banks", "vegetable seed production", "forage establishment",
+        "legume establishment", "commercial nurseries", "crop improvement", "sustainable farming", "applied botany",
+        "seed conditioning", "germination management", "horticultural propagation", "grain breeding", "cover cropping",
+        "seed technology", "nursery management", "agronomy", "plant sciences",
+        "forestry nurseries", "seed certification", "conservation seed banks", "seedling production", "pasture establishment",
+        "propagation laboratories", "agroforestry nurseries", "seed pathology labs", "dormancy research", "seedlot preparation",
+        "pre-sowing treatment", "hard-seeded legume farming", "indigenous plant propagation", "orchard rootstock nurseries", "commercial seed houses",
+        "vegetable seedling tunnels", "field crop establishment", "winter cereal sowing", "dryland crop establishment", "plant propagation",
+    ]
+    for kind, items, hints, ask_phrase in [
+        ("poll", poll_items, poll_hints, "which floral adaptation correctly describes"),
+        ("dorm", dorm_items, dorm_hints, "which dormancy-breaking method correctly describes"),
+    ]:
+        for title_p, corr, wr in items:
+            for crop_hint in hints:
+                if b.done("medium"):
+                    break
+                q = f"In {crop_hint}, {ask_phrase} **{title_p}**?"
+                b.add_q("medium", "Plant Reproduction & Pollination", q, corr, wr, f"{title_p}: {corr}.")
 
     # Extra medium: Plant density / population per hectare (10,000 m^2 / (inter_row * intra_row))
     for inter_cm in [75, 90, 100, 120, 150]:

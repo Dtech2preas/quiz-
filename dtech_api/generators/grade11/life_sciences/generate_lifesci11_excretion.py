@@ -138,8 +138,9 @@ def generate_excretion():
             if g.done("medium"):
                 break
             label = ["Hot-weather hike", "Physiology check", "Clinical case", "Homeostasis audit", "Endocrine-Renal link", "Fluid balance test", "Urine concentration study", "Osmoregulation trial", "Electrolyte review", "Renal hormone check", "Sports hydration case", "Desert survival case", "Post-drink urine check", "Nephron adaptation", "Hormonal feedback", "Water balance scenario", "Sodium homeostasis", "Kidney response", "Pituitary response", "Adrenal response", "Osmoreceptor check", "Tubule permeability", "Hydration trial", "Blood osmolarity", "Urine output case", "Medical check", "Biology case", "CAPS scenario", "Renal physiology", "Body fluid check", "Sweat loss case", "Salt depletion case", "Overhydration case", "Endocrine audit", "Homeostatic loop", "Nephron control", "Collecting duct check", "Hormone regulation", "Water retention", "Diuresis study", "Antidiuretic check", "Electrolyte balance", "Kidney feedback", "Fluid homeostasis", "Renal adaptation", "Physiological loop", "Metabolic water", "Clinic case", "Lab evaluation"][ctx - 1]
+            diag_title = "Aldosterone & Salt Regulation" if "aldosterone" in corr.lower() else "ADH & Water Regulation"
             g.add_q("medium", "Osmoregulation & ADH", f"[{label}] When a person experiences '{cond}', what is the correct homeostatic renal response?", corr, wr, corr + ".",
-                    diagram={"type": "nephron_excretion", "highlight": "collecting", "title": "ADH & Aldosterone Action"})
+                    diagram={"type": "nephron_excretion", "title": diag_title})
 
     # 2c. Afferent vs Efferent arteriole & Kidney diseases (remaining medium)
     dis_list = [

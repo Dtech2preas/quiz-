@@ -54,7 +54,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A flat coil of cross-sectional area ${area_cm2}\\text{{ cm}}^2$ sits in a uniform magnetic field of $B = {fmt_num(b_t, 2)}$ T such that the normal to the coil makes an angle of ${ang}^\\circ$ with the field lines. Calculate the magnetic flux $\\Phi$ through the coil.",
             corr,
             wrongs,
-            f"$\\Phi = BA\\cos\\theta = {fmt_num(b_t, 2)} \\times ({area_cm2} \\times 10^{{-4}}) \\times \\cos({ang}^\\circ) = {corr}$.",
+            f"$\\Phi = BA\\cos\\theta = {fmt_num(b_t, 2)} \\times ({area_cm2} \\times 10^{{-4}}) \\times \\cos({ang}^\\circ) =$ {corr}.",
             "Routine Procedures",
         )
 

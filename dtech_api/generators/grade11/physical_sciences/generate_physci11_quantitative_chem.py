@@ -374,11 +374,12 @@ def gen_medium_n_from_m():
             n = m_val / M
             if n < 0.01 or n > 100:
                 continue
-            corr = fmt(n, 2)
-            wrongs = wrong_set(n, dp=2)
+            corr_val = fmt(n, 2)
+            corr = f"{corr_val} mol"
+            wrongs = [f"{x} mol" for x in wrong_set(n, dp=2)]
             q = (f"Calculate the number of moles in {m_val} g of {name} ({formula}). "
-                 f"(M({formula}) = {fmt(M,1)} g·mol⁻¹)")
-            expl = (f"n = m / M = {m_val} / {fmt(M,1)} = {corr} mol.")
+                 f"(M({formula}) = {fmt(M,1)} g·mol⁻¹) Round your answer to two decimal places.")
+            expl = (f"n = m / M = {m_val} / {fmt(M,1)} = {corr}.")
             add_q("medium", "Mole Calculations: n=m/M", q, corr, wrongs, expl)
 
 # ── M2: m = n×M (find m given n and M) ──────────────────────────────────────

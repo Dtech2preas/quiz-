@@ -51,7 +51,7 @@ def generate() -> List[Dict[str, Any]]:
                 f"Convert ${deg}^\\circ$ to radians (correct to 3 decimal places).",
                 corr,
                 wrongs,
-                f"Multiply by $\\pi / 180^\\circ$: ${deg} \\times \\pi / 180 = {corr}$.",
+                f"Multiply by $\\pi / 180^\\circ$: ${deg} \\times \\pi / 180 = {fmt_num(rad, 3)}\\text{{ rad}}$.",
                 "Knowledge",
             )
         rad = round(r.uniform(0.35, 5.80), 2)
@@ -191,7 +191,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A grinding wheel of diameter ${diam_cm}$ cm rotates at ${rpm}$ rpm. Calculate the peripheral (linear) velocity $v$ on its rim in m/s (to 2 d.p.).",
             corr,
             wrongs,
-            f"$D = {diam_cm/100:.2f}$ m, $n = {rpm}/60 = {fmt_num(n, 2)}$ r/s. $v = \\pi D n = {corr}$.",
+            f"$D = {diam_cm/100:.2f}$ m, $n = {rpm}/60 = {fmt_num(n, 2)}$ r/s. $v = \\pi D n = {fmt_num(v, 2)}\\text{{ m/s}}$.",
             "Routine Procedures",
         )
 
@@ -338,7 +338,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A circular saw blade of radius ${radius_mm}$ mm must have a tooth cutting speed of ${fmt_num(v, 1)}$ m/s. Calculate the required rotational speed in rpm (to 1 d.p.).",
             corr,
             wrongs,
-            f"$r = {rad_m:.3f}$ m. $n = \\dfrac{{v}}{{2\\pi r}} = {fmt_num(n_rps, 2)}$ r/s, so $\\text{{rpm}} = 60n = {corr}$.",
+            f"$r = {rad_m:.3f}$ m. $n = \\dfrac{{v}}{{2\\pi r}} = {fmt_num(n_rps, 2)}$ r/s, so $\\text{{rpm}} = 60n = {fmt_num(rpm, 1)}\\text{{ rpm}}$.",
             "Problem Solving",
         )
 

@@ -150,7 +150,7 @@ def generate_questions():
             )
             wrong_diam = round(PI_DBE * (diam_m ** 2) * h_m * 1000.0)
             ans, wrs = ml_numeric_distractors(cap_litres, unit="litres", decimals=0, custom_vals=[wrong_diam, round(vol_m3, 0), round(2 * PI_DBE * rad_m * h_m * 1000.0), round(cap_litres * 0.5)])
-            exp = f"Radius r = {rad_m:.3f} m. Volume = 3.142 × ({rad_m:.3f})² × {h_m:.2f} = {vol_m3:.4f} m³ = {fmt_int(cap_litres)} litres."
+            exp = f"Radius r = {rad_m:.3f} m. Volume = 3.142 × ({rad_m:.3f})² × {h_m:.2f} = {vol_m3:.5f} m³ = {vol_m3 * 1000:.2f} L ≈ {fmt_int(cap_litres)} litres."
         else:
             q = (
                 f"An empty cylindrical water tank holding {fmt_int(cap_litres)} litres is filled by a municipal hose flowing at {flow_l_min} litres/minute. "

@@ -80,7 +80,7 @@ def generate_questions():
 
     def b_easy_redshift_ultrasound(r: random.Random) -> bool:
         shift = r.choice(["red", "blue"])
-        galaxy = r.choice(["Galaxy A", "Star system NGC-404", "Distant quasar Q12", "Andromeda spiral", "Galaxy M87", "Distant star cluster"])
+        galaxy = r.choice(["Galaxy A", "star system NGC-404", "a distant quasar Q12", "the Andromeda spiral galaxy", "Galaxy M87", "a distant star cluster"])
         diag = {"type": "red_blue_shift", "config": {"shift": shift, "hide_label": True}}
         if shift == "red":
             q = (

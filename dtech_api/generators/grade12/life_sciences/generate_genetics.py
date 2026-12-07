@@ -70,7 +70,7 @@ def generate_questions():
             "type": "monohybrid_mendel",
             "config": {"trait": trait.title(), "p1": [g1[0], g1[1]], "p2": [g2[0], g2[1]], "hide_offspring": True},
         } if r.random() < 0.35 else None
-        n_prog = r.randint(20, 4000)
+        n_prog = r.randint(5, 1000) * 4
         if r.random() < 0.90:
             exp_cnt = round(n_prog * (val / 100.0), 0)
             ans, wrongs = bio_numeric_distractors(
@@ -215,9 +215,10 @@ def generate_questions():
             exp = f"The probability is ${pct:.0f}\\%$, giving ${pct/100:.2f} \\times {n_boys_or_kids} = {expected:.0f}$ individuals."
         else:
             ans, wrongs = bio_numeric_distractors(pct, unit="%", decimals=0, custom_vals=[0, 25, 50, 75, 100, 12.5])
+            art = "an" if tgt_desc[0].lower() in "aeiou" else "a"
             q = (
                 f"Consider X-linked recessive {cond} in a cross between a {desc} (${m_g} \\times {f_g}$). "
-                f"What is the probability of obtaining a {tgt_desc}?"
+                f"What is the probability of obtaining {art} {tgt_desc}?"
             )
             exp = f"Setting up the Punnett grid for ${m_g} \\times {f_g}$ gives ${pct:.0f}\\%$ for {tgt_desc}."
         return add_q("medium", "Sex-Linked Inheritance", q, ans, wrongs, exp, "Routine Procedures")
@@ -393,6 +394,7 @@ def generate_questions():
             ("carrier mother (X^H X^h) and unaffected father (X^H Y)", "unaffected girl (XX)", 0.50),
         ]
         x_desc, x_tgt, p_x = r.choice(x_cases)
+        art_xt = "an" if x_tgt[0].lower() in "aeiou" else "a"
         comb_pct = p_bg * p_x * 100.0
         if r.random() < 0.70:
             n_fam = r.randint(48, 960)
@@ -403,7 +405,7 @@ def generate_questions():
             )
             q = (
                 f"In a genetic cohort of ${n_fam}$ children born to couples with ABO blood genotypes ${p1}$ and ${p2}$ and X-linked haemophilia parents ({x_desc}), "
-                f"how many children are expected to have BOTH blood group {bg} AND be a {x_tgt}?"
+                f"how many children are expected to have BOTH blood group {bg} AND be {art_xt} {x_tgt}?"
             )
             exp = f"Joint probability $= ({p_bg:.2f})({p_x:.2f}) = {p_bg*p_x:.4f}$, giving ${p_bg*p_x:.4f} \\times {n_fam} = {exp_cnt:.1f}$ children."
             return add_q("hard", "Combined Two-Locus Probability", q, ans, wrongs, exp, "Higher-Order Reasoning")
@@ -413,7 +415,7 @@ def generate_questions():
         )
         q = (
             f"A couple have ABO blood genotypes ${p1}$ and ${p2}$, and for X-linked haemophilia are a {x_desc}. "
-            f"Assuming independent assortment, calculate the percentage probability that a child conceived by them will have BOTH blood group {bg} AND be a {x_tgt}."
+            f"Assuming independent assortment, calculate the percentage probability that a child conceived by them will have BOTH blood group {bg} AND be {art_xt} {x_tgt}."
         )
         exp = f"By the product rule for independent genes: $P = P(\\text{{group {bg}}}) \\times P(\\text{{{x_tgt}}}) = ({p_bg:.2f})({p_x:.2f}) = {comb_pct:.2f}\\%$."
         return add_q("hard", "Combined Two-Locus Probability", q, ans, wrongs, exp, "Higher-Order Reasoning")

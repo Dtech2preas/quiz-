@@ -250,17 +250,19 @@ def generate_physci11_magnetism():
         ("South pole", "away from", "right", "North pole", "attractive", "oppose the receding South pole"),
     ]
     for pole, motion, end_side, ind_pole, force_type, reason in lenz_cases:
-        for speed_desc in ["rapidly", "at steady speed", "into a stationary copper solenoid", "near a closed multi-turn coil"]:
+        for speed_desc in ["rapidly", "at a steady speed", "slowly", "suddenly"]:
             if diff_counts["hard"] >= 155:
                 break
             other_pole = "South pole" if ind_pole == "North pole" else "North pole"
             other_force = "attractive" if force_type == "repulsive" else "repulsive"
+            art_f = "an" if force_type[0].lower() in "aeiou" else "a"
+            art_o = "an" if other_force[0].lower() in "aeiou" else "a"
             q = f"A magnet's {pole} is moved {motion} the {end_side} end of a closed solenoid {speed_desc}. According to Lenz's Law, what pole is induced at that end and what magnetic force acts on the magnet?"
-            corr = f"{ind_pole} induced, causing a {force_type} force"
+            corr = f"{ind_pole} induced, causing {art_f} {force_type} force"
             wrongs = [
-                f"{other_pole} induced, causing a {other_force} force",
-                f"{other_pole} induced, causing a {force_type} force",
-                f"{ind_pole} induced, causing an {other_force} force",
+                f"{other_pole} induced, causing {art_o} {other_force} force",
+                f"{other_pole} induced, causing {art_f} {force_type} force",
+                f"{ind_pole} induced, causing {art_o} {other_force} force",
                 "No pole is induced unless the solenoid carries a battery",
                 "Neutral magnetic monopole induced with zero force",
                 f"{ind_pole} induced with zero net force",

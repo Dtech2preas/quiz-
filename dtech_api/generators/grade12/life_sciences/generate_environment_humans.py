@@ -245,9 +245,9 @@ def generate_questions():
         )
         q = (
             f"A sober driver has a visual reaction time of ${t_sober}\\text{{ ms}}$. Alcohol slows nervous synapse transmission, increasing reaction time by ${inc_pct}\\%$. "
-            f"If the car travels at ${speed_ms:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$, how many EXTRA metres does the car travel during reaction time alone before the driver touches the brake pedal?"
+            f"If the car travels at ${speed_ms:.1f}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$, how many EXTRA metres does the car travel during reaction time alone before the driver touches the brake pedal (to 2 decimal places)?"
         )
-        exp = f"Extra delay $\\Delta t = {t_sober} \\times {inc_pct/100:.2f} = {t_impaired_ms - t_sober:.1f}\\text{{ ms}} = {(t_impaired_ms - t_sober)/1000:.4f}\\text{{ s}}$, giving $\\Delta d = {speed_ms:.1f} \\times {(t_impaired_ms-t_sober)/1000:.4f} = {extra_d:.2f}\\text{{ m}}$."
+        exp = f"Extra delay $\\Delta t = {t_sober} \\times {inc_pct/100:.2f} = {t_impaired_ms - t_sober:.2f}\\text{{ ms}} = {(t_impaired_ms - t_sober)/1000:.5f}\\text{{ s}}$, giving $\\Delta d = {speed_ms:.1f} \\times {(t_impaired_ms-t_sober)/1000:.5f} = {extra_d:.2f}\\text{{ m}}$."
         return add_q("hard", "Reaction Time and Road Safety Data", q, ans, wrongs, exp, "Higher-Order Reasoning")
 
     def b_hard_ossicle_amplification(r: random.Random) -> bool:
@@ -273,8 +273,9 @@ def generate_questions():
         mean_cm = round(sum(trials) / 3.0, 2)
         stim = r.choice(["a visual ruler drop", "an auditory beep click", "a tactile tap cue"])
         subject = r.choice(["athlete", "learner", "driver", "cyclist", "goalkeeper"])
+        art = "an" if subject[0].lower() in "aeiou" else "a"
         q = (
-            f"During a Life Sciences practical investigating {stim}, a {subject} catches a falling metre stick at "
+            f"During a Life Sciences practical investigating {stim}, {art} {subject} catches a falling metre stick at "
             f"${trials[0]}\\text{{ cm}}$, ${trials[1]}\\text{{ cm}}$, and ${trials[2]}\\text{{ cm}}$ across three trials. "
             f"Calculate the mean drop distance in $\\text{{cm}}$ (to 2 decimal places)."
         )

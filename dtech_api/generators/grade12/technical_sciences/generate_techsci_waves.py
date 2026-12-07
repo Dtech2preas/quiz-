@@ -97,7 +97,7 @@ def generate() -> List[Dict[str, Any]]:
             f"Light travels from vacuum ($c = 3.0 \\times 10^8$ m/s) into glass of refractive index $n = {fmt_num(n_idx, 2)}$. Calculate the speed of light inside the glass.",
             corr,
             wrongs,
-            f"$v = \\dfrac{{c}}{{n}} = \\dfrac{{3.0 \\times 10^8}}{{{fmt_num(n_idx, 2)}}} = {corr}$.",
+            f"$v = \\dfrac{{c}}{{n}} = \\dfrac{{3.0 \\times 10^8}}{{{fmt_num(n_idx, 2)}}} =$ {corr}.",
             "Knowledge",
         )
 
@@ -178,6 +178,8 @@ def generate() -> List[Dict[str, Any]]:
         diag = {
             "type": "snell_refraction",
             "config": {
+                "medium1": "Air (n₁ = 1.00)",
+                "medium2": f"Optical glass (n₂ = {fmt_num(n2, 3)})",
                 "n1": "1.00",
                 "n2": fmt_num(n2, 3),
                 "theta1": f"{theta1}°",
@@ -211,6 +213,8 @@ def generate() -> List[Dict[str, Any]]:
         diag = {
             "type": "snell_refraction",
             "config": {
+                "medium1": f"Core (n₁ = {fmt_num(n1, 3)})",
+                "medium2": f"Cladding (n₂ = {fmt_num(n2, 2)})",
                 "n1": fmt_num(n1, 3),
                 "n2": fmt_num(n2, 2),
                 "theta1": "θc",
@@ -246,7 +250,7 @@ def generate() -> List[Dict[str, Any]]:
             f"An industrial sensor emits electromagnetic radiation of frequency ${freq_thz}\\text{{ THz}}$ (${freq_thz} \\times 10^{{12}}$ Hz). Calculate the energy of one photon (use $h = 6.63 \\times 10^{{-34}}\\text{{ J}}\\cdot\\text{{s}}$).",
             corr,
             wrongs,
-            f"$E = hf = (6.63 \\times 10^{{-34}})({freq_thz} \\times 10^{{12}}) = {corr}$.",
+            f"$E = hf = (6.63 \\times 10^{{-34}})({freq_thz} \\times 10^{{12}}) =$ {corr}.",
             "Routine Procedures",
         )
 
@@ -288,7 +292,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A UV curing lamp emits light of wavelength ${wl_nm}$ nm. Calculate the energy per photon ($h = 6.63 \\times 10^{{-34}}\\text{{ J}}\\cdot\\text{{s}}$, $c = 3.0 \\times 10^8\\text{{ m/s}}$).",
             corr,
             wrongs,
-            f"$E = \\dfrac{{hc}}{{\\lambda}} = \\dfrac{{(6.63 \\times 10^{{-34}})(3.0 \\times 10^8)}}{{{wl_nm} \\times 10^{{-9}}}} = {corr}$.",
+            f"$E = \\dfrac{{hc}}{{\\lambda}} = \\dfrac{{(6.63 \\times 10^{{-34}})(3.0 \\times 10^8)}}{{{wl_nm} \\times 10^{{-9}}}} =$ {corr}.",
             "Complex Procedures",
         )
 

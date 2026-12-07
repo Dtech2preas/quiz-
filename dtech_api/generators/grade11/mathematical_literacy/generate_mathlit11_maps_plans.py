@@ -34,8 +34,9 @@ def generate_mathlit11_maps_plans():
                 diag = {"type": "floor_plan_scale", "scale_text": f"1 : {scale}", "room_a": "Lounge", "room_b": "Kitchen", "length_label": f"{map_cm} cm (plan)", "width_label": "Width"}
             else:
                 real_km = real_cm / 100000.0
-                ans = f"{real_km:.2f} km" if real_km != int(real_km) else f"{int(real_km)} km"
-                w = [f"{v:.2f} km" for v in [real_km * 10, real_km / 10, real_km * 2, real_km + 1.5, max(0.1, real_km - 0.5), map_cm * (scale / 1000)] if abs(v - real_km) > 0.01]
+                fmt_km = lambda v: f"{int(round(v))} km" if abs(v - round(v)) < 1e-9 else f"{v:.2f} km"
+                ans = fmt_km(real_km)
+                w = [fmt_km(v) for v in [real_km * 10, real_km / 10, real_km * 2, real_km + 1.5, max(0.1, real_km - 0.5), map_cm * (scale / 1000)] if abs(v - real_km) > 0.01]
                 q = f"On a provincial road map with scale 1 : {scale:,}, two towns are {map_cm} cm apart. Calculate the actual straight-line distance in kilometres."
                 diag = None
             b.add_q("easy", "Number Scales", q, ans, w,
@@ -140,7 +141,7 @@ def generate_mathlit11_maps_plans():
                     corr = f"{arr_h:02d}:{arr_m:02d}"
                     q = (f"On a strip map, Town B is {d1} km from Town A, and Town C is {d2} km past Town B. "
                          f"A family departs Town A at 07:00, drives at an average speed of {spd} km/h, and takes a {rest_min}-minute fuel stop at Town B. "
-                         f"At what time do they arrive at Town C?")
+                         f"At what time (to the nearest minute) do they arrive at Town C?")
                     cands = [
                         (start_h + (drive_min // 60), drive_min % 60),
                         (arr_h, (arr_m + 25) % 60),
@@ -150,8 +151,9 @@ def generate_mathlit11_maps_plans():
                         (arr_h + 2, arr_m),
                     ]
                     w = [f"{h:02d}:{m:02d}" for h, m in cands if f"{h:02d}:{m:02d}" != corr]
+                    eq_sym = "=" if (tot_d * 60) % spd == 0 else "≈"
                     if b.add_q("hard", "Strip Maps and Travel Time", q, corr, w,
-                               f"Total distance = {d1}+{d2} = {tot_d} km. Driving time = {tot_d}/{spd} h = {drive_min} min. Plus {rest_min} min stop = {tot_min} min → arrival {corr}."):
+                               f"Total distance = {d1}+{d2} = {tot_d} km. Driving time = {tot_d}/{spd} h {eq_sym} {drive_min} min. Plus {rest_min} min stop = {tot_min} min → arrival {corr}."):
                         hard_trip += 1
 
     # 3b. Carpeting / Tiling a scaled floor plan with cost per m² (remaining hard)

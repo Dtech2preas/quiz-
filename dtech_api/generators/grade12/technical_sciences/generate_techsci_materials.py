@@ -222,7 +222,7 @@ def generate() -> List[Dict[str, Any]]:
             f"A ${fmt_num(l0, 1)}$ m metal bar expands by ${fmt_num(dl_mm, 2)}$ mm when heated through ${dt}$ K. Calculate its coefficient of linear thermal expansion $\\alpha$.",
             corr,
             wrongs,
-            f"$\\alpha = \\dfrac{{\\Delta L}}{{L_0 \\Delta T}} = \\dfrac{{{dl_mm/1000:.5f}}}{{{fmt_num(l0, 1)} \\times {dt}}} = {corr}$.",
+            f"$\\alpha = \\dfrac{{\\Delta L}}{{L_0 \\Delta T}} = \\dfrac{{{dl_mm/1000:.5f}}}{{{fmt_num(l0, 1)} \\times {dt}}} =$ {corr}.",
             "Complex Procedures",
         )
 

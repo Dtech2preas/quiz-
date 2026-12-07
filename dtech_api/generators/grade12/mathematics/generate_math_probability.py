@@ -229,11 +229,11 @@ def generate_math_probability():
         mode = r.choice(["same", "diff"])
         if mode == "same":
             prob = (red * (red - 1) + blue * (blue - 1)) / (tot * (tot - 1))
-            desc = "both balls are the SAME colour"
+            desc = "both marbles are the SAME colour"
             ex = f"$P(\\text{{RR}}) + P(\\text{{BB}}) = \\frac{{{red}}}{{{tot}}}\\cdot\\frac{{{red-1}}}{{{tot-1}}} + \\frac{{{blue}}}{{{tot}}}\\cdot\\frac{{{blue-1}}}{{{tot-1}}} = {prob:.2f}$."
         else:
             prob = (2 * red * blue) / (tot * (tot - 1))
-            desc = "the two balls are of DIFFERENT colours"
+            desc = "the two marbles are of DIFFERENT colours"
             ex = f"$P(\\text{{RB}}) + P(\\text{{BR}}) = 2 \\times \\frac{{{red}}}{{{tot}}} \\times \\frac{{{blue}}}{{{tot-1}}} = {prob:.2f}$."
         ans, wrongs = _prob_distractors(prob, 2)
         return add_q(
@@ -274,7 +274,7 @@ def generate_math_probability():
         for c in counts_l:
             den *= math.factorial(c)
         total_arr = math.factorial(n) // den
-        desc_parts = [f"${c}$ copies of '${ch}'" if c > 1 else f"$1$ copy of '${ch}'" for ch, c in zip(letters, counts_l)]
+        desc_parts = [f"${c}$ copies of '{ch}'" if c > 1 else f"$1$ copy of '{ch}'" for ch, c in zip(letters, counts_l)]
         mode = r.choice(["total", "prob_same_ends"])
         if mode == "total":
             ans = str(total_arr)

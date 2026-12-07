@@ -162,7 +162,7 @@ def generate_questions():
         q = (
             f"A freshly laid ${m_egg:.1f}\\text{{ g}}$ {bird} egg contains ${yolk_pct}\\%$ yolk by mass. "
             f"Over ${inc_days}$ days of incubation, the developing embryo metabolises ${used_pct}\\%$ of the initial yolk mass. "
-            f"Calculate the mass of yolk remaining at hatching."
+            f"Calculate the mass of yolk remaining at hatching (to 2 decimal places)."
         )
         exp = f"Initial yolk $= {m_egg:.1f} \\times {yolk_pct/100:.2f} = {m_yolk_init:.2f}\\text{{ g}}$; remaining (${100-used_pct}\\%$) $= {m_yolk_rem:.2f}\\text{{ g}}$."
         return add_q("medium", "Amniotic Egg Nutrition Data", q, ans, wrongs, exp, "Routine Procedures")

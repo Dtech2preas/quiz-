@@ -80,7 +80,7 @@ def generate_math11_euclidean_geometry():
                 wrongs = _deg_wrongs(o_ang, [c_ang, c_ang // 2, 180 - c_ang, 180 - o_ang])
                 expl = f"Angle at centre $= 2 \\times$ angle at circumference $= 2 \\times {c_ang}^\\circ = {o_ang}^\\circ$."
             else:
-                q = f"In a circle with centre $O$, reflex/central angle $A\\hat{{O}}B = {o_ang}^\\circ$ subtends arc $AB$. Find $\\hat{{C}}$ at the circumference in the major segment."
+                q = f"In a circle with centre $O$, central angle $A\\hat{{O}}B = {o_ang}^\\circ$ subtends arc $AB$. Find $\\hat{{C}}$ at the circumference in the major segment."
                 corr = f"${c_ang}^\\circ$"
                 wrongs = _deg_wrongs(c_ang, [o_ang, 2 * o_ang, 180 - o_ang, 90 - c_ang])
                 expl = f"Angle at circumference $= \\frac{{1}}{{2}} A\\hat{{O}}B = \\frac{{1}}{{2}}({o_ang}^\\circ) = {c_ang}^\\circ$."

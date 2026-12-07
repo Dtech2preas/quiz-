@@ -67,12 +67,12 @@ def generate_questions():
         mode = r.choice(["gp_sales", "op_exp_sales", "solvency"])
         if mode == "gp_sales":
             pct = round((gp / sales) * 100.0, 1)
-            q = f"{comp} generated Sales of {fmt_rand(sales)} with Cost of Sales of {fmt_rand(cos)}. Calculate Gross Profit percentage on Sales."
+            q = f"{comp} generated Sales of {fmt_rand(sales)} with Cost of Sales of {fmt_rand(cos)}. Calculate Gross Profit percentage on Sales (to 1 decimal place)."
             ans, wrs = acc_numeric_distractors(pct, unit="%", decimals=1, custom_vals=[round((gp / cos) * 100.0, 1), round((cos / sales) * 100.0, 1), pct * 0.5])
             exp = f"% GP on Sales = ({fmt_rand(gp)} / {fmt_rand(sales)}) × 100 = {pct:.1f}%."
         elif mode == "op_exp_sales":
             pct = round((op_exp / sales) * 100.0, 1)
-            q = f"{comp} achieved Sales of {fmt_rand(sales)} while Operating Expenses totalled {fmt_rand(op_exp)}. Calculate Operating Expenses on Sales (%)."
+            q = f"{comp} achieved Sales of {fmt_rand(sales)} while Operating Expenses totalled {fmt_rand(op_exp)}. Calculate Operating Expenses on Sales (%, to 1 decimal place)."
             ans, wrs = acc_numeric_distractors(pct, unit="%", decimals=1, custom_vals=[round((op_exp / gp) * 100.0, 1), round((gp / sales) * 100.0, 1), pct * 1.5])
             exp = f"Operating Expenses on Sales = ({fmt_rand(op_exp)} / {fmt_rand(sales)}) × 100 = {pct:.1f}%."
         else:
@@ -143,7 +143,7 @@ def generate_questions():
             roshe = round((npat / avg_eq) * 100.0, 1)
             q = (
                 f"{comp}'s Shareholders' Equity grew from {fmt_rand(eq1)} (Year 1) to {fmt_rand(eq2)} (Year 2), "
-                f"and Net Profit After Tax in Year 2 was {fmt_rand(npat)}. Calculate the Return on Average Shareholders' Equity (ROSHE %)."
+                f"and Net Profit After Tax in Year 2 was {fmt_rand(npat)}. Calculate the Return on Average Shareholders' Equity (ROSHE %, to 1 decimal place)."
             )
             ans, wrs = acc_numeric_distractors(roshe, unit="%", decimals=1, custom_vals=[round((npat / eq2) * 100.0, 1), round((npat / eq1) * 100.0, 1), round((npbt / avg_eq) * 100.0, 1)])
             exp = f"Average Equity = {fmt_rand(avg_eq)}. ROSHE = ({fmt_rand(npat)} / {fmt_rand(avg_eq)}) × 100 = {roshe:.1f}%."
@@ -152,7 +152,7 @@ def generate_questions():
             q = (
                 f"{comp} reports Equity increasing from {fmt_rand(eq1)} to {fmt_rand(eq2)}, Long-term Loans changing from {fmt_rand(loan1)} to {fmt_rand(loan2)}, "
                 f"Net Profit Before Tax of {fmt_rand(npbt)}, and Interest on Loans of {fmt_rand(int_exp)}. "
-                f"Calculate the Return on Total Capital Employed (ROTCE %)."
+                f"Calculate the Return on Total Capital Employed (ROTCE %, to 1 decimal place)."
             )
             ans, wrs = acc_numeric_distractors(rotce, unit="%", decimals=1, custom_vals=[round((npbt / avg_cap_emp) * 100.0, 1), round(((npbt + int_exp) / (eq2 + loan2)) * 100.0, 1), round(((npat + int_exp) / avg_cap_emp) * 100.0, 1)])
             exp = f"EBIT = NPBT + Interest = {fmt_rand(npbt + int_exp)}; Avg Capital Employed = {fmt_rand(avg_cap_emp)}. ROTCE = {rotce:.1f}%."
@@ -227,7 +227,7 @@ def generate_questions():
             days = round((avg_d / cred_sales) * 365.0, 1)
             q = (
                 f"{comp} achieved Total Sales of {fmt_rand(tot_sales)}, of which {cred_pct}% were on credit. "
-                f"Debtors rose from {fmt_rand(d1)} to {fmt_rand(d2)}. Calculate the average Debtors Collection Period in days (365-day year)."
+                f"Debtors rose from {fmt_rand(d1)} to {fmt_rand(d2)}. Calculate the average Debtors Collection Period in days (365-day year, to 1 decimal place)."
             )
             ans, wrs = acc_numeric_distractors(days, unit="days", decimals=1, custom_vals=[round((avg_d / tot_sales) * 365.0, 1), round((d2 / cred_sales) * 365.0, 1), round(days * 0.5, 1)])
             exp = f"Credit Sales = {fmt_rand(cred_sales)}; Avg Debtors = {fmt_rand(avg_d)}. Collection period = {days:.1f} days."
@@ -239,7 +239,7 @@ def generate_questions():
             days = round((avg_c / cred_purch) * 365.0, 1)
             q = (
                 f"{comp} made Credit Purchases of {fmt_rand(cred_purch)} while Creditors changed from {fmt_rand(c1)} to {fmt_rand(c2)}. "
-                f"Calculate the Creditors Payment Period in days (365-day year)."
+                f"Calculate the Creditors Payment Period in days (365-day year, to 1 decimal place)."
             )
             ans, wrs = acc_numeric_distractors(days, unit="days", decimals=1, custom_vals=[round((c2 / cred_purch) * 365.0, 1), round(cred_purch / avg_c, 1), round(days * 1.5, 1)])
             exp = f"Avg Creditors = {fmt_rand(avg_c)}. Payment period = ({fmt_rand(avg_c)} / {fmt_rand(cred_purch)}) × 365 = {days:.1f} days."

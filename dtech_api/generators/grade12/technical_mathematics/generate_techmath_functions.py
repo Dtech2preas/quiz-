@@ -15,6 +15,7 @@ if _HERE not in sys.path:
 
 from _techmath_common import (  # noqa: E402
     expr_distractors,
+    fmt_lin,
     fmt_num,
     fmt_quad,
     fmt_shift,
@@ -336,28 +337,26 @@ def generate() -> List[Dict[str, Any]]:
         c_pos = q - p
         c_neg = q + p
         if r.random() < 0.5:
-            c_part = f" + {c_pos}" if c_pos > 0 else (f" - {abs(c_pos)}" if c_pos < 0 else "")
-            ans = f"y = x{c_part}"
+            ans = f"y = {fmt_lin(1, c_pos)}"
             cands = [
-                f"y = -x + {c_neg}" if c_neg >= 0 else f"y = -x - {abs(c_neg)}",
-                f"y = x{' + ' + str(p + q) if p + q >= 0 else ' - ' + str(abs(p + q))}",
-                f"y = x{' + ' + str(c_pos + 2) if c_pos + 2 >= 0 else ' - ' + str(abs(c_pos + 2))}",
-                f"y = x{' + ' + str(p) if p >= 0 else ' - ' + str(abs(p))}",
-                f"y = -x{c_part}",
-                f"y = x - {abs(c_pos) + 3}",
+                f"y = {fmt_lin(-1, c_neg)}",
+                f"y = {fmt_lin(1, p + q)}",
+                f"y = {fmt_lin(1, c_pos + 2)}",
+                f"y = {fmt_lin(1, p)}",
+                f"y = {fmt_lin(-1, c_pos)}",
+                f"y = {fmt_lin(1, -abs(c_pos) - 3)}",
             ]
             corr, wrongs = expr_distractors(ans, cands)
             slope_txt = "positive"
         else:
-            c_part = f" + {c_neg}" if c_neg > 0 else (f" - {abs(c_neg)}" if c_neg < 0 else "")
-            ans = f"y = -x{c_part}"
+            ans = f"y = {fmt_lin(-1, c_neg)}"
             cands = [
-                f"y = x{' + ' + str(c_pos) if c_pos >= 0 else ' - ' + str(abs(c_pos))}",
-                f"y = -x{' + ' + str(c_pos) if c_pos >= 0 else ' - ' + str(abs(c_pos))}",
-                f"y = -x{' + ' + str(c_neg + 2) if c_neg + 2 >= 0 else ' - ' + str(abs(c_neg + 2))}",
-                f"y = -x{' + ' + str(p) if p >= 0 else ' - ' + str(abs(p))}",
-                f"y = x{c_part}",
-                f"y = -x - {abs(c_neg) + 3}",
+                f"y = {fmt_lin(1, c_pos)}",
+                f"y = {fmt_lin(-1, c_pos)}",
+                f"y = {fmt_lin(-1, c_neg + 2)}",
+                f"y = {fmt_lin(-1, p)}",
+                f"y = {fmt_lin(1, c_neg)}",
+                f"y = {fmt_lin(-1, -abs(c_neg) - 3)}",
             ]
             corr, wrongs = expr_distractors(ans, cands)
             slope_txt = "negative"
