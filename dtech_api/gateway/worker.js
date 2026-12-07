@@ -270,6 +270,10 @@ export class RateLimiterDO {
                 claimed INTEGER NOT NULL DEFAULT 0,
                 pin_fails INTEGER NOT NULL DEFAULT 0
             );
+            CREATE TABLE IF NOT EXISTS op_lock (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                unlock_at INTEGER NOT NULL
+            );
         `);
         this._initialized = true;
     }
@@ -338,6 +342,7 @@ export class RateLimiterDO {
             const requestedCount = Math.max(0, Math.floor(Number(body.requested_count || 0)));
             const seedUsed = Number(body.seed_used || 0);
             const allowCreditOverage = body.allow_credit_overage !== false;
+            const creditsExpired = body.credits_expired === true;
 
             // Synchronous SQL block: zero awaits between check and increment -> atomic per-DO turn
             this.sql.exec('DELETE FROM rpm_windows WHERE minute_key != ?', minuteKey);
@@ -357,6 +362,7 @@ export class RateLimiterDO {
 
             const curUsed = periodKey ? this._getOrSeedUsage(periodKey, seedUsed) : 0;
             const wallet = this._getCreditWallet();
+            const effectiveBalance = creditsExpired ? 0 : wallet.balance;
 
             if (requestedCount === 0) {
                 const nextRpm = curRpm + 1;
@@ -370,7 +376,8 @@ export class RateLimiterDO {
                     rpm_limit: rpmLimit,
                     rpm_remaining: Math.max(0, rpmLimit - nextRpm),
                     used: curUsed,
-                    credits_balance: wallet.balance,
+                    credits_balance: effectiveBalance,
+                    credits_expired: creditsExpired,
                     charged_quota: 0,
                     charged_credits: 0,
                 });
@@ -380,13 +387,14 @@ export class RateLimiterDO {
             let chargedCredits = 0;
 
             if (billingMode === 'credits') {
-                if (wallet.balance < requestedCount) {
+                if (effectiveBalance < requestedCount) {
                     return Response.json({
                         allowed: false,
                         reason: 'insufficient_credits',
                         rpm_limit: rpmLimit,
                         rpm_remaining: Math.max(0, rpmLimit - curRpm),
-                        credits_balance: wallet.balance,
+                        credits_balance: effectiveBalance,
+                        credits_expired: creditsExpired,
                         required: requestedCount,
                         used: curUsed,
                     });
@@ -402,7 +410,7 @@ export class RateLimiterDO {
                         rpm_remaining: Math.max(0, rpmLimit - curRpm),
                         used: curUsed,
                         remaining: Math.max(0, periodQuota - curUsed),
-                        credits_balance: wallet.balance,
+                        credits_balance: effectiveBalance,
                     });
                 }
                 chargedQuota = requestedCount;
@@ -415,7 +423,7 @@ export class RateLimiterDO {
                 } else {
                     const remQuota = Math.max(0, periodQuota - curUsed);
                     const overflow = requestedCount - remQuota;
-                    if (allowCreditOverage && wallet.balance >= overflow) {
+                    if (allowCreditOverage && effectiveBalance >= overflow) {
                         chargedQuota = remQuota;
                         chargedCredits = overflow;
                     } else {
@@ -426,7 +434,8 @@ export class RateLimiterDO {
                             rpm_remaining: Math.max(0, rpmLimit - curRpm),
                             used: curUsed,
                             remaining: remQuota,
-                            credits_balance: wallet.balance,
+                            credits_balance: effectiveBalance,
+                            credits_expired: creditsExpired,
                         });
                     }
                 }
@@ -511,10 +520,16 @@ export class RateLimiterDO {
 
             let nextBalance = wallet.balance;
             let nextLifetimeAdded = wallet.lifetime_added;
+            let nextLifetimeUsed = wallet.lifetime_used;
             if (mode === 'set') {
                 nextBalance = Math.max(0, delta);
-                if (nextBalance > wallet.balance) {
+                if (body.lifetime_added !== undefined && Number.isFinite(Number(body.lifetime_added))) {
+                    nextLifetimeAdded = Math.max(0, Math.trunc(Number(body.lifetime_added)));
+                } else if (nextBalance > wallet.balance) {
                     nextLifetimeAdded += nextBalance - wallet.balance;
+                }
+                if (body.lifetime_used !== undefined && Number.isFinite(Number(body.lifetime_used))) {
+                    nextLifetimeUsed = Math.max(0, Math.trunc(Number(body.lifetime_used)));
                 }
             } else {
                 nextBalance = Math.max(0, wallet.balance + delta);
@@ -523,11 +538,11 @@ export class RateLimiterDO {
                 }
             }
 
-            this._upsertCreditWallet(nextBalance, nextLifetimeAdded, wallet.lifetime_used);
+            this._upsertCreditWallet(nextBalance, nextLifetimeAdded, nextLifetimeUsed);
             return Response.json({
                 credits_balance: nextBalance,
                 credits_lifetime_added: nextLifetimeAdded,
-                credits_lifetime_used: wallet.lifetime_used,
+                credits_lifetime_used: nextLifetimeUsed,
             });
         }
 
@@ -640,6 +655,35 @@ export class RateLimiterDO {
             return Response.json({ locked, fails: nextFails, remaining_attempts: Math.max(0, maxFails - nextFails) });
         }
 
+        if (path === '/claim-unburn' && request.method === 'POST') {
+            this.sql.exec('DELETE FROM claim_state WHERE id = 1');
+            return Response.json({ unburned: true });
+        }
+
+        if (path === '/lock/acquire' && request.method === 'POST') {
+            let body = {};
+            try { body = await request.json(); } catch (_) {}
+            const ttlMs = Math.max(1000, Math.min(60000, Number(body.ttl_ms || 15000)));
+            const nowMs = Date.now();
+            const rows = this.sql.exec('SELECT unlock_at FROM op_lock WHERE id = 1').toArray();
+            if (rows.length > 0 && Number(rows[0].unlock_at) > nowMs) {
+                return Response.json({
+                    acquired: false,
+                    retry_after_ms: Math.max(1, Number(rows[0].unlock_at) - nowMs),
+                });
+            }
+            this.sql.exec(
+                'INSERT INTO op_lock (id, unlock_at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET unlock_at = excluded.unlock_at',
+                nowMs + ttlMs
+            );
+            return Response.json({ acquired: true });
+        }
+
+        if (path === '/lock/release' && request.method === 'POST') {
+            this.sql.exec('DELETE FROM op_lock WHERE id = 1');
+            return Response.json({ released: true });
+        }
+
         return Response.json({ error: 'unknown_do_route' }, { status: 404 });
     }
 }
@@ -678,8 +722,8 @@ function evaluateCors(request, env, { isAdmin = false, allowAuthHeaders = false 
               ? 'Content-Type, Authorization, X-API-Key'
               : 'Content-Type',
         'Access-Control-Expose-Headers': isAdmin
-            ? 'X-DTech-Gateway, Retry-After'
-            : 'X-DTech-Gateway, X-DTech-Cache, X-Plan, X-Billing-Mode, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-Credits-Balance, X-Credits-Charged, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
+            ? 'X-DTech-Gateway, X-Request-Id, Retry-After'
+            : 'X-DTech-Gateway, X-Request-Id, X-DTech-Cache, X-Plan, X-Billing-Mode, X-Quota-Period, X-Quota-Limit, X-Quota-Used, X-Quota-Remaining, X-Credits-Balance, X-Credits-Charged, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
         'Access-Control-Max-Age': '600',
     };
     return { allowed: true, headers };
@@ -710,6 +754,33 @@ function errorResponse(message, status, errorCode, extra = {}, extraHeaders = {}
         { ...NO_STORE_HEADERS, ...extraHeaders },
         corsHeaders
     );
+}
+
+async function readJsonBodyWithLimit(request, maxBytes = MAX_POST_BODY_BYTES, { allowEmpty = false } = {}) {
+    const lenHdr = Number(request.headers.get('Content-Length') || 0);
+    if (Number.isFinite(lenHdr) && lenHdr > maxBytes) {
+        return { ok: false, status: 413, code: 'payload_too_large', error: 'Request payload too large.' };
+    }
+    const raw = await request.text();
+    if (raw.length > maxBytes) {
+        return { ok: false, status: 413, code: 'payload_too_large', error: 'Request payload too large.' };
+    }
+    if (!raw.trim()) {
+        if (allowEmpty) {
+            return { ok: true, raw, data: {} };
+        }
+        return { ok: true, raw: '{}', data: {} };
+    }
+    let data;
+    try {
+        data = JSON.parse(raw);
+    } catch (_) {
+        return { ok: false, status: 400, code: 'invalid_json', error: 'Invalid JSON body.' };
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return { ok: false, status: 400, code: 'invalid_body', error: 'Request body must be a JSON object.' };
+    }
+    return { ok: true, raw, data };
 }
 
 function getUpstreamBase(env) {
@@ -980,6 +1051,8 @@ function resolveTierConfig(record, nowMs = Date.now()) {
     const isPaidPass = PURCHASABLE_PLANS.includes(configuredPlan);
     const passExpMs = record.pass_expires_at ? Date.parse(record.pass_expires_at) : NaN;
     const passExpired = Boolean(isPaidPass && !Number.isNaN(passExpMs) && nowMs > passExpMs);
+    const credExpMs = record.credits_expires_at ? Date.parse(record.credits_expires_at) : NaN;
+    const creditsExpired = Boolean(!Number.isNaN(credExpMs) && nowMs > credExpMs);
     const planSlug = passExpired ? 'free' : configuredPlan;
     const tier = PLAN_TIERS[planSlug];
     const billingMode = tier.billing_mode || 'monthly';
@@ -1005,6 +1078,7 @@ function resolveTierConfig(record, nowMs = Date.now()) {
         plan: planSlug,
         configured_plan: configuredPlan,
         pass_expired: passExpired,
+        credits_expired: creditsExpired,
         label: tier.label,
         billing_mode: billingMode,
         period_quota: periodQuota,
@@ -1098,8 +1172,8 @@ export function calculateCheckoutQuote(record, itemType, itemId, now = new Date(
                 ? Number(record.pass_paid_zar)
                 : Number(current.price_zar || 0);
             const maxCredit = Math.max(0, Math.min(Number(current.price_zar || 0), paidSoFar));
-            if ((current.duration_days || 30) > 30 && !Number.isNaN(passExpMs)) {
-                const totalDurationMs = current.duration_days * 86400 * 1000;
+            if (!Number.isNaN(passExpMs)) {
+                const totalDurationMs = (current.duration_days || 30) * 86400 * 1000;
                 const remFraction = Math.min(1, Math.max(0, (passExpMs - nowMs) / totalDurationMs));
                 discountZar = Math.round(maxCredit * remFraction);
             } else {
@@ -1252,14 +1326,14 @@ export async function verifyFirebaseIdToken(token, env, nowSec = Math.floor(Date
         if (!Number.isFinite(Number(payload.exp)) || Number(payload.exp) <= nowSec) {
             return { ok: false, error: 'ID token has expired.' };
         }
-        if (payload.iat !== undefined && Number(payload.iat) > nowSec + 300) {
+        if (payload.iat !== undefined && (!Number.isFinite(Number(payload.iat)) || Number(payload.iat) > nowSec + 300)) {
             return { ok: false, error: 'ID token issued in the future.' };
         }
-        if (payload.auth_time !== undefined && Number(payload.auth_time) > nowSec + 300) {
+        if (payload.auth_time !== undefined && (!Number.isFinite(Number(payload.auth_time)) || Number(payload.auth_time) > nowSec + 300)) {
             return { ok: false, error: 'Invalid auth_time.' };
         }
         const jwk = await getFirebaseJwk(header.kid, env);
-        if (!jwk) {
+        if (!jwk || (jwk.kty && jwk.kty !== 'RSA')) {
             return { ok: false, error: 'Unknown signing key.' };
         }
         const pubKey = await crypto.subtle.importKey(
@@ -1488,7 +1562,8 @@ function buildBrandedAuthEmail({ kind, recipientName, actionUrl }) {
 </body>
 </html>`;
 
-    const text = `${heading}\n\n${isVerify ? 'Hi,' : 'Hi,'}\n${bodyCopy}\n\nOpen this link to continue:\n${actionUrl}\n\nIf you did not request this email, you can safely ignore it.`;
+    const textGreeting = recipientName ? `Hi ${recipientName},` : 'Hi there,';
+    const text = `${heading}\n\n${textGreeting}\n${bodyCopy}\n\nOpen this link to continue:\n${actionUrl}\n\nIf you did not request this email, you can safely ignore it.`;
     return { subject, html, text };
 }
 
@@ -1902,10 +1977,28 @@ async function fulfillYocoOrder(env, params) {
     const dedupeStub = dedupeKey && env.RATE_LIMITER
         ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`yoco_evt:${dedupeKey}`))
         : null;
+    const paymentDedupeStub = paymentId && paymentId !== dedupeKey && env.RATE_LIMITER
+        ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`yoco_evt:${paymentId}`))
+        : null;
 
     if (dedupeStub) {
         const statusRes = await (await dedupeStub.fetch('https://do/claim-status')).json();
         if (statusRes.burned) {
+            if (checkoutId && env.API_KEYS_KV) {
+                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
+            }
+            return {
+                ok: true,
+                duplicate: true,
+                fulfilled: false,
+                checkout_id: checkoutId || null,
+                payment_id: paymentId || null,
+            };
+        }
+    }
+    if (paymentDedupeStub) {
+        const payStatusRes = await (await paymentDedupeStub.fetch('https://do/claim-status')).json();
+        if (payStatusRes.burned) {
             if (checkoutId && env.API_KEYS_KV) {
                 await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
             }
@@ -1941,8 +2034,14 @@ async function fulfillYocoOrder(env, params) {
     if (paidCurrency !== 'ZAR') {
         return { ok: false, status: 400, code: 'invalid_currency', message: 'Unsupported payment currency.' };
     }
-    const paidAmountCents = Number(params?.paidAmountCents || 0);
-    if (expectedCents > 0 && paidAmountCents < expectedCents) {
+    const paidAmountCents = Number(params?.paidAmountCents);
+    if (!Number.isFinite(paidAmountCents) || paidAmountCents <= 0) {
+        return { ok: false, status: 400, code: 'amount_mismatch', message: 'Paid amount must be a positive integer.' };
+    }
+    const minItemCents = itemType === 'credit_pack'
+        ? Math.round(Number(CREDIT_PACKS[itemId]?.price_zar || 0) * 100)
+        : 1000;
+    if ((expectedCents > 0 && paidAmountCents < expectedCents) || (expectedCents <= 0 && paidAmountCents < minItemCents)) {
         return { ok: false, status: 400, code: 'amount_mismatch', message: 'Paid amount is less than expected checkout amount.' };
     }
 
@@ -1972,14 +2071,20 @@ async function fulfillYocoOrder(env, params) {
 
     if (itemType === 'plan') {
         const targetTier = PLAN_TIERS[itemId];
-        if (!targetTier) {
+        if (!targetTier || !PURCHASABLE_PLANS.includes(itemId)) {
             return { ok: false, status: 400, code: 'invalid_plan', message: `Unknown plan '${itemId}'.` };
         }
-    } else if (itemType !== 'credit_pack' && itemType !== 'payg_wallet') {
+    } else if (itemType === 'credit_pack') {
+        if (!(itemId in CREDIT_PACKS)) {
+            return { ok: false, status: 400, code: 'invalid_credit_pack', message: `Unknown credit pack '${itemId}'.` };
+        }
+    } else {
         return { ok: false, status: 400, code: 'invalid_item_type', message: `Unknown checkout item type '${itemType}'.` };
     }
 
-    // Burn idempotency lock only after validation passes so invalid requests never block valid retries.
+    // Burn idempotency lock only after validation passes; rollback on transient write failure.
+    let burnedPrimary = false;
+    let burnedSecondary = false;
     if (dedupeStub) {
         const burnRes = await (await dedupeStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
         if (!burnRes.burned) {
@@ -1994,52 +2099,92 @@ async function fulfillYocoOrder(env, params) {
                 payment_id: paymentId || null,
             };
         }
+        burnedPrimary = true;
+    }
+    if (paymentDedupeStub) {
+        const payBurnRes = await (await paymentDedupeStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
+        if (!payBurnRes.burned) {
+            if (burnedPrimary && dedupeStub) {
+                await dedupeStub.fetch('https://do/claim-unburn', { method: 'POST' }).catch(() => {});
+            }
+            if (checkoutId) {
+                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
+            }
+            return {
+                ok: true,
+                duplicate: true,
+                fulfilled: false,
+                checkout_id: checkoutId || null,
+                payment_id: paymentId || null,
+            };
+        }
+        burnedSecondary = true;
     }
 
-    if (itemType === 'plan') {
-        const targetTier = PLAN_TIERS[itemId];
-        const durationMs = (targetTier.duration_days || 30) * 86400 * 1000;
-        const prevExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : 0;
-        let nextExpMs = nowMs + durationMs;
-        if (action === 'renew' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
-            nextExpMs = prevExpMs + durationMs;
-        } else if (action === 'upgrade' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
-            nextExpMs = Math.max(prevExpMs, nowMs + durationMs);
+    try {
+        if (itemType === 'plan') {
+            const targetTier = PLAN_TIERS[itemId];
+            const prevDurationDays = PLAN_TIERS[existing.plan]?.duration_days || 30;
+            const targetDurationDays = targetTier.duration_days || 30;
+            const durationMs = targetDurationDays * 86400 * 1000;
+            const prevExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : 0;
+            let nextExpMs = nowMs + durationMs;
+            if (action === 'renew' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+                nextExpMs = prevExpMs + durationMs;
+            } else if (action === 'upgrade' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+                nextExpMs = prevDurationDays > targetDurationDays
+                    ? (nowMs + durationMs)
+                    : Math.max(prevExpMs, nowMs + durationMs);
+            }
+            existing.plan = itemId;
+            existing.custom_quota = null;
+            existing.custom_monthly_quota = null;
+            existing.allow_credit_overage = true;
+            existing.expires_at = null;
+            existing.auto_expires = false;
+            existing.pass_started_at = (action === 'purchase' || Number.isNaN(prevExpMs) || prevExpMs <= nowMs)
+                ? nowIso
+                : (existing.pass_started_at || nowIso);
+            existing.pass_expires_at = new Date(nextExpMs).toISOString();
+            existing.pass_paid_zar = Number(targetTier.price_zar || 0);
+            existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
+        } else if (itemType === 'credit_pack') {
+            const stub = getKeyLimiterStub(env, activeKeyHash);
+            const cResp = await stub.fetch('https://do/credits/adjust', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ delta: creditsToAdd, mode: 'add' }),
+            });
+            const cData = await cResp.json();
+            existing.credits_mirror = Number(cData.credits_balance || 0);
+            existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
+            existing.last_credit_note = `Purchase: ${itemLabel}`;
+            const tierNow = resolveTierConfig(existing, nowMs);
+            if (existing.plan === 'free' || tierNow.pass_expired) {
+                existing.plan = 'credits';
+                existing.pass_started_at = null;
+                existing.pass_expires_at = null;
+                existing.pass_paid_zar = null;
+            }
         }
-        existing.plan = itemId;
-        existing.custom_quota = null;
-        existing.custom_monthly_quota = null;
-        existing.allow_credit_overage = true;
-        existing.expires_at = null;
-        existing.auto_expires = false;
-        existing.pass_started_at = (action === 'purchase' || Number.isNaN(prevExpMs) || prevExpMs <= nowMs)
-            ? nowIso
-            : (existing.pass_started_at || nowIso);
-        existing.pass_expires_at = new Date(nextExpMs).toISOString();
-        existing.pass_paid_zar = Number(targetTier.price_zar || 0);
-        existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
-    } else if (itemType === 'credit_pack' || itemType === 'payg_wallet') {
-        const stub = getKeyLimiterStub(env, activeKeyHash);
-        const cResp = await stub.fetch('https://do/credits/adjust', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ delta: creditsToAdd, mode: 'add' }),
-        });
-        const cData = await cResp.json();
-        existing.credits_mirror = Number(cData.credits_balance || 0);
-        existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
-        existing.last_credit_note = `Purchase: ${itemLabel}`;
-        const tierNow = resolveTierConfig(existing, nowMs);
-        if (existing.plan === 'free' || tierNow.pass_expired) {
-            existing.plan = 'credits';
-            existing.pass_started_at = null;
-            existing.pass_expires_at = null;
-            existing.pass_paid_zar = null;
+
+        existing.updated_at = nowIso;
+        await env.API_KEYS_KV.put(`key:${activeKeyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
+    } catch (writeErr) {
+        if (burnedPrimary && dedupeStub) {
+            await dedupeStub.fetch('https://do/claim-unburn', { method: 'POST' }).catch(() => {});
         }
+        if (burnedSecondary && paymentDedupeStub) {
+            await paymentDedupeStub.fetch('https://do/claim-unburn', { method: 'POST' }).catch(() => {});
+        }
+        return {
+            ok: false,
+            status: 500,
+            code: 'fulfillment_write_failed',
+            message: writeErr?.message || 'Failed to persist order fulfillment.',
+        };
     }
 
-    existing.updated_at = nowIso;
-    await env.API_KEYS_KV.put(`key:${activeKeyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
     if (checkoutId) {
         await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
     }
@@ -2116,7 +2261,7 @@ async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
     // Recover older checkouts created before userPending/sessionStorage tracking existed.
     if (candidateSet.size === 0 && typeof env.API_KEYS_KV.list === 'function') {
         try {
-            const listed = await env.API_KEYS_KV.list({ prefix: 'yoco_co:', limit: 50 });
+            const listed = await env.API_KEYS_KV.list({ prefix: 'yoco_co:', limit: 20 });
             const keys = Array.isArray(listed?.keys) ? listed.keys : [];
             const records = await Promise.all(
                 keys.map((k) => env.API_KEYS_KV.get(k.name, { type: 'json' }).catch(() => null))
@@ -2137,6 +2282,11 @@ async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
     for (const coId of candidates) {
         result.checked += 1;
         try {
+            const coMeta = await env.API_KEYS_KV.get(`yoco_co:${coId}`, { type: 'json' }).catch(() => null);
+            if (coMeta && coMeta.uid && String(coMeta.uid).trim() !== uid) {
+                result.errors.push({ checkout_id: coId, code: 'checkout_owner_mismatch' });
+                continue;
+            }
             const resp = await fetchWithTimeout(
                 `${YOCO_CHECKOUTS_URL}/${encodeURIComponent(coId)}`,
                 {
@@ -2149,11 +2299,17 @@ async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
             );
             const co = await resp.json().catch(() => ({}));
             if (!resp.ok || !co) {
-                if (resp.status === 404) {
+                if (resp.status === 404 && coMeta && String(coMeta.uid || '').trim() === uid) {
                     resolvedIds.push(coId);
                     await env.API_KEYS_KV.delete(`yoco_co:${coId}`).catch(() => {});
                 }
                 result.errors.push({ checkout_id: coId, status: resp.status });
+                continue;
+            }
+
+            const ownerUid = String(co?.metadata?.uid || coMeta?.uid || '').trim();
+            if (ownerUid !== uid) {
+                result.errors.push({ checkout_id: coId, code: 'checkout_owner_mismatch' });
                 continue;
             }
 
@@ -2187,7 +2343,6 @@ async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
                 }
             } else if (YOCO_TERMINAL_FAIL_STATUSES.has(coStatus)) {
                 resolvedIds.push(coId);
-                const coMeta = await env.API_KEYS_KV.get(`yoco_co:${coId}`, { type: 'json' }).catch(() => null);
                 await env.API_KEYS_KV.delete(`yoco_co:${coId}`).catch(() => {});
                 result.failed.push({
                     checkout_id: coId,
@@ -2302,7 +2457,7 @@ function formatUserSyncPayload(record, keyHash, tier, state) {
 
 function computeRemainingForTier(tier, used, creditsBalance) {
     if (tier.billing_mode === 'credits') {
-        return Math.max(0, Number(creditsBalance || 0));
+        return tier.credits_expired ? 0 : Math.max(0, Number(creditsBalance || 0));
     }
     if (tier.period_quota < 0) {
         return -1;
@@ -2346,8 +2501,17 @@ function requireDemoOrigin(request, env, corsHeaders) {
 }
 
 async function serveCachedCatalog({ env, ctx, upstreamBase, search, reqId, corsHeaders, rpmLimit, rpmRemaining }) {
+    const rawParams = new URLSearchParams(String(search || '').replace(/^\?/, ''));
+    const canonParams = new URLSearchParams();
+    for (const k of ['grade', 'subject']) {
+        const v = (rawParams.get(k) || '').trim().toLowerCase();
+        if (v) canonParams.set(k, v);
+    }
+    const canonQs = canonParams.toString();
+    const canonSearch = canonQs ? `?${canonQs}` : '';
+
     const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-    const cacheKey = new Request(`https://internal-cache.dtech/v1/catalog${search}`, { method: 'GET' });
+    const cacheKey = new Request(`https://internal-cache.dtech/v1/catalog${canonSearch}`, { method: 'GET' });
     if (cache) {
         const cachedResp = await cache.match(cacheKey);
         if (cachedResp) {
@@ -2366,7 +2530,7 @@ async function serveCachedCatalog({ env, ctx, upstreamBase, search, reqId, corsH
 
     try {
         const upstreamResp = await fetchWithTimeout(
-            `${upstreamBase}/v1/catalog${search}`,
+            `${upstreamBase}/v1/catalog${canonSearch}`,
             {
                 method: 'GET',
                 headers: buildUpstreamHeaders(env, false, reqId),
@@ -2406,6 +2570,26 @@ async function serveCachedCatalog({ env, ctx, upstreamBase, search, reqId, corsH
         }
         return errorResponse(`Failed to reach catalog upstream: ${err.message}`, 502, 'upstream_unreachable', {}, {}, corsHeaders);
     }
+}
+
+function getUidLockStub(env, uid) {
+    return env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`uid_lock:${uid}`));
+}
+
+async function acquireUidLock(env, uid, ttlMs = 15000) {
+    if (!env || !env.RATE_LIMITER || !uid) return true;
+    const resp = await getUidLockStub(env, uid).fetch('https://do/lock/acquire', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ttl_ms: ttlMs }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    return Boolean(data.acquired);
+}
+
+async function releaseUidLock(env, uid) {
+    if (!env || !env.RATE_LIMITER || !uid) return;
+    await getUidLockStub(env, uid).fetch('https://do/lock/release', { method: 'POST' }).catch(() => {});
 }
 
 function getKeyLimiterStub(env, keyHash) {
@@ -2544,6 +2728,7 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
             requested_count: requestedCount,
             seed_used: 0,
             allow_credit_overage: auth.tier.allow_credit_overage,
+            credits_expired: Boolean(auth.tier.credits_expired),
         }),
     });
     const res = await doResp.json();
@@ -2563,16 +2748,20 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
         }
         if (res.reason === 'insufficient_credits') {
             const bal = Number(res.credits_balance || 0);
+            const msg = res.credits_expired
+                ? 'Your prepaid credits have expired. Top up credits or switch plans.'
+                : `Insufficient prepaid credits (${bal} remaining, ${requestedCount} required). Top up credits or switch plans.`;
             return {
                 ok: false,
                 response: errorResponse(
-                    `Insufficient prepaid credits (${bal} remaining, ${requestedCount} required). Top up credits or switch plans.`,
+                    msg,
                     429,
                     'insufficient_credits',
                     {
                         billing_mode: 'credits',
                         plan: auth.tier.plan,
                         credits_balance: bal,
+                        credits_expired: Boolean(res.credits_expired),
                         required: requestedCount,
                     },
                     {
@@ -2665,19 +2854,6 @@ async function enforceDoRateAndQuota(env, auth, requestedCount) {
     };
 }
 
-async function listAllKeyRecords(kv) {
-    const keys = [];
-    let cursor;
-    do {
-        const page = await kv.list({ prefix: 'key:', cursor });
-        if (Array.isArray(page.keys)) {
-            keys.push(...page.keys);
-        }
-        cursor = page.list_complete ? undefined : page.cursor;
-    } while (cursor);
-    return keys;
-}
-
 async function handleAdminRequest(request, env, url) {
     const adminCors = evaluateCors(request, env, { isAdmin: true, allowAuthHeaders: false });
     const adminJson = (body, status = 200, extraHeaders = {}) =>
@@ -2762,7 +2938,11 @@ async function handleAdminRequest(request, env, url) {
     }
 
     if (path === '/v1/admin/keys' && request.method === 'GET') {
-        const listed = await listAllKeyRecords(env.API_KEYS_KV);
+        const rawLimit = Number(url.searchParams.get('limit') || 40);
+        const pageLimit = Number.isInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 50 ? rawLimit : 40;
+        const cursorParam = (url.searchParams.get('cursor') || '').trim() || undefined;
+        const page = await env.API_KEYS_KV.list({ prefix: 'key:', limit: pageLimit, cursor: cursorParam });
+        const listed = Array.isArray(page?.keys) ? page.keys.slice(0, pageLimit) : [];
         const rows = await Promise.all(
             listed.map(async (entry) => {
                 const keyHash = entry.name.slice(4);
@@ -2782,6 +2962,10 @@ async function handleAdminRequest(request, env, url) {
                     owner_name: rec.owner_name,
                     owner_email: rec.owner_email || null,
                     plan: tier.plan,
+                    configured_plan: tier.configured_plan,
+                    pass_expired: tier.pass_expired,
+                    pass_expires_at: rec.pass_expires_at || null,
+                    credits_expires_at: rec.credits_expires_at || null,
                     plan_label: tier.label,
                     billing_mode: tier.billing_mode,
                     active: rec.active !== false,
@@ -2796,6 +2980,8 @@ async function handleAdminRequest(request, env, url) {
                     used: state.used,
                     remaining,
                     credits_balance: state.credits_balance,
+                    credits_expired: auth.tier.credits_expired,
+                    credits_expires_at: auth.record.credits_expires_at || null,
                     credits_lifetime_added: state.credits_lifetime_added,
                     credits_lifetime_used: state.credits_lifetime_used,
                     last_credit_note: rec.last_credit_note || null,
@@ -2815,6 +3001,8 @@ async function handleAdminRequest(request, env, url) {
             period: monthKey,
             week_period: weekKey,
             total: items.length,
+            next_cursor: page && page.list_complete === false ? (page.cursor || null) : null,
+            list_complete: page ? page.list_complete !== false : true,
             total_credits_outstanding: totalCreditsOutstanding,
             total_payg_est_zar: totalPaygEstZar,
             keys: items,
@@ -2822,12 +3010,11 @@ async function handleAdminRequest(request, env, url) {
     }
 
     if (path === '/v1/admin/keys' && request.method === 'POST') {
-        let body;
-        try {
-            body = await request.json();
-        } catch (_) {
-            return adminError('Invalid JSON body.', 400, 'invalid_json');
+        const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+        if (!parsedBody.ok) {
+            return adminError(parsedBody.error, parsedBody.status, parsedBody.code);
         }
+        const body = parsedBody.data;
         const ownerName = String(body?.owner_name || '').trim();
         if (!ownerName) {
             return adminError("'owner_name' is required.", 400, 'missing_owner_name');
@@ -2978,12 +3165,11 @@ async function handleAdminRequest(request, env, url) {
     }
 
     if (path === '/v1/admin/keys/credits' && request.method === 'POST') {
-        let body;
-        try {
-            body = await request.json();
-        } catch (_) {
-            return adminError('Invalid JSON body.', 400, 'invalid_json');
+        const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+        if (!parsedBody.ok) {
+            return adminError(parsedBody.error, parsedBody.status, parsedBody.code);
         }
+        const body = parsedBody.data;
         const keyHash = String(body?.key_hash || '').trim();
         if (!keyHash) {
             return adminError("'key_hash' is required.", 400, 'missing_key_hash');
@@ -3033,6 +3219,9 @@ async function handleAdminRequest(request, env, url) {
         const result = await cResp.json();
 
         existing.credits_mirror = Number(result.credits_balance || 0);
+        if ((adjustMode === 'add' && creditDelta > 0) || (adjustMode === 'set' && creditDelta > 0)) {
+            existing.credits_expires_at = new Date(Date.now() + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
+        }
         if (body.note !== undefined) {
             existing.last_credit_note = String(body.note).trim() || null;
         } else if (packSlug) {
@@ -3040,6 +3229,12 @@ async function handleAdminRequest(request, env, url) {
         }
         existing.updated_at = new Date().toISOString();
         await env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
+        if (existing.firebase_uid) {
+            const tierSync = resolveTierConfig(existing);
+            const periodSync = getPeriodKeyForMode(tierSync.billing_mode, now);
+            const stateSync = await getAuthoritativeState(env, keyHash, periodSync, existing.credits_mirror);
+            await firestoreUpsertUser(env, existing.firebase_uid, formatUserSyncPayload(existing, keyHash, tierSync, stateSync));
+        }
 
         return adminJson({
             key_hash: keyHash,
@@ -3047,6 +3242,7 @@ async function handleAdminRequest(request, env, url) {
             mode: adjustMode,
             delta: creditDelta,
             note: existing.last_credit_note || null,
+            credits_expires_at: existing.credits_expires_at || null,
             credits_balance: Number(result.credits_balance || 0),
             credits_lifetime_added: Number(result.credits_lifetime_added || 0),
             credits_lifetime_used: Number(result.credits_lifetime_used || 0),
@@ -3054,12 +3250,11 @@ async function handleAdminRequest(request, env, url) {
     }
 
     if (path === '/v1/admin/keys/update' && request.method === 'POST') {
-        let body;
-        try {
-            body = await request.json();
-        } catch (_) {
-            return adminError('Invalid JSON body.', 400, 'invalid_json');
+        const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+        if (!parsedBody.ok) {
+            return adminError(parsedBody.error, parsedBody.status, parsedBody.code);
         }
+        const body = parsedBody.data;
         const keyHash = String(body?.key_hash || '').trim();
         if (!keyHash) {
             return adminError("'key_hash' is required.", 400, 'missing_key_hash');
@@ -3078,6 +3273,23 @@ async function handleAdminRequest(request, env, url) {
                 return adminError(`Invalid plan '${p}'.`, 400, 'invalid_plan');
             }
             existing.plan = p;
+            if (PURCHASABLE_PLANS.includes(p)) {
+                if (body.pass_expires_at !== undefined) {
+                    existing.pass_expires_at = body.pass_expires_at ? String(body.pass_expires_at).trim() : null;
+                } else {
+                    const existingPassExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : NaN;
+                    if (p !== prevPlan || Number.isNaN(existingPassExpMs) || existingPassExpMs <= Date.now()) {
+                        const durDays = Number(PLAN_TIERS[p].duration_days || 30);
+                        existing.pass_started_at = new Date().toISOString();
+                        existing.pass_expires_at = new Date(Date.now() + durDays * 86400 * 1000).toISOString();
+                    }
+                }
+            } else {
+                existing.pass_expires_at = null;
+                existing.pass_started_at = null;
+            }
+        } else if (body.pass_expires_at !== undefined) {
+            existing.pass_expires_at = body.pass_expires_at ? String(body.pass_expires_at).trim() : null;
         }
         if (body.active !== undefined) {
             existing.active = Boolean(body.active);
@@ -3116,7 +3328,7 @@ async function handleAdminRequest(request, env, url) {
         } else if (prevPlan === 'free' && existing.plan !== 'free' && wasAutoExpires) {
             existing.expires_at = null;
             existing.auto_expires = false;
-        } else if (existing.plan === 'free' && !existing.expires_at) {
+        } else if (existing.plan === 'free' && !existing.expires_at && !existing.firebase_uid) {
             existing.expires_at = new Date(Date.now() + FREE_KEY_TTL_SECONDS * 1000).toISOString();
             existing.auto_expires = true;
         }
@@ -3139,6 +3351,9 @@ async function handleAdminRequest(request, env, url) {
         }
 
         const state = await getAuthoritativeState(env, keyHash, periodKey, existing.credits_mirror || 0);
+        if (existing.firebase_uid) {
+            await firestoreUpsertUser(env, existing.firebase_uid, formatUserSyncPayload(existing, keyHash, tier, state));
+        }
         const remaining = computeRemainingForTier(tier, state.used, state.credits_balance);
         const payg = tier.billing_mode === 'payg'
             ? calculatePaygCost(state.used, tier.payg_rate_zar)
@@ -3164,10 +3379,11 @@ async function handleAdminRequest(request, env, url) {
     if (path === '/v1/admin/keys' && request.method === 'DELETE') {
         let keyHash = url.searchParams.get('key_hash') || '';
         if (!keyHash) {
-            try {
-                const body = await request.json();
-                keyHash = String(body?.key_hash || '').trim();
-            } catch (_) {}
+            const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES, { allowEmpty: true });
+            if (!parsedBody.ok) {
+                return adminError(parsedBody.error, parsedBody.status, parsedBody.code);
+            }
+            keyHash = String(parsedBody.data?.key_hash || '').trim();
         }
         if (!keyHash) {
             return adminError("'key_hash' is required.", 400, 'missing_key_hash');
@@ -3202,10 +3418,15 @@ async function handleFetch(request, env, ctx, reqId) {
         const path = url.pathname;
 
         if (path.startsWith('/__/auth/') || path.startsWith('/__/firebase/')) {
+            const method = String(request.method || 'GET').toUpperCase();
+            if (!['GET', 'HEAD', 'POST', 'OPTIONS'].includes(method)) {
+                return errorResponse(`Method ${method} not allowed.`, 405, 'method_not_allowed');
+            }
             const fbOrigin = `https://${getFirebaseProjectId(env)}.firebaseapp.com`;
             const targetUrl = new URL(path + url.search, fbOrigin);
             const stripHeaders = [
                 'host',
+                'cookie',
                 'cf-connecting-ip',
                 'cf-ipcountry',
                 'cf-ray',
@@ -3218,19 +3439,23 @@ async function handleFetch(request, env, ctx, reqId) {
             for (const h of stripHeaders) {
                 reqHeaders.delete(h);
             }
-            const method = String(request.method || 'GET').toUpperCase();
             try {
-                const upstreamResp = await fetch(targetUrl.toString(), {
-                    method,
-                    headers: reqHeaders,
-                    body: method === 'GET' || method === 'HEAD' ? undefined : request.body,
-                    redirect: 'manual',
-                });
+                const upstreamResp = await fetchWithTimeout(
+                    targetUrl.toString(),
+                    {
+                        method,
+                        headers: reqHeaders,
+                        body: method === 'GET' || method === 'HEAD' ? undefined : request.body,
+                        redirect: 'manual',
+                    },
+                    15000
+                );
                 const outHeaders = new Headers(upstreamResp.headers);
                 const loc = outHeaders.get('Location');
                 if (loc && loc.startsWith(`${fbOrigin}/`)) {
                     outHeaders.set('Location', `${url.origin}${loc.slice(fbOrigin.length)}`);
                 }
+                outHeaders.set('X-Content-Type-Options', 'nosniff');
                 outHeaders.set('X-DTech-Auth-Proxy', '1');
                 return new Response(upstreamResp.body, {
                     status: upstreamResp.status,
@@ -3269,7 +3494,14 @@ async function handleFetch(request, env, ctx, reqId) {
             if (!env || !env.YOCO_WEBHOOK_SECRET || !env.API_KEYS_KV || !env.RATE_LIMITER) {
                 return errorResponse('Yoco webhook handler is not configured.', 503, 'webhook_not_configured');
             }
+            const lenHdr = Number(request.headers.get('Content-Length') || 0);
+            if (Number.isFinite(lenHdr) && lenHdr > 65536) {
+                return errorResponse('Webhook payload too large.', 413, 'payload_too_large');
+            }
             const rawBody = await request.text();
+            if (rawBody.length > 65536) {
+                return errorResponse('Webhook payload too large.', 413, 'payload_too_large');
+            }
             const sigValid = await verifyYocoWebhookSignature(rawBody, request.headers, env.YOCO_WEBHOOK_SECRET);
             if (!sigValid) {
                 return errorResponse('Invalid webhook signature.', 401, 'invalid_webhook_signature');
@@ -3359,11 +3591,14 @@ async function handleFetch(request, env, ctx, reqId) {
             );
         }
 
-        // 1b. Public pricing metadata (sync source of truth)
+        // 1b. Public pricing metadata (sync source of truth; excludes internal-only unlimited tier)
+        const publicPlans = Object.fromEntries(
+            Object.entries(PLAN_TIERS).filter(([k]) => k !== 'unlimited')
+        );
         if (path === '/v1/pricing' && request.method === 'GET') {
             return jsonResponse(
                 {
-                    plans: PLAN_TIERS,
+                    plans: publicPlans,
                     credit_packs: CREDIT_PACKS,
                     payg: PAYG_PRICING,
                     demo: {
@@ -3415,7 +3650,7 @@ async function handleFetch(request, env, ctx, reqId) {
                             user: { uid, email: fbAuth.email, name: fbAuth.name, email_verified: fbAuth.email_verified },
                             yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
                             firestore_configured: isFirestoreConfigured(env),
-                            plans: PLAN_TIERS,
+                            plans: publicPlans,
                             credit_packs: CREDIT_PACKS,
                         },
                         200,
@@ -3480,6 +3715,7 @@ async function handleFetch(request, env, ctx, reqId) {
                             used: state.used,
                             remaining,
                         credits_balance: state.credits_balance,
+                        credits_expired: tier.credits_expired,
                         credits_lifetime_added: state.credits_lifetime_added,
                         credits_lifetime_used: state.credits_lifetime_used,
                         payg,
@@ -3490,7 +3726,7 @@ async function handleFetch(request, env, ctx, reqId) {
                     payments,
                     yoco_enabled: Boolean(env.YOCO_SECRET_KEY),
                     firestore_configured: isFirestoreConfigured(env),
-                    plans: PLAN_TIERS,
+                    plans: publicPlans,
                     credit_packs: CREDIT_PACKS,
                 },
                 200,
@@ -3510,74 +3746,87 @@ async function handleFetch(request, env, ctx, reqId) {
                         cors.headers
                     );
                 }
-                let body = {};
-                try { body = await request.json(); } catch (_) {}
-                const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
-                if (existingMap && existingMap.key_hash) {
-                    const existingRec = await env.API_KEYS_KV.get(`key:${existingMap.key_hash}`, { type: 'json' });
-                    if (existingRec) {
-                        return errorResponse(
-                            'Your account already has an API key. Use key rotation to replace it.',
-                            409,
-                            'key_already_exists',
-                            {},
-                            {},
-                            cors.headers
-                        );
-                    }
+                const parsedCreate = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES, { allowEmpty: true });
+                if (!parsedCreate.ok) {
+                    return errorResponse(parsedCreate.error, parsedCreate.status, parsedCreate.code, {}, {}, cors.headers);
                 }
+                const body = parsedCreate.data;
+                if (!(await acquireUidLock(env, uid, 15000))) {
+                    return errorResponse('Another key operation is already in progress. Please retry in a moment.', 409, 'operation_in_progress', {}, {}, cors.headers);
+                }
+                try {
+                    const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                    if (existingMap && existingMap.key_hash) {
+                        const existingRec = await env.API_KEYS_KV.get(`key:${existingMap.key_hash}`, { type: 'json' });
+                        if (existingRec) {
+                            return errorResponse(
+                                'Your account already has an API key. Use key rotation to replace it.',
+                                409,
+                                'key_already_exists',
+                                {},
+                                {},
+                                cors.headers
+                            );
+                        }
+                    }
 
-                const ownerName = String(body?.owner_name || fbAuth.name || fbAuth.email || 'D-TECH Developer').trim();
-                const apiKey = generateApiKey();
-                const keyHash = await sha256Hex(apiKey);
-                const accountId = generateAccountId();
-                const record = {
-                    account_id: accountId,
-                    key_hash: keyHash,
-                    key_prefix: `${apiKey.slice(0, 15)}...`,
-                    owner_name: ownerName,
-                    owner_email: fbAuth.email || null,
-                    firebase_uid: uid,
-                    plan: 'free',
-                    custom_quota: null,
-                    custom_monthly_quota: null,
-                    allow_credit_overage: true,
-                    payg_rate_zar: null,
-                    credits_mirror: 0,
-                    last_credit_note: null,
-                    active: true,
-                    auto_expires: false,
-                    created_at: nowIso,
-                    expires_at: null,
-                };
-
-                await Promise.all([
-                    env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record)),
-                    env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: keyHash, account_id: accountId, updated_at: nowIso })),
-                ]);
-                const tier = resolveTierConfig(record, nowMs);
-                await firestoreUpsertUser(env, uid, formatUserSyncPayload(record, keyHash, tier, { credits_balance: 0 }));
-
-                return jsonResponse(
-                    {
-                        message: 'Free account API key created (100 questions/week). Store it securely — it is shown once.',
-                        api_key: apiKey,
+                    const ownerName = String(body?.owner_name || fbAuth.name || fbAuth.email || 'D-TECH Developer').trim();
+                    const apiKey = generateApiKey();
+                    const keyHash = await sha256Hex(apiKey);
+                    const accountId = generateAccountId();
+                    const record = {
                         account_id: accountId,
-                        key_prefix: record.key_prefix,
-                        plan: tier.plan,
-                        plan_label: tier.label,
-                        billing_mode: tier.billing_mode,
-                        period_quota: tier.period_quota,
-                        max_count_per_request: tier.max_count,
-                        rate_limit_per_min: tier.rpm,
-                    },
-                    201,
-                    NO_STORE_HEADERS,
-                    cors.headers
-                );
+                        key_hash: keyHash,
+                        key_prefix: `${apiKey.slice(0, 15)}...`,
+                        owner_name: ownerName,
+                        owner_email: fbAuth.email || null,
+                        firebase_uid: uid,
+                        plan: 'free',
+                        custom_quota: null,
+                        custom_monthly_quota: null,
+                        allow_credit_overage: true,
+                        payg_rate_zar: null,
+                        credits_mirror: 0,
+                        last_credit_note: null,
+                        active: true,
+                        auto_expires: false,
+                        created_at: nowIso,
+                        expires_at: null,
+                    };
+
+                    await Promise.all([
+                        env.API_KEYS_KV.put(`key:${keyHash}`, JSON.stringify(record)),
+                        env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: keyHash, account_id: accountId, updated_at: nowIso })),
+                    ]);
+                    const tier = resolveTierConfig(record, nowMs);
+                    await firestoreUpsertUser(env, uid, formatUserSyncPayload(record, keyHash, tier, { credits_balance: 0 }));
+
+                    return jsonResponse(
+                        {
+                            message: 'Free account API key created (100 questions/week). Store it securely — it is shown once.',
+                            api_key: apiKey,
+                            account_id: accountId,
+                            key_prefix: record.key_prefix,
+                            plan: tier.plan,
+                            plan_label: tier.label,
+                            billing_mode: tier.billing_mode,
+                            period_quota: tier.period_quota,
+                            max_count_per_request: tier.max_count,
+                            rate_limit_per_min: tier.rpm,
+                        },
+                        201,
+                        NO_STORE_HEADERS,
+                        cors.headers
+                    );
+                } finally {
+                    await releaseUidLock(env, uid);
+                }
             }
 
             if (path === '/v1/me/keys/rotate' && request.method === 'POST') {
+                if (!env || !env.RATE_LIMITER) {
+                    return errorResponse('Rate limiter service unavailable.', 503, 'rate_limiter_unavailable', {}, {}, cors.headers);
+                }
                 if (!fbAuth.email_verified) {
                     return errorResponse(
                         'Please verify your email address before replacing your API key.',
@@ -3605,71 +3854,84 @@ async function handleFetch(request, env, ctx, reqId) {
                     );
                 }
 
-                let body = {};
-                try { body = await request.json(); } catch (_) {}
-
-                const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
-                const oldHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
-                const existing = oldHash ? await env.API_KEYS_KV.get(`key:${oldHash}`, { type: 'json' }) : null;
-                if (!existing || !oldHash) {
-                    return errorResponse('No existing API key found to rotate.', 404, 'key_not_found', {}, {}, cors.headers);
+                const parsedRot = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES, { allowEmpty: true });
+                if (!parsedRot.ok) {
+                    return errorResponse(parsedRot.error, parsedRot.status, parsedRot.code, {}, {}, cors.headers);
                 }
-                if (existing.active === false) {
-                    return errorResponse('Suspended API keys cannot be rotated.', 403, 'key_revoked', {}, {}, cors.headers);
-                }
+                const body = parsedRot.data;
 
-                const accountId = resolveAccountId(existing, oldHash);
-                const confirmRevoke = body?.confirm_revoke === true;
-                const confirmRef = String(body?.confirm_account_id || '').trim().toUpperCase();
-                if (!confirmRevoke || confirmRef !== accountId) {
-                    return errorResponse(
-                        'Confirm permanent deactivation of your current key by entering your Account Ref.',
-                        400,
-                        'rotation_confirmation_required',
-                        {},
-                        {},
-                        cors.headers
-                    );
+                if (!(await acquireUidLock(env, uid, 15000))) {
+                    return errorResponse('Another key operation is already in progress. Please retry in a moment.', 409, 'operation_in_progress', {}, {}, cors.headers);
                 }
+                try {
+                    const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                    const oldHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
+                    const existing = oldHash ? await env.API_KEYS_KV.get(`key:${oldHash}`, { type: 'json' }) : null;
+                    if (!existing || !oldHash) {
+                        return errorResponse('No existing API key found to rotate.', 404, 'key_not_found', {}, {}, cors.headers);
+                    }
+                    if (existing.active === false) {
+                        return errorResponse('Suspended API keys cannot be rotated.', 403, 'key_revoked', {}, {}, cors.headers);
+                    }
 
-                if (existing.rotated_at) {
-                    const lastRotMs = Date.parse(existing.rotated_at);
-                    if (!Number.isNaN(lastRotMs)) {
-                        const elapsedSec = Math.floor((nowMs - lastRotMs) / 1000);
-                        if (elapsedSec < KEY_ROTATION_COOLDOWN_SECONDS) {
-                            const retryAfter = Math.max(1, KEY_ROTATION_COOLDOWN_SECONDS - elapsedSec);
-                            return errorResponse(
-                                `API key was recently replaced. Please wait ${retryAfter} seconds before replacing it again.`,
-                                429,
-                                'rotation_cooldown',
-                                { retry_after_seconds: retryAfter },
-                                { 'Retry-After': String(retryAfter) },
-                                cors.headers
-                            );
+                    const accountId = resolveAccountId(existing, oldHash);
+                    const confirmRevoke = body?.confirm_revoke === true;
+                    const confirmRef = String(body?.confirm_account_id || '').trim().toUpperCase();
+                    if (!confirmRevoke || confirmRef !== accountId) {
+                        return errorResponse(
+                            'Confirm permanent deactivation of your current key by entering your Account Ref.',
+                            400,
+                            'rotation_confirmation_required',
+                            {},
+                            {},
+                            cors.headers
+                        );
+                    }
+
+                    if (existing.rotated_at) {
+                        const lastRotMs = Date.parse(existing.rotated_at);
+                        if (!Number.isNaN(lastRotMs)) {
+                            const elapsedSec = Math.floor((nowMs - lastRotMs) / 1000);
+                            if (elapsedSec < KEY_ROTATION_COOLDOWN_SECONDS) {
+                                const retryAfter = Math.max(1, KEY_ROTATION_COOLDOWN_SECONDS - elapsedSec);
+                                return errorResponse(
+                                    `API key was recently replaced. Please wait ${retryAfter} seconds before replacing it again.`,
+                                    429,
+                                    'rotation_cooldown',
+                                    { retry_after_seconds: retryAfter },
+                                    { 'Retry-After': String(retryAfter) },
+                                    cors.headers
+                                );
+                            }
                         }
                     }
-                }
 
-                const weekKey = getIsoWeekKey(now);
-                const monthKey = getMonthKey(now);
-                const weekState = await getAuthoritativeState(env, oldHash, weekKey, existing.credits_mirror || 0);
-                const monthState = await getAuthoritativeState(env, oldHash, monthKey, existing.credits_mirror || 0);
-                const creditsBalance = Number(weekState.credits_balance || monthState.credits_balance || existing.credits_mirror || 0);
+                    // Deactivate old key first so no in-flight requests spend quota/credits after snapshot
+                    const deactivatedOld = { ...existing, active: false, updated_at: nowIso };
+                    await env.API_KEYS_KV.put(`key:${oldHash}`, JSON.stringify(deactivatedOld), buildKeyKvOptions(deactivatedOld));
 
-                const newKey = generateApiKey();
-                const newHash = await sha256Hex(newKey);
-                const newRecord = {
-                    ...existing,
-                    account_id: accountId,
-                    key_hash: newHash,
-                    key_prefix: `${newKey.slice(0, 15)}...`,
-                    firebase_uid: uid,
-                    credits_mirror: creditsBalance,
-                    rotated_at: nowIso,
-                    updated_at: nowIso,
-                };
+                    const weekKey = getIsoWeekKey(now);
+                    const monthKey = getMonthKey(now);
+                    const weekState = await getAuthoritativeState(env, oldHash, weekKey, 0);
+                    const monthState = await getAuthoritativeState(env, oldHash, monthKey, 0);
+                    const creditsBalance = Math.max(0, Number(weekState.credits_balance ?? monthState.credits_balance ?? 0));
+                    const lifetimeAdded = Math.max(0, Number(weekState.credits_lifetime_added ?? monthState.credits_lifetime_added ?? 0));
+                    const lifetimeUsed = Math.max(0, Number(weekState.credits_lifetime_used ?? monthState.credits_lifetime_used ?? 0));
 
-                if (env.RATE_LIMITER) {
+                    const newKey = generateApiKey();
+                    const newHash = await sha256Hex(newKey);
+                    const newRecord = {
+                        ...existing,
+                        active: true,
+                        account_id: accountId,
+                        key_hash: newHash,
+                        key_prefix: `${newKey.slice(0, 15)}...`,
+                        firebase_uid: uid,
+                        credits_mirror: creditsBalance,
+                        rotated_at: nowIso,
+                        updated_at: nowIso,
+                    };
+
                     const newStub = getKeyLimiterStub(env, newHash);
                     if (weekState.used > 0) {
                         await newStub.fetch('https://do/reconcile', {
@@ -3685,45 +3947,50 @@ async function handleFetch(request, env, ctx, reqId) {
                             body: JSON.stringify({ period_key: monthKey, month_key: monthKey, quota_delta: monthState.used, credit_refund: 0 }),
                         });
                     }
-                    if (creditsBalance > 0) {
+                    if (creditsBalance > 0 || lifetimeAdded > 0 || lifetimeUsed > 0) {
                         await newStub.fetch('https://do/credits/adjust', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ delta: creditsBalance, mode: 'set' }),
+                            body: JSON.stringify({
+                                delta: creditsBalance,
+                                mode: 'set',
+                                lifetime_added: lifetimeAdded,
+                                lifetime_used: lifetimeUsed,
+                            }),
                         });
                     }
-                }
 
-                await Promise.all([
-                    env.API_KEYS_KV.put(`key:${newHash}`, JSON.stringify(newRecord)),
-                    env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: newHash, account_id: accountId, updated_at: nowIso })),
-                ]);
-                await env.API_KEYS_KV.delete(`key:${oldHash}`);
-                if (env.RATE_LIMITER) {
+                    await Promise.all([
+                        env.API_KEYS_KV.put(`key:${newHash}`, JSON.stringify(newRecord)),
+                        env.API_KEYS_KV.put(`uid:${uid}`, JSON.stringify({ key_hash: newHash, account_id: accountId, updated_at: nowIso })),
+                    ]);
+                    await env.API_KEYS_KV.delete(`key:${oldHash}`);
                     await getKeyLimiterStub(env, oldHash).fetch('https://do/reset', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ reset_credits: true }),
                     });
+
+                    const tier = resolveTierConfig(newRecord, nowMs);
+                    const migratedUsed = tier.billing_mode === 'weekly' ? weekState.used : monthState.used;
+                    await firestoreUpsertUser(env, uid, formatUserSyncPayload(newRecord, newHash, tier, { credits_balance: creditsBalance }));
+
+                    return jsonResponse(
+                        {
+                            message: 'New API key generated. Your previous key has been permanently deactivated. Store this new key safely — it will never be shown again.',
+                            api_key: newKey,
+                            key_prefix: newRecord.key_prefix,
+                            account_id: accountId,
+                            migrated_credits: creditsBalance,
+                            migrated_used: migratedUsed,
+                        },
+                        200,
+                        NO_STORE_HEADERS,
+                        cors.headers
+                    );
+                } finally {
+                    await releaseUidLock(env, uid);
                 }
-
-                const tier = resolveTierConfig(newRecord, nowMs);
-                const migratedUsed = tier.billing_mode === 'weekly' ? weekState.used : monthState.used;
-                await firestoreUpsertUser(env, uid, formatUserSyncPayload(newRecord, newHash, tier, { credits_balance: creditsBalance }));
-
-                return jsonResponse(
-                    {
-                        message: 'New API key generated. Your previous key has been permanently deactivated. Store this new key safely — it will never be shown again.',
-                        api_key: newKey,
-                        key_prefix: newRecord.key_prefix,
-                        account_id: accountId,
-                        migrated_credits: creditsBalance,
-                        migrated_used: migratedUsed,
-                    },
-                    200,
-                    NO_STORE_HEADERS,
-                    cors.headers
-                );
             }
 
             if (path === '/v1/me/checkout' && request.method === 'POST') {
@@ -3737,12 +4004,11 @@ async function handleFetch(request, env, ctx, reqId) {
                         cors.headers
                     );
                 }
-                let body;
-                try {
-                    body = await request.json();
-                } catch (_) {
-                    return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+                const parsedCheckout = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+                if (!parsedCheckout.ok) {
+                    return errorResponse(parsedCheckout.error, parsedCheckout.status, parsedCheckout.code, {}, {}, cors.headers);
                 }
+                const body = parsedCheckout.data;
 
                 const existingMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
                 const keyHash = existingMap && existingMap.key_hash ? String(existingMap.key_hash) : null;
@@ -3798,18 +4064,32 @@ async function handleFetch(request, env, ctx, reqId) {
                     metadata,
                 };
 
-                const yocoResp = await fetchWithTimeout(
-                    YOCO_CHECKOUTS_URL,
-                    {
-                        method: 'POST',
-                        headers: {
-                            Authorization: `Bearer ${String(env.YOCO_SECRET_KEY).trim()}`,
-                            'Content-Type': 'application/json',
+                let yocoResp;
+                try {
+                    yocoResp = await fetchWithTimeout(
+                        YOCO_CHECKOUTS_URL,
+                        {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${String(env.YOCO_SECRET_KEY).trim()}`,
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify(yocoPayload),
                         },
-                        body: JSON.stringify(yocoPayload),
-                    },
-                    12000
-                );
+                        12000
+                    );
+                } catch (yocoErr) {
+                    return errorResponse(
+                        yocoErr && yocoErr.isTimeout
+                            ? 'Payment checkout timed out. Please try again.'
+                            : 'Failed to reach payment checkout provider.',
+                        yocoErr && yocoErr.isTimeout ? 504 : 502,
+                        'yoco_checkout_unreachable',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
                 const yocoData = await yocoResp.json().catch(() => ({}));
                 if (!yocoResp.ok || !yocoData || !yocoData.id || !yocoData.redirectUrl) {
                     return errorResponse(
@@ -3863,7 +4143,22 @@ async function handleFetch(request, env, ctx, reqId) {
                         cors.headers
                     );
                 }
-                const body = await request.json().catch(() => ({}));
+                const rlVerify = await consumeEmailRateLimit(env, `checkout_verify:${uid}`, 10, 120);
+                if (!rlVerify.allowed) {
+                    return errorResponse(
+                        'Too many checkout verification attempts. Please wait a moment and try again.',
+                        429,
+                        'rate_limited',
+                        {},
+                        { 'Retry-After': '60' },
+                        cors.headers
+                    );
+                }
+                const parsedVerify = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES, { allowEmpty: true });
+                if (!parsedVerify.ok) {
+                    return errorResponse(parsedVerify.error, parsedVerify.status, parsedVerify.code, {}, {}, cors.headers);
+                }
+                const body = parsedVerify.data;
                 const requestedCheckoutId = body && body.checkout_id ? String(body.checkout_id).trim() : '';
                 const summary = await reconcileUserYocoCheckouts(env, uid, requestedCheckoutId);
                 return jsonResponse(
@@ -3976,12 +4271,11 @@ async function handleFetch(request, env, ctx, reqId) {
             if (originErr) {
                 return originErr;
             }
-            let body = {};
-            try {
-                body = await request.json();
-            } catch (_) {
-                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+            const parsedReset = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+            if (!parsedReset.ok) {
+                return errorResponse(parsedReset.error, parsedReset.status, parsedReset.code, {}, {}, cors.headers);
             }
+            const body = parsedReset.data;
             const email = String(body?.email || '').trim().toLowerCase();
             if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
                 return errorResponse('Please provide a valid email address.', 400, 'invalid_email', {}, {}, cors.headers);
@@ -4002,6 +4296,18 @@ async function handleFetch(request, env, ctx, reqId) {
             if (!rlReset.allowed) {
                 return errorResponse(
                     'Too many password reset requests. Please try again shortly.',
+                    429,
+                    'email_rate_limited',
+                    {},
+                    { 'Retry-After': '60' },
+                    cors.headers
+                );
+            }
+            const addrHash = await sha256Hex(email);
+            const rlAddr = await consumeEmailRateLimit(env, `email_reset_addr:${addrHash}`, 2, 5);
+            if (!rlAddr.allowed) {
+                return errorResponse(
+                    'Too many password reset requests for this email address. Please try again later.',
                     429,
                     'email_rate_limited',
                     {},
@@ -4052,7 +4358,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 );
             }
 
-            return jsonResponse({ sent: true, provider: 'resend', id: sendRes.id || null }, 200, NO_STORE_HEADERS, cors.headers);
+            return jsonResponse({ sent: true, provider: 'resend' }, 200, NO_STORE_HEADERS, cors.headers);
         }
 
         // 2. Self-service usage inspection (authenticated, zero quota cost)
@@ -4095,6 +4401,8 @@ async function handleFetch(request, env, ctx, reqId) {
                     used: state.used,
                     remaining,
                     credits_balance: state.credits_balance,
+                    credits_expired: auth.tier.credits_expired,
+                    credits_expires_at: auth.record.credits_expires_at || null,
                     credits_lifetime_added: state.credits_lifetime_added,
                     credits_lifetime_used: state.credits_lifetime_used,
                     allow_credit_overage: auth.tier.allow_credit_overage,
@@ -4110,15 +4418,14 @@ async function handleFetch(request, env, ctx, reqId) {
 
         // 2b. Encrypted Burn-After-Reading Claim Links (/v1/claim/info & /v1/claim)
         if ((path === '/v1/claim/info' || path === '/v1/claim') && request.method === 'POST') {
-            if (!env || !env.API_KEYS_KV) {
+            if (!env || !env.API_KEYS_KV || !env.RATE_LIMITER) {
                 return errorResponse('Claim service is temporarily unavailable.', 503, 'claim_unavailable', {}, {}, cors.headers);
             }
-            let body;
-            try {
-                body = await request.json();
-            } catch (_) {
-                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+            const parsedClaim = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+            if (!parsedClaim.ok) {
+                return errorResponse(parsedClaim.error, parsedClaim.status, parsedClaim.code, {}, {}, cors.headers);
             }
+            const body = parsedClaim.data;
             const token = String(body?.token || '').trim();
             if (!token || token.length < 16) {
                 return errorResponse('Invalid claim token format.', 400, 'invalid_claim_token', {}, {}, cors.headers);
@@ -4126,8 +4433,12 @@ async function handleFetch(request, env, ctx, reqId) {
 
             const claimHash = await sha256Hex(token);
             const kvKey = `claim:${claimHash}`;
-            const claimRec = await env.API_KEYS_KV.get(kvKey, { type: 'json' });
-            if (!claimRec || (claimRec.claim_expires_at && Date.now() > Date.parse(claimRec.claim_expires_at))) {
+            const claimStub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${claimHash}`));
+            const [claimRec, claimStatus] = await Promise.all([
+                env.API_KEYS_KV.get(kvKey, { type: 'json' }),
+                claimStub.fetch('https://do/claim-status').then((r) => r.json()).catch(() => ({ burned: false })),
+            ]);
+            if (!claimRec || claimStatus.burned || (claimRec.claim_expires_at && Date.now() > Date.parse(claimRec.claim_expires_at))) {
                 if (claimRec) {
                     await env.API_KEYS_KV.delete(kvKey);
                 }
@@ -4162,10 +4473,6 @@ async function handleFetch(request, env, ctx, reqId) {
                     cors.headers
                 );
             }
-
-            const claimStub = env.RATE_LIMITER
-                ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${claimHash}`))
-                : null;
 
             if (claimRec.requires_pin) {
                 const providedPin = String(body?.pin || '').trim();
@@ -4338,7 +4645,7 @@ async function handleFetch(request, env, ctx, reqId) {
             const requestedCount = params.count !== undefined && params.count !== '' ? Number(params.count) : 3;
             if (requestedCount > DEMO_MAX_COUNT) {
                 return errorResponse(
-                    `Live demo is capped at ${DEMO_MAX_COUNT} questions per request. Request a free 48-hour Sandbox key for up to 25 per request.`,
+                    `Live demo is capped at ${DEMO_MAX_COUNT} questions per request. Create a free developer account for up to 20 per request.`,
                     400,
                     'demo_count_limit_exceeded',
                     { max_count_per_request: DEMO_MAX_COUNT },
@@ -4397,7 +4704,7 @@ async function handleFetch(request, env, ctx, reqId) {
                 const rem = Number(rlRes.remaining || 0);
                 const curUsed = Number(rlRes.used || 0);
                 return errorResponse(
-                    `Daily Playground demo limit reached (${curUsed}/${DEMO_DAILY_QUOTA} questions used today, ${rem} remaining). Request a free 48-hour Sandbox key (500 Qs) or upgrade at quiz-api.dtech-services.co.za/pricing.`,
+                    `Daily Playground demo limit reached (${curUsed}/${DEMO_DAILY_QUOTA} questions used today, ${rem} remaining). Sign up free for 100 Qs/week or upgrade at quiz-api.dtech-services.co.za/dashboard.`,
                     429,
                     'demo_quota_exceeded',
                     {
@@ -4561,7 +4868,15 @@ async function handleFetch(request, env, ctx, reqId) {
             return errorResponse(paramErr, 400, 'invalid_parameters', {}, {}, cors.headers);
         }
 
-        const requestedCount = params.count !== undefined && params.count !== '' ? Number(params.count) : 20;
+        const requestedCount = params.count !== undefined && params.count !== null && params.count !== ''
+            ? Number(params.count)
+            : 20;
+        if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > ABSOLUTE_MAX_COUNT) {
+            return errorResponse(`'count' must be an integer between 1 and ${ABSOLUTE_MAX_COUNT}.`, 400, 'invalid_parameters', {}, {}, cors.headers);
+        }
+        if (request.method === 'POST') {
+            forwardBody = JSON.stringify({ ...params, count: requestedCount });
+        }
 
         let rlState = null;
         if (auth) {
@@ -4712,7 +5027,21 @@ export default {
             : (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
                 ? crypto.randomUUID()
                 : `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`);
-        const resp = await handleFetch(request, env, ctx, reqId);
+        let resp;
+        try {
+            resp = await handleFetch(request, env, ctx, reqId);
+        } catch (err) {
+            console.error('[gateway] Unhandled exception:', err && err.stack ? err.stack : err);
+            const cors = evaluateCors(request, env, { isAdmin: false, allowAuthHeaders: false });
+            resp = errorResponse(
+                'Internal gateway error.',
+                500,
+                'internal_error',
+                {},
+                {},
+                cors.allowed ? cors.headers : { Vary: 'Origin' }
+            );
+        }
         const outHeaders = new Headers(resp.headers);
         if (!outHeaders.has('X-Request-Id')) {
             outHeaders.set('X-Request-Id', reqId);
@@ -4730,14 +5059,24 @@ export default {
             return;
         }
         ctx.waitUntil(
-            fetchWithTimeout(
-                `${upstreamBase}/health`,
-                {
-                    method: 'GET',
-                    headers: { Accept: 'application/json', 'User-Agent': 'DTech-KeepWarm-Cron/1.0' },
-                },
-                UPSTREAM_HEALTH_TIMEOUT_MS
-            ).catch(() => {})
+            (async () => {
+                try {
+                    const resp = await fetchWithTimeout(
+                        `${upstreamBase}/health`,
+                        {
+                            method: 'GET',
+                            headers: { Accept: 'application/json', 'User-Agent': 'DTech-HealthMonitor-Cron/1.0' },
+                        },
+                        UPSTREAM_HEALTH_TIMEOUT_MS
+                    );
+                    await resp.text().catch(() => '');
+                    if (!resp.ok) {
+                        console.error(`[gateway-cron] Origin /health returned HTTP ${resp.status}`);
+                    }
+                } catch (err) {
+                    console.error('[gateway-cron] Origin /health check failed:', err?.message || err);
+                }
+            })()
         );
     },
 };

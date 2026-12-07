@@ -7,10 +7,9 @@ workers_dev = false
 # Keeps CLOUD_RUN_URL and other Cloudflare Dashboard variables intact on Wrangler deploy.
 keep_vars = true
 
-# Keep Render Free warm every 10 minutes during SA daytime hours (06:00-22:50 SAST)
-# (~17 hrs/day = ~527 hrs/mo, well under Render's 750 free hours/month limit).
+# Synthetic 24/7 origin health monitor (Oracle VM always-on origin)
 [triggers]
-crons = ["*/10 4-20 * * *"]
+crons = ["*/15 * * * *"]
 
 # To enable v2 strict API key auth & quota metering via Wrangler, create a KV
 # namespace named API_KEYS_KV in Cloudflare Dashboard (or `npx wrangler kv namespace create API_KEYS_KV`)

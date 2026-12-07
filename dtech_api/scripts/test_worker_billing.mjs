@@ -29,6 +29,7 @@ class FallbackSqlEngine {
         this.adminLockout = null;
         this.creditWallet = null;
         this.claimState = null;
+        this.opLock = null;
     }
 
     exec(sql, ...params) {
@@ -110,6 +111,21 @@ class FallbackSqlEngine {
         }
         if (s.startsWith('INSERT INTO claim_state')) {
             this.claimState = { claimed: Number(params[0]), pin_fails: Number(params[1]) };
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM claim_state')) {
+            this.claimState = null;
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('SELECT unlock_at FROM op_lock')) {
+            return { toArray: () => (this.opLock ? [this.opLock] : []) };
+        }
+        if (s.startsWith('INSERT INTO op_lock')) {
+            this.opLock = { unlock_at: Number(params[0]) };
+            return { toArray: () => [] };
+        }
+        if (s.startsWith('DELETE FROM op_lock')) {
+            this.opLock = null;
             return { toArray: () => [] };
         }
         throw new Error(`FallbackSqlEngine unsupported SQL: ${s}`);
@@ -1789,7 +1805,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     const quotedReset = await callWorker(envQuotedKey, '/v1/auth/reset-password', {
         method: 'POST',
         headers: { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.88', 'Content-Type': 'application/json' },
-        body: { email: 'alice@school.co.za' },
+        body: { email: 'alice-quoted@school.co.za' },
     });
     assert.equal(quotedReset.status, 200);
     assert.equal(quotedReset.json.sent, true);
@@ -1813,4 +1829,268 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     console.log('[PASS] 17. Branded Resend verification & reset emails, URL rewrite, anti-bounce & fallback');
 }
 
-console.log('\nAll 17 worker billing, auth & Yoco test suites PASSED!');
+// 18. Security & Revenue Protection Suite (count:null bypass, credit regen, lockouts, upgrade arbitrage, expiry, verify ownership, admin & reset limits)
+{
+    const prevUpstream = upstreamHandler;
+    let lastForwardedPostBody = null;
+    upstreamHandler = async (url, init) => {
+        if (init && init.method === 'POST' && init.body) {
+            lastForwardedPostBody = JSON.parse(init.body);
+            const cnt = Number(lastForwardedPostBody.count || 20);
+            return new Response(JSON.stringify({ meta: { count: cnt }, questions: Array.from({ length: cnt }, (_, i) => ({ id: i })) }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+        return prevUpstream(url, init);
+    };
+
+    // 18a) POST /v1/questions with count: null charges 20 (never 0!), normalizes forwardBody, and blocks when quota exhausted
+    const zeroKeyRes = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'NullBypass Tester', plan: 'free', custom_quota: 20 },
+    });
+    assert.equal(zeroKeyRes.status, 201);
+    const nullFirst = await callWorker(env, '/v1/questions', {
+        method: 'POST',
+        headers: { 'X-API-Key': zeroKeyRes.json.api_key, 'Content-Type': 'application/json' },
+        body: { grade: '12', subject: 'mathematics', topic: 'calculus', count: null },
+    });
+    assert.equal(nullFirst.status, 200);
+    assert.equal(nullFirst.headers.get('X-Quota-Used'), '20');
+    assert.equal(lastForwardedPostBody.count, 20);
+    const nullSecond = await callWorker(env, '/v1/questions', {
+        method: 'POST',
+        headers: { 'X-API-Key': zeroKeyRes.json.api_key, 'Content-Type': 'application/json' },
+        body: { grade: '12', subject: 'mathematics', topic: 'calculus', count: null },
+    });
+    assert.equal(nullSecond.status, 429);
+    assert.equal(nullSecond.json.error_code, 'quota_exceeded');
+    upstreamHandler = prevUpstream;
+
+    // 18b) Key rotation when DO credits_balance === 0 and stale credits_mirror > 0 migrates 0 credits (no infinite credit regen!)
+    const rotUid = 'firebase_uid_rot_sec_18';
+    const rotJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: rotUid, email: 'rotsec@ed.co.za', name: 'Rot Sec', email_verified: true });
+    const rotCreate = await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${rotJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    assert.equal(rotCreate.status, 201);
+    const rotOldHash = sha256Hex(rotCreate.json.api_key);
+    await callWorker(env, '/v1/admin/keys/credits', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: rotOldHash, delta: 20, mode: 'set' },
+    });
+    const credKeyUse = await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: rotOldHash, plan: 'credits' },
+    });
+    assert.equal(credKeyUse.status, 200);
+    const spendAll = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=20', {
+        headers: { 'X-API-Key': rotCreate.json.api_key },
+    });
+    assert.equal(spendAll.status, 200);
+    assert.equal(spendAll.headers.get('X-Credits-Balance'), '0');
+    // KV still holds stale credits_mirror: 20, while DO holds balance: 0, lifetime_added: 20, lifetime_used: 20
+    const rotated = await callWorker(env, '/v1/me/keys/rotate', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${rotJwt}`, 'Content-Type': 'application/json' },
+        body: { confirm_revoke: true, confirm_account_id: rotCreate.json.account_id },
+    });
+    assert.equal(rotated.status, 200);
+    assert.equal(rotated.json.migrated_credits, 0);
+    const ovAfterRot = await callWorker(env, '/v1/me/overview', {
+        headers: { Authorization: `Bearer ${rotJwt}` },
+    });
+    assert.equal(ovAfterRot.json.usage.credits_balance, 0);
+    assert.equal(ovAfterRot.json.usage.credits_lifetime_added, 20);
+    assert.equal(ovAfterRot.json.usage.credits_lifetime_used, 20);
+
+    // 18c) Per-UID DO lock rejects overlapping key create/rotate calls (409 operation_in_progress)
+    const lockUid = 'firebase_uid_lock_18';
+    const lockJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: lockUid, email: 'lock@ed.co.za', email_verified: true });
+    const lockStub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`uid_lock:${lockUid}`));
+    await lockStub.fetch('https://do/lock/acquire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl_ms: 10000 }) });
+    const blockedCreate = await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${lockJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    assert.equal(blockedCreate.status, 409);
+    assert.equal(blockedCreate.json.error_code, 'operation_in_progress');
+    await lockStub.fetch('https://do/lock/release', { method: 'POST' });
+
+    // 18d) Term upgrade arbitrage fix (indie_term 90d -> school 30d yields ~30d expiry, not 90d) + elapsed pro-ration
+    const now18 = new Date('2026-12-07T12:00:00Z');
+    const halfElapsedSchool = calculateCheckoutQuote(
+        { plan: 'indie', pass_paid_zar: 149, pass_expires_at: new Date(now18.getTime() + 15 * 86400 * 1000).toISOString() },
+        'plan',
+        'school',
+        now18
+    );
+    assert.equal(halfElapsedSchool.action, 'upgrade');
+    assert.equal(halfElapsedSchool.discount_zar, 75);
+    assert.equal(halfElapsedSchool.amount_zar, 724);
+
+    const termUid = 'firebase_uid_term_18';
+    const termJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: termUid, email: 'term18@ed.co.za', email_verified: true });
+    const termCreate = await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${termJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    const termKeyHash = sha256Hex(termCreate.json.api_key);
+    await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: {
+            key_hash: termKeyHash,
+            plan: 'indie_term',
+            pass_expires_at: new Date(Date.now() + 89 * 86400 * 1000).toISOString(),
+        },
+    });
+    const upgCo = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${termJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'school' },
+    });
+    assert.equal(upgCo.status, 200);
+    const upgWhBody = JSON.stringify({
+        id: 'evt_term_to_school_18',
+        type: 'payment.succeeded',
+        createdDate: new Date().toISOString(),
+        payload: {
+            id: 'pay_term_to_school_18',
+            status: 'succeeded',
+            amount: upgCo.json.quote.amount_cents,
+            currency: 'ZAR',
+            metadata: { checkoutId: upgCo.json.checkout_id },
+        },
+    });
+    const upgWh = await callWorker(env, '/v1/webhooks/yoco', {
+        method: 'POST',
+        headers: signYocoHeaders(upgWhBody, YOCO_WHSEC, 'msg_term_upg_18'),
+        body: upgWhBody,
+    });
+    assert.equal(upgWh.status, 200);
+    assert.equal(upgWh.json.plan, 'school');
+    const daysGranted = (Date.parse(upgWh.json.pass_expires_at) - Date.now()) / (86400 * 1000);
+    assert.ok(daysGranted > 29 && daysGranted < 32, `Expected ~30d expiry after 90d->30d upgrade, got ${daysGranted}d`);
+
+    // 18e) Expired credits_expires_at blocks spending credits even when DO balance > 0
+    await callWorker(env, '/v1/admin/keys/credits', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: rotOldHash.length ? sha256Hex(rotated.json.api_key) : '', delta: 500, mode: 'set' },
+    });
+    const expiredCredRec = await env.API_KEYS_KV.get(`key:${sha256Hex(rotated.json.api_key)}`, { type: 'json' });
+    expiredCredRec.credits_expires_at = new Date(Date.now() - 86400 * 1000).toISOString();
+    await env.API_KEYS_KV.put(`key:${sha256Hex(rotated.json.api_key)}`, JSON.stringify(expiredCredRec));
+    const blockedExpired = await callWorker(env, '/v1/questions?grade=12&subject=mathematics&count=5', {
+        headers: { 'X-API-Key': rotated.json.api_key },
+    });
+    assert.equal(blockedExpired.status, 429);
+    assert.equal(blockedExpired.json.error_code, 'insufficient_credits');
+    assert.equal(blockedExpired.json.credits_expired, true);
+
+    // 18f) Cross-user /v1/me/checkout/verify cannot delete or view another user's checkout
+    const victimFailedId = 'chk_victim_failed_18';
+    await env.API_KEYS_KV.put(
+        `yoco_co:${victimFailedId}`,
+        JSON.stringify({ checkout_id: victimFailedId, uid: lockUid, item_type: 'plan', item_id: 'school', expected_amount_cents: 79900 })
+    );
+    yocoCheckoutHandler = async (urlStr) => {
+        if (urlStr.endsWith(`/${victimFailedId}`)) {
+            return new Response(
+                JSON.stringify({ id: victimFailedId, status: 'failed', amount: 79900, metadata: { uid: lockUid, item_type: 'plan', item_id: 'school' } }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+        }
+        return new Response('{}', { status: 404 });
+    };
+    const crossVerify = await callWorker(env, '/v1/me/checkout/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${termJwt}`, 'Content-Type': 'application/json' },
+        body: { checkout_id: victimFailedId },
+    });
+    assert.equal(crossVerify.status, 200);
+    assert.equal(crossVerify.json.failed_count, 0);
+    assert.equal(crossVerify.json.errors[0].code, 'checkout_owner_mismatch');
+    assert.ok(await env.API_KEYS_KV.get(`yoco_co:${victimFailedId}`, { type: 'json' }));
+    yocoCheckoutHandler = null;
+
+    // 18g) Admin update clears stale pass_expires_at on upgrade and preserves permanent Firebase free accounts; GET /v1/pricing omits unlimited
+    const staleRec = await env.API_KEYS_KV.get(`key:${termKeyHash}`, { type: 'json' });
+    staleRec.pass_expires_at = new Date(Date.now() - 86400 * 1000).toISOString();
+    await env.API_KEYS_KV.put(`key:${termKeyHash}`, JSON.stringify(staleRec));
+    const admUpg = await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: termKeyHash, plan: 'school' },
+    });
+    assert.equal(admUpg.status, 200);
+    assert.equal(admUpg.json.plan, 'school');
+    assert.ok(Date.parse(admUpg.json.pass_expires_at) > Date.now() + 20 * 86400 * 1000);
+    const admFbFree = await callWorker(env, '/v1/admin/keys/update', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { key_hash: termKeyHash, plan: 'free' },
+    });
+    assert.equal(admFbFree.status, 200);
+    assert.equal(admFbFree.json.expires_at, null);
+    assert.equal(admFbFree.json.auto_expires, false);
+
+    const pricingPublic = await callWorker(env, '/v1/pricing');
+    assert.equal(pricingPublic.status, 200);
+    assert.equal(pricingPublic.json.plans.unlimited, undefined);
+
+    // 18h) /v1/auth/reset-password returns identical body (no Resend id) & enforces per-email rate limit across IPs
+    const envReset18 = { ...env, RESEND_API_KEY: 're_test_18' };
+    resendEmailHandler = async () => new Response(JSON.stringify({ id: 're_secret_uuid_123' }), { status: 200 });
+    const resetOk1 = await callWorker(envReset18, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { Origin: 'https://quiz-api.dtech-services.co.za', 'CF-Connecting-IP': '198.51.100.201', 'Content-Type': 'application/json' },
+        body: { email: 'victim18@school.co.za' },
+    });
+    assert.equal(resetOk1.status, 200);
+    assert.deepEqual(resetOk1.json, { sent: true, provider: 'resend' });
+    const resetOk2 = await callWorker(envReset18, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { Origin: 'https://quiz-api.dtech-services.co.za', 'CF-Connecting-IP': '198.51.100.202', 'Content-Type': 'application/json' },
+        body: { email: 'victim18@school.co.za' },
+    });
+    assert.equal(resetOk2.status, 200);
+    const resetPerEmailBlocked = await callWorker(envReset18, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { Origin: 'https://quiz-api.dtech-services.co.za', 'CF-Connecting-IP': '198.51.100.203', 'Content-Type': 'application/json' },
+        body: { email: 'victim18@school.co.za' },
+    });
+    assert.equal(resetPerEmailBlocked.status, 429);
+    assert.equal(resetPerEmailBlocked.json.error_code, 'email_rate_limited');
+    resendEmailHandler = null;
+
+    // 18i) Claim info fails immediately if DO says burned (even if KV eventual consistency leaves record behind)
+    const burnedClaimRes = await callWorker(env, '/v1/admin/keys', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { owner_name: 'Claim Burn Test', plan: 'free', create_claim_link: true },
+    });
+    const claimTok = new URL(burnedClaimRes.json.claim_url).searchParams.get('t');
+    const claimStub18 = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`claim:${sha256Hex(claimTok)}`));
+    await claimStub18.fetch('https://do/claim-burn', { method: 'POST' });
+    const claimInfoAfterBurn = await callWorker(env, '/v1/claim/info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { token: claimTok },
+    });
+    assert.equal(claimInfoAfterBurn.status, 404);
+    assert.equal(claimInfoAfterBurn.json.error_code, 'claim_not_found_or_used');
+
+    console.log('[PASS] 18. Security & revenue protection suite (bypass, regen, locks, arbitrage, expiry, verify, admin & limits)');
+}
+
+console.log('\nAll 18 worker billing, auth, security & Yoco test suites PASSED!');
