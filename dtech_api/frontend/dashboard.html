@@ -573,6 +573,57 @@ const AUTH_ACTION_SETTINGS = {
     handleCodeInApp: false,
 };
 
+async function sendBrandedVerificationEmail(user) {
+    if (!user) return;
+    try {
+        const token = await user.getIdToken();
+        const resp = await fetch(`${GATEWAY_BASE}/v1/me/auth/send-verification`, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+            },
+            body: '{}',
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok) return data;
+        if (resp.status === 429) {
+            throw new Error(data.error || 'Too many verification requests. Please wait a minute and check your inbox.');
+        }
+        if (!data.fallback_recommended && resp.status < 500) {
+            throw new Error(data.error || 'Failed to send verification email.');
+        }
+    } catch (err) {
+        if (err && /too many/i.test(String(err.message || ''))) {
+            throw err;
+        }
+    }
+    return sendEmailVerification(user, AUTH_ACTION_SETTINGS);
+}
+
+async function sendBrandedPasswordResetEmail(email) {
+    try {
+        const resp = await fetch(`${GATEWAY_BASE}/v1/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok) return data;
+        if (resp.status === 429) {
+            throw new Error(data.error || 'Too many reset requests. Please try again shortly.');
+        }
+        if (!data.fallback_recommended && resp.status < 500) {
+            throw new Error(data.error || 'Failed to send password reset email.');
+        }
+    } catch (err) {
+        if (err && /too many/i.test(String(err.message || ''))) {
+            throw err;
+        }
+    }
+    return sendPasswordResetEmail(auth, email, AUTH_ACTION_SETTINGS);
+}
+
 let currentUser = null;
 let lastOverview = null;
 let authMode = 'signin';
@@ -776,7 +827,7 @@ document.getElementById('auth-form').addEventListener('submit', async (e) => {
                 if (name) {
                     await updateProfile(cred.user, { displayName: name });
                 }
-                await sendEmailVerification(cred.user, AUTH_ACTION_SETTINGS).catch(() => {});
+                await sendBrandedVerificationEmail(cred.user).catch(() => {});
             }
         } else {
             await signInWithEmailAndPassword(auth, email, password);
@@ -797,7 +848,7 @@ document.getElementById('btn-reset-pw').addEventListener('click', async () => {
         return;
     }
     try {
-        await sendPasswordResetEmail(auth, email, AUTH_ACTION_SETTINGS);
+        await sendBrandedPasswordResetEmail(email);
         showBanner(authNoticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
@@ -1236,7 +1287,7 @@ document.getElementById('btn-resend-verify').addEventListener('click', async () 
     btn.disabled = true;
     btn.textContent = 'Sending...';
     try {
-        await sendEmailVerification(currentUser, AUTH_ACTION_SETTINGS);
+        await sendBrandedVerificationEmail(currentUser);
         statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent. Check your inbox and spam folder.</span>';
     } catch (err) {
         statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend email.')}</span>`;
@@ -1397,7 +1448,7 @@ document.getElementById('btn-rotate-resend-verify').addEventListener('click', as
     if (!currentUser) return;
     btn.disabled = true;
     try {
-        await sendEmailVerification(currentUser, AUTH_ACTION_SETTINGS);
+        await sendBrandedVerificationEmail(currentUser);
         showBanner(noticeEl, 'ok', 'Verification email sent. Check your inbox and click Refresh above after verifying.');
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to resend verification email.'));
@@ -1417,7 +1468,7 @@ document.getElementById('btn-rotate-forgot-pw').addEventListener('click', async 
         return;
     }
     try {
-        await sendPasswordResetEmail(auth, email, AUTH_ACTION_SETTINGS);
+        await sendBrandedPasswordResetEmail(email);
         showBanner(noticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));

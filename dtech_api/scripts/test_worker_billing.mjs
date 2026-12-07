@@ -220,6 +220,8 @@ let upstreamHandler = async (url, init) => {
 };
 
 let yocoCheckoutHandler = null;
+let identityToolkitHandler = null;
+let resendEmailHandler = null;
 let firestoreMockDocs = new Map();
 
 const originalFetch = globalThis.fetch;
@@ -227,6 +229,24 @@ globalThis.fetch = async (resource, init = {}) => {
     const urlStr = typeof resource === 'string' ? resource : resource.url;
     if (urlStr.startsWith('https://mock-upstream.internal')) {
         return upstreamHandler(urlStr, init);
+    }
+    if (urlStr.startsWith('https://identitytoolkit.googleapis.com/v1/projects/')) {
+        if (identityToolkitHandler) return identityToolkitHandler(urlStr, init);
+        const body = JSON.parse(init.body || '{}');
+        const mode = body.requestType === 'PASSWORD_RESET' ? 'resetPassword' : 'verifyEmail';
+        return new Response(
+            JSON.stringify({
+                oobLink: `https://dtech-api-5415b.firebaseapp.com/__/auth/action?mode=${mode}&oobCode=mock_oob_${mode}_123&continueUrl=${encodeURIComponent(body.continueUrl || '')}&lang=en`,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+    }
+    if (urlStr === 'https://api.resend.com/emails') {
+        if (resendEmailHandler) return resendEmailHandler(urlStr, init);
+        return new Response(JSON.stringify({ id: `re_mock_${crypto.randomUUID().slice(0, 8)}` }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
     }
     if (urlStr.startsWith('https://payments.yoco.com/api/checkouts')) {
         if (yocoCheckoutHandler) return yocoCheckoutHandler(urlStr, init);
@@ -1649,4 +1669,113 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     console.log('[PASS] 16. Unlimited 1000-count stress cap, downgrade block & failed checkout reporting');
 }
 
-console.log('\nAll 16 worker billing, auth & Yoco test suites PASSED!');
+// 17. Branded Resend transactional emails (/v1/me/auth/send-verification & /v1/auth/reset-password)
+{
+    const portalOrigin = 'https://quiz-api.dtech-services.co.za';
+    const unverifiedJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', {
+        sub: 'firebase_uid_unverified_02',
+        email: 'unverified@school.co.za',
+        name: 'New Teacher',
+        email_verified: false,
+    });
+    const verifiedJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', {
+        sub: 'firebase_uid_alice_01',
+        email: 'alice@school.co.za',
+        email_verified: true,
+    });
+
+    // 17a) Without RESEND_API_KEY -> 503 custom_email_not_configured + fallback_recommended
+    const noKeyEnv = { ...env, RESEND_API_KEY: '' };
+    const noKeyVerify = await callWorker(noKeyEnv, '/v1/me/auth/send-verification', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${unverifiedJwt}`, Origin: portalOrigin },
+        body: {},
+    });
+    assert.equal(noKeyVerify.status, 503);
+    assert.equal(noKeyVerify.json.error_code, 'custom_email_not_configured');
+    assert.equal(noKeyVerify.json.fallback_recommended, true);
+
+    const envWithResend = { ...env, RESEND_API_KEY: 're_test_live_secret_123' };
+    const sentEmails = [];
+    resendEmailHandler = async (_url, init) => {
+        const parsed = JSON.parse(init.body || '{}');
+        sentEmails.push(parsed);
+        return new Response(JSON.stringify({ id: `re_sent_${sentEmails.length}` }), { status: 200 });
+    };
+
+    // 17b) Unverified user receives branded verification email with rewritten quiz-api.dtech-services.co.za/auth-action URL
+    const sendVerify = await callWorker(envWithResend, '/v1/me/auth/send-verification', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${unverifiedJwt}`, Origin: portalOrigin },
+        body: {},
+    });
+    assert.equal(sendVerify.status, 200);
+    assert.equal(sendVerify.json.sent, true);
+    assert.equal(sendVerify.json.provider, 'resend');
+    assert.equal(sentEmails.length, 1);
+    assert.equal(sentEmails[0].from, 'D-TECH CAPS API <noreply@dtech-services.co.za>');
+    assert.deepEqual(sentEmails[0].to, ['unverified@school.co.za']);
+    assert.match(sentEmails[0].subject, /Verify your email/);
+    assert.ok(sentEmails[0].html.includes('https://quiz-api.dtech-services.co.za/auth-action?mode=verifyEmail'));
+    assert.ok(!sentEmails[0].html.includes('firebaseapp.com'));
+
+    // 17c) Already verified user returns already_verified: true without calling Resend
+    const alreadyVer = await callWorker(envWithResend, '/v1/me/auth/send-verification', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${verifiedJwt}`, Origin: portalOrigin },
+        body: {},
+    });
+    assert.equal(alreadyVer.status, 200);
+    assert.equal(alreadyVer.json.already_verified, true);
+    assert.equal(sentEmails.length, 1);
+
+    // 17d) Password reset email sent via Resend with rewritten /auth-action?mode=resetPassword link
+    const resetHdrs = { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.77', 'Content-Type': 'application/json' };
+    const sendReset = await callWorker(envWithResend, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: resetHdrs,
+        body: { email: 'alice@school.co.za' },
+    });
+    assert.equal(sendReset.status, 200);
+    assert.equal(sendReset.json.sent, true);
+    assert.equal(sentEmails.length, 2);
+    assert.ok(sentEmails[1].html.includes('https://quiz-api.dtech-services.co.za/auth-action?mode=resetPassword'));
+
+    // 17e) EMAIL_NOT_FOUND returns 200 anti-enumeration WITHOUT calling Resend
+    identityToolkitHandler = async () =>
+        new Response(JSON.stringify({ error: { message: 'EMAIL_NOT_FOUND' } }), { status: 400 });
+    const notFoundReset = await callWorker(envWithResend, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: resetHdrs,
+        body: { email: 'nobody@school.co.za' },
+    });
+    assert.equal(notFoundReset.status, 200);
+    assert.equal(notFoundReset.json.sent, true);
+    assert.equal(sentEmails.length, 2);
+    identityToolkitHandler = null;
+
+    // 17f) Resend 429 rate-limit triggers 503 fallback_recommended: true
+    resendEmailHandler = async () => new Response(JSON.stringify({ message: 'Daily limit reached' }), { status: 429 });
+    const resend429 = await callWorker(envWithResend, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: resetHdrs,
+        body: { email: 'alice@school.co.za' },
+    });
+    assert.equal(resend429.status, 503);
+    assert.equal(resend429.json.error_code, 'email_provider_unavailable');
+    assert.equal(resend429.json.fallback_recommended, true);
+    resendEmailHandler = null;
+
+    // 17g) DO per-minute/daily rate limit blocks spammy reset retries (429 after 3 per minute on same IP)
+    const rlBlocked = await callWorker(envWithResend, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: resetHdrs,
+        body: { email: 'alice@school.co.za' },
+    });
+    assert.equal(rlBlocked.status, 429);
+    assert.equal(rlBlocked.json.error_code, 'email_rate_limited');
+
+    console.log('[PASS] 17. Branded Resend verification & reset emails, URL rewrite, anti-bounce & fallback');
+}
+
+console.log('\nAll 17 worker billing, auth & Yoco test suites PASSED!');

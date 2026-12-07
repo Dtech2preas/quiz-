@@ -33,6 +33,9 @@ const DEMO_DAILY_QUOTA = 30;
 const DEFAULT_FIREBASE_PROJECT_ID = 'dtech-api-5415b';
 const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const YOCO_CHECKOUTS_URL = 'https://payments.yoco.com/api/checkouts';
+const RESEND_API_URL = 'https://api.resend.com/emails';
+const DEFAULT_EMAIL_FROM = 'D-TECH CAPS API <noreply@dtech-services.co.za>';
+const GOOGLE_IDENTITYTOOLKIT_SCOPE = 'https://www.googleapis.com/auth/identitytoolkit';
 const YOCO_WEBHOOK_TOLERANCE_SECONDS = 300;
 const CREDIT_VALIDITY_DAYS = 365;
 const KEY_ROTATION_REAUTH_MAX_AGE_SECONDS = 300;
@@ -1305,13 +1308,13 @@ async function authenticateFirebaseUser(request, env, corsHeaders) {
     return res;
 }
 
-async function getGoogleAccessToken(env) {
+async function getGoogleAccessToken(env, scope = 'https://www.googleapis.com/auth/datastore') {
     if (!isFirestoreConfigured(env)) {
         return null;
     }
     const projectId = getFirebaseProjectId(env);
     const clientEmail = String(env.FIREBASE_CLIENT_EMAIL).trim();
-    const cacheKey = `${projectId}:${clientEmail}`;
+    const cacheKey = `${projectId}:${clientEmail}:${scope}`;
     const cached = firestoreTokenCache.get(cacheKey);
     const nowMs = Date.now();
     if (cached && cached.expiresAtMs > nowMs + 60000) {
@@ -1339,7 +1342,7 @@ async function getGoogleAccessToken(env) {
             JSON.stringify({
                 iss: clientEmail,
                 sub: clientEmail,
-                scope: 'https://www.googleapis.com/auth/datastore',
+                scope,
                 aud: 'https://oauth2.googleapis.com/token',
                 iat: nowSec,
                 exp: nowSec + 3600,
@@ -1370,6 +1373,186 @@ async function getGoogleAccessToken(env) {
     const expiresInSec = Math.max(300, Number(tokenData.expires_in || 3600) - 300);
     firestoreTokenCache.set(cacheKey, { token: accessToken, expiresAtMs: nowMs + expiresInSec * 1000 });
     return accessToken;
+}
+
+function escapeEmailHtml(v) {
+    return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function buildBrandedAuthEmail({ kind, recipientName, actionUrl }) {
+    const isVerify = kind === 'verify';
+    const greeting = recipientName ? `Hi ${escapeEmailHtml(recipientName)},` : 'Hi there,';
+    const subject = isVerify
+        ? 'Verify your email — D-TECH CAPS API'
+        : 'Reset your password — D-TECH CAPS API';
+    const heading = isVerify ? 'Verify your email address' : 'Reset your password';
+    const bodyCopy = isVerify
+        ? 'Confirm your email address to activate your D-TECH CAPS Question API developer account and create your API key.'
+        : 'We received a request to reset your D-TECH CAPS Question API dashboard password. Click the button below to choose a new password.';
+    const btnText = isVerify ? 'Verify Email Address' : 'Reset Password';
+    const safeUrl = escapeEmailHtml(actionUrl);
+
+    const html = `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#e2e8f0;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f172a;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#1e293b;border:1px solid #334155;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="padding:20px 24px;background:#131b2b;border-bottom:1px solid #334155;">
+              <span style="font-size:15px;font-weight:700;color:#38bdf8;letter-spacing:0.03em;">D-TECH CAPS API</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 24px;">
+              <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#f8fafc;">${heading}</h1>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#cbd5e1;">${greeting}</p>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#cbd5e1;">${bodyCopy}</p>
+              <p style="margin:0 0 24px;">
+                <a href="${safeUrl}" style="display:inline-block;padding:12px 22px;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;border-radius:8px;">${btnText}</a>
+              </p>
+              <p style="margin:0 0 8px;font-size:12px;color:#94a3b8;">If the button does not work, copy and paste this link into your browser:</p>
+              <p style="margin:0 0 18px;font-size:12px;line-height:1.5;word-break:break-all;color:#38bdf8;">${safeUrl}</p>
+              <p style="margin:0;font-size:12px;color:#94a3b8;">If you did not request this email, you can safely ignore it.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 24px;background:#131b2b;border-top:1px solid #334155;font-size:12px;color:#64748b;">
+              D-TECH Services &bull; South African Grade 11 &amp; 12 CAPS Question API
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    const text = `${heading}\n\n${isVerify ? 'Hi,' : 'Hi,'}\n${bodyCopy}\n\nOpen this link to continue:\n${actionUrl}\n\nIf you did not request this email, you can safely ignore it.`;
+    return { subject, html, text };
+}
+
+async function generateFirebaseActionLink(env, requestType, email, portalOrigin) {
+    try {
+        const token = await getGoogleAccessToken(env, GOOGLE_IDENTITYTOOLKIT_SCOPE);
+        if (!token) {
+            return { ok: false, error: 'Firebase admin credentials not configured.' };
+        }
+        const projectId = getFirebaseProjectId(env);
+        const resp = await fetchWithTimeout(
+            `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts:sendOobCode`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    requestType,
+                    email,
+                    continueUrl: `${portalOrigin}/dashboard.html`,
+                    returnOobLink: true,
+                }),
+            },
+            10000
+        );
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data || !data.oobLink) {
+            const msg = String(data?.error?.message || data?.message || `HTTP ${resp.status}`);
+            if (msg.includes('EMAIL_NOT_FOUND')) {
+                return { ok: false, notFound: true, error: msg };
+            }
+            return { ok: false, error: msg };
+        }
+        const parsed = new URL(data.oobLink);
+        const customUrl = new URL('/auth-action', portalOrigin);
+        for (const k of ['mode', 'oobCode', 'continueUrl', 'lang']) {
+            const val = parsed.searchParams.get(k);
+            if (val) customUrl.searchParams.set(k, val);
+        }
+        return { ok: true, link: customUrl.toString() };
+    } catch (err) {
+        return { ok: false, error: err?.message || 'Failed to generate action link.' };
+    }
+}
+
+async function sendResendEmail(env, { to, subject, html, text }) {
+    const apiKey = env && env.RESEND_API_KEY ? String(env.RESEND_API_KEY).trim() : '';
+    if (!apiKey) {
+        return { ok: false, configured: false, status: 503, error: 'RESEND_API_KEY not configured.' };
+    }
+    const fromAddr = String((env && env.EMAIL_FROM) || DEFAULT_EMAIL_FROM).trim();
+    try {
+        const resp = await fetchWithTimeout(
+            RESEND_API_URL,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    from: fromAddr,
+                    to: [to],
+                    subject,
+                    html,
+                    text,
+                }),
+            },
+            10000
+        );
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            return {
+                ok: false,
+                configured: true,
+                status: resp.status,
+                rateLimited: resp.status === 429,
+                error: data?.message || `Resend returned HTTP ${resp.status}`,
+            };
+        }
+        return { ok: true, id: data?.id || null };
+    } catch (err) {
+        return {
+            ok: false,
+            configured: true,
+            status: 502,
+            error: err?.message || 'Failed to reach Resend API.',
+        };
+    }
+}
+
+async function consumeEmailRateLimit(env, bucketName, rpm, dailyQuota) {
+    if (!env || !env.RATE_LIMITER) {
+        return { allowed: true };
+    }
+    const now = new Date();
+    const minKey = getMinuteKey(now);
+    const dayKey = getDayKey(now);
+    const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(bucketName));
+    const resp = await stub.fetch('https://do/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            minute_key: minKey,
+            rpm,
+            billing_mode: 'monthly',
+            period_key: dayKey,
+            month_key: dayKey,
+            period_quota: dailyQuota,
+            monthly_quota: dailyQuota,
+            requested_count: 1,
+            seed_used: 0,
+            allow_credit_overage: false,
+        }),
+    });
+    return resp.json();
 }
 
 function toFirestoreValue(v) {
@@ -3631,7 +3814,167 @@ async function handleFetch(request, env, ctx, reqId) {
                 );
             }
 
+            if (path === '/v1/me/auth/send-verification' && request.method === 'POST') {
+                if (!fbAuth.email) {
+                    return errorResponse('No email address is associated with this account.', 400, 'missing_account_email', {}, {}, cors.headers);
+                }
+                if (fbAuth.email_verified === true) {
+                    return jsonResponse({ sent: false, already_verified: true }, 200, NO_STORE_HEADERS, cors.headers);
+                }
+                if (!env.RESEND_API_KEY || !isFirestoreConfigured(env)) {
+                    return errorResponse(
+                        'Branded email sender is not configured yet.',
+                        503,
+                        'custom_email_not_configured',
+                        { fallback_recommended: true },
+                        {},
+                        cors.headers
+                    );
+                }
+
+                const rlEmail = await consumeEmailRateLimit(env, `email_verify:${uid}`, 3, 5);
+                if (!rlEmail.allowed) {
+                    return errorResponse(
+                        'Too many verification email requests. Please wait a minute and check your inbox.',
+                        429,
+                        'email_rate_limited',
+                        {},
+                        { 'Retry-After': '60' },
+                        cors.headers
+                    );
+                }
+
+                const reqOrigin = (request.headers.get('Origin') || '').trim();
+                const allowedOrigins = getAllowedOrigins(env, false);
+                const portalOrigin = allowedOrigins.has(reqOrigin) ? reqOrigin : 'https://quiz-api.dtech-services.co.za';
+
+                const linkRes = await generateFirebaseActionLink(env, 'VERIFY_EMAIL', fbAuth.email, portalOrigin);
+                if (!linkRes.ok || !linkRes.link) {
+                    return errorResponse(
+                        linkRes.error || 'Could not generate verification link.',
+                        503,
+                        'email_provider_unavailable',
+                        { fallback_recommended: true },
+                        {},
+                        cors.headers
+                    );
+                }
+
+                const msg = buildBrandedAuthEmail({
+                    kind: 'verify',
+                    recipientName: fbAuth.name,
+                    actionUrl: linkRes.link,
+                });
+                const sendRes = await sendResendEmail(env, {
+                    to: fbAuth.email,
+                    subject: msg.subject,
+                    html: msg.html,
+                    text: msg.text,
+                });
+                if (!sendRes.ok) {
+                    return errorResponse(
+                        sendRes.error || 'Failed to deliver verification email.',
+                        503,
+                        'email_provider_unavailable',
+                        { fallback_recommended: true },
+                        {},
+                        cors.headers
+                    );
+                }
+
+                return jsonResponse(
+                    { sent: true, provider: 'resend', to: fbAuth.email, id: sendRes.id || null },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
             return errorResponse(`Unknown account route '${path}'.`, 404, 'not_found', {}, {}, cors.headers);
+        }
+
+        if (path === '/v1/auth/reset-password' && request.method === 'POST') {
+            const originErr = requireDemoOrigin(request, env, cors.headers);
+            if (originErr) {
+                return originErr;
+            }
+            let body = {};
+            try {
+                body = await request.json();
+            } catch (_) {
+                return errorResponse('Invalid JSON body.', 400, 'invalid_json', {}, {}, cors.headers);
+            }
+            const email = String(body?.email || '').trim().toLowerCase();
+            if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+                return errorResponse('Please provide a valid email address.', 400, 'invalid_email', {}, {}, cors.headers);
+            }
+            if (!env || !env.RESEND_API_KEY || !isFirestoreConfigured(env)) {
+                return errorResponse(
+                    'Branded email sender is not configured yet.',
+                    503,
+                    'custom_email_not_configured',
+                    { fallback_recommended: true },
+                    {},
+                    cors.headers
+                );
+            }
+
+            const ipHash = await sha256Hex(getClientIp(request));
+            const rlReset = await consumeEmailRateLimit(env, `email_reset_ip:${ipHash}`, 3, 8);
+            if (!rlReset.allowed) {
+                return errorResponse(
+                    'Too many password reset requests. Please try again shortly.',
+                    429,
+                    'email_rate_limited',
+                    {},
+                    { 'Retry-After': '60' },
+                    cors.headers
+                );
+            }
+
+            const reqOrigin = (request.headers.get('Origin') || '').trim();
+            const allowedOrigins = getAllowedOrigins(env, false);
+            const portalOrigin = allowedOrigins.has(reqOrigin) ? reqOrigin : 'https://quiz-api.dtech-services.co.za';
+
+            const linkRes = await generateFirebaseActionLink(env, 'PASSWORD_RESET', email, portalOrigin);
+            if (linkRes.notFound) {
+                // Avoid account enumeration and never send to non-existent addresses (keeps Resend bounce rate ~0%).
+                return jsonResponse({ sent: true, provider: 'resend' }, 200, NO_STORE_HEADERS, cors.headers);
+            }
+            if (!linkRes.ok || !linkRes.link) {
+                return errorResponse(
+                    linkRes.error || 'Could not generate password reset link.',
+                    503,
+                    'email_provider_unavailable',
+                    { fallback_recommended: true },
+                    {},
+                    cors.headers
+                );
+            }
+
+            const msg = buildBrandedAuthEmail({
+                kind: 'reset',
+                recipientName: '',
+                actionUrl: linkRes.link,
+            });
+            const sendRes = await sendResendEmail(env, {
+                to: email,
+                subject: msg.subject,
+                html: msg.html,
+                text: msg.text,
+            });
+            if (!sendRes.ok) {
+                return errorResponse(
+                    sendRes.error || 'Failed to deliver password reset email.',
+                    503,
+                    'email_provider_unavailable',
+                    { fallback_recommended: true },
+                    {},
+                    cors.headers
+                );
+            }
+
+            return jsonResponse({ sent: true, provider: 'resend', id: sendRes.id || null }, 200, NO_STORE_HEADERS, cors.headers);
         }
 
         // 2. Self-service usage inspection (authenticated, zero quota cost)
