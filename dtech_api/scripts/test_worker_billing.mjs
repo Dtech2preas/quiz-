@@ -1795,10 +1795,10 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(quotedReset.json.sent, true);
     assert.equal(sentEmails[sentEmails.length - 1]._headers.Authorization, 'Bearer re_test_key_123');
 
-    // 17i) Email Enumeration Protection (HTTP 200 without oobLink) returns 200 without calling Resend
+    // 17i) Email Enumeration Protection (HTTP 200 { kind, email } without oobLink) returns 200 without calling Resend
     const emailCountBeforeEnum = sentEmails.length;
     identityToolkitHandler = async () =>
-        new Response(JSON.stringify({ kind: 'identitytoolkit#GetOobConfirmationCodeResponse' }), { status: 200 });
+        new Response(JSON.stringify({ kind: 'identitytoolkit#GetOobConfirmationCodeResponse', email: 'nonexistent-enum@school.co.za' }), { status: 200 });
     const enumProtectedReset = await callWorker(envWithResend, '/v1/auth/reset-password', {
         method: 'POST',
         headers: { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.89', 'Content-Type': 'application/json' },

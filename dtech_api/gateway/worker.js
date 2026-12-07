@@ -1518,8 +1518,8 @@ async function generateFirebaseActionLink(env, requestType, email, portalOrigin)
         );
         const data = await resp.json().catch(() => ({}));
         if (resp.ok && (!data || !data.oobLink)) {
-            if (requestType === 'PASSWORD_RESET' && !data?.email) {
-                // Firebase Email Enumeration Protection returns HTTP 200 without oobLink when the email does not exist.
+            if (requestType === 'PASSWORD_RESET') {
+                // Firebase Email Enumeration Protection returns HTTP 200 ({ kind, email }) without oobLink when the email does not exist.
                 return { ok: false, notFound: true, error: 'EMAIL_NOT_FOUND' };
             }
             const keys = data && typeof data === 'object' ? Object.keys(data).join(',') : 'none';

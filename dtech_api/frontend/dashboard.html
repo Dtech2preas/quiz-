@@ -858,11 +858,8 @@ document.getElementById('btn-reset-pw').addEventListener('click', async () => {
         return;
     }
     try {
-        const res = await sendBrandedPasswordResetEmail(email);
-        const fbNote = (res && res.provider === 'firebase_fallback' && res.fallback_reason)
-            ? `<br><small style="opacity:0.8;">(Fallback reason: ${escapeHtml(res.fallback_reason)})</small>`
-            : '';
-        showBanner(authNoticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.${fbNote}`);
+        await sendBrandedPasswordResetEmail(email);
+        showBanner(authNoticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
     }
@@ -1300,11 +1297,8 @@ document.getElementById('btn-resend-verify').addEventListener('click', async () 
     btn.disabled = true;
     btn.textContent = 'Sending...';
     try {
-        const res = await sendBrandedVerificationEmail(currentUser);
-        const fbNote = (res && res.provider === 'firebase_fallback' && res.fallback_reason)
-            ? `<br><small style="opacity:0.8;">(Fallback reason: ${escapeHtml(res.fallback_reason)})</small>`
-            : '';
-        statusEl.innerHTML = `<span style="color:var(--ok);">Verification email resent. Check your inbox and spam folder.${fbNote}</span>`;
+        await sendBrandedVerificationEmail(currentUser);
+        statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent. Check your inbox and spam folder.</span>';
     } catch (err) {
         statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend email.')}</span>`;
     } finally {
@@ -1464,11 +1458,8 @@ document.getElementById('btn-rotate-resend-verify').addEventListener('click', as
     if (!currentUser) return;
     btn.disabled = true;
     try {
-        const res = await sendBrandedVerificationEmail(currentUser);
-        const fbNote = (res && res.provider === 'firebase_fallback' && res.fallback_reason)
-            ? `<br><small style="opacity:0.8;">(Fallback reason: ${escapeHtml(res.fallback_reason)})</small>`
-            : '';
-        showBanner(noticeEl, 'ok', `Verification email sent. Check your inbox and click Refresh above after verifying.${fbNote}`);
+        await sendBrandedVerificationEmail(currentUser);
+        showBanner(noticeEl, 'ok', 'Verification email sent. Check your inbox and click Refresh above after verifying.');
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to resend verification email.'));
     } finally {
@@ -1487,11 +1478,8 @@ document.getElementById('btn-rotate-forgot-pw').addEventListener('click', async 
         return;
     }
     try {
-        const res = await sendBrandedPasswordResetEmail(email);
-        const fbNote = (res && res.provider === 'firebase_fallback' && res.fallback_reason)
-            ? `<br><small style="opacity:0.8;">(Fallback reason: ${escapeHtml(res.fallback_reason)})</small>`
-            : '';
-        showBanner(noticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.${fbNote}`);
+        await sendBrandedPasswordResetEmail(email);
+        showBanner(noticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
     }
