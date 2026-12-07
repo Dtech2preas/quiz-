@@ -77,7 +77,7 @@ def generate_questions():
         room = r.choice(["Main Bedroom", "Boardroom", "Open-Plan Lounge", "Workshop Bay", "Dining Hall"])
         diag = {
             "type": "floor_plan_scale",
-            "config": {"title": f"Building Floor Plan (1:{scale_n})", "room_a": room, "room_b": "Store Room", "length_label": f"{len_cm:.1f} cm", "width_label": f"{wid_cm:.1f} cm", "scale_text": f"1 : {scale_n}"},
+            "config": {"title": f"Building Floor Plan (1:{scale_n})", "room_a": room, "room_b": "Store Room", "length_label": f"{len_cm:.1f} cm", "width_label": f"{wid_cm:.1f} cm", "scale_text": f"1 : {scale_n}", "span_room_a": True},
         } if r.random() < 0.45 else None
         q = (
             f"On a house plan drawn to a scale of 1 : {scale_n}, the {room} measures {len_cm:.1f} cm by {wid_cm:.1f} cm. "
@@ -162,7 +162,7 @@ def generate_questions():
             diff = round(abs(cost_toll - cost_free), 2)
             if diff == diff_raw:
                 break
-        cheaper = "Toll Highway" if cost_toll < cost_free else "Regional Bypass"
+        cheaper = "Route A: Toll Highway" if cost_toll < cost_free else "Route B: Regional Bypass"
 
         diag = {
             "type": "accounting_schedule",
@@ -170,18 +170,18 @@ def generate_questions():
                 "title": f"Route Options: {t1} to {t2}",
                 "headers": ["Route", "Distance", "Tolls"],
                 "rows": [
-                    ["Toll Highway", f"{d_toll} km", fmt_rand(toll_fee, 0)],
-                    ["Regional Bypass", f"{d_free} km", "R0"],
+                    ["Route A: Toll Highway", f"{d_toll} km", fmt_rand(toll_fee, 0)],
+                    ["Route B: Regional Bypass", f"{d_free} km", "R0"],
                 ],
             },
         }
         q = (
             f"Comparing two routes between {t1} and {t2} at {cons:.1f} L/100 km and petrol at R{petrol:.2f}/L: "
-            f"Route A (Toll Highway) is {d_toll} km with {fmt_rand(toll_fee, 0)} in tolls; Route B (Bypass) is {d_free} km with R0 tolls. "
+            f"Route A (Toll Highway) is {d_toll} km with {fmt_rand(toll_fee, 0)} in tolls; Route B (Regional Bypass) is {d_free} km with R0 tolls. "
             f"Calculate the Rand difference in total travel cost between the two routes."
         )
         ans, wrs = ml_rand_distractors(diff, 2, custom_vals=[cost_toll, cost_free, float(toll_fee), round(diff + toll_fee, 2)])
-        exp = f"Toll Highway cost = {fmt_rand(cost_toll)}; Bypass cost = {fmt_rand(cost_free)}. Difference = {ans} ({cheaper} is cheaper)."
+        exp = f"Route A (Toll Highway) cost = {fmt_rand(cost_toll)}; Route B (Regional Bypass) cost = {fmt_rand(cost_free)}. Difference = {ans} ({cheaper} is cheaper)."
         return add_q("hard", "Route Cost Optimisation", q, ans, wrs, exp, "Evaluation", diag)
 
     def b_hard_derive_photocopied_scale(r: random.Random) -> bool:

@@ -64,15 +64,22 @@ def generate_questions():
     def b_easy_strategy_classification(r: random.Random) -> bool:
         strat, defn, wrongs = r.choice(STRATEGIES)
         examples = {
-            "Ovipary": ["African clawed frogs", "most bony fish", "ostriches", "Nile crocodiles", "penguins"],
-            "Ovovivipary": ["puff adders (Bitis arietans)", "sand tiger sharks", "guppies", "Cape skinks"],
-            "Vivipary": ["humans", "African elephants", "lions", "whales", "impala"],
-            "Precocial development": ["ducklings", "ostrich chicks", "guineafowl chicks", "megapode chicks"],
-            "Altricial development": ["newly hatched owls", "baby sparrows", "eagle chicks", "pigeon squabs"],
+            "Ovipary": [("African clawed frogs", 500, 2000), ("most bony fish", 200, 5000), ("ostriches", 8, 15), ("Nile crocodiles", 25, 60), ("penguins", 1, 2)],
+            "Ovovivipary": [("puff adders (Bitis arietans)", 15, 40), ("sand tiger sharks", 1, 2), ("guppies", 20, 60), ("Cape skinks", 4, 12)],
+            "Vivipary": [("humans", 1, 2), ("African elephants", 1, 1), ("lions", 2, 4), ("whales", 1, 1), ("impala", 1, 1)],
+            "Precocial development": [("ducklings", 6, 12), ("ostrich chicks", 8, 15), ("guineafowl chicks", 8, 15), ("megapode chicks", 10, 20)],
+            "Altricial development": [("newly hatched owls", 2, 5), ("baby sparrows", 3, 5), ("eagle chicks", 1, 2), ("pigeon squabs", 2, 2)],
         }
-        ex = r.choice(examples[strat])
-        n_off = r.randint(1, 250)
-        q = f"In vertebrates such as {ex} (typical brood/clutch around ${n_off}$), {defn}. Identify this reproductive/developmental strategy."
+        ex, lo_off, hi_off = r.choice(examples[strat])
+        n_off = r.randint(lo_off, hi_off)
+        off_txt = "typically 1 offspring per birth" if lo_off == 1 and hi_off == 1 else f"typical brood/clutch of {n_off}"
+        ctx = r.choice([
+            "In Southern African zoology", "During a vertebrate biology survey", "In CAPS Grade 12 Life Sciences",
+            "In evolutionary reproduction", "In comparative vertebrate studies", "In a field biology assessment",
+            "In ecological life-history studies", "In wildlife reproduction", "During biodiversity revision",
+            "In animal physiology", "In developmental biology", "In terrestrial and aquatic fauna",
+        ])
+        q = f"{ctx}, for vertebrates such as {ex} ({off_txt}), {defn}. Identify this reproductive/developmental strategy."
         exp = f"{ex.capitalize()} illustrate {strat.lower()}, where {defn}."
         return add_q("easy", "Vertebrate Reproductive Strategies", q, strat, wrongs, exp, "Knowledge / Comprehension")
 

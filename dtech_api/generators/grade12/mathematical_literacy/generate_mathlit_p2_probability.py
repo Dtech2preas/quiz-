@@ -31,12 +31,18 @@ def generate_questions():
     add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper=PAPER)
 
     def b_easy_venue_and_qc_prob(r: random.Random) -> bool:
-        ctx = r.choice(["stadium seats in the shaded pavilion", "factory-tested JoJo tanks", "paved parking bays", "wheelchair-accessible seats", "on-time bus departures"])
+        venue, ctx = r.choice([
+            ("A sports arena", "stadium seats in the shaded pavilion"),
+            ("A hardware depot", "factory-tested JoJo tanks"),
+            ("A municipal parking facility", "paved parking bays"),
+            ("A civic theatre", "wheelchair-accessible seats"),
+            ("A commuter bus depot", "scheduled bus departures"),
+        ])
         tot = r.randint(120, 650)
         target = r.randint(18, tot - 24)
         if r.random() < 0.55:
             pct = round((target / tot) * 100.0, 1)
-            q = f"A sports arena in {r.choice(SA_TOWNS)} inspects {tot} {ctx}; {target} pass compliance checks. What is the percentage probability that one randomly selected unit passes?"
+            q = f"{venue} in {r.choice(SA_TOWNS)} inspects {tot} {ctx}; {target} pass compliance checks. What is the percentage probability that one randomly selected unit passes?"
             ans, wrs = ml_numeric_distractors(pct, unit="%", decimals=1, max_val=100.0, custom_vals=[round(100.0 - pct, 1), pct * 0.5, round(max(1.0, pct - 12.5), 1), round(min(99.5, pct + 12.5), 1)])
             exp = f"P(pass) = ({target}/{tot}) × 100 = {pct:.1f}%."
         else:

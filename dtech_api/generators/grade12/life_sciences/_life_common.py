@@ -319,18 +319,27 @@ def bio_numeric_distractors(
             continue
         cands.append(fmt(cv))
 
+    max_ref = max((abs(float(cv)) for cv in custom_vals), default=0.0)
     if abs(val) > 1e-9:
         for factor in (2.0, 0.5, 1.25, 0.75, 1.5, 0.8, 1.2, 0.6, 1.4, 3.0):
             nv = val * factor
             if allow_negative or nv >= 0:
                 cands.append(fmt(nv))
+    elif max_ref >= 20.0:
+        for factor in (0.125, 0.25, 0.33, 0.5, 0.67, 0.75, 0.85, 1.0):
+            cands.append(fmt(max_ref * factor))
     else:
         for nv in (1, 2, 4, 5, 10, 12, 25):
             cands.append(fmt(float(nv)))
 
-    step = 1.0 if (decimals == 0) else max(0.5, round(abs(val) * 0.12, decimals if decimals is not None else 2))
+    if abs(val) <= 1e-9 and max_ref >= 20.0:
+        step = max(1.0, round(max_ref * 0.05))
+        base = round(max_ref * 0.25)
+    else:
+        step = 1.0 if (decimals == 0) else max(0.5, round(abs(val) * 0.12, decimals if decimals is not None else 2))
+        base = val
     for k in (1, -1, 2, -2, 3, -3, 4, -4, 5, -5):
-        nv = val + k * step
+        nv = base + k * step
         if allow_negative or nv >= 0:
             cands.append(fmt(nv))
 

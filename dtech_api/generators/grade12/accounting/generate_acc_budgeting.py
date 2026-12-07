@@ -198,12 +198,12 @@ def generate_questions():
 
     def b_hard_loan_repayment_and_interest_budget(r: random.Random) -> bool:
         comp = r.choice(SA_COMPANIES)
-        loan_bal = r.randint(360, 1200) * 1000
-        repay = r.randint(60, 240) * 1000
+        loan_bal = r.randint(30, 100) * 12000
+        repay = r.randint(5, min(20, loan_bal // 12000 - 1)) * 12000
         rate = r.choice([10, 12, 14])
         new_bal = loan_bal - repay
-        mo_int_before = round(loan_bal * (rate / 100.0) / 12.0)
-        mo_int_after = round(new_bal * (rate / 100.0) / 12.0)
+        mo_int_before = (loan_bal // 1200) * rate
+        mo_int_after = (new_bal // 1200) * rate
         saving = mo_int_before - mo_int_after
         if r.random() < 0.5:
             q = (

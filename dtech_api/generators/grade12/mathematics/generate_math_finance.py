@@ -104,7 +104,7 @@ def generate_math_finance():
                 "easy", "Compounding Periods",
                 f"Calculate the future value of {_rand_money(P)} invested for ${yrs}$ years at ${nom}\\%$ p.a. compounded {label}.",
                 ans, wrongs,
-                f"With $m = {m}$, $i = \\frac{{{nom / 100.0}}}{{{m}}}$ and $n = {yrs} \\times {m} = {yrs * m}$, giving $A =$ {ans}.",
+                f"With $m = {m}$, $i = \\frac{{{round(nom / 100.0, 6):g}}}{{{m}}}$ and $n = {yrs} \\times {m} = {yrs * m}$, giving $A =$ {ans}.",
                 "Routine Procedures",
             )
         n_total = yrs * m
@@ -137,7 +137,7 @@ def generate_math_finance():
             "medium", "Effective Rates",
             f"Determine the effective annual interest rate (correct to TWO decimal places) equivalent to a nominal rate of ${nom}\\%$ p.a. compounded {label}.",
             ans, wrongs,
-            f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{nom / 100.0}}}{{{m}}}\\right)^{{{m}}} \\implies i_{{\\text{{eff}}}} = {i_eff:.2f}\\%$.",
+            f"$1 + i_{{\\text{{eff}}}} = \\left(1 + \\frac{{{round(nom / 100.0, 6):g}}}{{{m}}}\\right)^{{{m}}} \\implies i_{{\\text{{eff}}}} = {i_eff:.2f}\\%$.",
             "Routine Procedures",
         )
 
@@ -154,7 +154,7 @@ def generate_math_finance():
             "medium", "Future Value Annuities",
             f"Starting one month from now, equal monthly deposits of {_rand_money(x)} are made into an account earning ${rate}\\%$ p.a. compounded monthly for ${yrs}$ years. Calculate the accumulated value immediately after the last deposit.",
             ans, wrongs,
-            f"$F = \\frac{{x[(1 + i)^n - 1]}}{{i}}$ with $x = {x}, i = \\frac{{{rate/100}}}{{12}}, n = {n}$ yields {ans}.",
+            f"$F = \\frac{{x[(1 + i)^n - 1]}}{{i}}$ with $x = {x}, i = \\frac{{{round(rate / 100.0, 6):g}}}{{12}}, n = {n}$ yields {ans}.",
             "Routine Procedures",
         )
 
@@ -171,7 +171,7 @@ def generate_math_finance():
             "medium", "Present Value Annuities",
             f"A loan of {_rand_money(loan)} is repaid in equal monthly instalments over ${yrs}$ years starting one month after the loan is granted, at ${rate}\\%$ p.a. compounded monthly. Calculate the monthly instalment.",
             ans, wrongs,
-            f"$x = \\frac{{P \\cdot i}}{{1 - (1 + i)^{{-n}}}}$ with $P = {loan}, n = {n}, i = \\frac{{{rate/100}}}{{12}}$ gives {ans}.",
+            f"$x = \\frac{{P \\cdot i}}{{1 - (1 + i)^{{-n}}}}$ with $P = {loan}, n = {n}, i = \\frac{{{round(rate / 100.0, 6):g}}}{{12}}$ gives {ans}.",
             "Routine Procedures",
         )
 

@@ -41,17 +41,19 @@ def generate_questions():
     # ---------------- EASY ----------------
     def b_easy_anatomy_role(r: random.Random) -> bool:
         struct, func, _ = r.choice(ANATOMY_REPRO)
+        s_inline = struct if struct.startswith(("Leydig", "Graafian")) else struct.lower()
+        is_pl = struct.endswith("s")
         all_names = [a[0] for a in ANATOMY_REPRO]
         wrongs = [x for x in all_names if x != struct]
         if r.random() < 0.5:
             q = f"Identify the human reproductive structure described as: '{func}'."
             ans = struct
-            exp = f"{struct} is the {func}."
+            exp = f"{struct} {'are' if is_pl else 'is'} the {func}."
         else:
-            q = f"What is the primary biological function of the {struct.lower()} in human reproduction?"
+            q = f"What is the primary biological function of the {s_inline} in human reproduction?"
             ans = func[0].upper() + func[1:]
             wrongs = [a[1][0].upper() + a[1][1:] for a in ANATOMY_REPRO if a[0] != struct]
-            exp = f"The {struct.lower()} serves as the {func}."
+            exp = f"The {s_inline} {'serve' if is_pl else 'serves'} as the {func}."
         return add_q("easy", "Reproductive Anatomy and Gametes", q, ans, wrongs, exp, "Knowledge / Comprehension")
 
     def b_easy_cycle_ovulation_day(r: random.Random) -> bool:

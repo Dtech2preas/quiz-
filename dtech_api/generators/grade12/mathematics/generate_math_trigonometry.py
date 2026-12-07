@@ -132,7 +132,7 @@ def generate_math_trigonometry():
         b = r.randint(6, 18)
         ang = r.choice([30, 42, 48, 55, 65, 72, 110])
         area = 0.5 * a * b * math.sin(math.radians(ang))
-        ans, wrongs = numeric_distractors(area, decimals=2, unit=" cm^2", allow_negative=False)
+        ans, wrongs = numeric_distractors(area, decimals=2, unit=" cm²", allow_negative=False)
         return add_q(
             "easy", "Area Rule",
             f"In $\\triangle ABC$, $a = {a}\\text{{ cm}}$, $b = {b}\\text{{ cm}}$, and $\\hat{{C}} = {ang}^\\circ$. Calculate the area of $\\triangle ABC$ (correct to TWO decimal places).",

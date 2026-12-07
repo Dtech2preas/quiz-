@@ -249,13 +249,15 @@ def generate_math_probability():
         if rep:
             ways = (26 ** n_let) * (10 ** n_dig)
             rep_txt = "repetition is allowed"
-            ex = f"$26^{{{n_let}}} \\times 10^{{{n_dig}}} = {ways:,}$."
+            ways_s = f"{ways:,}".replace(",", r"\,")
+            ex = f"$26^{{{n_let}}} \\times 10^{{{n_dig}}} = {ways_s}$."
         else:
             let_ways = 26 * (25 if n_let == 2 else 1)
             dig_ways = math.perm(10, n_dig)
             ways = let_ways * dig_ways
             rep_txt = "no letter or digit may be repeated"
-            ex = f"${let_ways} \\times {dig_ways} = {ways:,}$."
+            ways_s = f"{ways:,}".replace(",", r"\,")
+            ex = f"${let_ways} \\times {dig_ways} = {ways_s}$."
         ans, wrongs = numeric_distractors(ways, decimals=0, allow_negative=False)
         return add_q(
             "medium", "Counting Principle",

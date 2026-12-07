@@ -284,7 +284,7 @@ def _dedupe_questions(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _order_anti_adjacent(
     questions: List[Dict[str, Any]], rng: random.Random
 ) -> List[Dict[str, Any]]:
-    """Order questions with random starting template and zero adjacent identical templates."""
+    """Order questions cleanly, avoiding back-to-back identical subtopics and templates."""
     if len(questions) <= 1:
         return list(questions)
 
@@ -298,18 +298,26 @@ def _order_anti_adjacent(
     bucket_items = list(buckets.items())
     interleaved: List[Dict[str, Any]] = []
     last_fp: Optional[Tuple[str, str, str]] = None
+    last_sub: Optional[str] = None
 
     while len(interleaved) < len(questions):
         active = [(fp, b) for fp, b in bucket_items if b]
         if not active:
             break
         rng.shuffle(active)
-        if last_fp is not None and len(active) > 1 and active[0][0] == last_fp:
-            swap_idx = rng.randrange(1, len(active))
-            active[0], active[swap_idx] = active[swap_idx], active[0]
-        for fp, b in active:
-            interleaved.append(b.pop())
-            last_fp = fp
+        # Prefer largest remaining subtopic buckets first with sub != last_sub so identical subtopics never bunch.
+        diff_sub = [(fp, b) for fp, b in active if fp[1] != last_sub]
+        if diff_sub:
+            diff_sub.sort(key=lambda it: -len(it[1]))
+            fp, b = diff_sub[0]
+        else:
+            diff_fp = [(fp, b) for fp, b in active if fp != last_fp]
+            pool = diff_fp if diff_fp else active
+            fp, b = pool[0]
+        q_pick = b.pop()
+        interleaved.append(q_pick)
+        last_fp = fp
+        last_sub = fp[1]
     return interleaved
 
 
@@ -326,39 +334,47 @@ def _pick_stratified_indices(
     rng: random.Random,
     usage: Dict[Tuple[str, str, str], int],
 ) -> List[Tuple[int, Dict[str, Any]]]:
-    """Select up to ``need`` ``(idx, q)`` pairs stratified by least-used template buckets."""
+    """Select up to ``need`` ``(idx, q)`` pairs cycling through distinct subtopics first, then least-used templates."""
     if need <= 0 or not items:
         return []
     if len(items) <= need:
         return list(items)
 
-    buckets: Dict[Tuple[str, str, str], List[Tuple[int, Dict[str, Any]]]] = {}
+    sub_buckets: Dict[str, Dict[Tuple[str, str, str], List[Tuple[int, Dict[str, Any]]]]] = {}
     for pair in items:
         fp = _template_fingerprint(pair[1])
-        buckets.setdefault(fp, []).append(pair)
+        sub_key = fp[1] or f"__diff_{fp[0]}"
+        sub_buckets.setdefault(sub_key, {}).setdefault(fp, []).append(pair)
 
-    tiers: Dict[int, List[Tuple[str, str, str]]] = {}
-    for fp, b in buckets.items():
-        rng.shuffle(b)
-        tiers.setdefault(usage.get(fp, 0), []).append(fp)
+    for fp_map in sub_buckets.values():
+        for b in fp_map.values():
+            rng.shuffle(b)
 
-    ordered_fps: List[Tuple[str, str, str]] = []
-    for u in sorted(tiers):
-        fps_in_tier = tiers[u]
-        rng.shuffle(fps_in_tier)
-        ordered_fps.extend(fps_in_tier)
+    sub_keys = list(sub_buckets.keys())
+    sub_min_usage = {
+        sk: min(usage.get(fp, 0) for fp in fp_map) for sk, fp_map in sub_buckets.items()
+    }
+    rng.shuffle(sub_keys)
+    sub_keys.sort(key=lambda sk: sub_min_usage[sk])
 
     chosen: List[Tuple[int, Dict[str, Any]]] = []
     first_round = True
     while len(chosen) < need:
-        active_fps = [fp for fp in ordered_fps if buckets[fp]]
-        if not active_fps:
+        active_subs = [sk for sk in sub_keys if any(sub_buckets[sk].values())]
+        if not active_subs:
             break
         if not first_round:
-            rng.shuffle(active_fps)
+            rng.shuffle(active_subs)
         first_round = False
-        for fp in active_fps:
-            chosen.append(buckets[fp].pop())
+        for sk in active_subs:
+            fp_map = sub_buckets[sk]
+            active_fps = [fp for fp, b in fp_map.items() if b]
+            if not active_fps:
+                continue
+            rng.shuffle(active_fps)
+            active_fps.sort(key=lambda fp: usage.get(fp, 0))
+            picked_fp = active_fps[0]
+            chosen.append(fp_map[picked_fp].pop())
             if len(chosen) >= need:
                 break
     return chosen

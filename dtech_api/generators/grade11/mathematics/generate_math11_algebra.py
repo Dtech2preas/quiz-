@@ -176,17 +176,18 @@ def generate_math11_algebra():
             p_str = f"+ {p}" if p > 0 else f"- {abs(p)}"
             q_str = f"+ {q_val}" if q_val > 0 else (f"- {abs(q_val)}" if q_val < 0 else "")
             q = f"Write ${_fmt_quad(1, B, C)}$ in completed-square form $(x + p)^2 + q$."
-            corr = f"$(x {p_str})^2 {q_str}$".strip()
+            q_part = f" {q_str}" if q_str else ""
+            corr = f"$(x {p_str})^2{q_part}$"
             wrongs = [
-                f"$(x {'-' if p > 0 else '+'} {abs(p)})^2 {q_str}$".strip(),
+                f"$(x {'-' if p > 0 else '+'} {abs(p)})^2{q_part}$",
                 f"$(x {p_str})^2 {'-' if q_val > 0 else '+'} {abs(q_val) if q_val != 0 else 1}$",
                 f"$(x {p_str})^2 + {C}$",
-                f"$(x + {B})^2 {q_str}$".strip(),
+                f"$(x + {B})^2{q_part}$",
                 f"$(x {p_str})^2 + {q_val + 2}$",
                 f"$(x {p_str})^2 - {abs(q_val) + 3}$",
             ]
             if b.add_q("medium", "Completing the Square", q, corr, wrongs,
-                       f"Half of ${B}$ is ${p}$: $(x {p_str})^2 - {p*p} + ({C}) = {corr}$."):
+                       f"Half of ${B}$ is ${p}$: $(x {p_str})^2 - {p*p} + ({C}) =$ {corr}."):
                 med_comp += 1
 
     # 2e. Surd equations sqrt(ax + b) = c (remaining medium)

@@ -162,18 +162,33 @@ def generate_questions():
         return add_q("hard", "Sampling Without Replacement (Audit & Bursaries)", q, ans, wrs, exp, "Higher-Order Reasoning")
 
     def b_hard_raffle_expected_value(r: random.Random) -> bool:
-        n_tickets = r.randint(250, 1200)
-        price = r.choice([20, 25, 30, 40, 50])
-        prize = r.randint(2500, 15000)
-        tot_rev = n_tickets * price
-        net_profit = tot_rev - prize
+        n_printed = r.randint(40, 120) * 10
+        sold_pct = r.choice([65, 70, 75, 80, 85, 90])
+        n_sold = (n_printed * sold_pct) // 100
+        price = r.choice([25, 30, 40, 50])
+        print_cost_u = r.choice([2, 3, 4])
+        venue_cost = r.randint(8, 24) * 100
+        prize = r.randint(3, 12) * 1000
+        tot_rev = n_sold * price
+        tot_print = n_printed * print_cost_u
+        tot_exp = tot_print + venue_cost + prize
+        net_profit = tot_rev - tot_exp
         q = (
-            f"A school fundraiser sells {n_tickets} raffle tickets at {fmt_rand(price, 0)} each, with a single cash prize of {fmt_rand(prize, 0)}. "
-            f"If all {n_tickets} tickets are sold, what is the school's net profit after awarding the prize?"
+            f"A school fundraiser prints {n_printed} raffle tickets at R{print_cost_u} per ticket to print, "
+            f"hires a hall for {fmt_rand(venue_cost, 0)}, and offers a cash prize of {fmt_rand(prize, 0)}. "
+            f"Only {sold_pct}% of the printed tickets are sold at {fmt_rand(price, 0)} each. "
+            f"Calculate the school's net profit (or loss) after covering all costs and awarding the prize."
         )
-        ans, wrs = ml_rand_distractors(net_profit, 0, allow_negative=True, custom_vals=[tot_rev, tot_rev + prize, prize - price, net_profit * 0.5])
-        exp = f"Ticket revenue = {n_tickets} × {fmt_rand(price, 0)} = {fmt_rand(tot_rev, 0)}. Net profit = {fmt_rand(tot_rev, 0)} - {fmt_rand(prize, 0)} = {ans}."
-        return add_q("hard", "Fundraising Probability & Profit", q, ans, wrs, exp, "Analysis")
+        ans, wrs = ml_rand_distractors(
+            net_profit, 0, allow_negative=True,
+            custom_vals=[n_printed * price - tot_exp, tot_rev - prize, tot_rev - prize - venue_cost, tot_rev],
+        )
+        exp = (
+            f"Sold = {sold_pct}% of {n_printed} = {n_sold} tickets; Revenue = {n_sold} × {fmt_rand(price, 0)} = {fmt_rand(tot_rev, 0)}. "
+            f"Total expenses = ({n_printed} × R{print_cost_u}) + {fmt_rand(venue_cost, 0)} + {fmt_rand(prize, 0)} = {fmt_rand(tot_exp, 0)}. "
+            f"Net profit = {fmt_rand(tot_rev, 0)} - {fmt_rand(tot_exp, 0)} = {ans}."
+        )
+        return add_q("hard", "Fundraising Cost & Net Profit Analysis", q, ans, wrs, exp, "Analysis")
 
     builders = {
         "easy": [b_easy_basic_survey_prob, b_easy_basic_survey_prob, b_easy_expected_frequency, b_easy_expected_frequency],

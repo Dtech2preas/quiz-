@@ -117,9 +117,11 @@ def generate_questions():
             tb_val = monthly * paid_m
             accrued = monthly * (12 - paid_m)
             is_val = tb_val + accrued
+            rem_m = 12 - paid_m
+            rem_lbl = "month" if rem_m == 1 else "months"
             q = (
                 f"{comp}'s Pre-adjustment Trial Balance lists Telephone at {fmt_rand(tb_val)}, representing only {paid_m} months' accounts paid. "
-                f"The remaining {12 - paid_m} month(s) at {fmt_rand(monthly)} per month remain owing. Calculate the final Telephone expense in the Income Statement."
+                f"The remaining {rem_m} {rem_lbl} at {fmt_rand(monthly)} per month remain owing. Calculate the final Telephone expense in the Income Statement."
             )
             ans, wrs = acc_rand_distractors(is_val, 0, custom_vals=[tb_val - accrued, accrued, tb_val, is_val + accrued])
             exp = f"Accrued expense = {fmt_rand(accrued)}. Income Statement = {fmt_rand(tb_val)} + {fmt_rand(accrued)} = {ans}."
@@ -252,9 +254,10 @@ def generate_questions():
         m_new_in_yr = 12 - m_old
         total_received_tb = m_old * base_rent + (m_new_in_yr + m_pre) * esc_rent
         true_is_rent = m_old * base_rent + m_new_in_yr * esc_rent
+        pre_lbl = "month" if m_pre == 1 else "months"
         q = (
             f"{comp}'s Trial Balance records Rent Income received of {fmt_rand(total_received_tb)}, which includes rent received "
-            f"for {m_pre} month(s) of the NEXT financial year. Rent increased by {esc_pct}% after the first {m_old} months of the financial year. "
+            f"for {m_pre} {pre_lbl} of the NEXT financial year. Rent increased by {esc_pct}% after the first {m_old} months of the financial year. "
             f"Calculate the exact Rent Income to be recognised in the current year's Income Statement."
         )
         ans, wrs = acc_rand_distractors(

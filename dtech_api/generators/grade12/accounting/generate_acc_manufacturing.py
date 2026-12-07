@@ -34,7 +34,18 @@ def generate_questions():
     counts = {"easy": 0, "medium": 0, "hard": 0}
     add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper=PAPER)
 
-    PRODUCTS = ["solar panels", "leather boots", "aluminium window frames", "wooden desks", "cotton blankets", "steel lockers"]
+    MANUFACTURING_PAIRS = [
+        ("Gauteng Solar Ltd", "solar panels"),
+        ("Algoa Footwear Ltd", "leather boots"),
+        ("Table Bay Builders Ltd", "aluminium window frames"),
+        ("Blyde Furniture Ltd", "wooden desks"),
+        ("Mzansi Textiles Ltd", "cotton blankets"),
+        ("Ekurhuleni Steel Ltd", "steel lockers"),
+        ("Winelands Glass Ltd", "tempered glass panels"),
+        ("Polokwane Plastics Ltd", "industrial crates"),
+        ("Cederberg Cycles Ltd", "bicycle frames"),
+        ("Tsitsikamma Timber Ltd", "pine doors"),
+    ]
 
     def b_easy_cost_classification(r: random.Random) -> bool:
         comp = r.choice(SA_COMPANIES)
@@ -57,8 +68,7 @@ def generate_questions():
         return add_q("easy", "Manufacturing Cost Classification", q, corr, wrs, exp, "Comprehension")
 
     def b_easy_prime_cost_and_unit(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        prod = r.choice(PRODUCTS)
+        comp, prod = r.choice(MANUFACTURING_PAIRS)
         dmc = r.randint(240, 880) * 1000
         dlc = r.randint(180, 650) * 1000
         fohc = r.randint(95, 340) * 1000
@@ -104,8 +114,7 @@ def generate_questions():
         return add_q("medium", "Direct Material Cost Note", q, ans, wrs, exp, "Routine Procedures")
 
     def b_med_direct_labour_and_cop(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        prod = r.choice(PRODUCTS)
+        comp, prod = r.choice(MANUFACTURING_PAIRS)
         if r.random() < 0.45:
             gross_normal = r.randint(240, 680) * 1000
             overtime = r.randint(25, 95) * 1000
@@ -152,8 +161,7 @@ def generate_questions():
         return add_q("medium", "Production Cost Statement", q, ans, wrs, exp, "Application", diag)
 
     def b_med_break_even_units(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        prod = r.choice(PRODUCTS)
+        comp, prod = r.choice(MANUFACTURING_PAIRS)
         fc = r.randint(180, 950) * 1000
         vc_u = r.randint(85, 240)
         contrib = r.randint(45, 165)
@@ -174,8 +182,7 @@ def generate_questions():
 
     # ── HARD POOL ─────────────────────────────────────────────────────────────
     def b_hard_margin_of_safety_profit(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        prod = r.choice(PRODUCTS)
+        comp, prod = r.choice(MANUFACTURING_PAIRS)
         fc = r.randint(240, 880) * 1000
         vc_u = r.randint(90, 210)
         contrib = r.randint(55, 150)

@@ -343,8 +343,9 @@ def generate_questions():
             energy, unit=r"\text{ J}", decimals=1,
             custom_vals=[energy * 2.0, energy * 0.5, p_ave, (vmax ** 2 / res) * t_per],
         )
+        shown_txt = "shown " if diag else ""
         q = (
-            f"An AC generator outputs the sinusoidal voltage shown with peak $V_{{\\max}} = {vmax}\\text{{ V}}$ and period $T = {t_per:.3f}\\text{{ s}}$ "
+            f"An AC generator outputs the sinusoidal voltage {shown_txt}with peak $V_{{\\max}} = {vmax}\\text{{ V}}$ and period $T = {t_per:.3f}\\text{{ s}}$ "
             f"across a ${res}\\text{{ }}\\Omega$ load resistor. Calculate the total thermal energy dissipated during ${n_cycles}$ complete cycles."
         )
         exp = (

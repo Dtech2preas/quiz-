@@ -471,8 +471,17 @@ def generate_questions():
 
     def b_hard_nonstandard_emf(r: random.Random) -> bool:
         m1, m2 = sorted(r.sample(SOLID_METALS, 2), key=lambda x: x[4])
-        an_sym, an_ion_lbl, an_ion_tex, _, e_an, _ = m1
-        ca_sym, ca_ion_lbl, ca_ion_tex, _, e_ca, _ = m2
+        an_sym, an_ion_lbl, an_ion_tex, an_z, e_an, _ = m1
+        ca_sym, ca_ion_lbl, ca_ion_tex, ca_z, e_ca, _ = m2
+        g = math.gcd(an_z, ca_z)
+        c_an = ca_z // g
+        c_ca = an_z // g
+        k_an = "" if c_an == 1 else str(c_an)
+        k_ca = "" if c_ca == 1 else str(c_ca)
+        eq_tex = (
+            f"{k_an}{_sym_tex(an_sym)}(\\text{{s}}) + {k_ca}{ca_ion_tex}(\\text{{aq}}) "
+            f"\\rightleftharpoons {k_an}{an_ion_tex}(\\text{{aq}}) + {k_ca}{_sym_tex(ca_sym)}(\\text{{s}})"
+        )
         variant = r.choice(["inc_cath_ion", "inc_an_ion", "cell_dead"])
         diag = {
             "type": "galvanic_cell",
@@ -480,7 +489,7 @@ def generate_questions():
         } if r.random() < 0.45 else None
         if variant == "inc_cath_ion":
             q = (
-                f"Consider ${an_sym}(\\text{{s}}) + {ca_ion_tex}(\\text{{aq}}) \\rightleftharpoons {an_ion_tex}(\\text{{aq}}) + {ca_sym}(\\text{{s}})$. "
+                f"Consider ${eq_tex}$. "
                 f"If the concentration of ${ca_ion_tex}(\\text{{aq}})$ is increased at constant temperature, how does the initial voltmeter reading change?"
             )
             ans = "It increases because the forward reaction is favoured by Le Chatelier's principle."
@@ -494,7 +503,7 @@ def generate_questions():
             exp = f"Increasing $[{ca_ion_tex}]$ shifts equilibrium forward, increasing the cell potential difference."
         elif variant == "inc_an_ion":
             q = (
-                f"In a running cell ${an_sym}(\\text{{s}}) + {ca_ion_tex}(\\text{{aq}}) \\rightleftharpoons {an_ion_tex}(\\text{{aq}}) + {ca_sym}(\\text{{s}})$, "
+                f"In a running cell ${eq_tex}$, "
                 f"a soluble salt of ${an_ion_tex}$ is added to the anode beaker. What happens to the voltmeter reading?"
             )
             ans = "It decreases because higher anode-ion concentration favours the reverse reaction."

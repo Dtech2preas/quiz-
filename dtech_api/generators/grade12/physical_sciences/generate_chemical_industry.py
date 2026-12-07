@@ -181,7 +181,7 @@ def generate_questions():
     def b_med_conditions_le_chat(r: random.Random) -> bool:
         scenarios = [
             (
-                "Haber process ($\\text{N}_2 + 3\\text{H}_2 \\rightleftharpoons 2\\text{NH}_3$, $\\Delta H = -92\\text{{ kJ}}\\cdot\\text{{mol}}^{{-1}}$)",
+                "Haber process ($\\text{N}_2 + 3\\text{H}_2 \\rightleftharpoons 2\\text{NH}_3$, $\\Delta H = -92\\text{ kJ}\\cdot\\text{mol}^{-1}$)",
                 "Why is an intermediate compromise temperature of around $450^\\circ\\text{C}$ used instead of room temperature?",
                 "At room temperature equilibrium favours NH₃, but the reaction rate is far too slow to be economical.",
                 [
@@ -209,7 +209,7 @@ def generate_questions():
                 "Compromising at ~200 atm boosts both rate and NH₃ yield without excessive high-pressure vessel costs.",
             ),
             (
-                "Contact process ($2\\text{SO}_2 + \\text{O}_2 \\rightleftharpoons 2\\text{SO}_3$, $\\Delta H = -198\\text{{ kJ}}\\cdot\\text{{mol}}^{{-1}}$)",
+                "Contact process ($2\\text{SO}_2 + \\text{O}_2 \\rightleftharpoons 2\\text{SO}_3$, $\\Delta H = -198\\text{ kJ}\\cdot\\text{mol}^{-1}$)",
                 "Why does the Contact process operate at only $1\\text{–}2\\text{ atm}$ rather than $200\\text{ atm}$ like the Haber process?",
                 "The conversion to SO₃ is already over 99% at 1–2 atm with excess O₂ and V₂O₅ catalyst, so high-pressure equipment is unnecessary.",
                 [

@@ -33,11 +33,19 @@ def generate_questions():
     counts = {"easy": 0, "medium": 0, "hard": 0}
     add_q = make_adder(questions, seen, counts, targets, TOPIC_LABEL, paper=PAPER)
 
-    ITEMS = ["inverter batteries", "LED floodlights", "office printers", "microwave ovens", "cordless drills", "smart watches", "ceramic heaters"]
+    INVENTORY_PAIRS = [
+        ("Gauteng Solar Ltd", "inverter batteries"),
+        ("Protea Retail Ltd", "microwave ovens"),
+        ("Highveld Logistics Ltd", "LED floodlights"),
+        ("Cape Office Supply Ltd", "office printers"),
+        ("Table Bay Builders Ltd", "cordless drills"),
+        ("Sandton Tech Ltd", "smart watches"),
+        ("KZN Appliances Ltd", "ceramic heaters"),
+        ("Durban Electronics Ltd", "backup UPS units"),
+    ]
 
     def b_easy_missing_units(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        item = r.choice(ITEMS)
+        comp, item = r.choice(INVENTORY_PAIRS)
         open_u = r.randint(40, 140)
         purch_u = r.randint(180, 520)
         ret_u = r.randint(5, 25)
@@ -73,8 +81,7 @@ def generate_questions():
 
     # ── MEDIUM POOL ───────────────────────────────────────────────────────────
     def b_med_weighted_average_periodic(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        item = r.choice(ITEMS)
+        comp, item = r.choice(INVENTORY_PAIRS)
         u0 = r.randint(40, 110)
         p0 = r.randint(180, 420)
         u1 = r.randint(140, 320)
@@ -123,8 +130,7 @@ def generate_questions():
         return add_q("medium", "Weighted Average Valuation", q, ans, wrs, exp, "Application", diag)
 
     def b_med_fifo_closing_and_cos(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        item = r.choice(ITEMS)
+        comp, item = r.choice(INVENTORY_PAIRS)
         u0, p0 = r.randint(35, 90), r.randint(200, 450)
         u1, p1 = r.randint(120, 240), r.randint(230, 490)
         if p1 == p0:
@@ -167,8 +173,7 @@ def generate_questions():
 
     # ── HARD POOL ─────────────────────────────────────────────────────────────
     def b_hard_fifo_vs_wa_gp_diff(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        item = r.choice(ITEMS)
+        comp, item = r.choice(INVENTORY_PAIRS)
         u0, p0 = r.randint(40, 80), r.randint(240, 380)
         u1, p1 = r.randint(110, 220), p0 + r.randint(35, 70)
         u2, p2 = r.randint(100, 200), p1 + r.randint(45, 95)
@@ -192,8 +197,7 @@ def generate_questions():
         return add_q("hard", "FIFO vs Weighted Average Profit Impact", q, ans, wrs, exp, "Evaluation")
 
     def b_hard_stolen_loss_valuation(r: random.Random) -> bool:
-        comp = r.choice(SA_COMPANIES)
-        item = r.choice(ITEMS)
+        comp, item = r.choice(INVENTORY_PAIRS)
         u0, p0 = r.randint(30, 80), r.randint(300, 600)
         u1, p1 = r.randint(150, 320), p0 + r.randint(40, 120)
         sold = r.randint(110, u0 + u1 - 55)

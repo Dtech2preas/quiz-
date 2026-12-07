@@ -39,6 +39,10 @@ def generate_math_algebra():
             "Knowledge",
         )
 
+    def _root_pair(u: int, v: int) -> str:
+        a, b = sorted([u, v])
+        return f"$x = {a}$ or $x = {b}$"
+
     def easy_quad_factored(r):
         r1 = r.randint(-14, 14)
         r2 = r.randint(-14, 14)
@@ -48,21 +52,28 @@ def generate_math_algebra():
         a1 = r.choice([1, 2, 3, 4, 5])
         term1 = fmt_lin(a1, -a1 * r1) if a1 != 1 else fmt_lin(1, -r1)
         term2 = fmt_lin(1, -r2)
-        ans = f"$x = {lo}$ or $x = {hi}$"
+        ans = _root_pair(lo, hi)
+        cand_pairs = [
+            (-hi, -lo),
+            (lo, -hi) if lo != -hi else (lo + 2, hi + 2),
+            (-lo, hi) if -lo != hi else (lo - 2, hi - 2),
+            (lo + 1, hi - 1) if lo + 1 != hi - 1 else (lo + 2, hi - 1),
+            (lo - 1, hi + 1),
+            (lo - 2, hi),
+        ]
         wrongs = unique_distractors(
             ans,
-            [
-                f"$x = {-hi}$ or $x = {-lo}$",
-                f"$x = {lo}$ or $x = {-hi}$" if lo != -hi else f"$x = {lo + 2}$ or $x = {hi + 2}$",
-                f"$x = {-lo}$ or $x = {hi}$" if -lo != hi else f"$x = {lo - 2}$ or $x = {hi - 2}$",
-                f"$x = {lo}$ only",
-                f"$x = {lo + 1}$ or $x = {hi - 1}$",
-                f"$x = {lo - 1}$ or $x = {hi + 1}$",
-            ],
+            [_root_pair(u, v) for u, v in cand_pairs if u != v] + [f"$x = {lo}$ only"],
         )
+        if r2 == 0 and a1 == 1:
+            eq_lhs = f"{term2}({term1})"
+        elif r1 == 0 and a1 == 1:
+            eq_lhs = f"{term1}({term2})"
+        else:
+            eq_lhs = f"({term1})({term2})"
         return add_q(
             "easy", "Quadratic Equations",
-            f"Solve for $x$: $({term1})({term2}) = 0$",
+            f"Solve for $x$: ${eq_lhs} = 0$",
             ans, wrongs,
             f"Either ${term1} = 0$ giving $x = {r1}$, or ${term2} = 0$ giving $x = {r2}$.",
             "Knowledge",
@@ -76,18 +87,16 @@ def generate_math_algebra():
         b = -(r1 + r2)
         c = r1 * r2
         lo, hi = sorted([r1, r2])
-        ans = f"$x = {lo}$ or $x = {hi}$"
-        wrongs = unique_distractors(
-            ans,
-            [
-                f"$x = {-hi}$ or $x = {-lo}$",
-                f"$x = {lo}$ or $x = {-hi}$" if lo != -hi else f"$x = {lo + 2}$ or $x = {hi + 2}$",
-                f"$x = {-lo}$ or $x = {hi}$" if -lo != hi else f"$x = {lo - 2}$ or $x = {hi - 2}$",
-                f"$x = {lo - 1}$ or $x = {hi + 1}$",
-                f"$x = {lo + 1}$ or $x = {hi - 1}$",
-                f"$x = {b}$ or $x = {c}$",
-            ],
-        )
+        ans = _root_pair(lo, hi)
+        cand_pairs = [
+            (-hi, -lo),
+            (lo, -hi) if lo != -hi else (lo + 2, hi + 2),
+            (-lo, hi) if -lo != hi else (lo - 2, hi - 2),
+            (lo - 1, hi + 1),
+            (lo + 1, hi - 1) if lo + 1 != hi - 1 else (lo + 2, hi - 1),
+            (b, c) if b != c else (b + 1, c),
+        ]
+        wrongs = unique_distractors(ans, [_root_pair(u, v) for u, v in cand_pairs if u != v])
         return add_q(
             "easy", "Quadratic Equations",
             f"Solve for $x$ by factorisation: ${fmt_quad(1, b, c)} = 0$",
@@ -260,7 +269,7 @@ def generate_math_algebra():
                     f"$x {sign_mode} {r1}$",
                 ],
             )
-            explain = f"Critical values $x = {r1}$ and $x = {r2}$. Since the parabola opens upwards, the expression is $\\le 0$ between the roots."
+            explain = f"Critical values $x = {r1}$ and $x = {r2}$. Since the parabola opens upwards, the expression is ${sign_mode} 0$ between the roots."
         else:
             op_lo = "<" if sign_mode == ">" else "\\le"
             op_sw = "\\le" if sign_mode == ">" else "<"

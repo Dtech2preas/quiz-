@@ -71,7 +71,7 @@ def generate_math_geometry():
                 ans, wrongs,
                 f"Opposite angles of a cyclic quadrilateral are supplementary: $\\hat{{{p3}}} = 180^\\circ - {a_s}^\\circ = {c_s}^\\circ$.",
                 "Knowledge",
-                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad"}},
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad", "p1": p1, "p2": p2, "p3": p3, "p4": p4}},
             )
         ans, wrongs = numeric_distractors(ang_a, decimals=None, unit="°", allow_negative=False)
         return add_q(
@@ -80,7 +80,7 @@ def generate_math_geometry():
             ans, wrongs,
             f"The exterior angle of a cyclic quadrilateral equals the interior opposite angle: ${p4}\\hat{{{p3}}}{ext_pt} = \\hat{{{p1}}} = {a_s}^\\circ$.",
             "Knowledge",
-            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad"}},
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "cyclic_quad", "p1": p1, "p2": p2, "p3": p3, "p4": p4, "show_exterior": True, "ext_pt": ext_pt}},
         )
 
     def easy_semi_circle_or_same_seg(r):
@@ -264,7 +264,7 @@ def generate_math_geometry():
         if r.random() < 0.5:
             area_abc = (area_ade * q * q) // (p * p)
             area_trap = area_abc - area_ade
-            ans, wrongs = numeric_distractors(area_trap, decimals=0, unit=" cm^2", allow_negative=False)
+            ans, wrongs = numeric_distractors(area_trap, decimals=0, unit=" cm²", allow_negative=False)
             return add_q(
                 "hard", "Proportionality & Areas",
                 f"In $\\triangle ABC$, $DE \\parallel BC$ with $AD : AB = {p} : {q}$. If $\\text{{Area}}(\\triangle ADE) = {area_ade}\\text{{ cm}}^2$, calculate $\\text{{Area}}(\\text{{quadrilateral }} DBCE)$.",

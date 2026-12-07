@@ -228,6 +228,8 @@ def generate_math_calculus():
         c = 3 * k * r1 * r2
         d = r.randint(-8, 8)
         lo, hi = sorted([r1, r2])
+        y1 = k * lo ** 3 + b * lo ** 2 + c * lo + d
+        y2 = k * hi ** 3 + b * hi ** 2 + c * hi + d
         ans = f"$x = {lo}$ and $x = {hi}$"
         wrongs = unique_distractors(
             ans,
@@ -246,7 +248,7 @@ def generate_math_calculus():
             ans, wrongs,
             f"Setting $f'(x) = {fmt_quad(3 * k, 2 * b, c)} = 0$ yields $x = {lo}$ or $x = {hi}$.",
             "Routine Procedures",
-            diagram={"type": "cubic_graph", "config": {"a_sign": 1 if k > 0 else -1, "show_inflection": False, "title": "Cubic Function f(x)"}},
+            diagram={"type": "cubic_graph", "config": {"a_sign": 1 if k > 0 else -1, "x1": lo, "x2": hi, "y1": y1, "y2": y2, "show_inflection": False, "title": "Cubic Function f(x)"}},
         )
 
     def med_inflection_or_concavity(r):
@@ -321,7 +323,7 @@ def generate_math_calculus():
             ans, wrongs,
             f"Stationary values occur at $x = {r1}$ ($y = {y1}$) and $x = {r2}$ ($y = {y2}$). A horizontal line $y = k$ cuts the cubic 3 times strictly between the local minimum and local maximum: ${lo_y} < k < {hi_y}$.",
             "Problem Solving",
-            diagram={"type": "cubic_graph", "config": {"a_sign": 1 if a > 0 else -1, "show_inflection": False, "title": "Horizontal Line y = k Intersections"}},
+            diagram={"type": "cubic_graph", "config": {"a_sign": 1 if a > 0 else -1, "x1": r1, "x2": r2, "y1": y1, "y2": y2, "show_inflection": False, "title": "Horizontal Line y = k Intersections"}},
         )
 
     def hard_find_cubic_coeffs(r):
@@ -345,42 +347,15 @@ def generate_math_calculus():
                 f"$b = {b}$ and $c = {c + 3}$",
             ],
         )
+        y1 = x1 ** 3 + b * x1 ** 2 + c * x1 + d
+        y2 = x2 ** 3 + b * x2 ** 2 + c * x2 + d
         return add_q(
             "hard", "Optimization & Curve Sketching",
             f"The cubic function $f(x) = x^3 + bx^2 + cx {'+' if d > 0 else '-'} {abs(d)}$ has turning points A and B at $x = {x1}$ and $x = {x2}$. Determine the values of $b$ and $c$.",
             ans, wrongs,
             f"$f'(x) = 3x^2 + 2bx + c = 3(x {'-' if x1 >= 0 else '+'} {abs(x1)})(x {'-' if x2 >= 0 else '+'} {abs(x2)}) = {fmt_quad(3, 2 * b, c)}$, so $b = {b}$ and $c = {c}$.",
             "Complex Procedures",
-            diagram={"type": "cubic_graph", "config": {"a_sign": 1, "show_inflection": False, "title": f"Turning Points at x = {x1} and x = {x2}"}},
-        )
-
-    def hard_optimization_rect_or_box(r):
-        if r.random() < 0.5:
-            # Open box from L x W cardboard: V(x) = x(L-2x)(W-2x), ask dV/dx stationary x or max V
-            # Use clean square sheet S x S -> V(x) = x(S - 2x)^2 => V'(x) = (S - 2x)(S - 6x) => x_opt = S/6!
-            k = r.randint(2, 9)
-            S = 6 * k
-            x_opt = k
-            max_v = x_opt * ((S - 2 * x_opt) ** 2)
-            ans, wrongs = numeric_distractors(max_v, decimals=0, unit=" cm^3", allow_negative=False)
-            return add_q(
-                "hard", "Optimization & Curve Sketching",
-                f"Equal squares of side $x\\text{{ cm}}$ are cut from the four corners of a square cardboard sheet measuring ${S}\\text{{ cm}} \\times {S}\\text{{ cm}}$, and the flaps are folded up to form an open rectangular box. Calculate the maximum possible volume of the box.",
-                ans, wrongs,
-                f"$V(x) = x({S} - 2x)^2 = 4x^3 - {4 * S}x^2 + {S * S}x$. Setting $V'(x) = 0$ gives $x = \\frac{{{S}}}{{6}} = {x_opt}\\text{{ cm}}$, yielding $V_{{\\max}} = {max_v}\\text{{ cm}}^3$.",
-                "Problem Solving",
-            )
-        # Maximize P = xy subject to ax + by = C -> x = C/(2a), y = C/(2b), P = C^2/(4ab)
-        k = r.randint(4, 15)
-        perim = 4 * k
-        area = k * k
-        ans, wrongs = numeric_distractors(area, decimals=0, unit=" m^2", allow_negative=False)
-        return add_q(
-            "hard", "Optimization & Curve Sketching",
-            f"A farmer uses ${perim}\\text{{ m}}$ of fencing to enclose a rectangular paddock against a straight existing wall (only 3 sides require fencing: two widths $x$ and one length $y$). Calculate the maximum area of the paddock.",
-            ans, wrongs,
-            f"$2x + y = {perim} \\implies A(x) = x({perim} - 2x)$. Setting $A'(x) = {perim} - 4x = 0$ gives $x = {k / 2}$... wait no let's make perim = 4*k => x = k, y = 2k, area = 2*k^2!",
-            "Problem Solving",
+            diagram={"type": "cubic_graph", "config": {"a_sign": 1, "x1": x1, "x2": x2, "y1": y1, "y2": y2, "show_inflection": False, "title": f"Turning Points at x = {x1} and x = {x2}"}},
         )
 
     def hard_optimization_3sides_fence(r):
@@ -388,7 +363,7 @@ def generate_math_calculus():
         k = r.randint(5, 25)
         fence = 4 * k
         area_max = 2 * k * k
-        ans, wrongs = numeric_distractors(area_max, decimals=0, unit=" m^2", allow_negative=False)
+        ans, wrongs = numeric_distractors(area_max, decimals=0, unit=" m²", allow_negative=False)
         return add_q(
             "hard", "Optimization & Curve Sketching",
             f"A farmer has ${fence}\\text{{ m}}$ of fencing to enclose a rectangular camp bounded on one side by a straight river (no fence needed along the river). Calculate the maximum possible area of the camp.",
@@ -427,7 +402,7 @@ def generate_math_calculus():
         S = 6 * k
         x_opt = k
         max_v = x_opt * ((S - 2 * x_opt) ** 2)
-        ans, wrongs = numeric_distractors(max_v, decimals=0, unit=" cm^3", allow_negative=False)
+        ans, wrongs = numeric_distractors(max_v, decimals=0, unit=" cm³", allow_negative=False)
         return add_q(
             "hard", "Optimization & Curve Sketching",
             f"Equal squares of side $x\\text{{ cm}}$ are cut from the four corners of a square sheet measuring ${S}\\text{{ cm}} \\times {S}\\text{{ cm}}$, and the sides are folded up to make an open box. Calculate the maximum volume of the box.",

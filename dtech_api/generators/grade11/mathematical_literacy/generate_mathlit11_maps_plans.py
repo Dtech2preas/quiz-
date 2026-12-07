@@ -100,7 +100,7 @@ def generate_mathlit11_maps_plans():
                 w = [f"{v:.2f} m²" for v in cands if abs(v - area) > 0.1]
                 if b.add_q("medium", "Floor Plans", q, f"{area:.2f} m²", w,
                            f"Actual dimensions: {real_l:.1f} m × {real_w:.1f} m. Area = {real_l:.1f} × {real_w:.1f} = {area:.2f} m².",
-                           diagram={"type": "floor_plan_scale", "scale_text": f"1 : {scale}", "room_a": "Bedroom", "room_b": "Bathroom", "length_label": f"{l_cm} cm", "width_label": f"{w_cm} cm"}):
+                           diagram={"type": "floor_plan_scale", "scale_text": f"1 : {scale}", "room_a": "Bedroom", "room_b": "Bathroom", "length_label": f"{l_cm} cm", "width_label": f"{w_cm} cm", "span_room_a": True}):
                     med_area += 1
 
     # 2c. Determining scale 1 : N from bar scale or measured length (remaining medium)

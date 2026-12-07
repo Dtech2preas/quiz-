@@ -77,7 +77,7 @@ def generate_questions() -> List[Dict]:
             q = f"In a {plant}, which plant growth substance is directly responsible for {role}?"
             return add_q("easy", "Plant Hormones", q, h, wrs,
                          f"{h} is the CAPS-prescribed plant hormone responsible for {role}.", "Knowledge")
-        q = f"What is the primary physiological effect of {h} on a {plant} ({ex.lower()})?"
+        q = f"What is the primary physiological effect of {h} on a {plant}?"
         other_roles = [x[1].capitalize() for x in HORMONES if x[0] != h] + [
             "Promoting rapid chlorophyll breakdown for root uptake only",
             "Increasing root-hair ATP active transport of atmospheric nitrogen gas",
@@ -85,7 +85,7 @@ def generate_questions() -> List[Dict]:
             "Triggering immediate xylem vessel lignification at the root cap",
         ]
         return add_q("easy", "Plant Hormones", q, role.capitalize(), other_roles,
-                     f"According to Grade 12 CAPS Life Sciences, {h} regulates {role}.", "Comprehension")
+                     f"According to Grade 12 CAPS Life Sciences, {h} is responsible for {role}.", "Comprehension")
 
     def b_easy_tropism_def(r: random.Random) -> bool:
         trop, organ, stim, dir_txt, wrs = r.choice(TROPISMS)

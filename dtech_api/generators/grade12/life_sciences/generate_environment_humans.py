@@ -17,28 +17,28 @@ from _life_common import (
 TOPIC_LABEL = "Responding to the Environment (Humans)"
 
 EYE_PARTS = [
-    ("A (Cornea)", "transparent curved front part that refracts light entering the eye"),
-    ("B (Iris & Pupil)", "pigmented muscular ring that regulates the size of the opening controlling light intensity entering the eye"),
+    ("A (Cornea)", "is the transparent curved front part that refracts light entering the eye"),
+    ("B (Iris & Pupil)", "is the pigmented muscular ring and opening that regulates the light intensity entering the eye"),
     ("C (Ciliary Body)", "contains muscles that contract or relax to alter lens convexity during accommodation"),
-    ("D (Lens)", "elastic biconvex transparent structure that refracts light rays onto the retina"),
-    ("E (Retina)", "innermost light-sensitive layer containing rods and cones that convert light stimuli into nerve impulses"),
-    ("F (Optic Nerve)", "nerve carrying visual impulses from the retina to the cerebrum"),
+    ("D (Lens)", "is the elastic biconvex transparent structure that refracts light rays onto the retina"),
+    ("E (Retina)", "is the innermost light-sensitive layer containing rods and cones that convert light stimuli into nerve impulses"),
+    ("F (Optic Nerve)", "is the nerve carrying visual impulses from the retina to the cerebrum"),
 ]
 
 EAR_PARTS = [
-    ("A (Pinna)", "outer cartilaginous flap that traps and directs sound waves into the auditory canal"),
-    ("B (Tympanum)", "membranous eardrum that vibrates when struck by sound waves"),
-    ("C (Ossicles)", "chain of three small bones (hammer, anvil, stirrup) that amplify and transmit vibrations to the oval window"),
-    ("D (Semicircular Canals)", "three fluid-filled canals arranged at right angles containing cristae that detect changes in head rotation/balance"),
-    ("E (Cochlea)", "coiled fluid-filled structure containing the Organ of Corti that converts pressure waves into auditory impulses"),
+    ("A (Pinna)", "is the outer cartilaginous flap that traps and directs sound waves into the auditory canal"),
+    ("B (Tympanum)", "is the membranous eardrum that vibrates when struck by sound waves"),
+    ("C (Ossicles)", "is the chain of three small bones (hammer, anvil, stirrup) that amplify and transmit vibrations to the oval window"),
+    ("D (Semicircular Canals)", "are the three fluid-filled canals arranged at right angles containing cristae that detect changes in head rotation/balance"),
+    ("E (Cochlea)", "is the coiled, fluid-filled structure containing the Organ of Corti that converts pressure waves into auditory impulses"),
 ]
 
 BRAIN_REGIONS = [
     ("Cerebrum", "controls voluntary muscle actions, memory, reasoning, and interprets sensory impulses (sight, hearing, taste)"),
     ("Cerebellum", "coordinates all voluntary muscular movements and maintains posture and balance"),
     ("Medulla oblongata", "regulates involuntary vital autonomic reflexes such as breathing rate and heart rate"),
-    ("Hypothalamus", "control centre for body temperature, osmoregulation, thirst, hunger, and sleep"),
-    ("Corpus callosum", "thick band of myelinated nerve fibres connecting left and right cerebral hemispheres for communication"),
+    ("Hypothalamus", "acts as the control centre for body temperature, osmoregulation, thirst, hunger, and sleep"),
+    ("Corpus callosum", "is the thick band of myelinated nerve fibres connecting left and right cerebral hemispheres for communication"),
 ]
 
 

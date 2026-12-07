@@ -1015,8 +1015,9 @@
                     ${this.getDefs()}
                     <line x1="40" y1="140" x2="315" y2="140" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
                     <line x1="90" y1="195" x2="90" y2="25" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
+                    <line x1="310" y1="132" x2="310" y2="132" stroke="none"/>
                     <text x="310" y="132" fill="${c.text}" font-size="11" font-weight="bold">f (Hz)</text>
-                    <text x="100" y="30" fill="${c.text}" font-size="11" font-weight="bold">E_k(max) (J)</text>
+                    <text x="100" y="30" fill="${c.text}" font-size="11" font-weight="bold">E<tspan dy="3" font-size="8">k(max)</tspan><tspan dy="-3"> (J)</tspan></text>
 
                     <!-- Work function -W0 -->
                     <line x1="90" y1="140" x2="90" y2="185" stroke="${c.muted}" stroke-width="1.5" stroke-dasharray="3,3"/>
@@ -1721,7 +1722,7 @@
 
                     <!-- Auditory Canal -->
                     <path d="M 70 95 L 145 95 M 70 120 L 145 120" stroke="${c.text}" stroke-width="2"/>
-                    <text x="105" y="90" fill="${c.muted}" font-size="9" text-anchor="middle">${hideNames ? 'Canal' : 'Auditory Canal'}</text>
+                    <text x="105" y="90" fill="${c.muted}" font-size="9" text-anchor="middle">${hideNames ? '' : 'Auditory Canal'}</text>
 
                     <!-- Tympanum -->
                     <line x1="145" y1="90" x2="152" y2="125" stroke="${c.red}" stroke-width="3"/>
@@ -2516,7 +2517,7 @@
                     <line x1="45" y1="175" x2="315" y2="175" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
                     <line x1="55" y1="185" x2="55" y2="25" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
                     <text x="310" y="190" fill="${c.text}" font-size="11" font-weight="bold">t (s)</text>
-                    <text x="65" y="30" fill="${c.text}" font-size="11" font-weight="bold">F_net (N)</text>
+                    <text x="65" y="30" fill="${c.text}" font-size="11" font-weight="bold">F<tspan dy="3" font-size="8">net</tspan><tspan dy="-3"> (N)</tspan></text>
 
                     <!-- Triangular Shaded Impact Zone -->
                     <polygon points="90,175 170,55 250,175" fill="rgba(59, 130, 246, 0.25)" stroke="${c.blue}" stroke-width="2.5"/>
@@ -2531,7 +2532,7 @@
                     <line x1="250" y1="175" x2="250" y2="185" stroke="${c.muted}" stroke-width="1.5"/>
                     <text x="170" y="195" fill="${c.muted}" font-size="10" text-anchor="middle">Δt = ${dt} s</text>
 
-                    ${hideFormula ? '' : `<text x="180" y="20" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Impulse: J = F_net·Δt = Δp</text>`}
+                    ${hideFormula ? '' : `<text x="180" y="20" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">Impulse: J = F<tspan dy="2" font-size="7.5">net</tspan><tspan dy="-2">·Δt = Δp</tspan></text>`}
                 </svg>`;
             },
 
@@ -2861,6 +2862,8 @@
                 const p1 = cfg.p1 || 'A';
                 const p2 = cfg.p2 || 'B';
                 const p3 = cfg.p3 || 'C';
+                const p4 = cfg.p4 || 'D';
+                const showExt = Boolean(cfg.show_exterior);
                 const tanPt = cfg.tan_pt || 'T';
                 const extPt = cfg.ext_pt || 'T';
 
@@ -2875,13 +2878,23 @@
                     <text x="170" y="128" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">O</text>
 
                     ${theorem === 'cyclic_quad' ? `
-                    <!-- Inscribed 4-sided polygon ABCD -->
-                    <polygon points="120,70 220,70 235,145 115,155" fill="rgba(59, 130, 246, 0.12)" stroke="${c.yellow}" stroke-width="2"/>
-                    <text x="110" y="65" fill="${c.green}" font-size="11" font-weight="bold">A</text>
-                    <text x="230" y="65" fill="${c.green}" font-size="11" font-weight="bold">B</text>
-                    <text x="245" y="155" fill="${c.green}" font-size="11" font-weight="bold">C</text>
-                    <text x="105" y="165" fill="${c.green}" font-size="11" font-weight="bold">D</text>
-                    <text x="170" y="205" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">Cyclic Quadrilateral ABCD</text>
+                    <!-- Inscribed 4-sided polygon ${p1}${p2}${p3}${p4}${showExt ? ` with ${p2}${p3} produced to ${extPt}` : ''} -->
+                    <polygon points="116,70 220,66 231,150 113,155" fill="rgba(59, 130, 246, 0.12)" stroke="${c.yellow}" stroke-width="2"/>
+                    <circle cx="116" cy="70" r="3" fill="${c.green}"/>
+                    <circle cx="220" cy="66" r="3" fill="${c.green}"/>
+                    <circle cx="231" cy="150" r="3" fill="${c.green}"/>
+                    <circle cx="113" cy="155" r="3" fill="${c.green}"/>
+                    <text x="106" y="65" fill="${c.green}" font-size="11" font-weight="bold">${p1}</text>
+                    <text x="230" y="62" fill="${c.green}" font-size="11" font-weight="bold">${p2}</text>
+                    <text x="242" y="151" fill="${c.green}" font-size="11" font-weight="bold">${p3}</text>
+                    <text x="100" y="164" fill="${c.green}" font-size="11" font-weight="bold">${p4}</text>
+                    ${showExt ? `
+                    <line x1="231" y1="150" x2="236" y2="188" stroke="${c.yellow}" stroke-width="2"/>
+                    <circle cx="236" cy="188" r="2.8" fill="${c.yellow}"/>
+                    <text x="245" y="191" fill="${c.yellow}" font-size="11" font-weight="bold">${extPt}</text>
+                    <path d="M 218 151 A 13 13 0 0 0 233 163" fill="none" stroke="${c.red}" stroke-width="1.6"/>
+                    ` : ''}
+                    <text x="170" y="208" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${showExt ? `Cyclic Quad ${p1}${p2}${p3}${p4} (${p2}${p3} produced to ${extPt})` : `Cyclic Quadrilateral ${p1}${p2}${p3}${p4}`}</text>
                     ` : theorem === 'tangent_chord' ? `
                     <!-- Tangent at ${p1} and inscribed triangle ${p1}${p2}${p3} -->
                     <line x1="70" y1="185" x2="270" y2="185" stroke="${c.yellow}" stroke-width="2.2"/>
@@ -3432,6 +3445,9 @@
                 const roomB = cfg.room_b || 'Store / Utility';
                 const lLbl = cfg.length_label || 'Length';
                 const wLbl = cfg.width_label || 'Width';
+                const spanRoomA = Boolean(cfg.span_room_a);
+                const xEnd = spanRoomA ? 185 : 275;
+                const lTextX = spanRoomA ? 115 : 160;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -3447,8 +3463,8 @@
                     <text x="115" y="108" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">${roomA}</text>
                     <text x="230" y="108" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">${roomB}</text>
                     <!-- Dimension Arrows -->
-                    <line x1="45" y1="182" x2="275" y2="182" stroke="${c.yellow}" stroke-width="1.5" marker-start="url(#dtech-arrow-yellow)" marker-end="url(#dtech-arrow-yellow)"/>
-                    <text x="160" y="196" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${lLbl}</text>
+                    <line x1="45" y1="182" x2="${xEnd}" y2="182" stroke="${c.yellow}" stroke-width="1.5" marker-start="url(#dtech-arrow-yellow)" marker-end="url(#dtech-arrow-yellow)"/>
+                    <text x="${lTextX}" y="196" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${lLbl}</text>
                     <line x1="30" y1="40" x2="30" y2="165" stroke="${c.yellow}" stroke-width="1.5" marker-start="url(#dtech-arrow-yellow)" marker-end="url(#dtech-arrow-yellow)"/>
                     <text x="20" y="105" fill="${c.yellow}" font-size="10" font-weight="bold" transform="rotate(-90, 20, 105)" text-anchor="middle">${wLbl}</text>
                     <!-- North Arrow & Scale -->
@@ -3730,17 +3746,44 @@
                 const c = this.getColors();
                 const width = 340;
                 const height = 210;
-                const cx = 140;
-                const cy = 110;
                 const pos = Number(cfg.a_sign || 1) >= 0;
                 const title = cfg.title || 'Cubic Function f(x)';
                 const aLbl = cfg.label_a || 'A';
                 const bLbl = cfg.label_b || 'B';
+                const hasY = cfg.y1 !== undefined && cfg.y2 !== undefined;
+                const hasX = cfg.x1 !== undefined && cfg.x2 !== undefined;
+                let cy = 110;
+                let dy = 0;
+                if (hasY) {
+                    const y1 = Number(cfg.y1);
+                    const y2 = Number(cfg.y2);
+                    if (Math.max(y1, y2) < 0) {
+                        cy = 38;
+                        dy = 16;
+                    } else if (Math.min(y1, y2) > 0) {
+                        cy = 186;
+                        dy = -16;
+                    }
+                }
+                let cx = 140;
+                if (hasX) {
+                    const x1 = Number(cfg.x1);
+                    const x2 = Number(cfg.x2);
+                    if (Math.min(x1, x2) < 0 && Math.max(x1, x2) > 0) {
+                        cx = 168;
+                    } else if (Math.min(x1, x2) >= 0) {
+                        cx = 72;
+                    } else if (Math.max(x1, x2) <= 0) {
+                        cx = 262;
+                    }
+                }
+                const sy = (v) => v + dy;
                 const curvePath = pos
-                    ? 'M 48 182 C 85 182, 95 55, 125 55 C 155 55, 175 162, 210 162 C 245 162, 260 40, 290 36'
-                    : 'M 48 38 C 85 38, 95 162, 125 162 C 155 162, 175 55, 210 55 C 245 55, 260 175, 290 182';
-                const ay = pos ? 55 : 162;
-                const by = pos ? 162 : 55;
+                    ? `M 48 ${sy(180)} C 85 ${sy(180)}, 95 ${sy(55)}, 125 ${sy(55)} C 155 ${sy(55)}, 175 ${sy(162)}, 210 ${sy(162)} C 245 ${sy(162)}, 260 ${sy(42)}, 290 ${sy(38)}`
+                    : `M 48 ${sy(40)} C 85 ${sy(40)}, 95 ${sy(162)}, 125 ${sy(162)} C 155 ${sy(162)}, 175 ${sy(55)}, 210 ${sy(55)} C 245 ${sy(55)}, 260 ${sy(175)}, 290 ${sy(180)}`;
+                const ay = sy(pos ? 55 : 162);
+                const by = sy(pos ? 162 : 55);
+                const xLblY = cy < 60 ? cy + 12 : cy - 8;
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -3748,7 +3791,7 @@
                     <text x="170" y="18" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
                     <line x1="22" y1="${cy}" x2="318" y2="${cy}" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
                     <line x1="${cx}" y1="196" x2="${cx}" y2="26" stroke="${c.text}" stroke-width="1.8" marker-end="url(#dtech-arrow-main)"/>
-                    <text x="314" y="${cy - 8}" fill="${c.text}" font-size="11" font-weight="bold">x</text>
+                    <text x="314" y="${xLblY}" fill="${c.text}" font-size="11" font-weight="bold">x</text>
                     <text x="${cx + 8}" y="34" fill="${c.text}" font-size="11" font-weight="bold">y</text>
 
                     <path d="${curvePath}" fill="none" stroke="${c.blue}" stroke-width="2.6"/>
@@ -3760,9 +3803,10 @@
                     <text x="210" y="${pos ? by + 15 : by - 9}" fill="${c.green}" font-size="10" font-weight="bold" text-anchor="middle">${bLbl}</text>
 
                     ${cfg.show_inflection ? `
-                    <circle cx="168" cy="108" r="3.5" fill="${c.cyan}"/>
-                    <text x="176" y="106" fill="${c.cyan}" font-size="9" font-weight="bold">${cfg.inflection_label || 'I'}</text>
+                    <circle cx="168" cy="${sy(108)}" r="3.5" fill="${c.cyan}"/>
+                    <text x="176" y="${sy(106)}" fill="${c.cyan}" font-size="9" font-weight="bold">${cfg.inflection_label || 'I'}</text>
                     ` : ''}
+                    <text x="332" y="205" fill="${c.muted}" font-size="8" text-anchor="end">Not drawn to scale</text>
                 </svg>`;
             },
 
@@ -3955,8 +3999,8 @@
                 const height = headerY + rowH + rows.length * rowH + 14;
 
                 const colX = (idx) => {
-                    if (idx === 0) return padX + 6;
-                    return padX + firstColW + idx * otherColW - 6;
+                    if (idx === 0) return Number(padX + 6).toFixed(2);
+                    return Number(padX + firstColW + idx * otherColW - 6).toFixed(2);
                 };
 
                 let headerSvg = `<rect x="${padX}" y="${headerY}" width="${tableW}" height="${rowH}" fill="rgba(59, 130, 246, 0.16)" stroke="${c.border}" stroke-width="1"/>`;

@@ -31,6 +31,22 @@ SA_COMPANIES: Tuple[str, ...] = (
     "Polokwane Plastics Ltd",
     "Umgeni Paper Ltd",
     "Gqeberha Tyres Ltd",
+    "Maritzburg Milling Ltd",
+    "Cape Office Supply Ltd",
+    "Sandton Tech Ltd",
+    "KZN Appliances Ltd",
+    "Durban Electronics Ltd",
+    "Bloemfontein Dairy Ltd",
+    "Nelspruit Ceramics Ltd",
+    "Stellenbosch Hardware Ltd",
+    "Kimberley Metals Ltd",
+    "Mossel Bay Fisheries Ltd",
+    "Tshwane Telecom Ltd",
+    "Rustenburg Chrome Ltd",
+    "George Engineering Ltd",
+    "Pietermaritzburg Brick Ltd",
+    "Soweto Catering Ltd",
+    "Midrand Pharma Ltd",
 )
 
 

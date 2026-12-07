@@ -53,7 +53,7 @@ def generate_questions():
         elif mode == "miles_to_km":
             miles = r.randint(45, 380)
             km = round(miles * 1.609, 1)
-            q = f"A hire car's odometer displays {miles} miles. Given 1 mile = 1.609 km, convert this distance to kilometres (to 1 d.p.)."
+            q = f"A UK travel itinerary lists a driving distance of {miles} miles. Given 1 mile = 1.609 km, convert this distance to kilometres (to 1 d.p.)."
             ans, wrs = ml_numeric_distractors(km, unit="km", decimals=1, custom_vals=[round(miles / 1.609, 1), round(miles * 1.5, 1), round(km * 0.5, 1)])
             exp = f"Distance = {miles} × 1.609 = {km:.1f} km."
         else:

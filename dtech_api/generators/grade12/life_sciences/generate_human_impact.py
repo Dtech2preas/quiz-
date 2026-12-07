@@ -54,17 +54,20 @@ def generate_questions() -> List[Dict]:
         ("Biological control of alien plants", "introducing a host-specific natural enemy such as a weevil or rust fungus from the weed's native habitat",
          ["Broad-spectrum aerial herbicides", "Slash-and-burn clearing", "Monoculture afforestation", "Deep borehole pumping", "Dredging wetlands"]),
         ("Leachate", "toxic liquid formed when rainwater percolates through landfill waste, dissolving chemicals that risk polluting groundwater",
-         ["Compost humus", "Biogas methane", "Treated greywater", "Atmospheric ozone", "Effluent oxygen"]),
+         ["Compost humus", "Biogas methane", "Treated greywater", "Acid mine drainage", "Eutrophication runoff", "Sewage effluent"]),
     ]
 
     def b_easy_pollutant_effect(r: random.Random) -> bool:
         sa_region = r.choice(["Gauteng", "Mpumalanga Highveld", "Western Cape", "KwaZulu-Natal", "Limpopo", "Eastern Cape"])
         pol, eff, wrs = r.choice(POLLUTANTS)
+        pol_inline = pol if pol[:2] in ("CH", "CO", "SO", "CF") else (pol[0].lower() + pol[1:])
+        if "Acacia" in pol:
+            pol_inline = "alien invasive black wattle (Acacia mearnsii) and Eucalyptus trees"
         if r.random() < 0.5:
-            q = f"In a {sa_region} environmental monitoring report, {pol.lower()} is recorded as a major threat. Which substance causes {eff}?"
+            q = f"In a {sa_region} environmental monitoring report, which environmental factor or pollutant causes {eff}?"
             return add_q("easy", "Pollution & Atmosphere", q, pol, wrs,
                          f"{pol} causes {eff}.", "Knowledge")
-        q = f"What is the primary ecological consequence of {pol.lower()} in South African ecosystems (e.g., in {sa_region})?"
+        q = f"What is the primary ecological consequence of {pol_inline} in South African ecosystems (e.g., in {sa_region})?"
         other_effs = [p[1].capitalize() for p in POLLUTANTS if p[0] != pol] + [
             "Permanent thickening of stratospheric ozone over Antarctica",
             "Rapid conversion of atmospheric nitrogen into fossil coal",
