@@ -1517,6 +1517,10 @@ async function generateFirebaseActionLink(env, requestType, email, portalOrigin)
             10000
         );
         const data = await resp.json().catch(() => ({}));
+        if (resp.ok && (!data || !data.oobLink)) {
+            // Firebase Email Enumeration Protection returns HTTP 200 without oobLink when the email does not exist.
+            return { ok: false, notFound: true, error: 'EMAIL_NOT_FOUND' };
+        }
         if (!resp.ok || !data || !data.oobLink) {
             const msg = String(data?.error?.message || data?.message || `HTTP ${resp.status}`);
             if (msg.includes('EMAIL_NOT_FOUND')) {
