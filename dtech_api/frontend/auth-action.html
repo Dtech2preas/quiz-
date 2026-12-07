@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account Verification — D-TECH CAPS Question API</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="index.html" class="brand">
+            <span class="brand-mark"></span>
+            <span>D-TECH CAPS API</span>
+            <span class="version-tag">v2.1</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+            <a href="index.html" class="nav-link">Overview</a>
+            <a href="pricing.html" class="nav-link">Pricing</a>
+            <a href="playground.html" class="nav-link">Playground</a>
+            <a href="docs.html" class="nav-link">Docs</a>
+            <a href="dashboard.html" class="nav-link nav-cta">Dashboard</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="auth-shell">
+        <div class="auth-card">
+            <div class="auth-brand-row">
+                <span class="brand-mark"></span>
+                <h1 id="action-title" style="font-size:1.35rem; margin:0;">Processing Request</h1>
+            </div>
+
+            <div id="action-loading" class="state-box" style="margin:0;">
+                <strong><span class="spinner"></span> Verifying your link...</strong>
+                <span class="muted" style="font-size:0.84rem;">Please wait a moment.</span>
+            </div>
+
+            <div id="action-status" style="display:none;"></div>
+
+            <form id="reset-form" style="display:none;" novalidate>
+                <p id="reset-email-note" class="muted" style="font-size:0.86rem; margin:0 0 14px;"></p>
+
+                <div style="margin-bottom:12px;">
+                    <label for="new-password">New Password</label>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <input id="new-password" type="password" placeholder="Min. 6 characters" autocomplete="new-password" required />
+                        <button id="btn-toggle-pw" type="button" class="secondary sm" style="flex-shrink:0;">Show</button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                    <label for="confirm-password">Confirm New Password</label>
+                    <input id="confirm-password" type="password" placeholder="Repeat password" autocomplete="new-password" required />
+                </div>
+
+                <div id="reset-error" class="callout err" style="display:none;"></div>
+
+                <button id="btn-reset-submit" type="submit" style="width:100%;">Save New Password</button>
+            </form>
+
+            <div id="action-actions" style="display:none; margin-top:16px;">
+                <a id="btn-continue-dash" href="dashboard.html" class="btn" style="width:100%; text-align:center;">Continue to Dashboard</a>
+            </div>
+        </div>
+
+        <p class="auth-foot">
+            D-TECH Services &bull; <a href="dashboard.html">Return to Dashboard</a>
+        </p>
+    </section>
+</main>
+
+<footer class="footer">
+    <a href="terms.html">Terms</a> &bull; <a href="privacy.html">Privacy</a> &bull;
+    D-TECH CAPS Question Generation API &bull;
+    <a href="mailto:jonas@dtech-services.co.za">jonas@dtech-services.co.za</a>
+</footer>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+import {
+    getAuth,
+    applyActionCode,
+    checkActionCode,
+    verifyPasswordResetCode,
+    confirmPasswordReset,
+} from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBOQhUlAfxduqp4dAuEBjuSlGxXipoy_yY",
+    authDomain: "dtech-api-5415b.firebaseapp.com",
+    projectId: "dtech-api-5415b",
+    storageBucket: "dtech-api-5415b.firebasestorage.app",
+    messagingSenderId: "683007654053",
+    appId: "1:683007654053:web:c3682aef62835a1ef5754c"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+const titleEl = document.getElementById('action-title');
+const loadingEl = document.getElementById('action-loading');
+const statusEl = document.getElementById('action-status');
+const resetForm = document.getElementById('reset-form');
+const resetEmailNote = document.getElementById('reset-email-note');
+const resetErrorEl = document.getElementById('reset-error');
+const newPwInput = document.getElementById('new-password');
+const confirmPwInput = document.getElementById('confirm-password');
+const btnTogglePw = document.getElementById('btn-toggle-pw');
+const btnResetSubmit = document.getElementById('btn-reset-submit');
+const actionsWrap = document.getElementById('action-actions');
+const btnContinueDash = document.getElementById('btn-continue-dash');
+
+function escapeHtml(v) {
+    return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function resolveSafeContinueUrl(rawUrl, markVerified = false) {
+    const fallback = `${window.location.origin}/dashboard.html`;
+    let target = fallback;
+    if (rawUrl) {
+        try {
+            const parsed = new URL(rawUrl, window.location.origin);
+            if (parsed.origin === window.location.origin) {
+                target = parsed.toString();
+            }
+        } catch (_) {}
+    }
+    if (markVerified) {
+        try {
+            const u = new URL(target);
+            u.searchParams.set('verified', '1');
+            return u.toString();
+        } catch (_) {}
+    }
+    return target;
+}
+
+function showResult(kind, title, html, redirectUrl = `${window.location.origin}/dashboard.html`, buttonLabel = 'Continue to Dashboard') {
+    loadingEl.style.display = 'none';
+    titleEl.textContent = title;
+    statusEl.className = `callout ${kind}`;
+    statusEl.innerHTML = html;
+    statusEl.style.display = 'block';
+    btnContinueDash.href = redirectUrl;
+    btnContinueDash.textContent = buttonLabel;
+    actionsWrap.style.display = 'block';
+}
+
+function friendlyAuthError(err) {
+    const code = String(err?.code || '');
+    if (code === 'auth/expired-action-code') {
+        return 'This link has expired. Please return to the dashboard and request a new email link.';
+    }
+    if (code === 'auth/invalid-action-code') {
+        return 'This link is invalid or has already been used. If you already clicked it earlier, you can sign in on the dashboard.';
+    }
+    if (code === 'auth/weak-password') {
+        return 'Password must be at least 6 characters long.';
+    }
+    return err?.message || 'Unable to verify this link. Please request a fresh one from the dashboard.';
+}
+
+async function init() {
+    const params = new URLSearchParams(window.location.search);
+    const mode = String(params.get('mode') || '').trim();
+    const oobCode = String(params.get('oobCode') || '').trim();
+    const continueUrl = String(params.get('continueUrl') || '').trim();
+    const safeDashUrl = resolveSafeContinueUrl(continueUrl, false);
+
+    if (!mode || !oobCode) {
+        showResult(
+            'err',
+            'Invalid Link',
+            '<strong>Missing verification parameters.</strong> Please open the complete link from your email or request a new one from the dashboard.',
+            safeDashUrl,
+            'Go to Dashboard'
+        );
+        return;
+    }
+
+    if (mode === 'verifyEmail') {
+        try {
+            await applyActionCode(auth, oobCode);
+            const verifiedUrl = resolveSafeContinueUrl(continueUrl, true);
+            showResult(
+                'ok',
+                'Email Verified!',
+                '<strong>Your email address is confirmed.</strong> Your D-TECH CAPS API account is ready &mdash; redirecting to your dashboard shortly...',
+                verifiedUrl,
+                'Continue to Dashboard'
+            );
+            setTimeout(() => {
+                window.location.href = verifiedUrl;
+            }, 3000);
+        } catch (err) {
+            showResult(
+                'err',
+                'Verification Failed',
+                `<strong>Could not verify email:</strong> ${escapeHtml(friendlyAuthError(err))}`,
+                safeDashUrl,
+                'Back to Dashboard'
+            );
+        }
+        return;
+    }
+
+    if (mode === 'resetPassword') {
+        try {
+            const email = await verifyPasswordResetCode(auth, oobCode);
+            loadingEl.style.display = 'none';
+            titleEl.textContent = 'Reset Password';
+            resetEmailNote.innerHTML = `Choose a new password for <strong>${escapeHtml(email)}</strong>.`;
+            resetForm.style.display = 'block';
+
+            btnTogglePw.addEventListener('click', () => {
+                const hidden = newPwInput.type === 'password';
+                newPwInput.type = hidden ? 'text' : 'password';
+                confirmPwInput.type = hidden ? 'text' : 'password';
+                btnTogglePw.textContent = hidden ? 'Hide' : 'Show';
+            });
+
+            resetForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                resetErrorEl.style.display = 'none';
+                const pw1 = newPwInput.value;
+                const pw2 = confirmPwInput.value;
+                if (pw1.length < 6) {
+                    resetErrorEl.textContent = 'Password must be at least 6 characters.';
+                    resetErrorEl.style.display = 'block';
+                    return;
+                }
+                if (pw1 !== pw2) {
+                    resetErrorEl.textContent = 'Passwords do not match.';
+                    resetErrorEl.style.display = 'block';
+                    return;
+                }
+                btnResetSubmit.disabled = true;
+                btnResetSubmit.textContent = 'Updating...';
+                try {
+                    await confirmPasswordReset(auth, oobCode, pw1);
+                    resetForm.style.display = 'none';
+                    showResult(
+                        'ok',
+                        'Password Updated!',
+                        `<strong>Your password has been reset</strong> for <strong>${escapeHtml(email)}</strong>. You can now sign in on the dashboard.`,
+                        safeDashUrl,
+                        'Sign In on Dashboard'
+                    );
+                } catch (err) {
+                    resetErrorEl.textContent = friendlyAuthError(err);
+                    resetErrorEl.style.display = 'block';
+                } finally {
+                    btnResetSubmit.disabled = false;
+                    btnResetSubmit.textContent = 'Save New Password';
+                }
+            });
+        } catch (err) {
+            showResult(
+                'err',
+                'Reset Link Expired',
+                `<strong>Could not verify password reset link:</strong> ${escapeHtml(friendlyAuthError(err))}`,
+                safeDashUrl,
+                'Back to Dashboard'
+            );
+        }
+        return;
+    }
+
+    if (mode === 'recoverEmail') {
+        try {
+            const info = await checkActionCode(auth, oobCode);
+            await applyActionCode(auth, oobCode);
+            const restoredEmail = info?.data?.email || '';
+            showResult(
+                'ok',
+                'Email Recovered!',
+                `<strong>Your account email has been restored</strong>${restoredEmail ? ` to <strong>${escapeHtml(restoredEmail)}</strong>` : ''}. We recommend resetting your password immediately if you did not request the change.`,
+                safeDashUrl,
+                'Go to Dashboard'
+            );
+        } catch (err) {
+            showResult(
+                'err',
+                'Recovery Failed',
+                `<strong>Could not recover email:</strong> ${escapeHtml(friendlyAuthError(err))}`,
+                safeDashUrl,
+                'Back to Dashboard'
+            );
+        }
+        return;
+    }
+
+    showResult(
+        'err',
+        'Unsupported Action',
+        `Unknown or unsupported link mode (<code>${escapeHtml(mode)}</code>). Return to the dashboard to continue.`,
+        safeDashUrl,
+        'Go to Dashboard'
+    );
+}
+
+init();
+</script>
+</body>
+</html>

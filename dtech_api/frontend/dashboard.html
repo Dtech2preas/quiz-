@@ -568,6 +568,10 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 const GATEWAY_BASE = 'https://qapi.dtech-services.co.za';
+const AUTH_ACTION_SETTINGS = {
+    url: `${window.location.origin}/dashboard.html`,
+    handleCodeInApp: false,
+};
 
 let currentUser = null;
 let lastOverview = null;
@@ -772,7 +776,7 @@ document.getElementById('auth-form').addEventListener('submit', async (e) => {
                 if (name) {
                     await updateProfile(cred.user, { displayName: name });
                 }
-                await sendEmailVerification(cred.user).catch(() => {});
+                await sendEmailVerification(cred.user, AUTH_ACTION_SETTINGS).catch(() => {});
             }
         } else {
             await signInWithEmailAndPassword(auth, email, password);
@@ -793,7 +797,7 @@ document.getElementById('btn-reset-pw').addEventListener('click', async () => {
         return;
     }
     try {
-        await sendPasswordResetEmail(auth, email);
+        await sendPasswordResetEmail(auth, email, AUTH_ACTION_SETTINGS);
         showBanner(authNoticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(authErrorEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
@@ -1232,7 +1236,7 @@ document.getElementById('btn-resend-verify').addEventListener('click', async () 
     btn.disabled = true;
     btn.textContent = 'Sending...';
     try {
-        await sendEmailVerification(currentUser);
+        await sendEmailVerification(currentUser, AUTH_ACTION_SETTINGS);
         statusEl.innerHTML = '<span style="color:var(--ok);">Verification email resent. Check your inbox and spam folder.</span>';
     } catch (err) {
         statusEl.innerHTML = `<span style="color:var(--err);">${escapeHtml(err?.message || 'Failed to resend email.')}</span>`;
@@ -1393,7 +1397,7 @@ document.getElementById('btn-rotate-resend-verify').addEventListener('click', as
     if (!currentUser) return;
     btn.disabled = true;
     try {
-        await sendEmailVerification(currentUser);
+        await sendEmailVerification(currentUser, AUTH_ACTION_SETTINGS);
         showBanner(noticeEl, 'ok', 'Verification email sent. Check your inbox and click Refresh above after verifying.');
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to resend verification email.'));
@@ -1413,7 +1417,7 @@ document.getElementById('btn-rotate-forgot-pw').addEventListener('click', async 
         return;
     }
     try {
-        await sendPasswordResetEmail(auth, email);
+        await sendPasswordResetEmail(auth, email, AUTH_ACTION_SETTINGS);
         showBanner(noticeEl, 'ok', `Password reset link sent to <strong>${escapeHtml(email)}</strong>.`);
     } catch (err) {
         showBanner(errEl, 'err', escapeHtml(err?.message || 'Failed to send password reset email.'));
@@ -2163,7 +2167,26 @@ onAuthStateChanged(auth, async (user) => {
     navApp.style.display = 'flex';
     document.getElementById('auth-view').style.display = 'none';
     document.getElementById('dash-view').style.display = 'block';
-    const overview = await loadOverview();
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const justVerified = urlParams.get('verified') === '1';
+    if (justVerified) {
+        try {
+            await user.reload();
+            await user.getIdToken(true);
+        } catch (_) {}
+        try {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('verified');
+            const qs = cleanUrl.searchParams.toString();
+            window.history.replaceState({}, '', cleanUrl.pathname + (qs ? `?${qs}` : '') + (cleanUrl.hash || ''));
+        } catch (_) {}
+    }
+
+    const overview = await loadOverview(justVerified);
+    if (justVerified && user.emailVerified) {
+        showBanner(document.getElementById('payment-banner'), 'ok', '<strong>Email verified!</strong> Your account is ready.');
+    }
     await handleQueryIntents(overview);
 });
 </script>
