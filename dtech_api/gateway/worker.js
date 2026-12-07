@@ -603,6 +603,11 @@ export class RateLimiterDO {
             return Response.json({ cleared: true });
         }
 
+        if (path === '/claim-status' && request.method === 'GET') {
+            const rows = this.sql.exec('SELECT claimed FROM claim_state WHERE id = 1').toArray();
+            return Response.json({ burned: rows.length > 0 && Number(rows[0].claimed) === 1 });
+        }
+
         if (path === '/claim-burn' && request.method === 'POST') {
             const rows = this.sql.exec('SELECT claimed FROM claim_state WHERE id = 1').toArray();
             if (rows.length > 0 && Number(rows[0].claimed) === 1) {
@@ -1482,6 +1487,397 @@ async function firestoreListPayments(env, uid) {
     } catch (_) {
         return [];
     }
+}
+
+const YOCO_SUCCESS_STATUSES = new Set(['succeeded', 'successful', 'completed']);
+const YOCO_TERMINAL_FAIL_STATUSES = new Set(['cancelled', 'canceled', 'failed', 'expired']);
+
+async function appendKvPaymentReceipt(env, uid, receipt) {
+    if (!env || !env.API_KEYS_KV || !uid || !receipt) return;
+    try {
+        const key = `pay_hist:${uid}`;
+        const existing = (await env.API_KEYS_KV.get(key, { type: 'json' })) || [];
+        const list = Array.isArray(existing) ? existing : [];
+        const targetId = String(receipt.payment_id || receipt.checkout_id || '').trim();
+        const filtered = targetId
+            ? list.filter((item) => String(item?.payment_id || item?.checkout_id || '').trim() !== targetId)
+            : list;
+        const next = [receipt, ...filtered]
+            .sort((a, b) => String(b?.created_at || '').localeCompare(String(a?.created_at || '')))
+            .slice(0, 50);
+        await env.API_KEYS_KV.put(key, JSON.stringify(next), { expirationTtl: 31536000 });
+    } catch (_) {
+        // Non-fatal fallback history write
+    }
+}
+
+async function listMergedPayments(env, uid) {
+    const [fsItems, kvItems] = await Promise.all([
+        firestoreListPayments(env, uid),
+        env && env.API_KEYS_KV
+            ? env.API_KEYS_KV.get(`pay_hist:${uid}`, { type: 'json' }).catch(() => [])
+            : Promise.resolve([]),
+    ]);
+    const byId = new Map();
+    for (const item of Array.isArray(kvItems) ? kvItems : []) {
+        if (!item) continue;
+        const key = String(item.payment_id || item.checkout_id || `${item.created_at || ''}:${item.amount_cents || ''}`);
+        byId.set(key, item);
+    }
+    for (const item of Array.isArray(fsItems) ? fsItems : []) {
+        if (!item) continue;
+        const key = String(item.payment_id || item.checkout_id || `${item.created_at || ''}:${item.amount_cents || ''}`);
+        byId.set(key, item);
+    }
+    return Array.from(byId.values()).sort((a, b) =>
+        String(b?.created_at || '').localeCompare(String(a?.created_at || ''))
+    );
+}
+
+async function trackUserPendingCheckout(env, uid, checkoutRecord) {
+    if (!env || !env.API_KEYS_KV || !uid || !checkoutRecord || !checkoutRecord.checkout_id) return;
+    try {
+        const key = `yoco_user_pending:${uid}`;
+        const existing = (await env.API_KEYS_KV.get(key, { type: 'json' })) || {};
+        const prevIds = Array.isArray(existing.checkout_ids) ? existing.checkout_ids : [];
+        const merged = [checkoutRecord.checkout_id, ...prevIds.filter((id) => id && id !== checkoutRecord.checkout_id)].slice(0, 5);
+        await env.API_KEYS_KV.put(
+            key,
+            JSON.stringify({
+                checkout_id: checkoutRecord.checkout_id,
+                checkout_ids: merged,
+                item_type: checkoutRecord.item_type || null,
+                item_id: checkoutRecord.item_id || null,
+                updated_at: checkoutRecord.created_at || new Date().toISOString(),
+            }),
+            { expirationTtl: 86400 }
+        );
+    } catch (_) {
+        // Non-fatal pending tracker write
+    }
+}
+
+async function untrackUserPendingCheckout(env, uid, resolvedIds) {
+    if (!env || !env.API_KEYS_KV || !uid || !resolvedIds || resolvedIds.length === 0) return;
+    try {
+        const dropSet = new Set(resolvedIds);
+        const key = `yoco_user_pending:${uid}`;
+        const existing = await env.API_KEYS_KV.get(key, { type: 'json' });
+        if (!existing) return;
+        const prevIds = Array.isArray(existing.checkout_ids)
+            ? existing.checkout_ids
+            : existing.checkout_id
+            ? [existing.checkout_id]
+            : [];
+        const remaining = prevIds.filter((id) => id && !dropSet.has(id));
+        if (remaining.length === 0) {
+            await env.API_KEYS_KV.delete(key);
+        } else {
+            await env.API_KEYS_KV.put(
+                key,
+                JSON.stringify({
+                    ...existing,
+                    checkout_id: remaining[0],
+                    checkout_ids: remaining,
+                    updated_at: new Date().toISOString(),
+                }),
+                { expirationTtl: 86400 }
+            );
+        }
+    } catch (_) {
+        // Ignore cleanup failure
+    }
+}
+
+async function fulfillYocoOrder(env, params) {
+    const checkoutId = String(params?.checkoutId || '').trim();
+    const paymentId = String(params?.paymentId || checkoutId || '').trim();
+    const meta = params?.metadata && typeof params.metadata === 'object' ? params.metadata : {};
+    const expectedUid = String(params?.expectedUid || '').trim();
+    const dedupeKey = checkoutId || paymentId;
+    const dedupeStub = dedupeKey && env.RATE_LIMITER
+        ? env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`yoco_evt:${dedupeKey}`))
+        : null;
+
+    if (dedupeStub) {
+        const statusRes = await (await dedupeStub.fetch('https://do/claim-status')).json();
+        if (statusRes.burned) {
+            if (checkoutId && env.API_KEYS_KV) {
+                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
+            }
+            return {
+                ok: true,
+                duplicate: true,
+                fulfilled: false,
+                checkout_id: checkoutId || null,
+                payment_id: paymentId || null,
+            };
+        }
+    }
+
+    let pending = null;
+    if (checkoutId && env.API_KEYS_KV) {
+        pending = await env.API_KEYS_KV.get(`yoco_co:${checkoutId}`, { type: 'json' });
+    }
+    const src = pending || meta;
+    const uid = String(src.uid || meta.uid || '').trim();
+    const itemType = String(src.item_type || meta.item_type || '').trim();
+    const itemId = String(src.item_id || meta.item_id || '').trim();
+    const action = String(src.action || meta.action || 'purchase').trim();
+    const expectedCents = Number(src.expected_amount_cents ?? meta.expected_amount_cents ?? 0);
+    const metaKeyHash = String(src.key_hash || meta.key_hash || '').trim();
+
+    if (!uid || !itemType || !itemId) {
+        return { ok: false, status: 400, code: 'missing_order_metadata', message: 'Checkout metadata is missing required account/order fields.' };
+    }
+    if (expectedUid && uid !== expectedUid) {
+        return { ok: false, status: 403, code: 'checkout_owner_mismatch', message: 'Checkout belongs to another account.' };
+    }
+    const paidCurrency = String(params?.paidCurrency || 'ZAR').toUpperCase();
+    if (paidCurrency !== 'ZAR') {
+        return { ok: false, status: 400, code: 'invalid_currency', message: 'Unsupported payment currency.' };
+    }
+    const paidAmountCents = Number(params?.paidAmountCents || 0);
+    if (expectedCents > 0 && paidAmountCents < expectedCents) {
+        return { ok: false, status: 400, code: 'amount_mismatch', message: 'Paid amount is less than expected checkout amount.' };
+    }
+
+    const uidMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+    let activeKeyHash = (uidMap && uidMap.key_hash) || metaKeyHash;
+    let existing = activeKeyHash ? await env.API_KEYS_KV.get(`key:${activeKeyHash}`, { type: 'json' }) : null;
+    if (!existing) {
+        const fsUser = await firestoreGetUser(env, uid);
+        if (fsUser && fsUser.active_key_hash) {
+            const fallbackRec = await env.API_KEYS_KV.get(`key:${fsUser.active_key_hash}`, { type: 'json' });
+            if (fallbackRec) {
+                activeKeyHash = String(fsUser.active_key_hash);
+                existing = fallbackRec;
+            }
+        }
+    }
+    if (!existing || !activeKeyHash) {
+        return { ok: false, status: 404, code: 'account_key_not_found', message: 'Account API key not found for fulfillment.' };
+    }
+
+    const now = new Date();
+    const nowMs = now.getTime();
+    const nowIso = now.toISOString();
+    const quoteCheck = calculateCheckoutQuote(existing, itemType, itemId, now);
+    const itemLabel = pending?.item_label || meta.item_label || quoteCheck.item_label || itemId;
+    const creditsToAdd = Number(pending?.credits_to_add ?? meta.credits_to_add ?? quoteCheck.credits_to_add ?? 0);
+
+    if (itemType === 'plan') {
+        const targetTier = PLAN_TIERS[itemId];
+        if (!targetTier) {
+            return { ok: false, status: 400, code: 'invalid_plan', message: `Unknown plan '${itemId}'.` };
+        }
+    } else if (itemType !== 'credit_pack' && itemType !== 'payg_wallet') {
+        return { ok: false, status: 400, code: 'invalid_item_type', message: `Unknown checkout item type '${itemType}'.` };
+    }
+
+    // Burn idempotency lock only after validation passes so invalid requests never block valid retries.
+    if (dedupeStub) {
+        const burnRes = await (await dedupeStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
+        if (!burnRes.burned) {
+            if (checkoutId) {
+                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
+            }
+            return {
+                ok: true,
+                duplicate: true,
+                fulfilled: false,
+                checkout_id: checkoutId || null,
+                payment_id: paymentId || null,
+            };
+        }
+    }
+
+    if (itemType === 'plan') {
+        const targetTier = PLAN_TIERS[itemId];
+        const durationMs = (targetTier.duration_days || 30) * 86400 * 1000;
+        const prevExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : 0;
+        let nextExpMs = nowMs + durationMs;
+        if (action === 'renew' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+            nextExpMs = prevExpMs + durationMs;
+        } else if (action === 'upgrade' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
+            nextExpMs = Math.max(prevExpMs, nowMs + durationMs);
+        }
+        existing.plan = itemId;
+        existing.custom_quota = null;
+        existing.custom_monthly_quota = null;
+        existing.allow_credit_overage = true;
+        existing.expires_at = null;
+        existing.auto_expires = false;
+        existing.pass_started_at = existing.pass_started_at || nowIso;
+        existing.pass_expires_at = new Date(nextExpMs).toISOString();
+        existing.pass_paid_zar = Number(targetTier.price_zar || 0);
+        existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
+    } else if (itemType === 'credit_pack' || itemType === 'payg_wallet') {
+        const stub = getKeyLimiterStub(env, activeKeyHash);
+        const cResp = await stub.fetch('https://do/credits/adjust', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ delta: creditsToAdd, mode: 'add' }),
+        });
+        const cData = await cResp.json();
+        existing.credits_mirror = Number(cData.credits_balance || 0);
+        existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
+        existing.last_credit_note = `Purchase: ${itemLabel}`;
+        const tierNow = resolveTierConfig(existing, nowMs);
+        if (existing.plan === 'free' || tierNow.pass_expired) {
+            existing.plan = 'credits';
+            existing.pass_started_at = null;
+            existing.pass_expires_at = null;
+            existing.pass_paid_zar = null;
+        }
+    }
+
+    existing.updated_at = nowIso;
+    await env.API_KEYS_KV.put(`key:${activeKeyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
+    if (checkoutId) {
+        await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`).catch(() => {});
+    }
+
+    const finalTier = resolveTierConfig(existing, nowMs);
+    const finalPeriodKey = getPeriodKeyForMode(finalTier.billing_mode, now);
+    const finalState = await getAuthoritativeState(env, activeKeyHash, finalPeriodKey, existing.credits_mirror || 0);
+    const accountId = resolveAccountId(existing, activeKeyHash);
+    const finalAmountCents = Number(paidAmountCents || expectedCents || 0);
+    const receipt = {
+        payment_id: paymentId || checkoutId,
+        checkout_id: checkoutId || null,
+        account_id: accountId,
+        item_type: itemType,
+        item_id: itemId,
+        item_label: itemLabel,
+        action,
+        amount_cents: finalAmountCents,
+        amount_zar: Number((finalAmountCents / 100).toFixed(2)),
+        currency: 'ZAR',
+        credits_added: creditsToAdd,
+        status: 'succeeded',
+        mode: String(params?.mode || 'live'),
+        created_at: String(params?.createdDate || nowIso),
+    };
+
+    await Promise.all([
+        appendKvPaymentReceipt(env, uid, receipt),
+        firestoreUpsertUser(env, uid, formatUserSyncPayload(existing, activeKeyHash, finalTier, finalState)),
+        firestoreWritePayment(env, uid, paymentId || checkoutId, receipt),
+    ]);
+
+    return {
+        ok: true,
+        duplicate: false,
+        fulfilled: true,
+        account_id: accountId,
+        plan: existing.plan,
+        effective_plan: finalTier.plan,
+        pass_expires_at: existing.pass_expires_at || null,
+        credits_balance: finalState.credits_balance,
+        receipt,
+    };
+}
+
+async function reconcileUserYocoCheckouts(env, uid, requestedCheckoutId = '') {
+    const result = { checked: 0, fulfilled: [], duplicates: [], pending: [], errors: [] };
+    if (!env || !env.YOCO_SECRET_KEY || !env.API_KEYS_KV || !uid) {
+        return result;
+    }
+
+    const candidateSet = new Set();
+    const reqId = String(requestedCheckoutId || '').trim();
+    if (reqId) candidateSet.add(reqId);
+
+    const userPending = await env.API_KEYS_KV.get(`yoco_user_pending:${uid}`, { type: 'json' }).catch(() => null);
+    if (userPending) {
+        if (userPending.checkout_id) candidateSet.add(String(userPending.checkout_id).trim());
+        if (Array.isArray(userPending.checkout_ids)) {
+            for (const id of userPending.checkout_ids) {
+                if (id) candidateSet.add(String(id).trim());
+            }
+        }
+    }
+
+    // Recover older checkouts created before userPending/sessionStorage tracking existed.
+    if (candidateSet.size === 0 && typeof env.API_KEYS_KV.list === 'function') {
+        try {
+            const listed = await env.API_KEYS_KV.list({ prefix: 'yoco_co:', limit: 50 });
+            const keys = Array.isArray(listed?.keys) ? listed.keys : [];
+            const records = await Promise.all(
+                keys.map((k) => env.API_KEYS_KV.get(k.name, { type: 'json' }).catch(() => null))
+            );
+            for (const rec of records) {
+                if (rec && String(rec.uid || '').trim() === uid && rec.checkout_id) {
+                    candidateSet.add(String(rec.checkout_id).trim());
+                }
+            }
+        } catch (_) {
+            // Ignore list errors on KV
+        }
+    }
+
+    const candidates = Array.from(candidateSet).filter(Boolean).slice(0, 5);
+    const resolvedIds = [];
+
+    for (const coId of candidates) {
+        result.checked += 1;
+        try {
+            const resp = await fetchWithTimeout(
+                `${YOCO_CHECKOUTS_URL}/${encodeURIComponent(coId)}`,
+                {
+                    method: 'GET',
+                    headers: {
+                        Authorization: `Bearer ${String(env.YOCO_SECRET_KEY).trim()}`,
+                    },
+                },
+                10000
+            );
+            const co = await resp.json().catch(() => ({}));
+            if (!resp.ok || !co) {
+                if (resp.status === 404) {
+                    resolvedIds.push(coId);
+                    await env.API_KEYS_KV.delete(`yoco_co:${coId}`).catch(() => {});
+                }
+                result.errors.push({ checkout_id: coId, status: resp.status });
+                continue;
+            }
+
+            const coStatus = String(co.status || '').trim().toLowerCase();
+            if (YOCO_SUCCESS_STATUSES.has(coStatus)) {
+                const outcome = await fulfillYocoOrder(env, {
+                    checkoutId: coId,
+                    paymentId: String(co.paymentId || co.payment_id || co.id || coId),
+                    paidAmountCents: Number(co.amount || 0),
+                    paidCurrency: String(co.currency || 'ZAR'),
+                    mode: String(co.mode || 'live'),
+                    createdDate: co.createdDate,
+                    metadata: co.metadata || {},
+                    expectedUid: uid,
+                });
+                if (outcome.ok) {
+                    resolvedIds.push(coId);
+                    if (outcome.fulfilled) result.fulfilled.push(outcome);
+                    else if (outcome.duplicate) result.duplicates.push(coId);
+                } else {
+                    result.errors.push({ checkout_id: coId, code: outcome.code, message: outcome.message });
+                }
+            } else if (YOCO_TERMINAL_FAIL_STATUSES.has(coStatus)) {
+                resolvedIds.push(coId);
+                await env.API_KEYS_KV.delete(`yoco_co:${coId}`).catch(() => {});
+            } else {
+                result.pending.push({ checkout_id: coId, status: coStatus || 'pending' });
+            }
+        } catch (err) {
+            result.errors.push({ checkout_id: coId, message: err?.message || 'verify_failed' });
+        }
+    }
+
+    if (resolvedIds.length > 0) {
+        await untrackUserPendingCheckout(env, uid, resolvedIds);
+    }
+
+    return result;
 }
 
 function getHeaderCaseInsensitive(headers, name) {
@@ -2507,141 +2903,53 @@ async function handleFetch(request, env, ctx, reqId) {
                 return errorResponse('Invalid JSON payload.', 400, 'invalid_json');
             }
             const payload = evt && evt.payload ? evt.payload : {};
-            if (evt?.type !== 'payment.succeeded' || payload?.status !== 'successful') {
-                return jsonResponse({ received: true, ignored: true, event_type: evt?.type || null }, 200, NO_STORE_HEADERS);
+            const payloadStatus = String(payload?.status || '').trim().toLowerCase();
+            if (evt?.type !== 'payment.succeeded' || !YOCO_SUCCESS_STATUSES.has(payloadStatus)) {
+                return jsonResponse(
+                    { received: true, ignored: true, event_type: evt?.type || null, status: payload?.status || null },
+                    200,
+                    NO_STORE_HEADERS
+                );
             }
+
             const meta = payload.metadata && typeof payload.metadata === 'object' ? payload.metadata : {};
             const checkoutId = String(meta.checkoutId || '').trim();
             const paymentId = String(payload.id || evt.id || checkoutId || '').trim();
-            const dedupeKey = checkoutId || paymentId;
+            const pendingBefore = checkoutId ? await env.API_KEYS_KV.get(`yoco_co:${checkoutId}`, { type: 'json' }).catch(() => null) : null;
+            const resolvedUid = String(pendingBefore?.uid || meta.uid || '').trim();
 
-            if (dedupeKey) {
-                const dedupeStub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(`yoco_evt:${dedupeKey}`));
-                const burnRes = await (await dedupeStub.fetch('https://do/claim-burn', { method: 'POST' })).json();
-                if (!burnRes.burned) {
-                    return jsonResponse({ received: true, duplicate: true, checkout_id: checkoutId || null, payment_id: paymentId }, 200, NO_STORE_HEADERS);
-                }
+            const outcome = await fulfillYocoOrder(env, {
+                checkoutId,
+                paymentId,
+                paidAmountCents: Number(payload.amount || 0),
+                paidCurrency: String(payload.currency || 'ZAR'),
+                mode: String(payload.mode || 'live'),
+                createdDate: evt.createdDate,
+                metadata: meta,
+            });
+            if (!outcome.ok) {
+                return errorResponse(outcome.message, outcome.status || 400, outcome.code || 'fulfillment_error');
             }
-
-            let pending = null;
-            if (checkoutId) {
-                pending = await env.API_KEYS_KV.get(`yoco_co:${checkoutId}`, { type: 'json' });
+            if (checkoutId && resolvedUid) {
+                await untrackUserPendingCheckout(env, resolvedUid, [checkoutId]);
             }
-            const src = pending || meta;
-            const uid = String(src.uid || meta.uid || '').trim();
-            const itemType = String(src.item_type || meta.item_type || '').trim();
-            const itemId = String(src.item_id || meta.item_id || '').trim();
-            const action = String(src.action || meta.action || 'purchase').trim();
-            const expectedCents = Number(src.expected_amount_cents ?? meta.expected_amount_cents ?? 0);
-            const metaKeyHash = String(src.key_hash || meta.key_hash || '').trim();
-
-            if (!uid || !itemType || !itemId) {
-                return errorResponse('Webhook metadata is missing required account/order fields.', 400, 'missing_order_metadata');
+            if (outcome.duplicate) {
+                return jsonResponse(
+                    { received: true, duplicate: true, checkout_id: checkoutId || null, payment_id: paymentId },
+                    200,
+                    NO_STORE_HEADERS
+                );
             }
-            if (String(payload.currency || 'ZAR').toUpperCase() !== 'ZAR') {
-                return errorResponse('Unsupported payment currency.', 400, 'invalid_currency');
-            }
-            if (expectedCents > 0 && Number(payload.amount || 0) < expectedCents) {
-                return errorResponse('Paid amount is less than expected checkout amount.', 400, 'amount_mismatch');
-            }
-
-            const uidMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
-            const activeKeyHash = (uidMap && uidMap.key_hash) || metaKeyHash;
-            const existing = activeKeyHash ? await env.API_KEYS_KV.get(`key:${activeKeyHash}`, { type: 'json' }) : null;
-            if (!existing) {
-                return errorResponse('Account API key not found for fulfillment.', 404, 'account_key_not_found');
-            }
-
-            const now = new Date();
-            const nowMs = now.getTime();
-            const nowIso = now.toISOString();
-            const quoteCheck = calculateCheckoutQuote(existing, itemType, itemId, now);
-            const itemLabel = pending?.item_label || quoteCheck.item_label || itemId;
-            const creditsToAdd = Number(pending?.credits_to_add ?? meta.credits_to_add ?? quoteCheck.credits_to_add ?? 0);
-
-            if (itemType === 'plan') {
-                const targetTier = PLAN_TIERS[itemId];
-                if (!targetTier) {
-                    return errorResponse(`Unknown plan '${itemId}'.`, 400, 'invalid_plan');
-                }
-                const durationMs = (targetTier.duration_days || 30) * 86400 * 1000;
-                const prevExpMs = existing.pass_expires_at ? Date.parse(existing.pass_expires_at) : 0;
-                let nextExpMs = nowMs + durationMs;
-                if (action === 'renew' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
-                    nextExpMs = prevExpMs + durationMs;
-                } else if (action === 'upgrade' && !Number.isNaN(prevExpMs) && prevExpMs > nowMs) {
-                    nextExpMs = Math.max(prevExpMs, nowMs + durationMs);
-                }
-                existing.plan = itemId;
-                existing.custom_quota = null;
-                existing.custom_monthly_quota = null;
-                existing.allow_credit_overage = true;
-                existing.expires_at = null;
-                existing.auto_expires = false;
-                existing.pass_started_at = existing.pass_started_at || nowIso;
-                existing.pass_expires_at = new Date(nextExpMs).toISOString();
-                existing.pass_paid_zar = Number(targetTier.price_zar || 0);
-                existing.last_credit_note = `Purchase: ${itemLabel} (${action})`;
-            } else if (itemType === 'credit_pack' || itemType === 'payg_wallet') {
-                const stub = getKeyLimiterStub(env, activeKeyHash);
-                const cResp = await stub.fetch('https://do/credits/adjust', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ delta: creditsToAdd, mode: 'add' }),
-                });
-                const cData = await cResp.json();
-                existing.credits_mirror = Number(cData.credits_balance || 0);
-                existing.credits_expires_at = new Date(nowMs + CREDIT_VALIDITY_DAYS * 86400 * 1000).toISOString();
-                existing.last_credit_note = `Purchase: ${itemLabel}`;
-                const tierNow = resolveTierConfig(existing, nowMs);
-                if (existing.plan === 'free' || tierNow.pass_expired) {
-                    existing.plan = 'credits';
-                    existing.pass_started_at = null;
-                    existing.pass_expires_at = null;
-                    existing.pass_paid_zar = null;
-                }
-            }
-
-            existing.updated_at = nowIso;
-            await env.API_KEYS_KV.put(`key:${activeKeyHash}`, JSON.stringify(existing), buildKeyKvOptions(existing));
-            if (checkoutId) {
-                await env.API_KEYS_KV.delete(`yoco_co:${checkoutId}`);
-            }
-
-            const finalTier = resolveTierConfig(existing, nowMs);
-            const finalPeriodKey = getPeriodKeyForMode(finalTier.billing_mode, now);
-            const finalState = await getAuthoritativeState(env, activeKeyHash, finalPeriodKey, existing.credits_mirror || 0);
-            const accountId = resolveAccountId(existing, activeKeyHash);
-
-            await Promise.all([
-                firestoreUpsertUser(env, uid, formatUserSyncPayload(existing, activeKeyHash, finalTier, finalState)),
-                firestoreWritePayment(env, uid, paymentId || checkoutId, {
-                    payment_id: paymentId || checkoutId,
-                    checkout_id: checkoutId || null,
-                    account_id: accountId,
-                    item_type: itemType,
-                    item_id: itemId,
-                    item_label: itemLabel,
-                    action,
-                    amount_cents: Number(payload.amount || expectedCents || 0),
-                    amount_zar: Number((Number(payload.amount || expectedCents || 0) / 100).toFixed(2)),
-                    currency: 'ZAR',
-                    credits_added: creditsToAdd,
-                    status: 'succeeded',
-                    mode: String(payload.mode || 'live'),
-                    created_at: String(evt.createdDate || nowIso),
-                }),
-            ]);
 
             return jsonResponse(
                 {
                     received: true,
                     fulfilled: true,
-                    account_id: accountId,
-                    plan: existing.plan,
-                    effective_plan: finalTier.plan,
-                    pass_expires_at: existing.pass_expires_at || null,
-                    credits_balance: finalState.credits_balance,
+                    account_id: outcome.account_id,
+                    plan: outcome.plan,
+                    effective_plan: outcome.effective_plan,
+                    pass_expires_at: outcome.pass_expires_at || null,
+                    credits_balance: outcome.credits_balance,
                 },
                 200,
                 NO_STORE_HEADERS
@@ -2738,13 +3046,25 @@ async function handleFetch(request, env, ctx, reqId) {
                     );
                 }
 
+                const requestedVerify = url.searchParams.get('verify') === '1';
+                const hasTrackedPending = Boolean(await env.API_KEYS_KV.get(`yoco_user_pending:${uid}`, { type: 'json' }).catch(() => null));
+                if (requestedVerify || hasTrackedPending) {
+                    const reconcileRes = await reconcileUserYocoCheckouts(env, uid);
+                    if (reconcileRes.fulfilled.length > 0) {
+                        uidMap = await env.API_KEYS_KV.get(`uid:${uid}`, { type: 'json' });
+                        keyHash = (uidMap && uidMap.key_hash ? String(uidMap.key_hash) : keyHash);
+                        const refreshedRec = keyHash ? await env.API_KEYS_KV.get(`key:${keyHash}`, { type: 'json' }) : null;
+                        if (refreshedRec) record = refreshedRec;
+                    }
+                }
+
                 const tier = resolveTierConfig(record, nowMs);
                 const periodKey = getPeriodKeyForMode(tier.billing_mode, now);
                 const state = await getAuthoritativeState(env, keyHash, periodKey, record.credits_mirror || 0);
                 const remaining = computeRemainingForTier(tier, state.used, state.credits_balance);
                 const payg = tier.billing_mode === 'payg' ? calculatePaygCost(state.used, tier.payg_rate_zar) : null;
                 const quotes = buildQuoteMapForRecord(record, now);
-                const payments = await firestoreListPayments(env, uid);
+                const payments = await listMergedPayments(env, uid);
                 const accountId = resolveAccountId(record, keyHash);
 
                 return jsonResponse(
@@ -3120,29 +3440,66 @@ async function handleFetch(request, env, ctx, reqId) {
                     );
                 }
 
-                await env.API_KEYS_KV.put(
-                    `yoco_co:${yocoData.id}`,
-                    JSON.stringify({
-                        checkout_id: yocoData.id,
-                        uid,
-                        account_id: accountId,
-                        key_hash: keyHash,
-                        item_type: quote.item_type,
-                        item_id: quote.item_id,
-                        item_label: quote.item_label,
-                        action: quote.action,
-                        expected_amount_cents: quote.amount_cents,
-                        credits_to_add: quote.credits_to_add,
-                        created_at: nowIso,
-                    }),
-                    { expirationTtl: 86400 }
-                );
+                const checkoutRecord = {
+                    checkout_id: yocoData.id,
+                    uid,
+                    account_id: accountId,
+                    key_hash: keyHash,
+                    item_type: quote.item_type,
+                    item_id: quote.item_id,
+                    item_label: quote.item_label,
+                    action: quote.action,
+                    expected_amount_cents: quote.amount_cents,
+                    credits_to_add: quote.credits_to_add,
+                    created_at: nowIso,
+                };
+                await Promise.all([
+                    env.API_KEYS_KV.put(`yoco_co:${yocoData.id}`, JSON.stringify(checkoutRecord), { expirationTtl: 86400 }),
+                    trackUserPendingCheckout(env, uid, checkoutRecord),
+                ]);
 
                 return jsonResponse(
                     {
                         checkout_id: yocoData.id,
                         redirect_url: yocoData.redirectUrl,
                         quote,
+                    },
+                    200,
+                    NO_STORE_HEADERS,
+                    cors.headers
+                );
+            }
+
+            if (path === '/v1/me/checkout/verify' && request.method === 'POST') {
+                if (!env.YOCO_SECRET_KEY) {
+                    return errorResponse(
+                        'Online checkout verification is temporarily unavailable.',
+                        503,
+                        'payments_not_configured',
+                        {},
+                        {},
+                        cors.headers
+                    );
+                }
+                const body = await request.json().catch(() => ({}));
+                const requestedCheckoutId = body && body.checkout_id ? String(body.checkout_id).trim() : '';
+                const summary = await reconcileUserYocoCheckouts(env, uid, requestedCheckoutId);
+                return jsonResponse(
+                    {
+                        ok: true,
+                        checked: summary.checked,
+                        fulfilled_count: summary.fulfilled.length,
+                        duplicate_count: summary.duplicates.length,
+                        pending_count: summary.pending.length,
+                        fulfilled: summary.fulfilled.map((f) => ({
+                            plan: f.plan,
+                            effective_plan: f.effective_plan,
+                            pass_expires_at: f.pass_expires_at,
+                            credits_balance: f.credits_balance,
+                            receipt: f.receipt,
+                        })),
+                        pending: summary.pending,
+                        errors: summary.errors,
                     },
                     200,
                     NO_STORE_HEADERS,

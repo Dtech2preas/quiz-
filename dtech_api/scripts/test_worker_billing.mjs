@@ -1092,8 +1092,38 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
         );
     };
 
+    // Invalid webhook metadata must fail 400 WITHOUT burning DO dedupe lock for that checkoutId
+    const badMetaCo = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${aliceJwt}`, 'Content-Type': 'application/json', Origin: 'https://quiz-api.dtech-services.co.za' },
+        body: { item_type: 'credit_pack', item_id: 'starter' },
+    });
+    assert.equal(badMetaCo.status, 200);
+    await env.API_KEYS_KV.delete(`yoco_co:${badMetaCo.json.checkout_id}`);
+    await env.API_KEYS_KV.delete('yoco_user_pending:firebase_uid_alice_01');
+    const badMetaEvt = JSON.stringify({
+        id: 'evt_bad_meta_1',
+        type: 'payment.succeeded',
+        payload: {
+            id: 'pay_bad_meta_1',
+            status: 'succeeded',
+            amount: 7900,
+            currency: 'ZAR',
+            metadata: { checkoutId: badMetaCo.json.checkout_id },
+        },
+    });
+    const badMetaResp = await callWorker(env, '/v1/webhooks/yoco', {
+        method: 'POST',
+        headers: signYocoHeaders(badMetaEvt, YOCO_WHSEC, 'msg_bad_meta_1'),
+        body: badMetaEvt,
+    });
+    assert.equal(badMetaResp.status, 400);
+    assert.equal(badMetaResp.json.error_code, 'missing_order_metadata');
+    const badMetaLockCheck = await env.RATE_LIMITER.get(`yoco_evt:${badMetaCo.json.checkout_id}`).fetch('https://do/claim-burn', { method: 'POST' });
+    assert.equal((await badMetaLockCheck.json()).burned, true);
+
     // Stale webhook timestamp -> fails signature verification (401)
-    const sampleEvt = JSON.stringify({ id: 'evt_stale', type: 'payment.succeeded', payload: { status: 'successful', amount: 14900, currency: 'ZAR' } });
+    const sampleEvt = JSON.stringify({ id: 'evt_stale', type: 'payment.succeeded', payload: { status: 'succeeded', amount: 14900, currency: 'ZAR' } });
     const staleHdrs = signYocoHeaders(sampleEvt, YOCO_WHSEC, 'msg_stale', Math.floor(Date.now() / 1000) - 900);
     assert.equal(await verifyYocoWebhookSignature(sampleEvt, staleHdrs, YOCO_WHSEC), false);
     const staleResp = await callWorker(env, '/v1/webhooks/yoco', { method: 'POST', headers: staleHdrs, body: sampleEvt });
@@ -1128,13 +1158,14 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(yocoBody1.lineItems[0].quantity, 1);
     assert.equal(yocoBody1.lineItems[0].pricingDetails.price, 14900);
 
+    // Clear tracking pointer before webhook so overview polling doesn't hit mock Yoco GET during test 13
     const whBody1 = JSON.stringify({
         id: 'evt_indie_1',
         type: 'payment.succeeded',
         createdDate: '2026-12-06T02:00:00Z',
         payload: {
             id: 'pay_indie_1',
-            status: 'successful',
+            status: 'succeeded',
             amount: 14900,
             currency: 'ZAR',
             mode: 'test',
@@ -1370,4 +1401,127 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     console.log('[PASS] 14. Soft pass expiry graceful fallback to Free + credit preservation');
 }
 
-console.log('\nAll 14 worker billing, auth & Yoco test suites PASSED!');
+// 15. Active /v1/me/checkout/verify reconciliation, legacy KV prefix discovery, KV payment mirror & webhook idempotency
+{
+    const eveJwt = signFirebaseJwt(rsaPriv, 'test-kid-1', { sub: 'firebase_uid_eve_05', email: 'eve@ed.co.za', name: 'Eve Verify' });
+    await callWorker(env, '/v1/me/keys/create', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+
+    const mockYocoCheckouts = new Map();
+    yocoCheckoutHandler = async (urlStr, init) => {
+        const method = String(init.method || 'GET').toUpperCase();
+        if (method === 'POST') {
+            const body = JSON.parse(init.body || '{}');
+            const id = `chk_verify_${crypto.randomUUID().slice(0, 8)}`;
+            const rec = {
+                id,
+                redirectUrl: `https://c.yoco.com/checkout/${id}`,
+                amount: body.amount,
+                currency: body.currency || 'ZAR',
+                status: 'created',
+                paymentId: null,
+                metadata: body.metadata || {},
+                createdDate: '2026-12-07T03:30:00Z',
+            };
+            mockYocoCheckouts.set(id, rec);
+            return new Response(JSON.stringify(rec), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (method === 'GET') {
+            const id = decodeURIComponent(urlStr.split('/').pop() || '');
+            const rec = mockYocoCheckouts.get(id);
+            if (!rec) return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
+            return new Response(JSON.stringify(rec), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response(JSON.stringify({ message: 'Method not allowed' }), { status: 405 });
+    };
+
+    // 15a) Checkout 1: Starter Credit Pack (R79, 5000 credits) paid on Yoco without webhook delivery -> explicit verify fulfills once
+    const coEve1 = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'credit_pack', item_id: 'starter' },
+    });
+    assert.equal(coEve1.status, 200);
+    const yocoRec1 = mockYocoCheckouts.get(coEve1.json.checkout_id);
+    yocoRec1.status = 'completed';
+    yocoRec1.paymentId = 'pay_eve_pack_1';
+
+    const verify1 = await callWorker(env, '/v1/me/checkout/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: { checkout_id: coEve1.json.checkout_id },
+    });
+    assert.equal(verify1.status, 200);
+    assert.equal(verify1.json.fulfilled_count, 1);
+    assert.equal(verify1.json.fulfilled[0].credits_balance, 5000);
+
+    // Repeat verify on already fulfilled checkout -> checked: 1 with duplicate or 0 new credits
+    const verify1Dup = await callWorker(env, '/v1/me/checkout/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: { checkout_id: coEve1.json.checkout_id },
+    });
+    assert.equal(verify1Dup.status, 200);
+    assert.equal(verify1Dup.json.fulfilled_count, 0);
+    assert.equal(verify1Dup.json.duplicate_count, 1);
+
+    // Late Yoco webhook after verify already fulfilled -> duplicate: true, balance remains 5000
+    const lateWhBody = JSON.stringify({
+        id: 'evt_eve_late_1',
+        type: 'payment.succeeded',
+        createdDate: '2026-12-07T03:31:00Z',
+        payload: {
+            id: 'pay_eve_pack_1',
+            status: 'succeeded',
+            amount: 7900,
+            currency: 'ZAR',
+            metadata: { checkoutId: coEve1.json.checkout_id },
+        },
+    });
+    const lateWh = await callWorker(env, '/v1/webhooks/yoco', {
+        method: 'POST',
+        headers: signYocoHeaders(lateWhBody, YOCO_WHSEC, 'msg_eve_late_1'),
+        body: lateWhBody,
+    });
+    assert.equal(lateWh.status, 200);
+    assert.equal(lateWh.json.duplicate, true);
+
+    // 15b) Checkout 2: Indie Pass (R149) with missing yoco_user_pending pointer (pre-fix legacy checkout) -> empty-body verify discovers yoco_co:*
+    const coEve2 = await callWorker(env, '/v1/me/checkout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: { item_type: 'plan', item_id: 'indie' },
+    });
+    assert.equal(coEve2.status, 200);
+    await env.API_KEYS_KV.delete('yoco_user_pending:firebase_uid_eve_05');
+    const yocoRec2 = mockYocoCheckouts.get(coEve2.json.checkout_id);
+    yocoRec2.status = 'completed';
+    yocoRec2.paymentId = 'pay_eve_indie_2';
+
+    const verify2 = await callWorker(env, '/v1/me/checkout/verify', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${eveJwt}`, 'Content-Type': 'application/json' },
+        body: {},
+    });
+    assert.equal(verify2.status, 200);
+    assert.equal(verify2.json.fulfilled_count, 1);
+    assert.equal(verify2.json.fulfilled[0].plan, 'indie');
+
+    // 15c) Overview shows both payments and preserves rollover credits even when Firestore is disabled
+    const envNoFirestore = { ...env, FIREBASE_SERVICE_ACCOUNT_JSON: '' };
+    const ovEveNoFs = await callWorker(envNoFirestore, '/v1/me/overview', {
+        headers: { Authorization: `Bearer ${eveJwt}` },
+    });
+    assert.equal(ovEveNoFs.status, 200);
+    assert.equal(ovEveNoFs.json.key.effective_plan, 'indie');
+    assert.equal(ovEveNoFs.json.usage.credits_balance, 5000);
+    assert.equal(ovEveNoFs.json.payments.length, 2);
+
+    yocoCheckoutHandler = null;
+    console.log('[PASS] 15. /v1/me/checkout/verify reconciliation, KV discovery, KV payment mirror & webhook dedupe');
+}
+
+console.log('\nAll 15 worker billing, auth & Yoco test suites PASSED!');

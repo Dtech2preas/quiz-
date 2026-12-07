@@ -1172,6 +1172,9 @@ async function startCheckout(itemType, itemId, btn) {
             body: JSON.stringify({ item_type: itemType, item_id: itemId }),
         });
         if (res.redirect_url) {
+            if (res.checkout_id) {
+                try { sessionStorage.setItem('dtech_pending_checkout', res.checkout_id); } catch (_) {}
+            }
             window.location.href = res.redirect_url;
         }
     } catch (err) {
@@ -1407,7 +1410,55 @@ document.getElementById('btn-rotate-submit').addEventListener('click', async () 
     }
 });
 
-document.getElementById('btn-refresh').addEventListener('click', () => loadOverview(true));
+function cleanPaymentQueryParams() {
+    try {
+        const u = new URL(window.location.href);
+        if (u.searchParams.has('payment') || u.searchParams.has('item')) {
+            u.searchParams.delete('payment');
+            u.searchParams.delete('item');
+            const qs = u.searchParams.toString();
+            window.history.replaceState({}, '', u.pathname + (qs ? `?${qs}` : '') + '#billing');
+        }
+    } catch (_) {}
+}
+
+async function verifyPendingCheckout(explicitCheckoutId = '') {
+    let coId = String(explicitCheckoutId || '').trim();
+    if (!coId) {
+        try { coId = sessionStorage.getItem('dtech_pending_checkout') || ''; } catch (_) {}
+    }
+    try {
+        const res = await apiFetch('/v1/me/checkout/verify', {
+            method: 'POST',
+            body: JSON.stringify(coId ? { checkout_id: coId } : {}),
+        });
+        if (res && (res.fulfilled_count > 0 || res.duplicate_count > 0 || (res.checked > 0 && (!res.pending_count || res.pending_count === 0)))) {
+            try { sessionStorage.removeItem('dtech_pending_checkout'); } catch (_) {}
+        }
+        return res;
+    } catch (_) {
+        return null;
+    }
+}
+
+document.getElementById('btn-refresh').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-refresh');
+    const banner = document.getElementById('payment-banner');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+    try {
+        const verifyRes = await verifyPendingCheckout();
+        await loadOverview(true);
+        if (verifyRes && verifyRes.fulfilled_count > 0) {
+            setAppTab('billing');
+            showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits have been activated.');
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+    }
+});
 
 document.getElementById('btn-copy-revealed').addEventListener('click', () => {
     if (!lastRevealedKey) return;
@@ -1640,25 +1691,46 @@ async function handleQueryIntents(overview) {
     }
 
     if (payStatus === 'cancelled') {
+        cleanPaymentQueryParams();
+        try { sessionStorage.removeItem('dtech_pending_checkout'); } catch (_) {}
         showBanner(banner, 'warn', `Checkout cancelled${payItem ? ` for <strong>${escapeHtml(payItem)}</strong>` : ''}.`);
         return;
     }
     if (payStatus === 'failed') {
+        cleanPaymentQueryParams();
         showBanner(banner, 'err', 'Payment failed or declined. Try again below or contact WhatsApp.');
         return;
     }
     if (payStatus === 'success') {
-        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Payment received!</strong> Updating your plan...');
-        const baselinePayments = overview && Array.isArray(overview.payments) ? overview.payments.length : 0;
-        for (let i = 0; i < 5; i++) {
-            await new Promise((r) => setTimeout(r, 2000));
-            const next = await loadOverview();
-            if (next && Array.isArray(next.payments) && next.payments.length > baselinePayments) {
+        cleanPaymentQueryParams();
+        let coId = '';
+        try { coId = sessionStorage.getItem('dtech_pending_checkout') || ''; } catch (_) {}
+        showBanner(banner, 'ok', '<span class="spinner"></span> <strong>Verifying payment</strong> &amp; activating your plan...');
+        for (let i = 0; i < 4; i++) {
+            if (i > 0) {
+                await new Promise((r) => setTimeout(r, 2000));
+            }
+            const verifyRes = await verifyPendingCheckout(coId);
+            if (verifyRes && (verifyRes.fulfilled_count > 0 || verifyRes.duplicate_count > 0)) {
+                await loadOverview(true);
                 showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits are updated.');
                 return;
             }
         }
-        showBanner(banner, 'ok', '<strong>Payment submitted!</strong> Click Refresh if it takes a few seconds to appear.');
+        await loadOverview(true);
+        showBanner(banner, 'warn', '<strong>Payment still verifying.</strong> Wait a few seconds and click Refresh to sync your plan.');
+        return;
+    }
+
+    let pendingCoId = '';
+    try { pendingCoId = sessionStorage.getItem('dtech_pending_checkout') || ''; } catch (_) {}
+    if (pendingCoId) {
+        const verifyRes = await verifyPendingCheckout(pendingCoId);
+        if (verifyRes && verifyRes.fulfilled_count > 0) {
+            await loadOverview(true);
+            setAppTab('billing');
+            showBanner(banner, 'ok', '<strong>Payment confirmed!</strong> Your plan &amp; credits are updated.');
+        }
     }
 }
 
