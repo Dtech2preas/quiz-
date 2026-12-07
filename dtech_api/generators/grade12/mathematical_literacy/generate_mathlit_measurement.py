@@ -210,6 +210,7 @@ def generate_questions():
             vol_div = (c_l * c_w * c_h) // (b_l * b_w * b_h)
         q = (
             f"Small rectangular cereal boxes measuring {b_l} cm × {b_w} cm × {b_h} cm high must be packed UPRIGHT (height {b_h} cm vertical) "
+            f"in the same uniform horizontal orientation (either all length-along-length or all width-along-length) "
             f"into a large shipping carton of inner dimensions {c_l} cm × {c_w} cm × {c_h} cm high. "
             f"Determine the MAXIMUM number of upright cereal boxes that physically fit inside one carton."
         )

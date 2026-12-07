@@ -42,7 +42,7 @@ def generate_math11_functions():
                     f"$x = {a}$ and $y = {q_val}$",
                     f"$x = {p + 1}$ and $y = {q_val}$",
                 ]
-                diag = {"type": "hyperbola_graph", "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbolic Function Sketch"}
+                diag = {"type": "hyperbola_graph", "a": a, "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbolic Function Sketch"}
                 if b.add_q("easy", "Hyperbolic Functions", q, corr, wrongs, f"Vertical asymptote: $x = {p}$. Horizontal asymptote: $y = {q_val}$.", diagram=diag):
                     easy_hyp += 1
 
@@ -69,7 +69,7 @@ def generate_math11_functions():
                 ]
                 if b.add_q("easy", "Quadratic Functions", q, corr, wrongs,
                            f"In vertex form $a(x - p)^2 + q$, the turning point is $({p}; {q_val})$.",
-                           diagram={"type": "cartesian_graph", "show_coords": False, "title": "Parabola Sketch"}):
+                           diagram={"type": "cartesian_graph", "a_sign": 1 if a > 0 else -1, "vertex_x": p, "vertex_y": q_val, "show_coords": False, "title": "Parabola Sketch"}):
                     easy_tp += 1
 
     # 1c. Exponential asymptote & range (remaining easy)
@@ -111,7 +111,7 @@ def generate_math11_functions():
                 corr = f"$({p}; {q_val})$"
                 wrongs = [f"$({-p}; {q_val})$", f"$({p}; {-q_val})$", f"$({p}; {C})$", f"$({2 * p}; {q_val})$", f"$({p + 1}; {q_val - 1})$", f"$({-p}; {C})$"]
                 if b.add_q("medium", "Quadratic Functions", q, corr, wrongs, f"$x = -\\frac{{b}}{{2a}} = {p}$, and $f({p}) = {q_val}$.",
-                           diagram={"type": "cartesian_graph", "show_coords": False, "title": "Parabola Turning Point"}):
+                           diagram={"type": "cartesian_graph", "a_sign": 1 if a > 0 else -1, "vertex_x": p, "vertex_y": q_val, "show_coords": False, "title": "Parabola Turning Point"}):
                     med_quad += 1
 
     # 2b. Exponential y-intercepts (120)
@@ -156,7 +156,7 @@ def generate_math11_functions():
                 wrongs = [f"$({p}; 0)$", f"$({q_val}; 0)$", f"$(0; {x_int})$", f"$({round(x_int + 1, 2)}; 0)$", f"$({round(x_int - 1, 2)}; 0)$", f"$({round(-x_int, 2)}; 0)$"]
                 if b.add_q("medium", "Hyperbolic Functions", q, corr, wrongs,
                            f"Set $g(x) = 0$: $\\frac{{{a}}}{{x {p_str}}} = {-q_val} \\Rightarrow x = {x_int}$.",
-                           diagram={"type": "hyperbola_graph", "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbola Sketch"}):
+                           diagram={"type": "hyperbola_graph", "a": a, "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbola Sketch"}):
                     med_hyp += 1
 
     # 2d. Graph transformations: horizontal/vertical shifts & reflections (remaining medium)
@@ -224,7 +224,7 @@ def generate_math11_functions():
                 wrongs = [f"$y = -x + {c_neg}$", f"$y = x + {c_neg + 1}$", f"$y = x - {p + q_val + 2}$", f"$y = -x + {c_pos}$", f"$y = x + {p + q_val + 1}$", f"$y = {p}x + {q_val}$"]
                 if b.add_q("hard", "Hyperbolic Functions", q, corr, wrongs,
                            f"Passes through $({p}; {q_val})$ with $m = 1$: $y - {q_val} = 1(x - {p}) \\Rightarrow y = x {c_pos_str}$.",
-                           diagram={"type": "hyperbola_graph", "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbola Symmetry"}):
+                           diagram={"type": "hyperbola_graph", "a": a, "p": p, "q": q_val, "show_asymptote_values": False, "title": "Hyperbola Symmetry"}):
                     hard_sym += 1
 
     # 3c. Finding a parabola equation from turning point & point (remaining hard)

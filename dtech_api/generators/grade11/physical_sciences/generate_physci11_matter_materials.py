@@ -130,17 +130,35 @@ def generate_physci11_matter_materials():
         "Na": 0.9, "Mg": 1.2, "Al": 1.5, "Si": 1.8, "P": 2.1, "S": 2.5, "Cl": 3.0,
         "K": 0.8, "Ca": 1.0, "Br": 2.8, "I": 2.5, "Cs": 0.7,
     }
+    nonmetals = {"H", "B", "C", "N", "O", "F", "Si", "P", "S", "Cl", "Br", "I"}
+    metals = {"Li", "Be", "Na", "Mg", "Al", "K", "Ca", "Cs"}
     elems = list(en_values.keys())
     for tmpl in [
         "Given electronegativities $EN(\\text{{{a}}}) = {ena}$ and $EN(\\text{{{b}}}) = {enb}$, what type of bond forms between {a} and {b}?",
         "Using $EN(\\text{{{a}}}) = {ena}$ and $EN(\\text{{{b}}}) = {enb}$, classify the chemical bond between {a} and {b}.",
+        "Classify the chemical bond between atoms {a} ($EN = {ena}$) and {b} ($EN = {enb}$) according to $\\Delta EN$:",
     ]:
         for a in elems:
             for b in elems:
                 if a == b or diff_counts["easy"] >= targets["easy"]:
                     continue
                 den = round(abs(en_values[a] - en_values[b]), 1)
-                btype = "Non-polar (pure) covalent bond" if den == 0 else ("Polar covalent bond" if den < 1.7 else "Ionic bond")
+                a_met, b_met = a in metals, b in metals
+                if a_met and b_met:
+                    continue  # Never classify metal-metal pairs as covalent
+                if (a_met or b_met) and den < 1.7:
+                    continue  # Avoid ambiguous low-ΔEN metal pairs as "polar covalent"
+                if den == 0:
+                    if a_met or b_met:
+                        continue
+                    btype = "Non-polar (pure) covalent bond"
+                elif den < 1.7:
+                    if a in {"B", "Si"} or b in {"B", "Si"}:
+                        if a_met or b_met:
+                            continue
+                    btype = "Polar covalent bond"
+                else:
+                    btype = "Ionic bond"
                 all_btypes = ["Non-polar (pure) covalent bond", "Polar covalent bond", "Ionic bond", "Metallic bond", "Hydrogen bond", "Dative covalent bond", "Dipole-dipole bond"]
                 q_text = tmpl.format(a=a, b=b, ena=en_values[a], enb=en_values[b])
                 expl = f"$\\Delta EN = |{en_values[a]} - {en_values[b]}| = {den}$. Bond is {btype.lower()}."
@@ -238,7 +256,7 @@ def generate_physci11_matter_materials():
     # Programmatic comparative pairs across vapour pressure, viscosity, melting point, evaporation rate, surface tension
     prop_pairs = [
         ("CH₄", "London dispersion", "H₂O", "hydrogen bonding"),
-        ("CO₂", "London dispersion", "NH₃", "hydrogen bonding"),
+        ("CH₄", "London dispersion", "NH₃", "hydrogen bonding"),
         ("HCl", "dipole-dipole", "HF", "hydrogen bonding"),
         ("H₂S", "dipole-dipole", "H₂O", "hydrogen bonding"),
         ("PH₃", "dipole-dipole", "NH₃", "hydrogen bonding"),

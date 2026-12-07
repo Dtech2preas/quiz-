@@ -358,7 +358,7 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "medium",
             "Faraday's Laws of Electrolysis",
-            f"An electrolytic refining tank deposits ${fmt_num(mass_g, 1)}$ g of pure {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$, $n = {n_e}$) from ${ion}$ in ${mins}$ minutes. Calculate the steady current required (to 2 d.p.).",
+            f"An electrolytic refining tank deposits ${fmt_num(mass_g, 1)}$ g of pure {sym} ($M = {fmt_num(molar_m, 1)}\\text{{ g/mol}}$, $n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$) from ${ion}$ in ${mins}$ minutes. Calculate the steady current required (to 2 d.p.).",
             corr,
             wrongs,
             f"$I = \\dfrac{{m n F}}{{M t}} = \\dfrac{{{fmt_num(mass_g, 1)} \\times {n_e} \\times 96\\,500}}{{{fmt_num(molar_m, 1)} \\times {mins*60}}} = {corr}$.",
@@ -435,7 +435,7 @@ def generate() -> List[Dict[str, Any]]:
         return add_q(
             "hard",
             "Industrial Electroplating",
-            f"A flat metal plate of surface area ${area_cm2}\\text{{ cm}}^2$ is electroplated with a ${thick_um}\\,\\mu\\text{{m}}$ layer of {sym} ($\\rho = {rho}\\text{{ g/cm}}^3$, $M = {molar_m}\\text{{ g/mol}}$, $n = {n_e}$) over ${mins}$ minutes. Calculate the required constant current (to 2 d.p.).",
+            f"A flat metal plate of surface area ${area_cm2}\\text{{ cm}}^2$ is electroplated with a ${thick_um}\\,\\mu\\text{{m}}$ layer of {sym} ($\\rho = {rho}\\text{{ g/cm}}^3$, $M = {molar_m}\\text{{ g/mol}}$, $n = {n_e}$, $F = 96\\,500\\text{{ C/mol}}$) over ${mins}$ minutes. Calculate the required constant current (to 2 d.p.).",
             corr,
             wrongs,
             f"$V = {area_cm2} \\times ({thick_um} \\times 10^{{-4}}) = {fmt_num(vol_cm3, 4)}\\text{{ cm}}^3$, $m = \\rho V = {fmt_num(mass_g, 2)}$ g, so $I = \\dfrac{{m n F}}{{M t}} = {corr}$.",

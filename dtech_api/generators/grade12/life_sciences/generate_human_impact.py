@@ -212,9 +212,12 @@ def generate_questions() -> List[Dict]:
                      "Routine Procedures")
 
     def b_med_population_curve_diagram(r: random.Random) -> bool:
-        yr_start = r.randint(1960, 1995)
-        pop_start = round(r.uniform(2.5, 5.5), 1)
-        pop_end = round(pop_start + r.uniform(2.2, 4.1), 1)
+        yr_start, pop_start, pop_end = r.choice([
+            (1960, 3.0, 8.1),
+            (1975, 4.1, 8.1),
+            (1987, 5.0, 8.1),
+            (1999, 6.0, 8.1),
+        ])
         diag = {"type": "population_curve", "mode": "geometric", "title": f"Human Population Trend ({yr_start} to Present)"}
         q = (f"The diagram illustrates a geometric (J-shaped) human population growth curve since {yr_start} "
              f"(rising from ${pop_start}\\text{{ billion}}$ to ${pop_end}\\text{{ billion}}$). "

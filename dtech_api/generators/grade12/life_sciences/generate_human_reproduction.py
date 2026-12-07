@@ -171,10 +171,10 @@ def generate_questions():
         return add_q("medium", "Sperm Count and Motility Data", q, ans, wrongs, exp, "Routine Procedures")
 
     def b_med_menstrual_graph_data(r: random.Random) -> bool:
-        cycle_len = r.choice([26, 28, 30, 32])
-        ov_day = cycle_len - 14
-        lut_day = ov_day + r.randint(4, 9)
-        diag = {"type": "menstrual_cycle", "config": {"highlight_hormone": "all", "hide_hormone_names": True}}
+        cycle_len = 28
+        ov_day = 14
+        lut_day = r.randint(20, 22)
+        diag = {"type": "menstrual_cycle", "highlight_hormone": "all", "hide_hormone_names": True}
         variant = r.choice(["lh_surge", "high_prog_feedback", "prog_drop_mens", "placenta_takeover"])
         if variant == "lh_surge":
             lh_iu = r.randint(35, 75)

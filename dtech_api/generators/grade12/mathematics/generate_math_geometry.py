@@ -44,7 +44,7 @@ def generate_math_geometry():
                 ans, wrongs,
                 f"Angle at centre $= 2 \\times$ angle at circumference $= 2({circ_s}^\\circ) = {cen_s}^\\circ$.",
                 "Knowledge",
-                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre"}},
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre", "p1": p1, "p2": p2, "p3": p3}},
             )
         ans, wrongs = numeric_distractors(circ, decimals=None, unit="°", allow_negative=False)
         return add_q(
@@ -53,7 +53,7 @@ def generate_math_geometry():
             ans, wrongs,
             f"Angle at circumference $= \\frac{{1}}{{2}}$ angle at centre $= \\frac{{{cen_s}^\\circ}}{{2}} = {circ_s}^\\circ$.",
             "Knowledge",
-            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre"}},
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "angle_at_centre", "p1": p1, "p2": p2, "p3": p3}},
         )
 
     def easy_cyclic_quad(r):
@@ -123,7 +123,7 @@ def generate_math_geometry():
                 ans, wrongs,
                 f"By the Tan-Chord Theorem, ${p1}\\hat{{{p3}}}{p2} = {tan_pt}\\hat{{{p1}}}{p2} = {ang_s}^\\circ$.",
                 "Routine Procedures",
-                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord"}},
+                diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord", "p1": p1, "p2": p2, "p3": p3, "tan_pt": tan_pt}},
             )
         b_ang = r.randint(28, 98) + r.choice([0.0, 0.5])
         if ang + b_ang >= 168:
@@ -138,7 +138,7 @@ def generate_math_geometry():
             ans, wrongs,
             f"By Tan-Chord Theorem, ${p1}\\hat{{{p3}}}{p2} = {ang_s}^\\circ$. By angle sum of $\\triangle {p1}{p2}{p3}$, ${p2}\\hat{{{p1}}}{p3} = 180^\\circ - {ang_s}^\\circ - {b_s}^\\circ = {bac_s}^\\circ$.",
             "Routine Procedures",
-            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord"}},
+            diagram={"type": "euclidean_circle_geometry", "config": {"theorem": "tangent_chord", "p1": p1, "p2": p2, "p3": p3, "tan_pt": tan_pt}},
         )
 
     def med_chord_bisect_pythagoras(r):

@@ -119,7 +119,7 @@ def generate_questions():
         if diabetic:
             fast = round(r.uniform(7.2, 10.5), 1)
             hr2 = round(r.uniform(11.5, 17.8), 1)
-            diag = {"type": "endocrine_feedback", "config": {"stimulus": "High Blood Glucose", "gland": "Pancreas (Beta Cells)", "hormone": "Insufficient Insulin", "target": "Liver & Muscle", "effect": "Hyperglycaemia persists"}}
+            diag = None
             ans = "Diabetes mellitus; insufficient insulin secretion or cellular insulin resistance leaves blood glucose dangerously elevated."
             wrongs = [
                 "Normal healthy homeostasis; insulin rapidly converted all glucose into glycogen.",
@@ -132,7 +132,7 @@ def generate_questions():
         else:
             fast = round(r.uniform(4.1, 5.3), 1)
             hr2 = round(r.uniform(4.8, 6.9), 1)
-            diag = {"type": "endocrine_feedback", "config": {"stimulus": "High Blood Glucose", "gland": "Pancreas (Beta Cells)", "hormone": "Insulin Secretion", "target": "Liver & Muscle", "effect": "Glucose -> Glycogen"}}
+            diag = None
             ans = "Normal glucose regulation; beta cells secreted insulin, stimulating cells and the liver to absorb glucose and store glycogen."
             wrongs = [
                 "Type 1 diabetes mellitus caused by beta-cell destruction.",

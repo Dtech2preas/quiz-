@@ -82,7 +82,7 @@ _LEADING_DEBUG_PREFIX_RE = re.compile(
     r"|(?:Optimization\s*&\s*Curve\s*Analysis\s*:)"
     r"|(?:Advanced\s+(?:Calculus|Annuity)\s+(?:Application|Investigation)\s*:)"
     r"|(?:Amortization\s*&\s*Capital\s*Sinking\s*Fund\s*:)"
-    r"|(?:\[[A-Za-z][A-Za-z0-9 \-#]{2,26}\])"
+    r"|(?:\[[A-Za-z][A-Za-z0-9 \-#&'/₂]{2,45}\])"
     r")\s*",
     re.IGNORECASE,
 )

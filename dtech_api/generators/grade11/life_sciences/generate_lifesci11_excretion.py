@@ -189,21 +189,23 @@ def generate_excretion():
     clinical_hard = [
         ("A urinalysis detects **glucose** in a patient's urine despite normal glomerular filtration. Explain the physiological cause.",
          "Blood glucose exceeds the renal threshold (e.g. untreated diabetes mellitus), saturating PCT carrier proteins so excess glucose spills into urine",
-         ["Bowman's capsule actively secretes extra glucose into urine", "The Loop of Henle manufactures glucose from urea", "ADH converts glycogen into glucose inside the bladder", "Glomerular capillaries burst and release red blood cells as glucose", "The ureter absorbs water and leaves glucose crystals behind", "Aldosterone pumps glucose out of the collecting duct"]),
+         ["Bowman's capsule actively secretes extra glucose into urine", "The Loop of Henle manufactures glucose from urea", "ADH converts glycogen into glucose inside the bladder", "Glomerular capillaries burst and release red blood cells as glucose", "The ureter absorbs water and leaves glucose crystals behind", "Aldosterone pumps glucose out of the collecting duct"],
+         {"type": "nephron_excretion", "title": "Clinical Nephron Analysis"}),
         ("A urinalysis detects large **plasma proteins (albumin)** and red blood cells in a patient's urine. Which nephron region is damaged?",
          "The glomerular filtration barrier (capillary endothelium / podocytes of Bowman's capsule), allowing macromolecules to leak into filtrate",
-         ["The collecting duct is secreting too much ADH", "The urethra is blocked by a calcium stone", "The liver is producing excess urea", "The proximal tubule is reabsorbing too much amino acid", "The renal pelvis is over-concentrating salts", "Sweat glands are draining into the ureter"]),
+         ["The collecting duct is secreting too much ADH", "The urethra is blocked by a calcium stone", "The liver is producing excess urea", "The proximal tubule is reabsorbing too much amino acid", "The renal pelvis is over-concentrating salts", "Sweat glands are draining into the ureter"],
+         {"type": "nephron_excretion", "title": "Clinical Nephron Analysis"}),
         ("Why must dialysate fluid in a haemodialysis machine contain normal blood concentrations of glucose and essential salts, zero urea, and flow counter-current to blood?",
          "Zero urea creates a steep diffusion gradient to remove urea, matching glucose/salt prevents loss of useful solutes, and counter-current flow maintains the gradient along the whole dialyser",
-         ["Zero glucose forces the patient's blood to release all glucose into waste", "High urea in dialysate pushes urea back into red blood cells", "Co-current flow stops all diffusion halfway along the membrane", "Dialysate boils blood at 60 °C to sterilise plasma proteins", "Active ATP pumps in cellophane tubing pump blood cells out", "Excess plasma protein in dialysate clots the patient's blood"]),
+         ["Zero glucose forces the patient's blood to release all glucose into waste", "High urea in dialysate pushes urea back into red blood cells", "Co-current flow stops all diffusion halfway along the membrane", "Dialysate boils blood at 60 °C to sterilise plasma proteins", "Active ATP pumps in cellophane tubing pump blood cells out", "Excess plasma protein in dialysate clots the patient's blood"],
+         None),
     ]
-    for q_txt, corr, wr in clinical_hard:
+    for q_txt, corr, wr, diag in clinical_hard:
         for i in range(35):
             if g.done("hard"):
                 break
             tag = ["Clinical Nephrology", "Diagnostic Urinalysis", "Dialysis Engineering", "Pathology Review", "Renal Case Study", "Lab Synthesis", "Medical Physiology", "Nephron Diagnostics", "Biomedical Analysis", "Hospital Case", "Clinical Evaluation", "Membrane Transport", "Renal Pathology", "Case Assessment", "Physiological Audit", "Urine Chemistry", "Glomerular Study", "Tubular Threshold", "Dialyser Design", "Patient Evaluation", "Kidney Failure Case", "Bio-Membrane Case", "Clinical Check", "Lab Interpretation", "Medical Case", "Nephrology Quiz", "Exam Analysis", "Renal Synthesis", "Diagnostic Check", "Treatment Analysis", "Haemodialysis Case", "Threshold Analysis", "Podocyte Study", "Renal Threshold", "Clinical Reasoning"][i]
-            g.add_q("hard", "Haemodialysis & Clinical Pathology", f"[{tag}] {q_txt}", corr, wr, corr + ".",
-                    diagram={"type": "nephron_excretion", "highlight": "bowman", "title": "Clinical Nephron Analysis"})
+            g.add_q("hard", "Haemodialysis & Clinical Pathology", f"[{tag}] {q_txt}", corr, wr, corr + ".", diagram=diag)
 
     g.save()
 

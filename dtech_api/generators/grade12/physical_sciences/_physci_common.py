@@ -233,6 +233,7 @@ def phys_numeric_distractors(
     allow_negative: bool = False,
     direction: str = "",
     math_wrap: bool = True,
+    max_val: Optional[float] = None,
 ) -> Tuple[str, List[str]]:
     """Build cleanly formatted physical quantity answer and misconception distractors."""
 
@@ -246,27 +247,34 @@ def phys_numeric_distractors(
     c_str = fmt(val)
     cands: List[str] = []
 
-    for cv in custom_vals:
-        if not allow_negative and cv < 0:
-            continue
-        cands.append(fmt(cv))
+    def _valid(nv: float) -> bool:
+        if not allow_negative and nv < 0:
+            return False
+        if max_val is not None and nv > max_val:
+            return False
+        return True
 
-    if allow_negative and abs(val) > 1e-9:
+    for cv in custom_vals:
+        if _valid(cv):
+            cands.append(fmt(cv))
+
+    if allow_negative and abs(val) > 1e-9 and _valid(-val):
         cands.append(fmt(-val))
 
     if abs(val) > 1e-9:
         for factor in (2.0, 0.5, 1.25, 0.75, 1.5, 0.85, 1.15, 0.6, 1.4, 3.0):
             nv = val * factor
-            if allow_negative or nv > 0:
+            if _valid(nv) and nv > 0:
                 cands.append(fmt(nv))
     else:
         for nv in (1.0, 2.0, 4.9, 9.8, 10.0, 0.5, 5.0):
-            cands.append(fmt(nv))
+            if _valid(nv):
+                cands.append(fmt(nv))
 
     step = max(0.5, round(abs(val) * 0.12, decimals if decimals is not None else 2))
     for k in (1, -1, 2, -2, 3, -3, 4, -4):
         nv = val + k * step
-        if allow_negative or nv > 0:
+        if _valid(nv) and (allow_negative or nv > 0):
             cands.append(fmt(nv))
 
     return c_str, unique_distractors(c_str, cands, min_count=5, max_count=7)

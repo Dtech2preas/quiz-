@@ -47,8 +47,7 @@ def generate_mathlit11_measurement():
             q = f"Calculate the perimeter of a rectangular garden plot measuring {l_m} m long and {w_m} m wide."
             w = [f"{v} m" for v in [l_m * w_m, l_m + w_m, perim + 4, max(2, perim - 4), perim * 2, l_m * 2 + w_m, perim + 6] if v != perim]
             b.add_q("easy", "Perimeter and Area", q, f"{perim} m", w,
-                    f"Perimeter = 2(L + W) = 2({l_m} + {w_m}) = {perim} m.",
-                    diagram={"type": "floor_plan_scale", "scale_text": "Garden", "room_a": "Plot", "room_b": "Path", "length_label": f"{l_m} m", "width_label": f"{w_m} m"})
+                    f"Perimeter = 2(L + W) = 2({l_m} + {w_m}) = {perim} m.")
 
     # 2. MEDIUM (500): Cylinders (JoJo Tanks), BMI Calculations, Paint/Tiling Spread Rates, Time Calculations
     # 2a. Cylindrical JoJo tank volume in Litres (170)

@@ -192,6 +192,7 @@ def ml_numeric_distractors(
     decimals: int = 2,
     custom_vals: Sequence[float] = (),
     allow_negative: bool = False,
+    max_val: Optional[float] = None,
 ) -> Tuple[str, List[str]]:
     """Build correct formatted numeric string and >= 6 distinct plausible distractors."""
 
@@ -219,6 +220,8 @@ def ml_numeric_distractors(
     def _add(cand: float) -> None:
         if not allow_negative and cand < 0:
             return
+        if max_val is not None and cand > max_val:
+            return
         s = _fmt(cand)
         if s not in seen:
             seen.add(s)
@@ -227,18 +230,22 @@ def ml_numeric_distractors(
     for cv in custom_vals:
         _add(float(cv))
 
-    for factor in (1.2, 0.8, 1.5, 0.5, 2.0, 0.75, 1.35):
+    for factor in (1.2, 0.8, 1.5, 0.5, 2.0, 0.75, 1.35, 0.65, 0.4, 0.9):
         _add(val * factor)
 
     step = 1.0 if decimals == 0 else (0.05 if decimals >= 3 else (0.25 if decimals == 2 else 0.5))
-    for k in (1, -1, 2, -2, 3, -3, 5, -5, 8, -8, 12):
+    for k in (1, -1, 2, -2, 3, -3, 5, -5, 8, -8, 12, -12, -16):
         if len(wrongs) >= 7:
             break
         _add(val + k * step)
 
     idx = 1
-    while len(wrongs) < 6:
-        _add(val + idx * max(1.0, step * 4))
+    while len(wrongs) < 6 and idx < 40:
+        delta = idx * max(1.0, step * 4)
+        if max_val is not None and val + delta > max_val:
+            _add(val - delta)
+        else:
+            _add(val + delta)
         idx += 1
 
     return corr, wrongs[:7]

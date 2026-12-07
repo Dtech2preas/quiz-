@@ -89,7 +89,7 @@ def generate_math11_analytical_geometry():
                         f"${_pt_str(-mx, -my)}$",
                         f"${_pt_str(mx - 1, my + 1)}$",
                     ]
-                    diag = {"type": "analytical_geometry", "shape": "segment", "p1": f"A({x1}; {y1})", "p2": f"B({x2}; {y2})", "midpoint": "M"}
+                    diag = {"type": "analytical_geometry", "shape": "segment", "p1": f"A({x1}; {y1})", "p2": f"B({x2}; {y2})", "x1": x1, "y1": y1, "x2": x2, "y2": y2, "midpoint": "M", "show_midpoint": True, "show_inclination": False}
                     if b.add_q("easy", "Midpoint Formula", q, corr, wrongs,
                                f"$M = \\left(\\frac{{{x1} + ({x2})}}{{2}}; \\frac{{{y1} + ({y2})}}{{2}}\\right) = ({mx}; {my})$.",
                                diagram=diag):
@@ -117,7 +117,7 @@ def generate_math11_analytical_geometry():
                             f"${abs(dx - dy) + 1}$ units",
                             f"${dist + 4}$ units",
                         ]
-                        diag = {"type": "analytical_geometry", "shape": "segment", "p1": f"P({x1}; {y1})", "p2": f"Q({x2}; {y2})", "midpoint": "M"}
+                        diag = {"type": "analytical_geometry", "shape": "segment", "p1": f"P({x1}; {y1})", "p2": f"Q({x2}; {y2})", "x1": x1, "y1": y1, "x2": x2, "y2": y2, "show_midpoint": False, "show_inclination": False}
                         if b.add_q("easy", "Distance Formula", q, corr, wrongs,
                                    f"$PQ = \\sqrt{{({x2} - ({x1}))^2 + ({y2} - ({y1}))^2}} = \\sqrt{{{dx*dx} + {dy*dy}}} = \\sqrt{{{dist*dist}}} = {dist}$ units.",
                                    diagram=diag):

@@ -241,9 +241,21 @@ def generate_questions():
             wrong_no_vol = 14.0 + math.log10(diff / (vb / 1000.0))
             wrong_opp = -math.log10(c_exc)
             exp_txt = f"$n(\\text{{OH}}^-) = {n_oh:.4f}$ exceeds $n(\\text{{H}}^+) = {n_h:.4f}$ by ${diff:.4f}\\text{{ mol}}$ in ${v_tot_dm3:.3f}\\text{{ dm}}^3 \\implies \\text{{pOH}} = {-math.log10(c_exc):.2f}$, $\\text{{pH}} = {ph:.2f}$."
+        valid_customs = [
+            v for v in [
+                wrong_no_vol,
+                wrong_opp,
+                7.0,
+                ph - 1.0 if ph > 1.5 else ph + 1.0,
+                ph + 0.5 if ph < 13.0 else ph - 0.5,
+                ph - 0.5 if ph > 1.0 else ph + 1.5,
+            ]
+            if 0.05 < v < 13.95
+        ]
         ans, wrongs = phys_numeric_distractors(
             ph, unit="", decimals=2,
-            custom_vals=[wrong_no_vol, wrong_opp, 7.0, ph + 1.0],
+            custom_vals=valid_customs,
+            max_val=13.99,
         )
         acid_sym = r"\text{H}_2\text{SO}_4" if diprotic else r"\text{HCl}"
         q = (

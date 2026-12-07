@@ -363,7 +363,7 @@ def generate_questions():
                 exp = f"Among unaffected offspring of $Aa \\times Aa$ ($1 AA : 2 Aa$), $2/3$ are carriers: $(2/3) \\times {n_fam} = {exp_car:.1f}$ carriers."
             return add_q("hard", "Multi-Generation Pedigree Probability", q, ans, wrongs, exp, "Higher-Order Reasoning", diag)
         if mode == "affected_plus_carrier":
-            diag = {"type": "pedigree", "config": {"affected": ["I-1", "II-2", "III-1"]}}
+            diag = {"type": "pedigree", "affected": ["I-1", "II-2", "III-1"]}
             q = (
                 f"The pedigree traces autosomal recessive {cond} (A = normal, a = affected). "
                 f"Individual II-2 is affected, II-3 is unaffected, and their first child III-1 is affected while III-2 is unaffected. "
@@ -373,7 +373,7 @@ def generate_questions():
             wrongs = ["25%", "75%", "100%", "0%", "12.5%", "33%"]
             exp = "II-2 is $aa$ and II-3 is an obligate carrier $Aa$ (since III-1 is $aa$). Crossing $aa \\times Aa$ gives a 50% chance per pregnancy."
         else:
-            diag = {"type": "pedigree", "config": {"affected": ["II-1"]}}
+            diag = {"type": "pedigree", "affected": ["II-1"]}
             q = (
                 f"In a pedigree for autosomal recessive {cond}, unaffected parents I-1 and I-2 have an affected child II-1 and an unaffected daughter II-4. "
                 f"What is the probability that unaffected daughter II-4 is a heterozygous carrier (Aa)?"

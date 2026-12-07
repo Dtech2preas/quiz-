@@ -51,7 +51,7 @@ def generate_math_functions():
             ans, wrongs,
             f"For $f(x) = a(x + p)^2 + q$, the turning point is $(-p; q) = ({tp_x}; {q})$.",
             "Knowledge",
-            diagram={"type": "cartesian_graph", "config": {"graph_type": "parabola", "show_coords": False, "title": "Quadratic Function f(x)"}},
+            diagram={"type": "cartesian_graph", "config": {"graph_type": "parabola", "a_sign": 1 if a > 0 else -1, "vertex_x": tp_x, "vertex_y": q, "show_coords": False, "title": "Quadratic Function f(x)"}},
         )
 
     def easy_hyperbola_asymptotes(r):
@@ -167,7 +167,7 @@ def generate_math_functions():
             ans, wrongs,
             f"$x = -\\frac{{b}}{{2a}} = -\\frac{{{b}}}{{{2 * a}}} = {h}$, and $f({h}) = {k}$, so $({h}; {k})$.",
             "Routine Procedures",
-            diagram={"type": "cartesian_graph", "config": {"graph_type": "parabola", "show_coords": False, "title": "Quadratic Function f(x)"}},
+            diagram={"type": "cartesian_graph", "config": {"graph_type": "parabola", "a_sign": 1 if a > 0 else -1, "vertex_x": h, "vertex_y": k, "show_coords": False, "title": "Quadratic Function f(x)"}},
         )
 
     def med_hyperbola_symmetry(r):

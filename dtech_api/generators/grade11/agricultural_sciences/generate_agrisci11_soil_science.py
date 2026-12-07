@@ -168,23 +168,22 @@ def generate_agrisci11_soil_science():
                     break
                 esp = round((na / cec) * 100.0, 1)
                 if esp >= 15.0 and ec < 4.0:
-                    cls = f"Sodic soil (ESP = {esp:.1f}% ≥ 15%, EC < 4 dS/m — treat with gypsum)"
+                    soil_cls = "Sodic soil"
                 elif esp < 15.0 and ec >= 4.0:
-                    cls = f"Saline soil (ESP = {esp:.1f}% < 15%, EC ≥ 4 dS/m — leach with clean water)"
+                    soil_cls = "Saline soil"
                 elif esp >= 15.0 and ec >= 4.0:
-                    cls = f"Saline-sodic soil (ESP = {esp:.1f}% ≥ 15% and EC ≥ 4 dS/m)"
+                    soil_cls = "Saline-sodic soil"
                 else:
-                    cls = f"Normal non-saline, non-sodic soil (ESP = {esp:.1f}% < 15%, EC < 4 dS/m)"
+                    soil_cls = "Normal non-saline, non-sodic soil"
+                cls = f"ESP = {esp:.1f}%; {soil_cls}"
                 q = (f"An arid-region soil sample has CEC = {cec} cmol(+)/kg, exchangeable $\\text{{Na}}^+ = {na}$ cmol(+)/kg, "
                      f"and electrical conductivity $EC_e = {ec}$ dS/m. Calculate the ESP and classify the salt-affected soil.")
-                w = [
-                    f"Sodic soil (ESP = {esp:.1f}% ≥ 15%, EC < 4 dS/m — treat with gypsum)",
-                    f"Saline soil (ESP = {esp:.1f}% < 15%, EC ≥ 4 dS/m — leach with clean water)",
-                    f"Saline-sodic soil (ESP = {esp:.1f}% ≥ 15% and EC ≥ 4 dS/m)",
-                    f"Normal non-saline, non-sodic soil (ESP = {esp:.1f}% < 15%, EC < 4 dS/m)",
-                    f"Acidic humic soil (ESP = {esp * 2:.1f}%)",
-                    f"Sodic soil (ESP = {round(esp * 0.5, 1):.1f}%)",
-                    f"Calcareous alkaline peat (ESP = {round(esp + 12.0, 1):.1f}%)",
+                all_soil_classes = ["Sodic soil", "Saline soil", "Saline-sodic soil", "Normal non-saline, non-sodic soil"]
+                w = [f"ESP = {esp:.1f}%; {sc}" for sc in all_soil_classes if sc != soil_cls] + [
+                    f"ESP = {esp * 2:.1f}%; {soil_cls}",
+                    f"ESP = {round(esp * 0.5, 1):.1f}%; {'Normal non-saline, non-sodic soil' if soil_cls != 'Normal non-saline, non-sodic soil' else 'Sodic soil'}",
+                    f"ESP = {round(esp + 12.0, 1):.1f}%; Sodic soil",
+                    f"ESP = {round(max(1.0, esp - 4.0), 1):.1f}%; Saline-sodic soil",
                 ]
                 w = [x for x in w if x != cls]
                 b.add_q("hard", "Soil Salinity and Sodicity", q, cls, w,

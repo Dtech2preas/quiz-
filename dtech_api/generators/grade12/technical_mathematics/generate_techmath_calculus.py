@@ -353,15 +353,6 @@ def generate() -> List[Dict[str, Any]]:
             f"({x_inf - 1}; {y_inf - 2})",
         ]
         corr, wrongs = expr_distractors(ans, cands)
-        diag = {
-            "type": "cubic_graph",
-            "config": {
-                "a_sign": a,
-                "show_coords": False,
-                "show_inflection": True,
-                "title": f"Point of Inflection of f(x) = {f_str}",
-            },
-        }
         return add_q(
             "hard",
             "Inflection & Concavity",
@@ -370,7 +361,6 @@ def generate() -> List[Dict[str, Any]]:
             wrongs,
             f"Setting $f''(x) = {fmt_lin(6*a, 2*b)} = 0$ gives $x = {x_inf}$ and $f({x_inf}) = {y_inf}$, so inflection point is {corr}.",
             "Complex Procedures",
-            diagram=diag,
         )
 
     def b_hard_area_under_curve(r: random.Random) -> bool:

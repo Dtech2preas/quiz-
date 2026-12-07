@@ -217,21 +217,24 @@ def generate_gaseous_exchange():
     adv_cases = [
         ("An athlete moves from Cape Town (sea level) to train in Johannesburg / Highveld (~1 750 m) or the Drakensberg (3 000 m) for 4 weeks.",
          "Lower atmospheric O₂ partial pressure stimulates kidney erythropoietin (EPO) secretion, increasing red blood cell count and haemoglobin concentration",
-         ["Lower atmospheric pressure stops all haemoglobin from binding O₂ permanently", "Alveoli shrink in number to conserve energy", "The diaphragm fuses to the ribcage to prevent air escape", "Blood pH drops permanently to 4.0 causing anaemia", "White blood cells convert into alveoli", "Carbon dioxide replaces oxygen in red blood cells"]),
+         ["Lower atmospheric pressure stops all haemoglobin from binding O₂ permanently", "Alveoli shrink in number to conserve energy", "The diaphragm fuses to the ribcage to prevent air escape", "Blood pH drops permanently to 4.0 causing anaemia", "White blood cells convert into alveoli", "Carbon dioxide replaces oxygen in red blood cells"],
+         None),
         ("In the classic bell-jar lung model (glass jar = ribcage, rubber sheet = diaphragm, Y-tube + balloons = trachea + lungs), why does the model NOT accurately represent human ribcage movement?",
          "The rigid glass jar cannot expand upwards and outwards like the human ribcage moved by intercostal muscles",
-         ["Glass jars expand twice as much as human ribs during inhalation", "The rubber sheet contracts upwards whereas the human diaphragm moves down", "Human lungs do not inflate via negative pressure", "The Y-tube cannot represent branching bronchi", "Air enters human lungs by active pumping of the trachea", "Pleural fluid is missing because human lungs are dry"]),
+         ["Glass jars expand twice as much as human ribs during inhalation", "The rubber sheet contracts upwards whereas the human diaphragm moves down", "Human lungs do not inflate via negative pressure", "The Y-tube cannot represent branching bronchi", "Air enters human lungs by active pumping of the trachea", "Pleural fluid is missing because human lungs are dry"],
+         None),
         ("Why does severe emphysema decrease oxygen diffusion even when a patient inhales 21% oxygen normally?",
          "Loss of alveolar walls decreases total surface area and slows ventilation emptying, reducing the diffusion rate per Fick's Law",
-         ["Emphysema thickens the trachea cartilage rings to block swallowing", "Red blood cells lose their nuclei in emphysema", "Emphysema increases haemoglobin affinity for CO₂", "Alveolar moisture evaporates completely at 37 °C", "The medulla oblongata stops responding to CO₂", "Bronchioles multiply and over-inflate the heart"]),
+         ["Emphysema thickens the trachea cartilage rings to block swallowing", "Red blood cells lose their nuclei in emphysema", "Emphysema increases haemoglobin affinity for CO₂", "Alveolar moisture evaporates completely at 37 °C", "The medulla oblongata stops responding to CO₂", "Bronchioles multiply and over-inflate the heart"],
+         {"type": "alveoli_gas_exchange", "title": "Pulmonary Gas Exchange Analysis"}),
     ]
-    for setup, corr, wr in adv_cases:
+    for setup, corr, wr, diag in adv_cases:
         for i in range(36):
             if g.done("hard"):
                 break
             tag = ["Altitude Physiology", "Acclimatisation Study", "Sports Science", "Model Critique", "Pathophysiology", "High-Altitude Case", "Exam Evaluation", "Respiration Synthesis", "Clinical Reasoning", "Fick's Law Analysis", "Endurance Physiology", "Apparatus Evaluation", "Medical Case", "Lung Mechanics", "Haematology Link", "Erythropoiesis", "Ventilation Model", "Diagnostic Analysis", "Sports Training", "Thoracic Mechanics", "Alveolar Analysis", "Gas Diffusion Case", "Physiological Adaptation", "Model Limitation", "Curriculum Synthesis", "Highveld Training", "Clinical Review", "Experimental Critique", "Pulmonary Case", "Respiratory Adaptation", "Blood-Gas Study", "Lab Model Critique", "Endocrine-Lung Link", "Advanced Physiology", "Bio Evaluation", "Pathology Synthesis"][i]
-            g.add_q("hard", "Altitude & Model Evaluation", f"[{tag}] {setup} Which explanation is scientifically accurate?", corr, wr, corr + ".",
-                    diagram={"type": "alveoli_gas_exchange", "title": "Pulmonary Gas Exchange Analysis"})
+            stem = setup if setup.endswith("?") else f"{setup} Which explanation is scientifically accurate?"
+            g.add_q("hard", "Altitude & Model Evaluation", f"[{tag}] {stem}", corr, wr, corr + ".", diagram=diag)
 
     g.save()
 

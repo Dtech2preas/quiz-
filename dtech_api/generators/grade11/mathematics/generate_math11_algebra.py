@@ -214,7 +214,7 @@ def generate_math11_algebra():
         "Real, rational and unequal roots",
         "Real, irrational and unequal roots",
         "Undefined roots",
-        "Single positive integer root only",
+        "Real, irrational and equal roots",
         "Infinite solutions",
     ]
     for a in [1, 2, 3]:

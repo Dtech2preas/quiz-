@@ -79,9 +79,10 @@ def generate_physci11_vectors():
         ("Closed vector triangle", "A geometric triangle formed by three concurrent coplanar forces when an object is in static equilibrium (net force = 0)",
          ["A triangle where forces are perpendicular to each other", "A diagram showing non-zero resultant acceleration", "A representation where forces add up to twice the resultant", "A right-angled triangle showing circular motion", "A triangle of velocity and acceleration vectors", "A vector polygon with open endpoints"]),
     ]
+    all_vec_term_names = [d[0] for d in vector_terms] + ["Normal force", "Friction vector", "Unit vector"]
     for term, definition, wrongs in vector_terms:
-        add_q("easy", "Vector Terminology", f"In Grade 11 Physical Sciences, what is defined as: '{definition}'?", term, wrongs, f"{term} is defined as: {definition}.", "Knowledge", {"type": "free_body", "mass": 5, "fapp": 20, "angle": 30})
-        add_q("easy", "Vector Terminology", f"Which statement accurately defines '{term}'?", definition, [d[1] for d in vector_terms if d[0] != term], f"{term} means {definition}.", "Knowledge", {"type": "free_body", "mass": 5, "fapp": 20, "angle": 30})
+        add_q("easy", "Vector Terminology", f"In Grade 11 Physical Sciences, what is defined as: '{definition}'?", term, [t for t in all_vec_term_names if t != term], f"{term} is defined as: {definition}.", "Knowledge")
+        add_q("easy", "Vector Terminology", f"Which statement accurately defines '{term}'?", definition, wrongs, f"{term} means {definition}.", "Knowledge")
 
     # Vector vs Scalar classification
     vec_list = ["Force", "Velocity", "Acceleration", "Weight", "Displacement", "Electric field", "Momentum", "Impulse"]
@@ -291,7 +292,7 @@ def generate_physci11_vectors():
                 wrongs = [f"{v:05.1f}°" for v in cands if abs(v - bearing) > 0.5]
                 expl = f"With East $+x$ and North $+y$, $\\vec{{R}} = ({vx}; {vy})\\text{{ N}}$, giving compass bearing ${bearing:05.1f}^\\circ$ clockwise from North."
                 add_q("hard", "Direction and Compass Bearing", q, corr, wrongs, expl,
-                      diagram={"type": "analytical_geometry", "shape": "segment", "p1": "(0; 0)", "p2": f"({vx}; {vy})"})
+                      diagram={"type": "analytical_geometry", "mode": "compass_vector", "vx": vx, "vy": vy, "vector_label": f"R({vx}; {vy}) N"})
 
     assert diff_counts == targets, f"Counts do not match: {diff_counts}"
     with open(output_path, "w", encoding="utf-8") as f:

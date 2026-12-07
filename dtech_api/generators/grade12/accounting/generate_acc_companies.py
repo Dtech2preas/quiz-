@@ -269,17 +269,20 @@ def generate_questions():
             exp = f"Weighted average price = {fmt_rand(tot_cap_mid)} / {fmt_int(tot_shares_mid)} = R{avg_price:.4f}. Buy-back share capital reduction = {fmt_int(s_bb)} × R{avg_price:.4f} = {fmt_rand(bb_osc)}. Closing Share Capital = {ans}."
             return add_q("hard", "Ordinary Share Capital Note", q, ans, wrs, exp, "Analysis")
         else:
+            avg_disp_cents = int(round(avg_price * 100))
+            bb_ret_disp = round(s_bb * (bb_price_cents - avg_disp_cents) / 100.0)
+            closing_ret_disp = ret_open + npat - bb_ret_disp - interim - final_div
             q = (
                 f"{comp} reports opening Retained Income of {fmt_rand(ret_open)} and Net Profit After Tax of {fmt_rand(npat)}. "
                 f"Interim dividends paid were {fmt_rand(interim)}, final dividends declared were {fmt_rand(final_div)}, "
-                f"and {fmt_int(s_bb)} shares (average issue price R{avg_price:.2f}) were bought back at R{bb_price_cents / 100:.2f} per share. "
+                f"and {fmt_int(s_bb)} shares (average issue price R{avg_disp_cents / 100:.2f}) were bought back at R{bb_price_cents / 100:.2f} per share. "
                 f"Calculate the closing Retained Income balance (to the nearest Rand)."
             )
             ans, wrs = acc_rand_distractors(
-                closing_ret, 0,
-                custom_vals=[ret_open + npat - interim - final_div, round(closing_ret - bb_osc), round(ret_open + npat - bb_ret - interim), closing_ret + bb_ret],
+                closing_ret_disp, 0,
+                custom_vals=[ret_open + npat - interim - final_div, round(closing_ret_disp - bb_osc), round(ret_open + npat - bb_ret_disp - interim), closing_ret_disp + bb_ret_disp],
             )
-            exp = f"Buy-back premium on Retained Income = {fmt_int(s_bb)} × (R{bb_price_cents / 100:.2f} - R{avg_price:.2f}) ≈ {fmt_rand(bb_ret)}. Closing Retained Income = {fmt_rand(ret_open)} + {fmt_rand(npat)} - {fmt_rand(bb_ret)} - {fmt_rand(interim)} - {fmt_rand(final_div)} = {ans}."
+            exp = f"Buy-back premium on Retained Income = {fmt_int(s_bb)} × (R{bb_price_cents / 100:.2f} - R{avg_disp_cents / 100:.2f}) = {fmt_rand(bb_ret_disp)}. Closing Retained Income = {fmt_rand(ret_open)} + {fmt_rand(npat)} - {fmt_rand(bb_ret_disp)} - {fmt_rand(interim)} - {fmt_rand(final_div)} = {ans}."
             return add_q("hard", "Retained Income Note", q, ans, wrs, exp, "Analysis")
 
     def b_hard_backsolve_npbt(r: random.Random) -> bool:

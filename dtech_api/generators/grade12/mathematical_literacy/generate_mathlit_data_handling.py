@@ -38,19 +38,9 @@ def generate_questions():
         # Ensure unique mode when asking for mode
         stat_type = r.choice(["mean", "median", "range", "mode"])
         if stat_type == "mode":
-            dup = r.choice(vals[1:-1])
-            vals = sorted(vals[:-1] + [dup])
-            # Re-verify single mode strictly
-            freq = {}
-            for v in vals:
-                freq[v] = freq.get(v, 0) + 1
-            max_f = max(freq.values())
-            modes = [k for k, f in freq.items() if f == max_f]
-            if len(modes) != 1:
-                vals = sorted(vals[:-1] + [vals[2]])
-                mode_v = vals[2]
-            else:
-                mode_v = modes[0]
+            base = r.sample(range(32, 97), n - 1)
+            mode_v = r.choice(base)
+            vals = sorted(base + [mode_v])
             stat_val = float(mode_v)
             unit = "points"
         elif stat_type == "mean":

@@ -234,7 +234,7 @@ def _build_paper_pool(paper_tag: str, rng: random.Random):
 
     def b_hard_trisomy21_karyotype(r: random.Random) -> bool:
         sex = r.choice(["male", "female"])
-        diag = {"type": "karyotype_chart", "config": {"condition": "down_syndrome", "sex": sex, "hide_sex_label": True}}
+        diag = {"type": "karyotype_chart", "condition": "down_syndrome", "sex": sex, "hide_sex_label": True}
         variant = r.choice(["total_chr", "autosomes_count", "cause_site"])
         if variant == "total_chr" and r.random() < 0.35:
             q = (

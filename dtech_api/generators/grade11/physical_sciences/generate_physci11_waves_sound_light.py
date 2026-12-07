@@ -46,7 +46,7 @@ def infer_diagram(subtopic, q_text):
     st = subtopic.lower()
     qt = q_text.lower()
     if "total internal reflection" in st or "tir" in qt:
-        return {"type": "snell_refraction", "mode": "tir", "medium1": "Dense Medium (n₁)", "medium2": "Less Dense (n₂)"}
+        return {"type": "snell_refraction", "mode": "incident_only", "medium1": "Dense Medium (n₁)", "medium2": "Less Dense (n₂)"}
     if "critical angle" in st:
         return {"type": "snell_refraction", "mode": "critical", "medium1": "Dense Medium (n₁)", "medium2": "Less Dense (n₂)"}
     if "snell" in st or "refract" in st:

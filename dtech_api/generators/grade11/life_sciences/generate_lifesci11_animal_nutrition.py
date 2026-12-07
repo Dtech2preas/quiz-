@@ -228,24 +228,28 @@ def generate_animal_nutrition():
     tube_cases = [
         ("Test Tube 1 contains egg white + pepsin + HCl at 37 °C; Test Tube 2 contains egg white + pepsin + NaHCO₃ (pH 8.5) at 37 °C.",
          "Protein digests only in Tube 1; pepsin is denatured/inactive at alkaline pH 8.5 in Tube 2",
-         ["Protein digests faster in Tube 2 because pH 8.5 is optimal", "Both tubes digest egg white identically", "Pepsin digests protein into glucose in Tube 1", "HCl denatures pepsin in Tube 1", "Neither tube shows digestion at 37 °C", "Tube 2 forms maltose from egg white"]),
+         ["Protein digests faster in Tube 2 because pH 8.5 is optimal", "Both tubes digest egg white identically", "Pepsin digests protein into glucose in Tube 1", "HCl denatures pepsin in Tube 1", "Neither tube shows digestion at 37 °C", "Tube 2 forms maltose from egg white"],
+         None),
         ("Test Tube A contains olive oil + lipase + bile salts at 37 °C; Test Tube B contains olive oil + lipase + boiled water (no bile) at 37 °C.",
          "Tube A digests fats far faster because bile emulsifies large lipid droplets, increasing surface area for lipase",
-         ["Tube B digests faster because bile kills lipase", "Both tubes digest fats at the exact same rate", "Bile salts chemically hydrolyse fats into amino acids", "Lipase works only below 10 °C without bile", "Tube A produces glycogen from olive oil", "Tube B turns acidic faster due to emulsification"]),
+         ["Tube B digests faster because bile kills lipase", "Both tubes digest fats at the exact same rate", "Bile salts chemically hydrolyse fats into amino acids", "Lipase works only below 10 °C without bile", "Tube A produces glycogen from olive oil", "Tube B turns acidic faster due to emulsification"],
+         None),
         ("A patient has their gallbladder surgically removed. How must their diet be modified and why?",
          "Reduce high-fat meals because bile can no longer be stored and concentrated for rapid fat emulsification in the duodenum",
-         ["Eliminate all carbohydrates because bile digests starch", "Stop eating protein because the gallbladder secretes pepsin", "Increase saturated fat intake to stimulate insulin", "Drink hydrochloric acid to replace bile salts", "Avoid water because the gallbladder absorbs water from chyme", "Take extra amylase to replace gallstones"]),
+         ["Eliminate all carbohydrates because bile digests starch", "Stop eating protein because the gallbladder secretes pepsin", "Increase saturated fat intake to stimulate insulin", "Drink hydrochloric acid to replace bile salts", "Avoid water because the gallbladder absorbs water from chyme", "Take extra amylase to replace gallstones"],
+         None),
         ("Why does severe damage to intestinal microvilli (e.g. coeliac disease) cause weight loss despite normal food intake?",
          "Destruction of microvilli drastically reduces absorptive surface area, preventing glucose and amino acids from entering capillaries",
-         ["Stomach acid stops working without microvilli", "Microvilli secrete insulin directly into the blood", "Pancreatic enzymes cannot enter the mouth", "Bile can no longer reach the colon", "Peristalsis ceases completely in the oesophagus", "Lacteals convert glucose into undigested fibre"]),
+         ["Stomach acid stops working without microvilli", "Microvilli secrete insulin directly into the blood", "Pancreatic enzymes cannot enter the mouth", "Bile can no longer reach the colon", "Peristalsis ceases completely in the oesophagus", "Lacteals convert glucose into undigested fibre"],
+         {"type": "villus_nutrition", "title": "Intestinal Villus Structure & Absorption"}),
     ]
-    for setup, corr, wr in tube_cases:
+    for setup, corr, wr, diag in tube_cases:
         for ctx in range(1, 25):
             if g.done("hard"):
                 break
             label = ["Enzyme Investigation", "Physiology Case", "Clinical Analysis", "Experiment Audit", "Digestion Trial", "Biochemistry Check", "Diagnostic Case", "Lab Reasoning", "Pathophysiology", "Nutrition Inquiry", "Controlled Trial", "Experimental Outcome", "Medical Case", "Digestive Trial", "System Analysis", "Bio Investigation", "Curriculum Analysis", "Practical Evaluation", "Enzyme Assay", "Absorption Study", "Gastric Study", "Clinical Reasoning", "Biology Exam Case", "Research Scenario"][ctx - 1]
-            g.add_q("hard", "Experimental & Clinical Analysis", f"[{label}] {setup} Explain the outcome.", corr, wr, corr + ".",
-                    diagram={"type": "villus_nutrition", "title": "Digestive Absorption & Enzyme Activity"})
+            stem = setup if setup.endswith("?") else f"{setup} Explain the outcome."
+            g.add_q("hard", "Experimental & Clinical Analysis", f"[{label}] {stem}", corr, wr, corr + ".", diagram=diag)
 
     g.save()
 

@@ -85,16 +85,21 @@ def generate_physci11_electricity():
         add_q("easy", "Definitions & Laws", f"State the formal CAPS Grade 11 definition of '{term}'.", definition, wrongs, f"{term}: {definition}.", "Knowledge", {"type": "circuit", "battery": 12, "internal_r": 1, "r1": 4, "r2": 6, "config": "series"})
         add_q("easy", "Definitions & Laws", f"Which law or physical term corresponds to: '{definition}'?", term, [d[0] for d in elec_terms if d[0] != term] + ["Faraday's Law", "Lenz's Law"], f"This defines {term}.", "Knowledge", {"type": "circuit", "battery": 12, "internal_r": 1, "r1": 4, "r2": 6, "config": "parallel"})
 
-    easy_extras = [
+    circuit_extras = [
         ("What is the SI unit of electrical resistance?", "Ohm (Ω)", ["Volt (V)", "Ampere (A)", "Coulomb (C)", "Watt (W)", "Joule (J)", "Siemens (S)"], "Resistance is measured in Ohms (Ω)."),
-        ("What is the SI unit of electric charge?", "Coulomb (C)", ["Ampere (A)", "Volt (V)", "Ohm (Ω)", "Farad (F)", "Watt (W)", "Newton (N)"], "Electric charge is measured in Coulombs (C)."),
-        ("What is the SI unit of electric field strength ($E$)?", "N·C⁻¹ (or V·m⁻¹)", ["N·m²·C⁻²", "J·C⁻¹", "C·s⁻¹", "V·A⁻¹", "W·m⁻²", "T·m²"], "$E = F/q$, so its unit is $\\text{N}\\cdot\\text{C}^{-1}$ (equivalent to $\\text{V}\\cdot\\text{m}^{-1}$)."),
         ("How is an ammeter connected to measure current through a resistor?", "In series with the resistor", ["In parallel across the resistor", "Across the battery terminals", "In parallel with the voltmeter", "In series with a voltmeter", "Between two points on the same wire"], "An ammeter has very low resistance and is connected in series."),
         ("How is a voltmeter connected to measure potential difference across a resistor?", "In parallel across the resistor", ["In series with the resistor", "In series with the battery", "In series with the ammeter", "On a single connecting wire", "Inside an open switch branch"], "A voltmeter has very high resistance and is connected in parallel."),
         ("What formula gives the equivalent resistance $R_p$ of two parallel resistors $R_1$ and $R_2$?", "1/Rp = 1/R1 + 1/R2", ["Rp = R1 + R2", "Rp = R1 · R2", "Rp = (R1 + R2) / (R1 · R2)", "1/Rp = R1 + R2", "Rp = R1 / R2", "Rp = √(R1² + R2²)"], "Parallel resistors satisfy $1/R_p = 1/R_1 + 1/R_2$."),
     ]
-    for q, ans, wrongs, expl in easy_extras:
+    for q, ans, wrongs, expl in circuit_extras:
         add_q("easy", "Circuit Fundamentals", q, ans, wrongs, expl, "Knowledge", {"type": "circuit", "battery": 12, "r1": 4, "r2": 6, "config": "series"})
+
+    electrostatics_extras = [
+        ("What is the SI unit of electric charge?", "Coulomb (C)", ["Ampere (A)", "Volt (V)", "Ohm (Ω)", "Farad (F)", "Watt (W)", "Newton (N)"], "Electric charge is measured in Coulombs (C)."),
+        ("What is the SI unit of electric field strength ($E$)?", "N·C⁻¹ (or V·m⁻¹)", ["N·m²·C⁻²", "J·C⁻¹", "C·s⁻¹", "V·A⁻¹", "W·m⁻²", "T·m²"], "$E = F/q$, so its unit is $\\text{N}\\cdot\\text{C}^{-1}$ (equivalent to $\\text{V}\\cdot\\text{m}^{-1}$)."),
+    ]
+    for q, ans, wrongs, expl in electrostatics_extras:
+        add_q("easy", "Electrostatics Fundamentals", q, ans, wrongs, expl, "Knowledge")
 
     # Charge conservation on contact of two identical spheres: q_new = (q1 + q2) / 2 (140)
     easy_chg = 0

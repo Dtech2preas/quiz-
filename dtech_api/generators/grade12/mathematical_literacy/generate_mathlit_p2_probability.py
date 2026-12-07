@@ -37,7 +37,7 @@ def generate_questions():
         if r.random() < 0.55:
             pct = round((target / tot) * 100.0, 1)
             q = f"A sports arena in {r.choice(SA_TOWNS)} inspects {tot} {ctx}; {target} pass compliance checks. What is the percentage probability that one randomly selected unit passes?"
-            ans, wrs = ml_numeric_distractors(pct, unit="%", decimals=1, custom_vals=[round(100.0 - pct, 1), round((target / (tot - target)) * 100.0, 1), pct * 0.5, pct * 1.5])
+            ans, wrs = ml_numeric_distractors(pct, unit="%", decimals=1, max_val=100.0, custom_vals=[round(100.0 - pct, 1), pct * 0.5, round(max(1.0, pct - 12.5), 1), round(min(99.5, pct + 12.5), 1)])
             exp = f"P(pass) = ({target}/{tot}) × 100 = {pct:.1f}%."
         else:
             rate_def = round(r.uniform(1.5, 6.5), 1)
@@ -92,7 +92,7 @@ def generate_questions():
                 f"Upper Balcony ({back_vip} VIP, {back_std} Standard). "
                 f"Given a seat is in the Front Stalls, what is the percentage probability that it is a VIP seat (1 d.p.)?"
             )
-            ans, wrs = ml_numeric_distractors(pct, unit="%", decimals=1, custom_vals=[round((front_vip / tot) * 100.0, 1), round((front_vip / (front_vip + back_vip)) * 100.0, 1), round((front_std / tot_front) * 100.0, 1)])
+            ans, wrs = ml_numeric_distractors(pct, unit="%", decimals=1, max_val=100.0, custom_vals=[round((front_vip / tot) * 100.0, 1), round((front_vip / (front_vip + back_vip)) * 100.0, 1), round((front_std / tot_front) * 100.0, 1)])
             exp = f"Total Front Stalls = {tot_front}. P(VIP | Front) = {front_vip}/{tot_front} × 100 = {pct:.1f}%."
         else:
             prob = round(back_std / tot, 3)
@@ -100,7 +100,7 @@ def generate_questions():
                 f"A venue seating chart lists {tot} seats total: Front Stalls ({front_vip} VIP, {front_std} Standard) and "
                 f"Upper Balcony ({back_vip} VIP, {back_std} Standard). What is the probability (3 d.p.) that a randomly allocated ticket is Upper Balcony Standard?"
             )
-            ans, wrs = ml_numeric_distractors(prob, unit="", decimals=3, custom_vals=[round(back_std / (back_vip + back_std), 3), round(back_std / (front_std + back_std), 3), round((back_vip + back_std) / tot, 3)])
+            ans, wrs = ml_numeric_distractors(prob, unit="", decimals=3, max_val=1.0, custom_vals=[round(back_std / (back_vip + back_std), 3), round(back_std / (front_std + back_std), 3), round((back_vip + back_std) / tot, 3)])
             exp = f"P(Upper Balcony Standard) = {back_std}/{tot} = {prob:.3f}."
         return add_q("medium", "Venue Seating Contingency Tables", q, ans, wrs, exp, "Application", diag)
 
@@ -121,7 +121,7 @@ def generate_questions():
             f"Of {n_tot} commuters mapped in {r.choice(SA_TOWNS)}, {only_a + both} use Bus, {only_b + both} use Train, "
             f"and {both} transfer between BOTH Bus and Train. What percentage use NEITHER Bus nor Train?"
         )
-        ans, wrs = ml_numeric_distractors(pct_neither, unit="%", decimals=1, custom_vals=[round((both / n_tot) * 100.0, 1), round((only_a + only_b) / n_tot * 100.0, 1), round(100.0 - pct_neither, 1)])
+        ans, wrs = ml_numeric_distractors(pct_neither, unit="%", decimals=1, max_val=100.0, custom_vals=[round((both / n_tot) * 100.0, 1), round((only_a + only_b) / n_tot * 100.0, 1), round(100.0 - pct_neither, 1)])
         exp = f"Using Bus or Train = ({only_a + both}) + ({only_b + both}) - {both} = {only_a + both + only_b}. Neither = {neither}/{n_tot} × 100 = {pct_neither:.1f}%."
         return add_q("medium", "Venn Diagrams (Transport & Weather)", q, ans, wrs, exp, "Application", diag)
 
@@ -135,7 +135,7 @@ def generate_questions():
             f"A courier map shows {n_roads} highways into {r.choice(SA_TOWNS)}, each leading to {n_bridges} river bridges, "
             f"followed by {n_gates} warehouse delivery gates. If one route is chosen uniformly at random, calculate the percentage probability of choosing one specific path (2 d.p.)."
         )
-        ans, wrs = ml_numeric_distractors(prob, unit="%", decimals=2, custom_vals=[round(100.0 / (n_roads + n_bridges + n_gates), 2), round(100.0 / n_roads, 2), round(prob * 2.0, 2), round(prob * 0.5, 2)])
+        ans, wrs = ml_numeric_distractors(prob, unit="%", decimals=2, max_val=100.0, custom_vals=[round(100.0 / (n_roads + n_bridges + n_gates), 2), round(100.0 / n_roads, 2), round(prob * 2.0, 2), round(prob * 0.5, 2)])
         exp = f"Total paths = {n_roads} × {n_bridges} × {n_gates} = {tot}. Probability = (1/{tot}) × 100 = {prob:.2f}%."
         return add_q("medium", "Tree Diagrams & Route Pathways", q, ans, wrs, exp, "Application")
 
@@ -151,7 +151,7 @@ def generate_questions():
                 f"Calculate the percentage probability that it rains on AT LEAST ONE of those {n_days} days (2 d.p.)."
             )
             ans, wrs = ml_numeric_distractors(
-                p_at_least_one, unit="%", decimals=2,
+                p_at_least_one, unit="%", decimals=2, max_val=100.0,
                 custom_vals=[round((p_rain ** n_days) * 100.0, 2), round((p_dry ** n_days) * 100.0, 2), round(min(99.0, p_rain * n_days * 100.0), 2)],
             )
             exp = f"P(dry all {n_days} days) = ({p_dry:.2f})^{n_days} = {p_dry ** n_days:.4f}. P(at least 1 rainy day) = (1 - {p_dry ** n_days:.4f}) × 100 = {p_at_least_one:.2f}%."
@@ -163,7 +163,7 @@ def generate_questions():
                 f"Along an arterial route, two independent traffic intersections show green with probabilities {int(round(p_green1 * 100))}% and {int(round(p_green2 * 100))}% respectively. "
                 f"What is the percentage probability that a motorist hits BOTH green lights (2 d.p.)?"
             )
-            ans, wrs = ml_numeric_distractors(p_both, unit="%", decimals=2, custom_vals=[round((1 - p_green1) * (1 - p_green2) * 100.0, 2), round(((p_green1 + p_green2) / 2.0) * 100.0, 2), round(p_both * 0.5, 2)])
+            ans, wrs = ml_numeric_distractors(p_both, unit="%", decimals=2, max_val=100.0, custom_vals=[round((1 - p_green1) * (1 - p_green2) * 100.0, 2), round(((p_green1 + p_green2) / 2.0) * 100.0, 2), round(p_both * 0.5, 2)])
             exp = f"For independent events: P(both green) = {p_green1:.2f} × {p_green2:.2f} × 100 = {p_both:.2f}%."
         return add_q("hard", "Compound Independent Weather & Route Probabilities", q, ans, wrs, exp, "Higher-Order Reasoning")
 
@@ -178,7 +178,7 @@ def generate_questions():
             f"Calculate the percentage probability that BOTH selected tiles are undamaged (2 d.p.)."
         )
         ans, wrs = ml_numeric_distractors(
-            p_both_ok, unit="%", decimals=2,
+            p_both_ok, unit="%", decimals=2, max_val=100.0,
             custom_vals=[round(((n_ok / tot) ** 2) * 100.0, 2), round(100.0 - p_both_ok, 2), round((n_def / tot) * ((n_def - 1) / (tot - 1)) * 100.0, 2)],
         )
         exp = f"Without replacement: P(both intact) = ({n_ok}/{tot}) × ({n_ok - 1}/{tot - 1}) × 100 = {p_both_ok:.2f}%."

@@ -57,7 +57,7 @@ def generate_math11_euclidean_geometry():
         ("Two tangents drawn to a circle from the same point outside the circle are...", "equal in length",
          ["perpendicular to each other", "parallel to each other", "equal to the diameter",
           "half the length of the radius", "always collinear", "bisected by the circumference"],
-         "Theorem 8: Tangents drawn from the same external point to a circle are equal in length.", "tangent_chord"),
+         "Theorem 8: Tangents drawn from the same external point to a circle are equal in length.", "two_tangents"),
         ("The angle between a tangent to a circle and a chord drawn from the point of contact is equal to...", "the angle in the alternate segment",
          ["half the angle in the alternate segment", "the supplement of the angle in the alternate segment", "90° minus the central angle",
           "the angle at the centre", "double the inscribed angle", "the adjacent chord angle"],
@@ -190,7 +190,7 @@ def generate_math11_euclidean_geometry():
             wrongs = _deg_wrongs(base_ang, [t_ang, 90 - t_ang if t_ang < 90 else 180 - base_ang, 180 - t_ang, 90 - base_ang])
             b.add_q("medium", "Tangents from External Point", q, corr, wrongs,
                     f"Since ${p1} = {p2}$ (tangents from same point), $\\triangle {pt}{a_pt}{b_pt}$ is isosceles: ${pt}\\hat{{{a_pt}}}{b_pt} = \\frac{{180^\\circ - {t_ang}^\\circ}}{{2}} = {base_ang}^\\circ$.",
-                    diagram={"type": "euclidean_circle_geometry", "theorem": "tangent_chord"})
+                    diagram={"type": "euclidean_circle_geometry", "theorem": "two_tangents", "ext_pt": pt, "p1": a_pt, "p2": b_pt})
 
     for ext_ang in range(55, 145):
         if b.done("medium"):

@@ -302,7 +302,7 @@ def generate_questions() -> List[Dict]:
 
     def b_med_stem_vs_root_auxin_conc(r: random.Random) -> bool:
         # DBE classic: lower side of stem stimulated by high auxin; lower side of root inhibited by high auxin
-        conc_high = r.choice(["10^{-4}", "10^{-3}", "5 \\times 10^{-4}", "10^{-2}"])
+        conc_high = r.choice(["1", "5", "10", "20"])
         low_mm_stem = round(r.uniform(6.0, 14.0), 1)
         up_mm_stem = round(r.uniform(2.0, 5.2), 1)
         low_mm_root = round(r.uniform(1.2, 3.0), 1)

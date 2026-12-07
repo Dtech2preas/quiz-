@@ -328,7 +328,7 @@ def generate_physci11_newtons_laws():
             "ans": "0.75 F (or 3/4 F)",
             "wrongs": ["1.5 F (or 3/2 F)", "6 F", "0.375 F (or 3/8 F)", "3 F", "0.25 F (or 1/4 F)", "12 F"],
             "expl": "F_new = G·(3M)·m / (2r)² = 3/4 · [G·M·m / r²] = 3/4 F = 0.75 F.",
-            "diag": {"type": "coulomb_charges", "q1": "3M", "q2": "m", "distance": "2r"}
+            "diag": None
         },
         # Acceleration due to gravity at altitude
         {
@@ -337,7 +337,7 @@ def generate_physci11_newtons_laws():
             "ans": "2.45 m/s² (g / 4)",
             "wrongs": ["4.90 m/s² (g / 2)", "9.80 m/s² (g)", "1.09 m/s² (g / 9)", "0 m/s²", "3.27 m/s² (g / 3)", "6.53 m/s² (2g / 3)"],
             "expl": "Distance from the Earth's centre is r = R + h = R + R = 2R. Since g ∝ 1/r², g_orbit = g / (2)² = g / 4 = 9.8 / 4 = 2.45 m/s².",
-            "diag": {"type": "coulomb_charges", "q1": "M_earth", "q2": "Satellite", "distance": "2R"}
+            "diag": None
         },
         # Threshold of motion: static friction
         {

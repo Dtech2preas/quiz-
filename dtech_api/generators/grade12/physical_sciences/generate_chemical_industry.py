@@ -272,7 +272,7 @@ def generate_questions():
     def b_hard_industrial_stoich(r: random.Random) -> bool:
         proc = r.choice(["haber", "contact_h2so4", "amm_sulfate", "amm_nitrate"])
         pct_yield = r.randint(60, 95)
-        diag = {"type": "stoichiometry_flask", "config": {"gas": "NH₃ / SO₂ Feed", "stp": proc == "haber"}} if r.random() < 0.4 else None
+        diag = {"type": "dynamic_equilibrium_box", "config": {"reaction": "N₂(g) + 3H₂(g) ⇌ 2NH₃(g)"}} if (proc == "haber" and r.random() < 0.4) else None
         if proc == "haber":
             # N2 + 3H2 -> 2NH3: given kg of N2 or m^3 of H2 at STP -> kg NH3
             m_n2 = round(r.uniform(14.0, 280.0), 1)

@@ -45,7 +45,7 @@ CPDS = {
     "Al₂O₃":  ("aluminium oxide",      102.0),
     "Cu":      ("copper",               63.5),
     "CuO":     ("copper(II) oxide",     79.5),
-    "ZnO":     ("zinc oxide",           81.0),
+    "ZnO":     ("zinc oxide",           81.4),
     "Na₂CO₃": ("sodium carbonate",     106.0),
     "Na₂SO₄": ("sodium sulphate",      142.0),
     "KCl":     ("potassium chloride",   74.5),
@@ -317,7 +317,7 @@ def gen_easy_molar_mass_calc():
         ("Na₂SO₄","sodium sulphate","2(23)+32+4(16)",142.0),
         ("CaCO₃","calcium carbonate","40+12+3(16)",100.0),
         ("KCl", "potassium chloride","39+35.5",74.5),
-        ("ZnO", "zinc oxide","65.4+16",81.0),
+        ("ZnO", "zinc oxide","65.4+16",81.4),
         ("Fe₂O₃","iron(III) oxide","2(56)+3(16)",160.0),
         ("Al₂O₃","aluminium oxide","2(27)+3(16)",102.0),
         ("MgCl₂","magnesium chloride","24+2(35.5)",95.0),
@@ -329,7 +329,7 @@ def gen_easy_molar_mass_calc():
             break
         corr = fmt(M, 1)
         wrongs = wrong_set(M, dp=1)
-        q = (f"Calculate the molar mass of {name} ({formula}) using atomic masses: "
+        q = (f"Calculate the molar mass (in g·mol⁻¹) of {name} ({formula}) using atomic masses: "
              f"H=1, C=12, N=14, O=16, Na=23, Mg=24, Al=27, S=32, Cl=35.5, K=39, "
              f"Ca=40, Fe=56, Cu=63.5, Zn=65.4.")
         expl = f"M({formula}) = {working} = {M} g·mol⁻¹."

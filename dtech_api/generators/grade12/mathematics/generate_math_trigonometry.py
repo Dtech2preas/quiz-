@@ -52,7 +52,7 @@ def generate_math_trigonometry():
         k = r.randint(2, 9)
         quot_cases = [
             (f"\\frac{{{k}\\sin(180^\\circ - {var})\\cos(360^\\circ - {var})}}{{\\sin(-{var})\\cos(180^\\circ - {var})}}", k),
-            (f"\\frac{{{k}\\cos(90^\\circ - {var})\\tan(180^\\circ + {var})}}{{\\sin(180^\\circ + {var})}}", -k),
+            (f"\\frac{{{k}\\cos(90^\\circ - {var})\\tan(180^\\circ + {var})}}{{\\sin(180^\\circ + {var})\\tan({var})}}", -k),
             (f"\\frac{{{k}\\sin^2(180^\\circ + {var}) + {k}\\cos^2(360^\\circ - {var})}}{{\\cos(360^\\circ - {var})\\sec_none}}" if False else f"{k}\\sin^2(180^\\circ - {var}) + {k}\\cos^2(360^\\circ - {var})", k),
             (f"\\frac{{{k}\\sin(360^\\circ - {var})}}{{\\cos(90^\\circ + {var})}}", k),
         ]

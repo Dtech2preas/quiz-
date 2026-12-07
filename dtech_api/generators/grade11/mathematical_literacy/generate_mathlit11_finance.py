@@ -84,8 +84,7 @@ def generate_mathlit11_finance():
                 f"R{tot + 85:,.2f}", f"R{max(10, tot - 75):,.2f}", f"R{tot * 1.15:,.2f}", f"R{tot * 0.85:,.2f}",
             ]
             if b.add_q("medium", "Municipal Tariffs", q, f"R{tot:,.2f}", w,
-                       f"Block 1: 100×{r1:.2f}=R{b1:.2f}; Block 2: {max(0, min(kwh,350)-100)}×{r2:.2f}=R{b2:.2f}; Block 3: {max(0,kwh-350)}×{r3:.2f}=R{b3:.2f}. Total = R{tot:,.2f}.",
-                       diagram={"type": "tariff_break_even", "title": "Stepped Electricity Tariff Cost", "x_label": "Usage (kWh)", "y_label": "Cost (R)"}):
+                       f"Block 1: 100×{r1:.2f}=R{b1:.2f}; Block 2: {max(0, min(kwh,350)-100)}×{r2:.2f}=R{b2:.2f}; Block 3: {max(0,kwh-350)}×{r3:.2f}=R{b3:.2f}. Total = R{tot:,.2f}."):
                 med_tar += 1
 
     # 2b. Hire purchase agreements (deposit + monthly instalments) (130)
@@ -196,8 +195,7 @@ def generate_mathlit11_finance():
                  f"101–350 kWh at R{r2:.2f}/kWh, and >350 kWh at R{r3:.2f}/kWh. How many kWh did the household consume?")
             w = [f"{kwh + o} kWh" for o in [-45, -30, -15, 15, 30, 45, 60, 75] if kwh + o > 0]
             b.add_q("hard", "Municipal Tariffs", q, f"{kwh} kWh", w,
-                    f"First 100 kWh cost R{b1:.2f}; next 250 kWh cost up to R{250*r2:.2f}. Remaining R{bill - b1:.2f} gives total consumption {kwh} kWh.",
-                    diagram={"type": "tariff_break_even", "title": "Electricity Tariff Brackets", "x_label": "kWh", "y_label": "Cost (R)"})
+                    f"First 100 kWh cost R{b1:.2f}; next 250 kWh cost up to R{250*r2:.2f}. Remaining R{bill - b1:.2f} gives total consumption {kwh} kWh.")
 
     b.save()
 

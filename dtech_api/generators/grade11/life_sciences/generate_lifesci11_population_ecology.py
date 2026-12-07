@@ -181,23 +181,26 @@ def generate_population_ecology():
 
     # 3b. Mark-Recapture assumption violations & Predator-prey lag analysis (remaining hard)
     bias_cases = [
-        ("During a mark-recapture study on field mice, the bright paint tags make marked mice far more visible to owls, increasing predation on marked individuals before recapture.",
+        ("During a Petersen mark-recapture study (P = (M × C) / R, where M = initially marked, C = second sample size, R = recaptured marked) on field mice, bright paint tags make marked mice far more visible to owls, increasing predation on marked individuals before recapture.",
          "Recaptured marked count R is artificially LOW, causing the Petersen Index estimate P = (M×C)/R to **overestimate** the true population",
-         ["R is artificially HIGH, causing P to underestimate the true population", "Mark-recapture accuracy is unaffected because owls eat equal numbers of unmarked mice", "M increases automatically between sampling events", "C drops to zero so P becomes negative", "Carrying capacity doubles for tagged mice", "Mortality always lowers the calculated Petersen estimate"]),
-        ("During mark-recapture sampling of snails, tagged snails learn to hide under rocks (trap-shyness), reducing their chance of being recaptured in sample C.",
+         ["R is artificially HIGH, causing P to underestimate the true population", "Mark-recapture accuracy is unaffected because owls eat equal numbers of unmarked mice", "M increases automatically between sampling events", "C drops to zero so P becomes negative", "Carrying capacity doubles for tagged mice", "Mortality always lowers the calculated Petersen estimate"],
+         None),
+        ("During Petersen mark-recapture sampling (P = (M × C) / R, where M = initially marked, C = second sample size, R = recaptured marked) of snails, tagged snails learn to hide under rocks (trap-shyness), reducing their chance of being recaptured in sample C.",
          "Fewer marked snails R are recaptured, inflating (M×C)/R and **overestimating** the population size",
-         ["More marked snails R are recaptured, underestimating the population size", "Trap-shyness eliminates immigration and halves the estimate", "Sample M becomes invalid unless snails reproduce between visits", "Trap-shyness guarantees an exact 100% accurate count", "Only quadrat sampling can overestimate populations", "Both M and C become zero"]),
+         ["More marked snails R are recaptured, underestimating the population size", "Trap-shyness eliminates immigration and halves the estimate", "Sample M becomes invalid unless snails reproduce between visits", "Trap-shyness guarantees an exact 100% accurate count", "Only quadrat sampling can overestimate populations", "Both M and C become zero"],
+         None),
         ("On a lion-zebra predator-prey graph over 30 years, why do peaks in the lion population consistently **lag slightly behind** peaks in the zebra population?",
          "Abundant zebra prey increases lion survival and reproduction first; subsequent heavy lion predation crashes zebras, which then starves lions later",
-         ["Lions reproduce faster than zebras regardless of food", "Zebras eat lions when grass becomes scarce", "Predators and prey always peak simultaneously without feedback", "Density-independent rain affects only lions and never zebras", "Carrying capacity of lions always exceeds carrying capacity of zebras", "Lions switch to photosynthesis during zebra troughs"]),
+         ["Lions reproduce faster than zebras regardless of food", "Zebras eat lions when grass becomes scarce", "Predators and prey always peak simultaneously without feedback", "Density-independent rain affects only lions and never zebras", "Carrying capacity of lions always exceeds carrying capacity of zebras", "Lions switch to photosynthesis during zebra troughs"],
+         None),
     ]
-    for setup, corr, wr in bias_cases:
+    for setup, corr, wr, diag in bias_cases:
         for i in range(36):
             if g.done("hard"):
                 break
             tag = ["Sampling Bias", "Experimental Critique", "Predator-Prey Dynamics", "Ecological Evaluation", "Methodology Audit", "Wildlife Census", "Population Regulation", "Field Study Error", "Biotic Feedback", "Petersen Assumptions", "Trap-Shyness Bias", "Predation Lag", "Reserve Management", "Ecology Synthesis", "Exam Evaluation", "Mark-Recapture Critique", "Trophic Oscillation", "Census Accuracy", "Field Biology", "CAPS Evaluation", "Statistical Bias", "Animal Behaviour", "Ecological Modelling", "Sampling Error", "Limiting Factors", "Trophic Lag", "Wildlife Ecology", "Quantitative Critique", "Bio Audit", "Method Evaluation", "Conservation Census", "Dynamic Equilibrium", "Data Interpretation", "Research Design", "Ecology Quiz", "Population Analysis"][i]
-            g.add_q("hard", "Sampling Bias & Predator-Prey", f"[{tag}] {setup} Predict the effect.", corr, wr, corr + ".",
-                    diagram={"type": "population_curve", "mode": "logistic", "title": "Population Regulation & Sampling"})
+            stem = setup if setup.endswith("?") else f"{setup} Predict the effect."
+            g.add_q("hard", "Sampling Bias & Predator-Prey", f"[{tag}] {stem}", corr, wr, corr + ".", diagram=diag)
 
     g.save()
 
