@@ -1775,6 +1775,21 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(rlBlocked.status, 429);
     assert.equal(rlBlocked.json.error_code, 'email_rate_limited');
 
+    // 17h) Quoted + trailing-comma + double-escaped FIREBASE_PRIVATE_KEY parses cleanly without atob() failure
+    const quotedKeyVal = `"${String(env.FIREBASE_PRIVATE_KEY).replace(/\n/g, '\\\\n')}",`;
+    const envQuotedKey = {
+        ...envWithResend,
+        FIREBASE_CLIENT_EMAIL: 'quoted-key-test@dtech-api-5415b.iam.gserviceaccount.com',
+        FIREBASE_PRIVATE_KEY: quotedKeyVal,
+    };
+    const quotedReset = await callWorker(envQuotedKey, '/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { Origin: portalOrigin, 'CF-Connecting-IP': '198.51.100.88', 'Content-Type': 'application/json' },
+        body: { email: 'alice@school.co.za' },
+    });
+    assert.equal(quotedReset.status, 200);
+    assert.equal(quotedReset.json.sent, true);
+
     console.log('[PASS] 17. Branded Resend verification & reset emails, URL rewrite, anti-bounce & fallback');
 }
 

@@ -1308,6 +1308,40 @@ async function authenticateFirebaseUser(request, env, corsHeaders) {
     return res;
 }
 
+function parseServiceAccountPrivateKeyB64(raw) {
+    let val = String(raw || '').trim();
+    if (val.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(val);
+            if (parsed && parsed.private_key) {
+                val = String(parsed.private_key).trim();
+            }
+        } catch (_) {}
+    }
+    val = val.replace(/,\s*$/, '').trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        if (val.startsWith('"')) {
+            try {
+                val = String(JSON.parse(val));
+            } catch (_) {
+                val = val.slice(1, -1);
+            }
+        } else {
+            val = val.slice(1, -1);
+        }
+    }
+    val = val.replace(/\\+n/g, '\n').replace(/\\+r/g, '\r');
+    const match = val.match(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----([\s\S]*?)-----END [A-Z0-9 ]*PRIVATE KEY-----/);
+    let b64 = match
+        ? match[1]
+        : val.replace(/-----[A-Z0-9 ]*PRIVATE KEY-----/g, '');
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, '');
+    const rem = b64.length % 4;
+    if (rem === 2) b64 += '==';
+    else if (rem === 3) b64 += '=';
+    return b64;
+}
+
 async function getGoogleAccessToken(env, scope = 'https://www.googleapis.com/auth/datastore') {
     if (!isFirestoreConfigured(env)) {
         return null;
@@ -1321,11 +1355,7 @@ async function getGoogleAccessToken(env, scope = 'https://www.googleapis.com/aut
         return cached.token;
     }
 
-    const pem = String(env.FIREBASE_PRIVATE_KEY)
-        .replace(/\\n/g, '\n')
-        .replace(/-----BEGIN PRIVATE KEY-----/g, '')
-        .replace(/-----END PRIVATE KEY-----/g, '')
-        .replace(/\s+/g, '');
+    const pem = parseServiceAccountPrivateKeyB64(env.FIREBASE_PRIVATE_KEY);
     const pkcs8Bytes = base64ToBytes(pem);
     const signingKey = await crypto.subtle.importKey(
         'pkcs8',
