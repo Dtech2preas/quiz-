@@ -1697,11 +1697,13 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
 
     const envWithResend = { ...env, RESEND_API_KEY: 're_test_live_secret_123' };
     const sentEmails = [];
-    resendEmailHandler = async (_url, init) => {
+    const recordResendEmail = async (_url, init) => {
         const parsed = JSON.parse(init.body || '{}');
+        parsed._headers = init.headers || {};
         sentEmails.push(parsed);
         return new Response(JSON.stringify({ id: `re_sent_${sentEmails.length}` }), { status: 200 });
     };
+    resendEmailHandler = recordResendEmail;
 
     // 17b) Unverified user receives branded verification email with rewritten quiz-api.dtech-services.co.za/auth-action URL
     const sendVerify = await callWorker(envWithResend, '/v1/me/auth/send-verification', {
@@ -1713,6 +1715,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(sendVerify.json.sent, true);
     assert.equal(sendVerify.json.provider, 'resend');
     assert.equal(sentEmails.length, 1);
+    assert.ok(sentEmails[0]._headers['User-Agent'] && sentEmails[0]._headers['User-Agent'].includes('dtech-caps-api-gateway'));
     assert.equal(sentEmails[0].from, 'D-TECH CAPS API <noreply@dtech-services.co.za>');
     assert.deepEqual(sentEmails[0].to, ['unverified@school.co.za']);
     assert.match(sentEmails[0].subject, /Verify your email/);
@@ -1764,7 +1767,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(resend429.status, 503);
     assert.equal(resend429.json.error_code, 'email_provider_unavailable');
     assert.equal(resend429.json.fallback_recommended, true);
-    resendEmailHandler = null;
+    resendEmailHandler = recordResendEmail;
 
     // 17g) DO per-minute/daily rate limit blocks spammy reset retries (429 after 3 per minute on same IP)
     const rlBlocked = await callWorker(envWithResend, '/v1/auth/reset-password', {
@@ -1775,10 +1778,11 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(rlBlocked.status, 429);
     assert.equal(rlBlocked.json.error_code, 'email_rate_limited');
 
-    // 17h) Quoted + trailing-comma + double-escaped FIREBASE_PRIVATE_KEY parses cleanly without atob() failure
+    // 17h) Quoted + trailing-comma + double-escaped FIREBASE_PRIVATE_KEY & RESEND_API_KEY parse cleanly
     const quotedKeyVal = `"${String(env.FIREBASE_PRIVATE_KEY).replace(/\n/g, '\\\\n')}",`;
     const envQuotedKey = {
         ...envWithResend,
+        RESEND_API_KEY: '"re_test_key_123",',
         FIREBASE_CLIENT_EMAIL: '"quoted-key-test@dtech-api-5415b.iam.gserviceaccount.com",',
         FIREBASE_PRIVATE_KEY: quotedKeyVal,
     };
@@ -1789,6 +1793,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     });
     assert.equal(quotedReset.status, 200);
     assert.equal(quotedReset.json.sent, true);
+    assert.equal(sentEmails[sentEmails.length - 1]._headers.Authorization, 'Bearer re_test_key_123');
 
     // 17i) Email Enumeration Protection (HTTP 200 without oobLink) returns 200 without calling Resend
     const emailCountBeforeEnum = sentEmails.length;

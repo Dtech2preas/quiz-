@@ -1518,8 +1518,12 @@ async function generateFirebaseActionLink(env, requestType, email, portalOrigin)
         );
         const data = await resp.json().catch(() => ({}));
         if (resp.ok && (!data || !data.oobLink)) {
-            // Firebase Email Enumeration Protection returns HTTP 200 without oobLink when the email does not exist.
-            return { ok: false, notFound: true, error: 'EMAIL_NOT_FOUND' };
+            if (requestType === 'PASSWORD_RESET' && !data?.email) {
+                // Firebase Email Enumeration Protection returns HTTP 200 without oobLink when the email does not exist.
+                return { ok: false, notFound: true, error: 'EMAIL_NOT_FOUND' };
+            }
+            const keys = data && typeof data === 'object' ? Object.keys(data).join(',') : 'none';
+            return { ok: false, error: `Identity Toolkit HTTP 200 without oobLink (keys: ${keys || 'none'})` };
         }
         if (!resp.ok || !data || !data.oobLink) {
             const msg = String(data?.error?.message || data?.message || `HTTP ${resp.status}`);
@@ -1547,11 +1551,11 @@ async function generateFirebaseActionLink(env, requestType, email, portalOrigin)
 }
 
 async function sendResendEmail(env, { to, subject, html, text }) {
-    const apiKey = env && env.RESEND_API_KEY ? String(env.RESEND_API_KEY).trim() : '';
+    const apiKey = parseServiceAccountField(env && env.RESEND_API_KEY);
     if (!apiKey) {
         return { ok: false, configured: false, status: 503, error: 'RESEND_API_KEY not configured.' };
     }
-    const fromAddr = String((env && env.EMAIL_FROM) || DEFAULT_EMAIL_FROM).trim();
+    const fromAddr = parseServiceAccountField(env && env.EMAIL_FROM) || DEFAULT_EMAIL_FROM;
     try {
         const resp = await fetchWithTimeout(
             RESEND_API_URL,
@@ -1559,7 +1563,9 @@ async function sendResendEmail(env, { to, subject, html, text }) {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${apiKey}`,
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
+                    'User-Agent': 'dtech-caps-api-gateway/1.0 (+https://quiz-api.dtech-services.co.za)',
                 },
                 body: JSON.stringify({
                     from: fromAddr,
@@ -1571,14 +1577,22 @@ async function sendResendEmail(env, { to, subject, html, text }) {
             },
             10000
         );
-        const data = await resp.json().catch(() => ({}));
+        const rawText = await resp.text().catch(() => '');
+        let data = {};
+        if (rawText) {
+            try {
+                data = JSON.parse(rawText);
+            } catch (_) {
+                data = {};
+            }
+        }
         if (!resp.ok) {
             return {
                 ok: false,
                 configured: true,
                 status: resp.status,
                 rateLimited: resp.status === 429,
-                error: data?.message || `Resend returned HTTP ${resp.status}`,
+                error: data?.message || data?.error || rawText.trim().slice(0, 160) || `Resend returned HTTP ${resp.status}`,
             };
         }
         return { ok: true, id: data?.id || null };
@@ -3984,7 +3998,7 @@ async function handleFetch(request, env, ctx, reqId) {
             }
 
             const ipHash = await sha256Hex(getClientIp(request));
-            const rlReset = await consumeEmailRateLimit(env, `email_reset_ip:${ipHash}`, 3, 8);
+            const rlReset = await consumeEmailRateLimit(env, `email_reset_ip:${ipHash}`, 3, 15);
             if (!rlReset.allowed) {
                 return errorResponse(
                     'Too many password reset requests. Please try again shortly.',
