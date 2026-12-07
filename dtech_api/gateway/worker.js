@@ -35,7 +35,7 @@ const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/se
 const YOCO_CHECKOUTS_URL = 'https://payments.yoco.com/api/checkouts';
 const RESEND_API_URL = 'https://api.resend.com/emails';
 const DEFAULT_EMAIL_FROM = 'D-TECH CAPS API <noreply@dtech-services.co.za>';
-const GOOGLE_IDENTITYTOOLKIT_SCOPE = 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/identitytoolkit';
+const GOOGLE_IDENTITYTOOLKIT_SCOPE = 'https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/userinfo.email';
 const YOCO_WEBHOOK_TOLERANCE_SECONDS = 300;
 const CREDIT_VALIDITY_DAYS = 365;
 const KEY_ROTATION_REAUTH_MAX_AGE_SECONDS = 300;
@@ -1187,8 +1187,7 @@ let firebaseJwksCache = { keysByKid: {}, fetchedAtMs: 0, expiresAtMs: 0 };
 const firestoreTokenCache = new Map();
 
 function getFirebaseProjectId(env) {
-    const raw = env && env.FIREBASE_PROJECT_ID ? String(env.FIREBASE_PROJECT_ID).trim() : '';
-    return raw || DEFAULT_FIREBASE_PROJECT_ID;
+    return parseServiceAccountField(env && env.FIREBASE_PROJECT_ID, 'project_id') || DEFAULT_FIREBASE_PROJECT_ID;
 }
 
 function isFirestoreConfigured(env) {
@@ -1308,6 +1307,32 @@ async function authenticateFirebaseUser(request, env, corsHeaders) {
     return res;
 }
 
+function parseServiceAccountField(raw, jsonKey) {
+    let val = String(raw ?? '').trim();
+    if (!val) return '';
+    if (val.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(val);
+            if (parsed && jsonKey && parsed[jsonKey] !== undefined) {
+                val = String(parsed[jsonKey]).trim();
+            }
+        } catch (_) {}
+    }
+    val = val.replace(/,\s*$/, '').trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        if (val.startsWith('"')) {
+            try {
+                val = String(JSON.parse(val));
+            } catch (_) {
+                val = val.slice(1, -1);
+            }
+        } else {
+            val = val.slice(1, -1);
+        }
+    }
+    return val.trim();
+}
+
 function parseServiceAccountPrivateKeyB64(raw) {
     let val = String(raw || '').trim();
     if (val.startsWith('{')) {
@@ -1347,7 +1372,7 @@ async function getGoogleAccessToken(env, scope = 'https://www.googleapis.com/aut
         return null;
     }
     const projectId = getFirebaseProjectId(env);
-    const clientEmail = String(env.FIREBASE_CLIENT_EMAIL).trim();
+    const clientEmail = parseServiceAccountField(env.FIREBASE_CLIENT_EMAIL, 'client_email');
     const cacheKey = `${projectId}:${clientEmail}:${scope}`;
     const cached = firestoreTokenCache.get(cacheKey);
     const nowMs = Date.now();
@@ -1371,7 +1396,6 @@ async function getGoogleAccessToken(env, scope = 'https://www.googleapis.com/aut
         new TextEncoder().encode(
             JSON.stringify({
                 iss: clientEmail,
-                sub: clientEmail,
                 scope,
                 aud: 'https://oauth2.googleapis.com/token',
                 iat: nowSec,
@@ -1497,6 +1521,12 @@ async function generateFirebaseActionLink(env, requestType, email, portalOrigin)
             const msg = String(data?.error?.message || data?.message || `HTTP ${resp.status}`);
             if (msg.includes('EMAIL_NOT_FOUND')) {
                 return { ok: false, notFound: true, error: msg };
+            }
+            if (msg.includes('INSUFFICIENT_PERMISSION')) {
+                const saEmail = parseServiceAccountField(env.FIREBASE_CLIENT_EMAIL, 'client_email');
+                if (saEmail && !saEmail.toLowerCase().endsWith(`@${projectId.toLowerCase()}.iam.gserviceaccount.com`)) {
+                    return { ok: false, error: 'INSUFFICIENT_PERMISSION (service account project mismatch)' };
+                }
             }
             return { ok: false, error: msg };
         }

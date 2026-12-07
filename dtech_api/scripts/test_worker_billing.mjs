@@ -1779,7 +1779,7 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     const quotedKeyVal = `"${String(env.FIREBASE_PRIVATE_KEY).replace(/\n/g, '\\\\n')}",`;
     const envQuotedKey = {
         ...envWithResend,
-        FIREBASE_CLIENT_EMAIL: 'quoted-key-test@dtech-api-5415b.iam.gserviceaccount.com',
+        FIREBASE_CLIENT_EMAIL: '"quoted-key-test@dtech-api-5415b.iam.gserviceaccount.com",',
         FIREBASE_PRIVATE_KEY: quotedKeyVal,
     };
     const quotedReset = await callWorker(envQuotedKey, '/v1/auth/reset-password', {
