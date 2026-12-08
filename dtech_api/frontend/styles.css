@@ -1236,6 +1236,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .topbar-inner { min-height: 60px; }
 .brand { font-family: var(--font-sans); font-size: 1rem; letter-spacing: -0.01em; }
 .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #38bdf8, #0284c7); }
+.brand-logo {
+    display: block;
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    object-fit: cover;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+    flex-shrink: 0;
+    background: #040914;
+}
+.brand-logo-lg {
+    width: 40px;
+    height: 40px;
+    border-radius: 9px;
+}
 .version-tag { border-radius: 999px; }
 .nav-links { gap: 4px; align-items: center; }
 .nav-link { padding: 7px 12px; border-radius: 8px; border-bottom: none; font-weight: 500; font-size: 0.9rem; }
