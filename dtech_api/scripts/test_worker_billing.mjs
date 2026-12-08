@@ -2090,6 +2090,16 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(claimInfoAfterBurn.status, 404);
     assert.equal(claimInfoAfterBurn.json.error_code, 'claim_not_found_or_used');
 
+    // 18j) GET /v1/admin/keys lists keys with tier/rec credit expiry fields (no ReferenceError 500)
+    const adminListRes = await callWorker(env, '/v1/admin/keys?limit=10', {
+        method: 'GET',
+        headers: ADMIN_HDRS,
+    });
+    assert.equal(adminListRes.status, 200);
+    assert.ok(Array.isArray(adminListRes.json.keys) && adminListRes.json.keys.length >= 1);
+    assert.equal(typeof adminListRes.json.keys[0].credits_expired, 'boolean');
+    assert.ok('credits_expires_at' in adminListRes.json.keys[0]);
+
     console.log('[PASS] 18. Security & revenue protection suite (bypass, regen, locks, arbitrage, expiry, verify, admin & limits)');
 }
 

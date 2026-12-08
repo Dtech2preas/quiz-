@@ -1372,12 +1372,16 @@ function showRevealedKey(apiKey) {
     const btnDismiss = document.getElementById('btn-dismiss-reveal');
     if (chkSaved) chkSaved.checked = false;
     if (btnDismiss) btnDismiss.disabled = true;
-    document.getElementById('key-reveal-box').style.display = 'block';
+    const revealBox = document.getElementById('key-reveal-box');
+    revealBox.style.display = 'block';
     document.getElementById('dash-curl-snippet').textContent =
         `curl -sS -H "X-API-Key: ${apiKey}" \\\n  "https://qapi.dtech-services.co.za/v1/questions?grade=12&subject=mathematics&count=5"`;
     document.getElementById('qpg-key').value = apiKey;
     try { sessionStorage.setItem('dtech_api_key', apiKey); } catch (_) {}
     renderQuickDocSnippet();
+    requestAnimationFrame(() => {
+        revealBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 }
 
 document.getElementById('chk-saved-key').addEventListener('change', (e) => {
@@ -1415,6 +1419,7 @@ function getUserProviderFlags() {
 
 function resetRotateSecurityPanel() {
     const panel = document.getElementById('rotate-security-panel');
+    const rotateBtn = document.getElementById('btn-rotate-key');
     document.getElementById('rotate-password').value = '';
     document.getElementById('rotate-confirm-ref').value = '';
     document.getElementById('rotate-confirm-revoke').checked = false;
@@ -1426,11 +1431,20 @@ function resetRotateSecurityPanel() {
             ? 'Google identity freshly confirmed.'
             : 'Fresh Google sign-in confirmation required.';
     }
-    if (panel) panel.style.display = 'none';
+    if (rotateBtn) rotateBtn.textContent = 'Replace API Key';
+    if (panel) {
+        if (panel._highlightTimer) {
+            clearTimeout(panel._highlightTimer);
+            panel._highlightTimer = null;
+        }
+        panel.style.boxShadow = '';
+        panel.style.display = 'none';
+    }
 }
 
 document.getElementById('btn-rotate-key').addEventListener('click', () => {
     const panel = document.getElementById('rotate-security-panel');
+    const rotateBtn = document.getElementById('btn-rotate-key');
     const isOpen = panel.style.display === 'block';
     if (isOpen) {
         resetRotateSecurityPanel();
@@ -1445,9 +1459,30 @@ document.getElementById('btn-rotate-key').addEventListener('click', () => {
     document.getElementById('rotate-expected-ref').textContent = acctRef;
 
     const { hasPassword, hasGoogle } = getUserProviderFlags();
-    document.getElementById('rotate-pw-wrap').style.display = hasPassword || !hasGoogle ? 'block' : 'none';
+    const showPw = hasPassword || !hasGoogle;
+    document.getElementById('rotate-pw-wrap').style.display = showPw ? 'block' : 'none';
     document.getElementById('rotate-google-wrap').style.display = hasGoogle ? 'block' : 'none';
+    if (rotateBtn) rotateBtn.textContent = 'Cancel Replacement';
+
+    panel.style.borderRadius = '10px';
+    panel.style.transition = 'box-shadow 0.4s ease';
+    panel.style.boxShadow = '0 0 0 2px rgba(239, 68, 68, 0.7), 0 0 24px rgba(239, 68, 68, 0.2)';
+    if (panel._highlightTimer) clearTimeout(panel._highlightTimer);
+    panel._highlightTimer = setTimeout(() => {
+        panel.style.boxShadow = '';
+        panel._highlightTimer = null;
+    }, 1800);
+
     panel.style.display = 'block';
+    requestAnimationFrame(() => {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const focusTarget = isVerified
+            ? document.getElementById(showPw ? 'rotate-password' : 'rotate-confirm-ref')
+            : document.getElementById('btn-rotate-resend-verify');
+        if (focusTarget && typeof focusTarget.focus === 'function') {
+            focusTarget.focus({ preventScroll: true });
+        }
+    });
 });
 
 document.getElementById('btn-rotate-cancel').addEventListener('click', resetRotateSecurityPanel);
