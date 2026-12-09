@@ -201,7 +201,7 @@ def generate_physci11_matter_materials():
         ("F₂, Cl₂, Br₂, I₂", "F–F (smallest atoms)", "I–I (largest atomic radius)", "As atomic radius increases down Group 17, bond length increases."),
     ]
     for series, shortest, longest, expl in bond_trends:
-        add_q("medium", "Bond Length & Bond Energy", f"Among the covalent bonds {series}, which has the **shortest** bond length?", shortest, [longest, "All have identical bond lengths", "Single bonds are always shortest", "Bond length depends only on mass", "Cannot be compared", "None are covalent"], expl)
+        add_q("medium", "Bond Length & Bond Energy", f"Among the covalent bonds {series}, which has the shortest bond length?", shortest, [longest, "All have identical bond lengths", "Single bonds are always shortest", "Bond length depends only on mass", "Cannot be compared", "None are covalent"], expl)
 
     # ΔEN calculations (fill remaining medium)
     for tmpl in [

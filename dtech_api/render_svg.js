@@ -15,7 +15,12 @@ const vm = require('vm');
 
 const diagramsPath = path.join(__dirname, 'dtech_diagrams.js');
 const code = fs.readFileSync(diagramsPath, 'utf8');
-const sandbox = { window: {}, console };
+const safeConsole = {
+    log: (...args) => process.stderr.write(args.map(String).join(' ') + '\n'),
+    warn: (...args) => process.stderr.write(args.map(String).join(' ') + '\n'),
+    error: (...args) => process.stderr.write(args.map(String).join(' ') + '\n'),
+};
+const sandbox = { window: {}, console: safeConsole };
 vm.createContext(sandbox);
 vm.runInContext(code, sandbox);
 

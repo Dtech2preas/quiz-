@@ -89,10 +89,10 @@ def generate_physci11_vectors():
     sca_list = ["Mass", "Time", "Speed", "Distance", "Temperature", "Energy", "Work", "Power"]
     for vq in vec_list:
         wr = random.sample(sca_list, 6)
-        add_q("easy", "Vectors vs Scalars", f"Which of the following physical quantities is a **vector** quantity?", vq, wr, f"{vq} requires both magnitude and direction.")
+        add_q("easy", "Vectors vs Scalars", f"Which of the following physical quantities is a vector quantity?", vq, wr, f"{vq} requires both magnitude and direction.")
     for sq in sca_list:
         wr = random.sample(vec_list, 6)
-        add_q("easy", "Vectors vs Scalars", f"Which of the following physical quantities is a **scalar** quantity?", sq, wr, f"{sq} has magnitude only and no direction.")
+        add_q("easy", "Vectors vs Scalars", f"Which of the following physical quantities is a scalar quantity?", sq, wr, f"{sq} has magnitude only and no direction.")
 
     # 1D collinear forces (same direction & opposite direction) (150)
     for f1 in range(10, 85, 5):

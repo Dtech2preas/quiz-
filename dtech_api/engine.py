@@ -45,7 +45,22 @@ DIFFICULTY_ALIASES = {
 
 _EXEC_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
+_TOPIC_REFRESH_LOCKS_GUARD = threading.Lock()
+_TOPIC_REFRESH_LOCKS: Dict[Tuple[str, str, str], threading.Lock] = {}
 _REFRESHING_KEYS: Set[Tuple[str, str, str]] = set()
+_EXAM_MCQ_PHRASE_RE = re.compile(
+    r"\b(which of the following|choose the correct|select the correct|which statement below|which option)\b",
+    re.IGNORECASE,
+)
+
+
+def _get_topic_refresh_lock(cache_key: Tuple[str, str, str]) -> threading.Lock:
+    with _TOPIC_REFRESH_LOCKS_GUARD:
+        lock = _TOPIC_REFRESH_LOCKS.get(cache_key)
+        if lock is None:
+            lock = threading.Lock()
+            _TOPIC_REFRESH_LOCKS[cache_key] = lock
+        return lock
 
 
 class _PoolDeck:
@@ -148,6 +163,7 @@ def _execute_script_once(
 
     with _EXEC_LOCK:
         _cleanup_generator_helper_modules()
+        orig_sys_path = list(sys.path)
         sys.path.insert(0, script_dir)
         builtins.open = patched_open  # type: ignore[assignment]
         json.dump = patched_json_dump  # type: ignore[assignment]
@@ -179,10 +195,7 @@ def _execute_script_once(
             os.makedirs = orig_makedirs  # type: ignore[assignment]
             json.dump = orig_json_dump  # type: ignore[assignment]
             builtins.open = orig_open  # type: ignore[assignment]
-            try:
-                sys.path.remove(script_dir)
-            except ValueError:
-                pass
+            sys.path[:] = orig_sys_path
             _cleanup_generator_helper_modules()
 
     out: Dict[str, List[Dict[str, Any]]] = {}
@@ -436,12 +449,15 @@ def _matches_filter(
     difficulty: str,
     subtopic_needle: Optional[str],
     exclude_diagrams: bool = False,
+    exclude_mcq_phrasing: bool = False,
 ) -> bool:
     if difficulty != "mixed" and str(q.get("difficulty", "")).lower() != difficulty:
         return False
     if subtopic_needle and subtopic_needle not in _get_subtopic(q).lower():
         return False
     if exclude_diagrams and q.get("diagram") is not None:
+        return False
+    if exclude_mcq_phrasing and _EXAM_MCQ_PHRASE_RE.search(str(q.get("question") or "")):
         return False
     return True
 
@@ -451,14 +467,27 @@ def _filter_pool(
     difficulty: str,
     subtopic_filter: Optional[str],
     exclude_diagrams: bool = False,
+    exclude_mcq_phrasing: bool = False,
 ) -> List[Dict[str, Any]]:
     needle = subtopic_filter.strip().lower() if subtopic_filter else None
-    if difficulty == "mixed" and not needle and not exclude_diagrams:
+    if difficulty == "mixed" and not needle and not exclude_diagrams and not exclude_mcq_phrasing:
         return list(pool)
-    filtered = [q for q in pool if _matches_filter(q, difficulty, needle, exclude_diagrams)]
+    filtered = [
+        q
+        for q in pool
+        if _matches_filter(q, difficulty, needle, exclude_diagrams, exclude_mcq_phrasing)
+    ]
+    if not filtered and exclude_mcq_phrasing:
+        filtered = [
+            q for q in pool if _matches_filter(q, difficulty, needle, exclude_diagrams, False)
+        ]
     if not filtered and exclude_diagrams:
         # Diagram-heavy topics fall back gracefully so diagrams=none never yields 0 questions.
-        filtered = [q for q in pool if _matches_filter(q, difficulty, needle, False)]
+        filtered = [
+            q for q in pool if _matches_filter(q, difficulty, needle, False, exclude_mcq_phrasing)
+        ]
+        if not filtered and exclude_mcq_phrasing:
+            filtered = [q for q in pool if _matches_filter(q, difficulty, needle, False, False)]
     return filtered
 
 
@@ -496,43 +525,54 @@ def _deal_from_deck(
     subtopic_filter: Optional[str],
     rng: random.Random,
     exclude_diagrams: bool = False,
+    exclude_mcq_phrasing: bool = False,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     """Deal a stratified, non-repeating batch from a rotating cached topic deck."""
     cache_key = (spec.grade, spec.subject, spec.id)
     needle = subtopic_filter.strip().lower() if subtopic_filter else None
-    now = time.monotonic()
 
+    def _deck_needs_refresh(cur_deck: Optional[_PoolDeck], cur_now: float) -> bool:
+        if cur_deck is None:
+            return True
+        if cur_now - cur_deck.created_at > _POOL_TTL_SECONDS:
+            return True
+        if len(cur_deck.pool) > 0 and len(cur_deck.used_indices) >= int(len(cur_deck.pool) * _POOL_ROTATE_RATIO):
+            return True
+        if needle is None:
+            matching_count = 0
+            fresh_count = 0
+            for idx, q in enumerate(cur_deck.pool):
+                if _matches_filter(q, difficulty, None, exclude_diagrams, exclude_mcq_phrasing):
+                    matching_count += 1
+                    if idx not in cur_deck.used_indices:
+                        fresh_count += 1
+            if matching_count >= target_count and fresh_count < target_count:
+                return True
+        return False
+
+    now = time.monotonic()
     with _CACHE_LOCK:
         deck = _POOL_CACHE.get(cache_key)
-        needs_refresh = deck is None
-        if deck is not None:
-            if now - deck.created_at > _POOL_TTL_SECONDS:
-                needs_refresh = True
-            elif len(deck.pool) > 0 and len(deck.used_indices) >= int(len(deck.pool) * _POOL_ROTATE_RATIO):
-                needs_refresh = True
-            elif needle is None:
-                matching_count = 0
-                fresh_count = 0
-                for idx, q in enumerate(deck.pool):
-                    if _matches_filter(q, difficulty, None, exclude_diagrams):
-                        matching_count += 1
-                        if idx not in deck.used_indices:
-                            fresh_count += 1
-                if matching_count >= target_count and fresh_count < target_count:
-                    needs_refresh = True
+        needs_refresh = _deck_needs_refresh(deck, now)
 
+    from_cache = True
     if needs_refresh:
-        new_pool = _run_topic_pool(spec, seed=None)
-        new_deck = _PoolDeck(new_pool)
-        with _CACHE_LOCK:
-            _POOL_CACHE[cache_key] = new_deck
-            _POOL_CACHE.move_to_end(cache_key)
-            while len(_POOL_CACHE) > _CACHE_MAX_ENTRIES:
-                _POOL_CACHE.popitem(last=False)
-            deck = new_deck
-        from_cache = False
-    else:
-        from_cache = True
+        refresh_lock = _get_topic_refresh_lock(cache_key)
+        with refresh_lock:
+            now = time.monotonic()
+            with _CACHE_LOCK:
+                deck = _POOL_CACHE.get(cache_key)
+                still_needs = _deck_needs_refresh(deck, now)
+            if still_needs:
+                new_pool = _run_topic_pool(spec, seed=None)
+                new_deck = _PoolDeck(new_pool)
+                with _CACHE_LOCK:
+                    _POOL_CACHE[cache_key] = new_deck
+                    _POOL_CACHE.move_to_end(cache_key)
+                    while len(_POOL_CACHE) > _CACHE_MAX_ENTRIES:
+                        _POOL_CACHE.popitem(last=False)
+                    deck = new_deck
+                from_cache = False
 
     should_prefetch = False
     with _CACHE_LOCK:
@@ -545,15 +585,23 @@ def _deal_from_deck(
         fresh_items: List[Tuple[int, Dict[str, Any]]] = []
         used_items: List[Tuple[int, Dict[str, Any]]] = []
         for idx, q in enumerate(deck.pool):
-            if _matches_filter(q, difficulty, needle, exclude_diagrams):
+            if _matches_filter(q, difficulty, needle, exclude_diagrams, exclude_mcq_phrasing):
                 if idx in deck.used_indices:
                     used_items.append((idx, q))
                 else:
                     fresh_items.append((idx, q))
 
+        if not fresh_items and not used_items and exclude_mcq_phrasing:
+            for idx, q in enumerate(deck.pool):
+                if _matches_filter(q, difficulty, needle, exclude_diagrams, False):
+                    if idx in deck.used_indices:
+                        used_items.append((idx, q))
+                    else:
+                        fresh_items.append((idx, q))
+
         if not fresh_items and not used_items and exclude_diagrams:
             for idx, q in enumerate(deck.pool):
-                if _matches_filter(q, difficulty, needle, False):
+                if _matches_filter(q, difficulty, needle, False, exclude_mcq_phrasing):
                     if idx in deck.used_indices:
                         used_items.append((idx, q))
                     else:
@@ -600,6 +648,7 @@ def _sample_single_topic(
     fresh: bool,
     rng: random.Random,
     exclude_diagrams: bool = False,
+    exclude_mcq_phrasing: bool = False,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     if seed is not None or fresh:
         if subtopic_filter is None:
@@ -610,24 +659,38 @@ def _sample_single_topic(
                 target_count=lazy_target,
                 target_difficulty=difficulty,
             )
-            filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
+            filtered = _filter_pool(
+                pool, difficulty, subtopic_filter, exclude_diagrams, exclude_mcq_phrasing
+            )
             if len(filtered) < target_count:
                 pool = _run_topic_pool(spec, seed=seed)
-                filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
+                filtered = _filter_pool(
+                    pool, difficulty, subtopic_filter, exclude_diagrams, exclude_mcq_phrasing
+                )
         else:
             pool = _run_topic_pool(spec, seed=seed)
-            filtered = _filter_pool(pool, difficulty, subtopic_filter, exclude_diagrams)
+            filtered = _filter_pool(
+                pool, difficulty, subtopic_filter, exclude_diagrams, exclude_mcq_phrasing
+            )
         return _sample_stratified(filtered, target_count, rng), False
 
     dealt, from_cache = _deal_from_deck(
-        spec, target_count, difficulty, subtopic_filter, rng, exclude_diagrams=exclude_diagrams
+        spec,
+        target_count,
+        difficulty,
+        subtopic_filter,
+        rng,
+        exclude_diagrams=exclude_diagrams,
+        exclude_mcq_phrasing=exclude_mcq_phrasing,
     )
     if len(dealt) < target_count and subtopic_filter is None:
         seen_q = {_norm_q_key(q) for q in dealt}
         max_passes = 6 if target_count > 300 else _MAX_TOPUP_PASSES
         for _ in range(max_passes - 1):
             extra_pool = _run_topic_pool(spec, seed=secrets.randbits(31))
-            extra_filtered = _filter_pool(extra_pool, difficulty, subtopic_filter, exclude_diagrams)
+            extra_filtered = _filter_pool(
+                extra_pool, difficulty, subtopic_filter, exclude_diagrams, exclude_mcq_phrasing
+            )
             added = 0
             for q in extra_filtered:
                 qk = _norm_q_key(q)
@@ -643,7 +706,10 @@ def _sample_single_topic(
 
 
 def _format_question(
-    raw_q: Dict[str, Any], mode: str, diagrams: str
+    raw_q: Dict[str, Any],
+    mode: str,
+    diagrams: str,
+    fallback_spec: Optional[TopicSpec] = None,
 ) -> Dict[str, Any]:
     q = copy.deepcopy(raw_q)
     if mode == "exam":
@@ -651,6 +717,15 @@ def _format_question(
     if diagrams == "none":
         q.pop("diagram", None)
         q.pop("diagram_svg", None)
+    if not isinstance(q.get("tags"), dict) and fallback_spec is not None:
+        q["tags"] = {
+            "subject": fallback_spec.subject_label,
+            "grade": fallback_spec.grade,
+            "paper": str(q.get("paper") or fallback_spec.paper),
+            "topic": str(q.get("topic") or fallback_spec.label),
+            "subtopic": str(q.get("subtopic") or ""),
+            "cognitive_level": str(q.get("cognitive_level") or ""),
+        }
     return q
 
 
@@ -703,6 +778,16 @@ def generate_questions(
             None,
             (400, f"Parameter 'count' must be between 1 and {MAX_COUNT} (got {count})."),
         )
+    if diagrams_mode == "svg" and count > 100:
+        return (
+            None,
+            (
+                400,
+                "Inline 'diagrams=svg' is limited to 100 questions per request. "
+                "Use 'diagrams=config' or 'diagrams=none' for larger batches (up to 1000).",
+            ),
+        )
+    exclude_mcq_phrasing = quiz_mode == "exam"
 
     effective_seed = seed if seed is not None else secrets.randbits(31)
     rng = random.Random(effective_seed)
@@ -720,6 +805,7 @@ def generate_questions(
             fresh=fresh,
             rng=rng,
             exclude_diagrams=exclude_diagrams,
+            exclude_mcq_phrasing=exclude_mcq_phrasing,
         )
         any_cached = from_cache
     else:
@@ -745,13 +831,19 @@ def generate_questions(
                         target_count=lazy_target,
                         target_difficulty=diff_key,
                     )
-                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
+                    filtered = _filter_pool(
+                        pool, diff_key, subtopic, exclude_diagrams, exclude_mcq_phrasing
+                    )
                     if len(filtered) < want:
                         pool = _run_topic_pool(sp, seed=sub_seed)
-                        filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
+                        filtered = _filter_pool(
+                            pool, diff_key, subtopic, exclude_diagrams, exclude_mcq_phrasing
+                        )
                 else:
                     pool = _run_topic_pool(sp, seed=sub_seed)
-                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
+                    filtered = _filter_pool(
+                        pool, diff_key, subtopic, exclude_diagrams, exclude_mcq_phrasing
+                    )
                 take = _sample_stratified(filtered, want, rng)
                 chosen_ids = {id(q) for q in take}
                 for q in take:
@@ -762,7 +854,13 @@ def generate_questions(
                 leftover_pools.extend(q for q in filtered if id(q) not in chosen_ids)
             else:
                 take, from_cache = _deal_from_deck(
-                    sp, want, diff_key, subtopic, rng, exclude_diagrams=exclude_diagrams
+                    sp,
+                    want,
+                    diff_key,
+                    subtopic,
+                    rng,
+                    exclude_diagrams=exclude_diagrams,
+                    exclude_mcq_phrasing=exclude_mcq_phrasing,
                 )
                 if from_cache:
                     any_cached = True
@@ -783,7 +881,9 @@ def generate_questions(
                         continue
                     sub_seed = (seed + idx) if seed is not None else None
                     pool = _run_topic_pool(sp, seed=sub_seed)
-                    filtered = _filter_pool(pool, diff_key, subtopic, exclude_diagrams)
+                    filtered = _filter_pool(
+                        pool, diff_key, subtopic, exclude_diagrams, exclude_mcq_phrasing
+                    )
                     take = _sample_stratified(filtered, count - len(selected_raw), rng)
                     for q in take:
                         qk = _norm_q_key(q)
@@ -814,6 +914,7 @@ def generate_questions(
                         subtopic,
                         rng,
                         exclude_diagrams=exclude_diagrams,
+                        exclude_mcq_phrasing=exclude_mcq_phrasing,
                     )
                     if from_cache:
                         any_cached = True
@@ -835,6 +936,7 @@ def generate_questions(
                             subtopic,
                             rng,
                             exclude_diagrams=exclude_diagrams,
+                            exclude_mcq_phrasing=exclude_mcq_phrasing,
                         )
                         if from_cache:
                             any_cached = True
@@ -847,7 +949,8 @@ def generate_questions(
                                     break
         selected_raw = _order_anti_adjacent(_dedupe_questions(selected_raw), rng)
 
-    formatted = [_format_question(q, quiz_mode, diagrams_mode) for q in selected_raw[:count]]
+    spec0 = specs[0]
+    formatted = [_format_question(q, quiz_mode, diagrams_mode, fallback_spec=spec0) for q in selected_raw[:count]]
 
     if diagrams_mode == "svg":
         diag_configs = [q.get("diagram") for q in formatted]

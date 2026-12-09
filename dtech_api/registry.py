@@ -318,6 +318,8 @@ def get_catalog(
                 "topic_count": len(specs),
                 "topics": [sp.to_public_dict() for sp in specs],
             }
+        if s_filter and not subj_out:
+            continue
         grades_out[g] = {
             "label": f"Grade {g}",
             "subject_count": len(subj_out),

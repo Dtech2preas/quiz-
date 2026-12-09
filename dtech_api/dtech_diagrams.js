@@ -630,7 +630,7 @@
                 const stim = cfg.stimulus || 'High Blood Glucose';
                 const gland = cfg.gland || 'Pancreas (Beta Cells)';
                 const horm = cfg.hormone || 'Insulin Secretion';
-                const target = cfg.target || 'Liver & Muscle Cells';
+                const target = cfg.target || 'Liver &amp; Muscle Cells';
                 const effect = cfg.effect || 'Absorb Glucose / Synthesize Glycogen';
                 const width = 360;
                 const height = 210;
@@ -1189,7 +1189,7 @@
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">28-Day Menstrual Cycle: Hormones & Endometrium</text>
+                    <text x="180" y="18" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">28-Day Menstrual Cycle: Hormones &amp; Endometrium</text>
 
                     <!-- Phase Bands -->
                     <!-- Menstruation (Days 1-5) -->
@@ -1674,7 +1674,7 @@
                     <!-- Iris & Pupil -->
                     <line x1="105" y1="75" x2="115" y2="92" stroke="${c.yellow}" stroke-width="3"/>
                     <line x1="105" y1="145" x2="115" y2="128" stroke="${c.yellow}" stroke-width="3"/>
-                    <text x="95" y="168" fill="${c.yellow}" font-size="10" font-weight="bold">${hideNames ? 'B' : 'B (Iris & Pupil)'}</text>
+                    <text x="95" y="168" fill="${c.yellow}" font-size="10" font-weight="bold">${hideNames ? 'B' : 'B (Iris &amp; Pupil)'}</text>
 
                     <!-- Ciliary Body & Suspensory Ligaments -->
                     <circle cx="125" cy="80" r="5" fill="${c.red}"/>
@@ -1767,7 +1767,7 @@
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
                     ${this.getDefs()}
-                    <text x="170" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${hideHints ? 'DNA Molecular Segment' : 'DNA Nucleotide Pair & Hydrogen Bonding'}</text>
+                    <text x="170" y="20" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${hideHints ? 'DNA Molecular Segment' : 'DNA Nucleotide Pair &amp; Hydrogen Bonding'}</text>
 
                     <!-- Nucleotide 1 (Left) -->
                     <!-- Phosphate Group (P) -->
@@ -2239,7 +2239,7 @@
                 const vsText = String(vs).trim() === '?' ? 'Vₛ = ?' : `Vₛ = ${vs}V`;
                 const npLabel = cfg.np !== undefined ? `Primary (Nₚ = ${cfg.np})` : 'Primary (Nₚ)';
                 const nsLabel = cfg.ns !== undefined ? `Secondary (Nₛ = ${cfg.ns})` : 'Secondary (Nₛ)';
-                const title = isStepUp ? 'Step-Up Transformer (Vₛ > Vₚ, Nₛ > Nₚ)' : 'Step-Down Transformer (Vₛ < Vₚ, Nₛ < Nₚ)';
+                const title = isStepUp ? 'Step-Up Transformer (Vₛ &gt; Vₚ, Nₛ &gt; Nₚ)' : 'Step-Down Transformer (Vₛ &lt; Vₚ, Nₛ &lt; Nₚ)';
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -3615,7 +3615,7 @@
                     <rect x="45" y="48" width="260" height="124" rx="58" fill="rgba(239, 68, 68, 0.12)" stroke="${c.red}" stroke-width="3"/>
                     <!-- Folded Inner Membrane (Cristae) -->
                     <path d="M 65 110 C 65 65, 95 65, 105 95 C 110 115, 120 65, 138 65 C 155 65, 160 115, 175 115 C 190 115, 195 65, 212 65 C 230 65, 238 115, 250 95 C 260 65, 285 65, 285 110 C 285 155, 260 155, 248 125 C 236 105, 228 155, 210 155 C 192 155, 188 105, 175 105 C 162 105, 158 155, 140 155 C 122 155, 114 105, 102 125 C 90 155, 65 155, 65 110 Z" fill="rgba(245, 158, 11, 0.16)" stroke="${c.yellow}" stroke-width="2"/>
-                    <text x="175" y="192" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'cristae' ? 'Part A: Folded Inner Membrane' : (hl === 'matrix' ? 'Region B: Fluid Interior' : 'Cristae (Ox. Phos.) & Matrix (Krebs)')}</text>
+                    <text x="175" y="192" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${hl === 'cristae' ? 'Part A: Folded Inner Membrane' : (hl === 'matrix' ? 'Region B: Fluid Interior' : 'Cristae (Ox. Phos.) &amp; Matrix (Krebs)')}</text>
                 </svg>`;
             },
 
@@ -3654,7 +3654,7 @@
                 const c = this.getColors();
                 const width = 340;
                 const height = 210;
-                const title = cfg.title || 'Alveolus & Pulmonary Capillary';
+                const title = cfg.title || 'Alveolus &amp; Pulmonary Capillary';
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -3854,7 +3854,7 @@
                 const c = this.getColors();
                 const width = 340;
                 const height = 210;
-                const title = cfg.title || 'Scatter Plot & Line of Best Fit';
+                const title = cfg.title || 'Scatter Plot &amp; Line of Best Fit';
                 const rType = cfg.r_type || 'strong_pos';
                 const showLine = cfg.show_line !== false;
                 const xLbl = cfg.x_label || 'x';

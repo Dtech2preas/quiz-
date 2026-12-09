@@ -61,7 +61,7 @@ _BINOMIAL_PAREN_RE = re.compile(r"^\*[A-Z][a-z]+ [a-z]+\*$")
 # Numeric choice extractor (currency, optional label=, ratios, powers of 10, units)
 _NUMERIC_CHOICE_RE = re.compile(
     r"^(\$?(?:[A-Za-z][A-Za-z0-9 &/\-]*=\s*)?[+\-−]?\s*(?:R\s*)?)"
-    r"(\d[\d,]*(?:\.\d+)?)"
+    r"(\d[\d,\s]*(?:\.\d+)?)"
     r"(\s*(?:×\s*10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹\-0-9]+)?"
     r"(?:\s*:\s*\d+(?:\.\d+)?)?"
     r"(?:\s*(?:\\pi\s*)?(?:square units|units?|kg|g|mg|t|m|km|cm|mm|m²|m³|cm³|cm\^3|m\^3|dm³|L|mL|N·m⁻¹|N|kN|F|J|kJ|MJ|W|kW|V|kV|mV|A|mA|Ω|Hz|kHz|MHz|rpm|m\^3/min|m/s²|m/s\^2|m/s|s|min|h|hrs?|yr|yrs?|years?|months?|days?|mol|M|Pa|kPa|MPa|\^\\circ|°C|°|K|%|eV|C|μC|nC))?\$?\.?)$",
@@ -256,21 +256,35 @@ def _format_chem_in_span(text: str, in_math: bool) -> str:
 
 
 def _format_sci_and_chem(s: str) -> str:
-    """Format raw e-notation and unsubscripted chemistry formulas consistently by $ math span."""
+    """Format raw e-notation and unsubscripted chemistry formulas consistently by $/$$ math span."""
     if not s:
         return s
-    if s.count("$") >= 2 and s.count("$") % 2 == 0:
-        parts = s.split("$")
+    display_blocks: List[str] = []
+
+    def _stash_display(m: re.Match[str]) -> str:
+        inner = _format_raw_sci_in_span(m.group(1), in_math=True)
+        inner = _format_chem_in_span(inner, in_math=True)
+        token = f"__DTECH_D_MATH_{len(display_blocks)}__"
+        display_blocks.append(f"$${inner}$$")
+        return token
+
+    work = re.sub(r"\$\$(.*?)\$\$", _stash_display, s, flags=re.DOTALL)
+    if work.count("$") >= 2 and work.count("$") % 2 == 0:
+        parts = work.split("$")
         out_parts: List[str] = []
         for idx, part in enumerate(parts):
             in_math = (idx % 2 == 1)
             part = _format_raw_sci_in_span(part, in_math=in_math)
             part = _format_chem_in_span(part, in_math=in_math)
             out_parts.append(part)
-        return "$".join(out_parts)
-    s = _format_raw_sci_in_span(s, in_math=False)
-    s = _format_chem_in_span(s, in_math=False)
-    return s
+        work = "$".join(out_parts)
+    else:
+        work = _format_raw_sci_in_span(work, in_math=False)
+        work = _format_chem_in_span(work, in_math=False)
+
+    for idx, block in enumerate(display_blocks):
+        work = work.replace(f"__DTECH_D_MATH_{idx}__", block)
+    return work
 
 
 def clean_math_and_text(text: str) -> str:
@@ -311,6 +325,14 @@ def clean_prompt_text(text: str) -> str:
         s = updated
 
     s = _INLINE_DEBUG_COUNTER_RE.sub("", s)
+    # Strip stray prose Markdown bold **...** without touching algebraic multiplication.
+    def _strip_prose_bold(m: re.Match) -> str:
+        inner = m.group(1)
+        if "**" not in inner and (" " in inner or (inner.isalpha() and len(inner) >= 3)):
+            return inner
+        return m.group(0)
+
+    s = re.sub(r"\*\*([A-Za-z][^\n$+=^]{1,220}?[A-Za-z0-9).'])\*\*", _strip_prose_bold, s)
     s = clean_math_and_text(s)
 
     if s and s[0].islower():
@@ -347,8 +369,6 @@ def strip_choice_note(
             should_strip = True
         elif force_strip_prose and re.search(r"[a-zA-Z]{2,}", inner):
             should_strip = True
-        elif is_wrong and correct_is_bare and is_bare_value(prefix) and re.search(r"[a-z]{3,}", inner):
-            should_strip = True
 
         if not should_strip:
             break
@@ -361,7 +381,7 @@ def canonical_choice_key(text: str) -> str:
     s = str(text or "").strip().rstrip(".")
     s = s.replace("−", "-").replace("–", "-")
     s = re.sub(r"\s*=\s*", "=", s)
-    s = re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)
+    s = re.sub(r"(?<=\d)[\s,](?=\d{3}\b)", "", s)
     s = re.sub(r"\.(\d*?[1-9])0+\b", r".\1", s)
     s = re.sub(r"\.0+\b", "", s)
     s = re.sub(r"\s+", " ", s)

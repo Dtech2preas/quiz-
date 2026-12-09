@@ -1,7 +1,8 @@
-"""FastAPI entrypoint for Google Cloud Run deployment."""
+"""FastAPI origin entrypoint for D-TECH CAPS Question Generation API (Oracle VM / Docker)."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import secrets
@@ -9,6 +10,7 @@ from typing import Optional
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -24,6 +26,7 @@ from handlers import (
 
 _LOCKDOWN_ENABLED = bool(os.environ.get("GATEWAY_SECRET", "").strip())
 _SAFE_REQ_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_MAX_POST_BODY_BYTES = 16384
 
 app = FastAPI(
     title="D-TECH CAPS Question Generation API",
@@ -62,6 +65,23 @@ async def gateway_secret_middleware(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Request-Id"] = req_id
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    msgs = [f"{'.'.join(str(x) for x in err.get('loc', ()))}: {err.get('msg', 'invalid')}" for err in exc.errors()]
+    return JSONResponse(
+        content={"error": "; ".join(msgs) or "Invalid request parameters."},
+        status_code=400,
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(
+        content={"error": "Internal question engine error."},
+        status_code=500,
+    )
 
 
 @app.get("/")
@@ -132,8 +152,18 @@ def get_questions(
 
 @app.post("/v1/questions")
 async def post_questions(request: Request) -> JSONResponse:
+    raw_len = request.headers.get("content-length")
+    if raw_len:
+        try:
+            if int(raw_len) > _MAX_POST_BODY_BYTES:
+                return JSONResponse(content={"error": "Request payload too large."}, status_code=413)
+        except ValueError:
+            pass
+    raw_bytes = await request.body()
+    if len(raw_bytes) > _MAX_POST_BODY_BYTES:
+        return JSONResponse(content={"error": "Request payload too large."}, status_code=413)
     try:
-        body = await request.json()
+        body = json.loads(raw_bytes.decode("utf-8") or "{}")
     except Exception:
         return JSONResponse(content={"error": "Invalid JSON body."}, status_code=400)
     if not isinstance(body, dict):

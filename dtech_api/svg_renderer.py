@@ -11,18 +11,21 @@ import subprocess
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Tuple
 
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BRIDGE_JS = os.path.join(_HERE, "render_svg.js")
 _RENDER_TIMEOUT_SECONDS = 12.0
 _SVG_CACHE_MAX = 512
+_SVG_CHUNK_SIZE = 25
 
 _SVG_CACHE_LOCK = threading.Lock()
 _SVG_CACHE: "OrderedDict[str, str]" = OrderedDict()
 
 
+@lru_cache(maxsize=1)
 def is_available() -> bool:
     return shutil.which("node") is not None and os.path.isfile(_BRIDGE_JS)
 
@@ -32,37 +35,57 @@ class _SvgDaemon:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._proc: Optional[subprocess.Popen[str]] = None
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._buf = bytearray()
 
-    def _ensure_started(self) -> Optional[subprocess.Popen[str]]:
+    def _ensure_started(self) -> Optional[subprocess.Popen[bytes]]:
         if self._proc is not None and self._proc.poll() is None:
             return self._proc
         if not is_available():
             return None
+        self._buf.clear()
         self._proc = subprocess.Popen(
             ["node", _BRIDGE_JS, "--server"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            text=True,
-            encoding="utf-8",
-            bufsize=1,
+            bufsize=0,
         )
         return self._proc
 
-    @staticmethod
-    def _readline_with_timeout(proc: subprocess.Popen[str], timeout: float) -> Optional[str]:
+    def _readline_with_timeout(
+        self, proc: subprocess.Popen[bytes], timeout: float
+    ) -> Tuple[Optional[str], bool]:
         if proc.stdout is None:
-            return None
-        if hasattr(select, "select"):
-            ready, _, _ = select.select([proc.stdout], [], [], timeout)
-            if not ready:
-                return None
-        return proc.stdout.readline()
+            return None, False
+        fd = proc.stdout.fileno()
+        deadline = time.monotonic() + timeout
+        while True:
+            nl_idx = self._buf.find(b"\n")
+            if nl_idx != -1:
+                line_bytes = bytes(self._buf[: nl_idx + 1])
+                del self._buf[: nl_idx + 1]
+                return line_bytes.decode("utf-8", errors="replace"), False
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None, True
+            if hasattr(select, "select"):
+                ready, _, _ = select.select([fd], [], [], remaining)
+                if not ready:
+                    return None, True
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                if self._buf:
+                    rem = bytes(self._buf).decode("utf-8", errors="replace")
+                    self._buf.clear()
+                    return rem, False
+                return None, False
+            self._buf.extend(chunk)
 
     def close(self) -> None:
         proc = self._proc
         self._proc = None
+        self._buf.clear()
         if proc is not None and proc.poll() is None:
             try:
                 proc.terminate()
@@ -73,27 +96,34 @@ class _SvgDaemon:
                 except Exception:
                     pass
 
-    def render(self, configs: List[Optional[Dict[str, Any]]]) -> Optional[List[Optional[str]]]:
-        payload = json.dumps(configs, separators=(",", ":"), ensure_ascii=False)
+    def render(
+        self, configs: List[Optional[Dict[str, Any]]]
+    ) -> Tuple[Optional[List[Optional[str]]], bool]:
+        payload_bytes = (
+            json.dumps(configs, separators=(",", ":"), ensure_ascii=False) + "\n"
+        ).encode("utf-8")
         with self._lock:
             for _ in range(2):
                 proc = self._ensure_started()
                 if proc is None or proc.stdin is None or proc.stdout is None:
-                    return None
+                    return None, False
                 try:
-                    proc.stdin.write(payload + "\n")
+                    proc.stdin.write(payload_bytes)
                     proc.stdin.flush()
-                    line = self._readline_with_timeout(proc, _RENDER_TIMEOUT_SECONDS)
+                    line, timed_out = self._readline_with_timeout(proc, _RENDER_TIMEOUT_SECONDS)
+                    if timed_out:
+                        self.close()
+                        return None, True
                     if not line:
                         self.close()
                         continue
                     rendered = json.loads(line)
                     if isinstance(rendered, list) and len(rendered) == len(configs):
-                        return [s if isinstance(s, str) else None for s in rendered]
+                        return [s if isinstance(s, str) else None for s in rendered], False
                 except (BrokenPipeError, OSError, json.JSONDecodeError, ValueError):
                     self.close()
                     continue
-        return None
+        return None, False
 
 
 _DAEMON = _SvgDaemon()
@@ -101,9 +131,11 @@ atexit.register(_DAEMON.close)
 
 
 def _render_uncached(configs: List[Optional[Dict[str, Any]]]) -> List[Optional[str]]:
-    warm_result = _DAEMON.render(configs)
+    warm_result, timed_out = _DAEMON.render(configs)
     if warm_result is not None:
         return warm_result
+    if timed_out:
+        return [None] * len(configs)
 
     payload = json.dumps(configs, ensure_ascii=False)
     try:
@@ -130,14 +162,14 @@ def _render_uncached(configs: List[Optional[Dict[str, Any]]]) -> List[Optional[s
 def render_diagrams_batch(
     configs: List[Optional[Dict[str, Any]]],
 ) -> List[Optional[str]]:
-    """Render all diagram configs via LRU cache + warm Node daemon (with one-shot fallback)."""
+    """Render all diagram configs via LRU cache + deduplicated chunked warm Node daemon."""
     if not configs or not is_available():
         return [None] * len(configs)
 
     results: List[Optional[str]] = [None] * len(configs)
-    missing_positions: List[int] = []
-    missing_keys: List[str] = []
-    missing_configs: List[Dict[str, Any]] = []
+    positions_by_key: Dict[str, List[int]] = {}
+    unique_keys: List[str] = []
+    unique_configs: List[Dict[str, Any]] = []
 
     with _SVG_CACHE_LOCK:
         for i, cfg in enumerate(configs):
@@ -149,17 +181,24 @@ def render_diagrams_batch(
                 _SVG_CACHE.move_to_end(cache_key)
                 results[i] = cached
             else:
-                missing_positions.append(i)
-                missing_keys.append(cache_key)
-                missing_configs.append(cfg)
+                if cache_key not in positions_by_key:
+                    positions_by_key[cache_key] = []
+                    unique_keys.append(cache_key)
+                    unique_configs.append(cfg)
+                positions_by_key[cache_key].append(i)
 
-    if not missing_configs:
+    if not unique_configs:
         return results
 
-    rendered = _render_uncached(missing_configs)
+    rendered_unique: List[Optional[str]] = []
+    for start in range(0, len(unique_configs), _SVG_CHUNK_SIZE):
+        chunk = unique_configs[start : start + _SVG_CHUNK_SIZE]
+        rendered_unique.extend(_render_uncached(chunk))
+
     with _SVG_CACHE_LOCK:
-        for pos, cache_key, svg in zip(missing_positions, missing_keys, rendered):
-            results[pos] = svg
+        for cache_key, svg in zip(unique_keys, rendered_unique):
+            for pos in positions_by_key.get(cache_key, ()):
+                results[pos] = svg
             if isinstance(svg, str) and svg:
                 _SVG_CACHE[cache_key] = svg
                 _SVG_CACHE.move_to_end(cache_key)

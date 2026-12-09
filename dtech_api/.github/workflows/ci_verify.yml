@@ -121,6 +121,9 @@ jobs:
                   assert r.status == 200 and q["meta"]["count"] == 10
                   svgs = [x.get("diagram_svg") for x in q["questions"] if x.get("diagram")]
                   assert svgs and all("<svg" in s for s in svgs)
+                  import xml.etree.ElementTree as ET
+                  for s in svgs:
+                      ET.fromstring(s)
               print("CI verification & quality gate PASSED!")
           finally:
               proc.terminate()

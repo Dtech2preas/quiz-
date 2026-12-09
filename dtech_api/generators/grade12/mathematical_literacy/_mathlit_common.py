@@ -298,6 +298,14 @@ def make_adder(
             "correct_answer": c_str,
             "wrong_answers_pool": clean_w[:8],
             "explanation": str(explanation).strip(),
+            "tags": {
+                "subject": "Mathematical Literacy",
+                "grade": "12",
+                "paper": paper,
+                "topic": topic_label,
+                "subtopic": subtopic,
+                "cognitive_level": cognitive,
+            },
         }
         if diagram is not None:
             item["diagram"] = diagram
