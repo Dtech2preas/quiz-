@@ -35,7 +35,7 @@ Before building or upgrading any grade + subject, inspect the official DBE sourc
 
 ---
 
-## Stage 1 — Shared Builder & Exact-Data SVG Preparation
+## Stage 1 — Shared Builder, Exact-Data SVGs & In-Dev Staging Gate
 
 1. **Create Shared Builder (`generators/grade<N>/<subject>/<prefix>_common.py`):**
    - Enforce `targets = {"easy": 300, "medium": 500, "hard": 200}` (`assert len(questions) == 1000` in `save()`).
@@ -59,6 +59,10 @@ Before building or upgrading any grade + subject, inspect the official DBE sourc
    - Build purpose-built SVG renderers where diagrams must reflect exact question values rather than generic placeholders.
    - Escape `&`, `<`, `>` in SVG text nodes (`&amp;`, `&lt;`, `&gt;`) and ensure zero `NaN`/`undefined` geometry.
    - Verify with `node -c dtech_diagrams.js` and `xml.etree.ElementTree.fromstring(...)` via `svg_renderer.render_diagrams_batch(...)`.
+3. **Add New Grade/Subject to In-Dev Staging Gate (`registry.py`):**
+   - Register the in-development grade in `INDEV_GRADES` (e.g., `INDEV_GRADES = frozenset({"10"})`) or `(grade, subject)` in `INDEV_GRADE_SUBJECTS` inside `registry.py`.
+   - While staged as `in_dev`, public `/v1/catalog`, `/v1/questions`, `/v1/demo`, `/health`, and public frontend dropdowns completely hide it (returning `404` on direct public calls), so **you can deploy upgraded generators to the Oracle VM and sync immediately with `quiz-` without exposing unfinished topics to paying or demo users**.
+   - Unlimited zero-quota previewing works exclusively via **Admin Key Console -> In-Dev Curriculum Lab** (`GET /v1/admin/indev/catalog`, `POST /v1/admin/indev/questions`, forwarding internal `X-Dtech-Indev: 1` behind `X-Admin-Secret` + `X-Gateway-Secret`).
 
 ---
 
@@ -95,17 +99,17 @@ Run after **every** batch before moving to the next batch:
 
 ---
 
-## Stage 4 — Registry, CI Gate & Frontend Integration
+## Stage 4 — Admin In-Dev Sign-Off, CI Gate & Public Promotion
 
-1. Verify `registry.py` auto-discovers all new scripts (`_TOPIC_PREFIXES` updated if a new subject prefix is introduced).
-2. Update `.github/workflows/ci_verify.yml`:
-   - Update expected `total_topics` and per-grade counts (`G10`, `G11`, `G12`).
-   - Add representative topics from the new grade/subject to the CI sanitizer & SVG XML quality gate.
-3. Update frontend grade/subject selectors where fallback HTML lists exist:
-   - `frontend/docs.html`
-   - `frontend/dashboard.html`
-   - `frontend/playground.html`
-   - Also check `frontend/index.html`, `frontend/pricing.html`, `README.md`, and `ROADMAP.md` copy when publicly launching a new grade.
+1. **Test Freely in Admin In-Dev Curriculum Lab (`admin.html`):**
+   - Open `https://quiz-api.dtech-services.co.za/admin`, authenticate, and test every `[IN-DEV]` topic in the **In-Dev Curriculum Lab** (`UNLIMITED • ZERO QUOTA`) across `easy`/`medium`/`hard`/`mixed`, `mcq` & `exam` modes, and `svg`/`none` diagrams before promoting publicly.
+2. **Promote Publicly When Ready (`registry.py`):**
+   - Remove the grade/subject from `INDEV_GRADES` / `INDEV_GRADE_SUBJECTS` in `registry.py`.
+   - Confirm `registry.get_catalog()` discovers all promoted topics cleanly (`_TOPIC_PREFIXES` updated if a new subject prefix was introduced).
+3. **Update CI Gate & Public Frontend:**
+   - Update `.github/workflows/ci_verify.yml` expected `total_topics` and per-grade counts (`G10`, `G11`, `G12`), plus add representative topics to the CI sanitizer & SVG XML quality gate.
+   - Add any newly promoted grade fallback `<option>` to `frontend/docs.html`, `frontend/dashboard.html`, and `frontend/playground.html`.
+   - Update `frontend/index.html`, `frontend/pricing.html`, `README.md`, and `ROADMAP.md` copy when publicly launching a new grade.
 
 ---
 

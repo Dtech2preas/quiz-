@@ -78,11 +78,13 @@ def handle_health() -> Tuple[int, Dict[str, Any]]:
 
 
 def handle_catalog(
-    grade: Optional[str] = None, subject: Optional[str] = None
+    grade: Optional[str] = None,
+    subject: Optional[str] = None,
+    include_indev: bool = False,
 ) -> Tuple[int, Dict[str, Any]]:
-    catalog = get_catalog(grade=grade, subject=subject)
+    catalog = get_catalog(grade=grade, subject=subject, include_indev=include_indev)
     if grade and catalog["total_grades"] == 0:
-        full = get_catalog()
+        full = get_catalog(include_indev=include_indev)
         return 404, {
             "error": f"Unsupported grade '{grade}'. Available grades: {list(full['grades'].keys())}"
         }
@@ -93,7 +95,10 @@ def handle_catalog(
     return 200, catalog
 
 
-def handle_questions(params: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+def handle_questions(
+    params: Dict[str, Any],
+    include_indev: bool = False,
+) -> Tuple[int, Dict[str, Any]]:
     grade = params.get("grade")
     subject = params.get("subject")
     if not grade or not subject:
@@ -127,6 +132,7 @@ def handle_questions(params: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         fresh=fresh,
         diagrams=str(diagrams),
         mode=str(mode),
+        include_indev=include_indev,
     )
     if gen_err is not None:
         status, msg = gen_err

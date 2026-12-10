@@ -740,14 +740,15 @@ def generate_questions(
     fresh: bool = False,
     diagrams: str = "none",
     mode: str = "mcq",
+    include_indev: bool = False,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[int, str]]]:
-    """Generate formatted Grade 11/12 CAPS questions.
+    """Generate formatted CAPS questions.
 
     Returns ``(payload, None)`` on success or ``(None, (http_status, error_msg))``.
     """
     t0 = time.perf_counter()
 
-    specs, err = resolve_topics(grade, subject, topic)
+    specs, err = resolve_topics(grade, subject, topic, include_indev=include_indev)
     if err:
         return None, (404, err)
 

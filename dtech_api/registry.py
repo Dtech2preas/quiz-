@@ -227,30 +227,56 @@ def _load_registry() -> Dict[str, Dict[str, Dict[str, TopicSpec]]]:
     return registry
 
 
-def get_grades() -> List[str]:
+# Grades / (grade, subject) pairs hidden from public endpoints while still accessible
+# inside the Admin In-Dev Curriculum Lab (via internal X-Dtech-Indev: 1 header).
+INDEV_GRADES = frozenset({"10"})
+INDEV_GRADE_SUBJECTS = frozenset()  # e.g. {("10", "physical_sciences")}
+
+
+def is_indev(grade: Optional[str], subject: Optional[str] = None) -> bool:
+    """Return True if the requested grade (or grade+subject) is staged as in-dev."""
+    g = normalize_grade(grade)
+    if not g:
+        return False
+    if g in INDEV_GRADES:
+        return True
+    if subject is not None:
+        s = normalize_subject(subject)
+        if s and (g, s) in INDEV_GRADE_SUBJECTS:
+            return True
+    return False
+
+
+def get_grades(include_indev: bool = False) -> List[str]:
     reg = _load_registry()
-    return sorted(reg.keys(), key=lambda g: (int(g) if g.isdigit() else 999, g))
+    grades = [g for g in reg.keys() if include_indev or not is_indev(g)]
+    return sorted(grades, key=lambda g: (int(g) if g.isdigit() else 999, g))
 
 
-def get_subjects(grade: str) -> List[str]:
+def get_subjects(grade: str, include_indev: bool = False) -> List[str]:
     g = normalize_grade(grade)
     reg = _load_registry()
-    if not g or g not in reg:
+    if not g or g not in reg or (not include_indev and is_indev(g)):
         return []
-    return sorted(reg[g].keys())
+    return sorted(s for s in reg[g].keys() if include_indev or not is_indev(g, s))
 
 
-def get_topics(grade: str, subject: str) -> List[TopicSpec]:
+def get_topics(grade: str, subject: str, include_indev: bool = False) -> List[TopicSpec]:
     g = normalize_grade(grade)
     s = normalize_subject(subject)
     reg = _load_registry()
     if not g or not s or g not in reg or s not in reg[g]:
         return []
+    if not include_indev and is_indev(g, s):
+        return []
     return list(reg[g][s].values())
 
 
 def resolve_topics(
-    grade: str, subject: str, topic: Optional[str] = "all"
+    grade: str,
+    subject: str,
+    topic: Optional[str] = "all",
+    include_indev: bool = False,
 ) -> Tuple[List[TopicSpec], Optional[str]]:
     """Resolve requested grade, subject, and topic selector ('all', single, or CSV).
 
@@ -260,13 +286,16 @@ def resolve_topics(
     s = normalize_subject(subject)
     reg = _load_registry()
 
-    if not g or g not in reg:
-        return [], f"Unsupported grade '{grade}'. Available grades: {get_grades()}"
-    if not s or s not in reg[g]:
+    if not g or g not in reg or (not include_indev and is_indev(g)):
+        return (
+            [],
+            f"Unsupported grade '{grade}'. Available grades: {get_grades(include_indev=include_indev)}",
+        )
+    if not s or s not in reg[g] or (not include_indev and is_indev(g, s)):
         return (
             [],
             f"Unsupported subject '{subject}' for grade {g}. "
-            f"Available subjects: {sorted(reg[g].keys())}",
+            f"Available subjects: {get_subjects(g, include_indev=include_indev)}",
         )
 
     topic_map = reg[g][s]
@@ -294,7 +323,9 @@ def resolve_topics(
 
 
 def get_catalog(
-    grade: Optional[str] = None, subject: Optional[str] = None
+    grade: Optional[str] = None,
+    subject: Optional[str] = None,
+    include_indev: bool = False,
 ) -> Dict[str, object]:
     """Return structured JSON-serializable catalog, optionally filtered."""
     reg = _load_registry()
@@ -304,27 +335,33 @@ def get_catalog(
     grades_out: Dict[str, object] = {}
     total_topics = 0
 
-    for g in get_grades():
+    for g in get_grades(include_indev=include_indev):
         if g_filter and g != g_filter:
             continue
         subj_out: Dict[str, object] = {}
-        for s in sorted(reg[g].keys()):
+        for s in get_subjects(g, include_indev=include_indev):
             if s_filter and s != s_filter:
                 continue
             specs = list(reg[g][s].values())
             total_topics += len(specs)
-            subj_out[s] = {
+            subj_entry: Dict[str, object] = {
                 "label": SUBJECT_LABELS.get(s, _format_label(s)),
                 "topic_count": len(specs),
                 "topics": [sp.to_public_dict() for sp in specs],
             }
-        if s_filter and not subj_out:
+            if include_indev:
+                subj_entry["in_dev"] = is_indev(g, s)
+            subj_out[s] = subj_entry
+        if not subj_out:
             continue
-        grades_out[g] = {
+        grade_entry: Dict[str, object] = {
             "label": f"Grade {g}",
             "subject_count": len(subj_out),
             "subjects": subj_out,
         }
+        if include_indev:
+            grade_entry["in_dev"] = is_indev(g)
+        grades_out[g] = grade_entry
 
     return {
         "total_grades": len(grades_out),

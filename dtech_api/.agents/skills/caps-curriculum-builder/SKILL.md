@@ -32,6 +32,7 @@ Follow [CURRICULUM_BUILD_SOP.md](../../../CURRICULUM_BUILD_SOP.md) end-to-end wh
 1. Create or update `generators/grade<N>/<subject>/<prefix>_common.py`:
    - Enforce `300 easy / 500 medium / 200 hard` (`len == 1000`), `>= 6` canonically unique distractors, DBE cognitive + CAPS `term` tags, and clean sign/LaTeX formatters.
 2. Add any required exact-data SVG renderers to `dtech_diagrams.js` (escape `&`/`<`/`>` in `<text>`), verify with `node -c dtech_diagrams.js`, and check XML validity with `xml.etree.ElementTree.fromstring`.
+3. Register the new grade/subject in `INDEV_GRADES` / `INDEV_GRADE_SUBJECTS` (`registry.py`) so it can deploy to Oracle VM and sync immediately with `quiz-` for unlimited zero-quota Admin Testing in `admin.html` (`In-Dev Curriculum Lab`) while remaining hidden from public API/UI routes until sign-off.
 
 ### 3. Stage 2 & Stage 3 — Batch-by-Batch Authoring & Verification
 - Work in batches of **3–4 topics** (Paper 1 topics first, then Paper 2).

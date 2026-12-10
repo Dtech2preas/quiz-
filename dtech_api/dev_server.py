@@ -73,12 +73,14 @@ class DTechDevHandler(BaseHTTPRequestHandler):
             if not verify_gateway_secret(self.headers.get("X-Gateway-Secret")):
                 st, body = FORBIDDEN_ORIGIN_RESPONSE
             else:
-                st, body = handle_catalog(grade=qs.get("grade"), subject=qs.get("subject"))
+                inc_indev = (self.headers.get("X-Dtech-Indev") or "").strip() == "1"
+                st, body = handle_catalog(grade=qs.get("grade"), subject=qs.get("subject"), include_indev=inc_indev)
         elif parsed.path == "/v1/questions":
             if not verify_gateway_secret(self.headers.get("X-Gateway-Secret")):
                 st, body = FORBIDDEN_ORIGIN_RESPONSE
             else:
-                st, body = handle_questions(qs)
+                inc_indev = (self.headers.get("X-Dtech-Indev") or "").strip() == "1"
+                st, body = handle_questions(qs, include_indev=inc_indev)
         else:
             st, body = 404, {"error": f"Unknown route '{parsed.path}'"}
 
@@ -110,7 +112,8 @@ class DTechDevHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": "Request body must be a JSON object."})
             return
 
-        st, payload = handle_questions(body)
+        inc_indev = (self.headers.get("X-Dtech-Indev") or "").strip() == "1"
+        st, payload = handle_questions(body, include_indev=inc_indev)
         self._send_json(st, payload)
 
     def log_message(self, format: str, *args: Any) -> None:

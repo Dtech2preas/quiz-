@@ -58,8 +58,9 @@
                 <label for="admin-secret">Operator Secret</label>
                 <input id="admin-secret" class="mono" type="password" placeholder="Enter operator secret" />
             </div>
-            <div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button id="btn-load" type="button">Load Keys &amp; Plans</button>
+                <a href="#indev-lab-panel" class="btn secondary" style="text-decoration:none;">Open In-Dev Lab &darr;</a>
             </div>
         </div>
         <div id="admin-msg" class="muted" style="margin-top:10px; font-size:0.84rem;">
@@ -251,6 +252,97 @@
             </table>
         </div>
     </section>
+
+    <section class="panel" id="indev-lab-panel">
+        <div class="panel-head">
+            <div>
+                <h2 style="margin:0;">In-Dev Curriculum Lab</h2>
+                <p class="muted" style="margin:4px 0 0; font-size:0.84rem;">
+                    Test unreleased <code>[IN-DEV]</code> grades &amp; subjects freely with unlimited zero-quota access before flipping them public in <code>registry.py</code>.
+                </p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span class="badge ok">UNLIMITED &bull; ZERO QUOTA</span>
+                <button id="btn-indev-refresh" type="button" class="secondary sm">Refresh Catalog</button>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label for="indev-grade">Grade</label>
+                <select id="indev-grade">
+                    <option value="">Authenticate above to load catalog...</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-subject">Subject</label>
+                <select id="indev-subject">
+                    <option value="">—</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-topic">Topic</label>
+                <select id="indev-topic">
+                    <option value="all">all — Mixed across topic list</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-diff">Difficulty</label>
+                <select id="indev-diff">
+                    <option value="mixed">mixed (Easy + Medium + Hard)</option>
+                    <option value="easy">easy</option>
+                    <option value="medium">medium</option>
+                    <option value="hard">hard</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-mode">Mode</label>
+                <select id="indev-mode">
+                    <option value="mcq">mcq (Question + Distractors + Memo)</option>
+                    <option value="exam">exam (Open-ended + Memo)</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-diagrams">Diagrams</label>
+                <select id="indev-diagrams">
+                    <option value="svg">svg (Inline SVG Render)</option>
+                    <option value="config">config (Diagram JSON Spec)</option>
+                    <option value="none">none (Text + LaTeX only)</option>
+                </select>
+            </div>
+            <div>
+                <label for="indev-count">Count (1–500; SVG max 100)</label>
+                <input id="indev-count" class="mono" type="number" min="1" max="500" value="10" />
+            </div>
+            <div>
+                <label for="indev-seed">Seed (optional)</label>
+                <input id="indev-seed" class="mono" type="number" placeholder="Blank = random" />
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px;">
+            <label style="display:inline-flex; align-items:center; gap:8px; margin:0; cursor:pointer; text-transform:none; font-family:var(--font-sans); color:var(--text);">
+                <input id="indev-fresh" type="checkbox" checked style="width:auto;" />
+                <span>Force fresh parametric generation (<code>fresh=true</code>)</span>
+            </label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btn-indev-run" type="button">Run Unlimited Test</button>
+                <button id="btn-indev-toggle-json" type="button" class="secondary sm">Show Raw JSON</button>
+                <button id="btn-indev-copy-json" type="button" class="secondary sm">Copy JSON</button>
+            </div>
+        </div>
+
+        <div id="indev-status" class="muted" style="margin-top:12px; font-size:0.84rem;">
+            Authenticate above to browse both <code>[IN-DEV]</code> and <code>[LIVE]</code> grades.
+        </div>
+
+        <div id="indev-json-wrap" class="code-block hidden" style="margin-top:12px;">
+            <div class="code-head"><span>Raw Response JSON</span></div>
+            <pre style="max-height:360px; overflow:auto;"><code id="indev-json-code"></code></pre>
+        </div>
+
+        <div id="indev-results" style="display:grid; gap:12px; margin-top:14px;"></div>
+    </section>
 </main>
 
 <footer class="footer">
@@ -339,7 +431,13 @@ async function apiFetch(path, opts = {}) {
         ...opts,
         headers: { ...headers(), ...(opts.headers || {}) },
     });
-    const data = await res.json();
+    const raw = await res.text();
+    let data = {};
+    try {
+        data = raw ? JSON.parse(raw) : {};
+    } catch (_) {
+        data = { error: raw || `HTTP ${res.status}` };
+    }
     if (!res.ok) throw new Error(`${res.status} (${data.error_code || 'error'}): ${data.error || 'Request failed'}`);
     return data;
 }
@@ -411,6 +509,7 @@ async function loadAll() {
         periodLabel.textContent = `UTC Month: ${keysData.period} • ISO Week: ${keysData.week_period || '—'}`;
         allLoadedKeys = items;
         applyKeyFilter();
+        loadIndevCatalog().catch(() => {});
     } catch (err) {
         connPill.className = 'status-box err';
         connPill.innerHTML = '<span class="dot"></span><span>AUTH ERROR</span>';
@@ -751,6 +850,258 @@ btnClearSecret.addEventListener('click', () => {
     periodLabel.textContent = '';
     adminMsg.textContent = 'Session cleared. Enter your operator secret and click "Load Keys & Plans".';
     adminMsg.style.color = 'var(--muted)';
+    resetIndevLab();
+});
+
+// ---- In-Dev Curriculum Lab ----
+const indevGradeEl = document.getElementById('indev-grade');
+const indevSubjectEl = document.getElementById('indev-subject');
+const indevTopicEl = document.getElementById('indev-topic');
+const indevDiffEl = document.getElementById('indev-diff');
+const indevModeEl = document.getElementById('indev-mode');
+const indevDiagramsEl = document.getElementById('indev-diagrams');
+const indevCountEl = document.getElementById('indev-count');
+const indevSeedEl = document.getElementById('indev-seed');
+const indevFreshEl = document.getElementById('indev-fresh');
+const btnIndevRefresh = document.getElementById('btn-indev-refresh');
+const btnIndevRun = document.getElementById('btn-indev-run');
+const btnIndevToggleJson = document.getElementById('btn-indev-toggle-json');
+const btnIndevCopyJson = document.getElementById('btn-indev-copy-json');
+const indevStatusEl = document.getElementById('indev-status');
+const indevJsonWrapEl = document.getElementById('indev-json-wrap');
+const indevJsonCodeEl = document.getElementById('indev-json-code');
+const indevResultsEl = document.getElementById('indev-results');
+
+let indevCatalog = null;
+let lastIndevPayload = null;
+
+const SAFE_SVG_TAGS = new Set([
+    'svg', 'g', 'defs', 'marker', 'path', 'line', 'rect', 'circle', 'ellipse',
+    'polygon', 'polyline', 'text', 'tspan', 'title', 'desc',
+    'lineargradient', 'radialgradient', 'stop', 'clippath', 'use',
+]);
+
+function sanitizeSvg(rawSvg) {
+    if (!rawSvg || typeof rawSvg !== 'string') return '';
+    try {
+        const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+        const root = doc && doc.documentElement;
+        if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return '';
+        const scrub = (el) => {
+            if (!SAFE_SVG_TAGS.has(el.nodeName.toLowerCase())) {
+                el.remove();
+                return;
+            }
+            for (const attr of Array.from(el.attributes)) {
+                const n = attr.name.toLowerCase();
+                const v = String(attr.value || '').trim();
+                if (n.startsWith('on')) {
+                    el.removeAttribute(attr.name);
+                } else if ((n === 'href' || n === 'xlink:href') && !/^#[a-zA-Z0-9_-]+$/.test(v)) {
+                    el.removeAttribute(attr.name);
+                } else if (/javascript:|data:\s*text\/html|vbscript:/i.test(v)) {
+                    el.removeAttribute(attr.name);
+                }
+            }
+            for (const ch of Array.from(el.children)) scrub(ch);
+        };
+        scrub(root);
+        return root.parentNode ? new XMLSerializer().serializeToString(root) : '';
+    } catch (_) {
+        return '';
+    }
+}
+
+function resetIndevLab() {
+    indevCatalog = null;
+    lastIndevPayload = null;
+    indevGradeEl.innerHTML = '<option value="">Authenticate above to load catalog...</option>';
+    indevSubjectEl.innerHTML = '<option value="">—</option>';
+    indevTopicEl.innerHTML = '<option value="all">all — Mixed across topic list</option>';
+    indevStatusEl.textContent = 'Authenticate above to browse both [IN-DEV] and [LIVE] grades.';
+    indevStatusEl.style.color = 'var(--muted)';
+    indevJsonWrapEl.classList.add('hidden');
+    indevJsonCodeEl.textContent = '';
+    btnIndevToggleJson.textContent = 'Show Raw JSON';
+    indevResultsEl.innerHTML = '';
+}
+
+function populateIndevSubjects() {
+    const g = indevGradeEl.value;
+    const gObj = indevCatalog && indevCatalog.grades ? indevCatalog.grades[g] : null;
+    const subjs = gObj && gObj.subjects ? gObj.subjects : {};
+    const keys = Object.keys(subjs);
+    if (!keys.length) {
+        indevSubjectEl.innerHTML = '<option value="">—</option>';
+        indevTopicEl.innerHTML = '<option value="all">all</option>';
+        return;
+    }
+    const prev = indevSubjectEl.value;
+    indevSubjectEl.innerHTML = keys.map((sid) => {
+        const sObj = subjs[sid];
+        const tag = sObj.in_dev ? '[IN-DEV]' : '[LIVE]';
+        return `<option value="${escapeHtml(sid)}">${escapeHtml(`${tag} ${sObj.label || sid} (${sObj.topic_count} topics)`)}</option>`;
+    }).join('');
+    if (prev && subjs[prev]) indevSubjectEl.value = prev;
+    populateIndevTopics();
+}
+
+function populateIndevTopics() {
+    const g = indevGradeEl.value;
+    const s = indevSubjectEl.value;
+    const sObj = indevCatalog?.grades?.[g]?.subjects?.[s];
+    const topics = sObj && Array.isArray(sObj.topics) ? sObj.topics : [];
+    const prev = indevTopicEl.value;
+    indevTopicEl.innerHTML = `<option value="all">all — Mixed (${topics.length} topics)</option>` + topics.map((t) => {
+        const pTag = t.paper ? `P${t.paper} ` : '';
+        return `<option value="${escapeHtml(t.id)}">${escapeHtml(`${pTag}${t.label || t.id} (${t.id})`)}</option>`;
+    }).join('');
+    if (prev && (prev === 'all' || topics.some((t) => t.id === prev))) indevTopicEl.value = prev;
+}
+
+async function loadIndevCatalog() {
+    if (!secretEl.value.trim()) {
+        indevStatusEl.textContent = 'Enter your operator secret first.';
+        indevStatusEl.style.color = 'var(--warn)';
+        return;
+    }
+    indevStatusEl.textContent = 'Loading full origin catalog (including [IN-DEV])...';
+    indevStatusEl.style.color = 'var(--muted)';
+    try {
+        const data = await apiFetch('/v1/admin/indev/catalog');
+        indevCatalog = data;
+        const grades = Object.keys(data.grades || {});
+        if (!grades.length) {
+            indevGradeEl.innerHTML = '<option value="">No grades found</option>';
+            indevStatusEl.textContent = 'Catalog returned 0 grades.';
+            return;
+        }
+        const prevG = indevGradeEl.value;
+        indevGradeEl.innerHTML = grades.map((g) => {
+            const gObj = data.grades[g];
+            const tag = gObj.in_dev ? '[IN-DEV]' : '[LIVE]';
+            const cnt = Object.values(gObj.subjects || {}).reduce((acc, s) => acc + Number(s.topic_count || 0), 0);
+            return `<option value="${escapeHtml(g)}">${escapeHtml(`${tag} ${gObj.label || 'Grade ' + g} (${cnt} topics)`)}</option>`;
+        }).join('');
+        if (prevG && data.grades[prevG]) {
+            indevGradeEl.value = prevG;
+        } else {
+            const firstIndev = grades.find((g) => Boolean(data.grades[g]?.in_dev));
+            indevGradeEl.value = firstIndev || grades[0];
+        }
+        populateIndevSubjects();
+        const indevNames = grades.filter((g) => data.grades[g]?.in_dev).map((g) => `Grade ${g}`);
+        indevStatusEl.textContent = `Loaded ${grades.length} grade(s), ${data.total_topics} topics${indevNames.length ? ` (In-Dev: ${indevNames.join(', ')})` : ''}.`;
+        indevStatusEl.style.color = 'var(--ok)';
+    } catch (err) {
+        indevStatusEl.textContent = `Catalog load failed: ${err.message}`;
+        indevStatusEl.style.color = 'var(--err)';
+    }
+}
+
+indevGradeEl.addEventListener('change', populateIndevSubjects);
+indevSubjectEl.addEventListener('change', populateIndevTopics);
+btnIndevRefresh.addEventListener('click', loadIndevCatalog);
+
+btnIndevToggleJson.addEventListener('click', () => {
+    const hidden = indevJsonWrapEl.classList.toggle('hidden');
+    btnIndevToggleJson.textContent = hidden ? 'Show Raw JSON' : 'Hide Raw JSON';
+});
+
+btnIndevCopyJson.addEventListener('click', () => {
+    if (!lastIndevPayload) return;
+    navigator.clipboard.writeText(JSON.stringify(lastIndevPayload, null, 2)).then(() => {
+        btnIndevCopyJson.textContent = 'Copied';
+        setTimeout(() => { btnIndevCopyJson.textContent = 'Copy JSON'; }, 1400);
+    });
+});
+
+btnIndevRun.addEventListener('click', async () => {
+    if (!secretEl.value.trim()) {
+        indevStatusEl.textContent = 'Enter your operator secret above first.';
+        indevStatusEl.style.color = 'var(--warn)';
+        return;
+    }
+    const grade = indevGradeEl.value;
+    const subject = indevSubjectEl.value;
+    if (!grade || !subject) {
+        indevStatusEl.textContent = 'Select a grade and subject (click Refresh Catalog if empty).';
+        indevStatusEl.style.color = 'var(--warn)';
+        return;
+    }
+    const body = {
+        grade,
+        subject,
+        topic: indevTopicEl.value || 'all',
+        difficulty: indevDiffEl.value || 'mixed',
+        mode: indevModeEl.value || 'mcq',
+        diagrams: indevDiagramsEl.value || 'none',
+        count: Math.max(1, Math.min(500, Number(indevCountEl.value || 10))),
+        fresh: Boolean(indevFreshEl.checked),
+    };
+    const seedRaw = indevSeedEl.value.trim();
+    if (seedRaw !== '') body.seed = Number(seedRaw);
+
+    btnIndevRun.disabled = true;
+    btnIndevRun.textContent = 'Generating...';
+    indevStatusEl.textContent = `Running unlimited preview for Grade ${grade} ${subject} (${body.topic})...`;
+    indevStatusEl.style.color = 'var(--muted)';
+    const t0 = performance.now();
+    try {
+        const res = await apiFetch('/v1/admin/indev/questions', {
+            method: 'POST',
+            body: JSON.stringify(body),
+        });
+        const elapsedMs = Math.round(performance.now() - t0);
+        lastIndevPayload = res;
+        indevJsonCodeEl.textContent = JSON.stringify(res, null, 2);
+
+        const qs = Array.isArray(res.questions) ? res.questions : [];
+        const uniq = new Set(qs.map((q) => q.question)).size;
+        const diffCounts = { easy: 0, medium: 0, hard: 0 };
+        let svgCount = 0;
+        for (const q of qs) {
+            if (q.difficulty in diffCounts) diffCounts[q.difficulty] += 1;
+            if (q.diagram_svg) svgCount += 1;
+        }
+        const isInDevGrade = Boolean(indevCatalog?.grades?.[grade]?.in_dev || indevCatalog?.grades?.[grade]?.subjects?.[subject]?.in_dev);
+        indevStatusEl.innerHTML = `<strong style="color:var(--ok);">Delivered ${qs.length} questions</strong> (${uniq} unique) in <code>${elapsedMs}ms</code> &bull; E:${diffCounts.easy} / M:${diffCounts.medium} / H:${diffCounts.hard} &bull; SVGs:${svgCount} &bull; Stage: <strong>${isInDevGrade ? 'IN-DEV' : 'LIVE'}</strong> &bull; Quota consumed: <strong>0</strong>`;
+
+        indevResultsEl.innerHTML = qs.map((q, idx) => {
+            const tags = q.tags || {};
+            const metaLine = [
+                q.id || `Q${idx + 1}`,
+                (q.difficulty || '').toUpperCase(),
+                q.subtopic || tags.subtopic || '',
+                tags.term ? `Term ${tags.term}` : '',
+                tags.cognitive_level || '',
+            ].filter(Boolean).join(' • ');
+            const svgHtml = q.diagram_svg ? sanitizeSvg(q.diagram_svg) : '';
+            const optsHtml = Array.isArray(q.options) && q.options.length
+                ? `<ul style="margin:8px 0; padding-left:20px; display:grid; gap:4px;">${q.options.map((opt) => {
+                    const isCorr = opt === q.correct_answer;
+                    return `<li style="${isCorr ? 'color:var(--ok); font-weight:600;' : ''}">${escapeHtml(opt)}${isCorr ? ' ✓' : ''}</li>`;
+                }).join('')}</ul>`
+                : `<p style="margin:8px 0;"><strong style="color:var(--ok);">Answer:</strong> ${escapeHtml(q.correct_answer || '')}</p>`;
+            return `
+                <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:12px;">
+                    <div class="muted mono" style="font-size:0.75rem; margin-bottom:6px;">${escapeHtml(metaLine)}</div>
+                    <div style="font-weight:500; margin-bottom:8px;">${escapeHtml(q.question || '')}</div>
+                    ${svgHtml ? `<div style="margin:10px 0; max-width:380px;">${svgHtml}</div>` : ''}
+                    ${optsHtml}
+                    <div class="muted" style="font-size:0.84rem; border-top:1px solid var(--border); padding-top:6px; margin-top:6px;">
+                        <strong>Memo:</strong> ${escapeHtml(q.explanation || '—')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (err) {
+        indevStatusEl.textContent = `Preview failed: ${err.message}`;
+        indevStatusEl.style.color = 'var(--err)';
+    } finally {
+        btnIndevRun.disabled = false;
+        btnIndevRun.textContent = 'Run Unlimited Test';
+    }
 });
 
 btnLoad.addEventListener('click', loadAll);

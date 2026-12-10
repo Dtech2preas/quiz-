@@ -2100,6 +2100,68 @@ env.YOCO_WEBHOOK_SECRET = YOCO_WHSEC;
     assert.equal(typeof adminListRes.json.keys[0].credits_expired, 'boolean');
     assert.ok('credits_expires_at' in adminListRes.json.keys[0]);
 
+    // 18k) Unlimited Admin In-Dev preview endpoints require X-Admin-Secret, forward X-Dtech-Indev: 1,
+    // consume zero quota, and strip any client-spoofed X-Dtech-Indev header on public routes
+    const indevUnauthCat = await callWorker(env, '/v1/admin/indev/catalog', { method: 'GET' });
+    assert.equal(indevUnauthCat.status, 401);
+    const indevUnauthQs = await callWorker(env, '/v1/admin/indev/questions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { grade: '10', subject: 'mathematics', topic: 'algebra', count: 5 },
+    });
+    assert.equal(indevUnauthQs.status, 401);
+
+    let lastUpstreamIndevHeader = null;
+    const prevUp18k = upstreamHandler;
+    upstreamHandler = async (url, init) => {
+        const hdrs = init && init.headers ? new Headers(init.headers) : new Headers();
+        lastUpstreamIndevHeader = hdrs.get('X-Dtech-Indev');
+        if (String(url).includes('/v1/catalog')) {
+            return new Response(
+                JSON.stringify({ total_grades: 3, total_topics: 120, grades: { '10': { label: 'Grade 10', in_dev: true, subject_count: 1, subjects: {} } } }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+        }
+        if (String(url).includes('/v1/questions')) {
+            const body = JSON.parse(init && init.body ? init.body : '{}');
+            const cnt = Number(body.count || 20);
+            return new Response(
+                JSON.stringify({ meta: { count: cnt }, questions: Array.from({ length: cnt }, (_, i) => ({ id: i })) }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+        }
+        return prevUp18k(url, init);
+    };
+
+    const indevCatRes = await callWorker(env, '/v1/admin/indev/catalog', {
+        method: 'GET',
+        headers: ADMIN_HDRS,
+    });
+    assert.equal(indevCatRes.status, 200);
+    assert.equal(lastUpstreamIndevHeader, '1');
+    assert.equal(indevCatRes.json.grades['10'].in_dev, true);
+
+    lastUpstreamIndevHeader = null;
+    const indevQsRes = await callWorker(env, '/v1/admin/indev/questions', {
+        method: 'POST',
+        headers: ADMIN_HDRS,
+        body: { grade: '10', subject: 'mathematics', topic: 'algebra', count: 25, diagrams: 'svg', fresh: true },
+    });
+    assert.equal(indevQsRes.status, 200);
+    assert.equal(lastUpstreamIndevHeader, '1');
+    assert.equal(indevQsRes.json.meta.count, 25);
+
+    // Public catalog/questions with spoofed X-Dtech-Indev header must NEVER forward X-Dtech-Indev: 1
+    lastUpstreamIndevHeader = 'sentinel';
+    const spoofCatRes = await callWorker(env, '/v1/catalog?grade=12', {
+        method: 'GET',
+        headers: { 'X-API-Key': zeroKeyRes.json.api_key, 'X-Dtech-Indev': '1' },
+    });
+    assert.equal(spoofCatRes.status, 200);
+    assert.equal(lastUpstreamIndevHeader, null);
+
+    upstreamHandler = prevUp18k;
+
     console.log('[PASS] 18. Security & revenue protection suite (bypass, regen, locks, arbitrage, expiry, verify, admin & limits)');
 }
 

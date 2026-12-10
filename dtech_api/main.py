@@ -113,15 +113,18 @@ def health_head() -> Response:
 
 @app.get("/v1/catalog")
 def catalog(
+    request: Request,
     grade: Optional[str] = Query(default=None, description="Grade filter, e.g. 11 or 12"),
     subject: Optional[str] = Query(default=None, description="Subject filter, e.g. mathematics"),
 ) -> JSONResponse:
-    status, data = handle_catalog(grade=grade, subject=subject)
+    include_indev = (request.headers.get("x-dtech-indev") or "").strip() == "1"
+    status, data = handle_catalog(grade=grade, subject=subject, include_indev=include_indev)
     return JSONResponse(content=data, status_code=status)
 
 
 @app.get("/v1/questions")
 def get_questions(
+    request: Request,
     grade: str = Query(..., description="Grade level: 11 or 12"),
     subject: str = Query(..., description="Subject ID from /v1/catalog"),
     topic: str = Query("all", description="Topic ID, comma-separated IDs, or 'all'"),
@@ -133,6 +136,7 @@ def get_questions(
     diagrams: str = Query("none", description="none (default) | config | svg (beta)"),
     mode: str = Query("mcq", description="mcq | exam"),
 ) -> JSONResponse:
+    include_indev = (request.headers.get("x-dtech-indev") or "").strip() == "1"
     status, data = handle_questions(
         {
             "grade": grade,
@@ -145,7 +149,8 @@ def get_questions(
             "fresh": fresh,
             "diagrams": diagrams,
             "mode": mode,
-        }
+        },
+        include_indev=include_indev,
     )
     return JSONResponse(content=data, status_code=status)
 
@@ -168,7 +173,8 @@ async def post_questions(request: Request) -> JSONResponse:
         return JSONResponse(content={"error": "Invalid JSON body."}, status_code=400)
     if not isinstance(body, dict):
         return JSONResponse(content={"error": "Request body must be a JSON object."}, status_code=400)
-    status, data = await run_in_threadpool(handle_questions, body)
+    include_indev = (request.headers.get("x-dtech-indev") or "").strip() == "1"
+    status, data = await run_in_threadpool(handle_questions, body, include_indev=include_indev)
     return JSONResponse(content=data, status_code=status)
 
 

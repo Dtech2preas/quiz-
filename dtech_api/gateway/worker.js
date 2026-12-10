@@ -1015,7 +1015,7 @@ function validateQuestionParams(params) {
     return null;
 }
 
-function buildUpstreamHeaders(env, hasJsonBody = false, requestId = '') {
+function buildUpstreamHeaders(env, hasJsonBody = false, requestId = '', includeIndev = false) {
     const headers = new Headers({ Accept: 'application/json' });
     if (hasJsonBody) {
         headers.set('Content-Type', 'application/json');
@@ -1025,6 +1025,9 @@ function buildUpstreamHeaders(env, hasJsonBody = false, requestId = '') {
     }
     if (env && env.GATEWAY_SECRET) {
         headers.set('X-Gateway-Secret', String(env.GATEWAY_SECRET).trim());
+    }
+    if (includeIndev) {
+        headers.set('X-Dtech-Indev', '1');
     }
     return headers;
 }
@@ -3407,6 +3410,80 @@ async function handleAdminRequest(request, env, url) {
         }
         await Promise.all(ops);
         return adminJson({ deleted: true, key_hash: keyHash });
+    }
+
+    // Unlimited In-Dev Curriculum Preview (admin-only, zero quota/billing consumption)
+    if (path === '/v1/admin/indev/catalog' && request.method === 'GET') {
+        const upstreamBase = getUpstreamBase(env);
+        if (!isUpstreamConfigured(upstreamBase)) {
+            return adminError('Upstream API origin is not configured.', 503, 'origin_not_configured');
+        }
+        try {
+            const upstreamRes = await fetchWithTimeout(
+                `${upstreamBase}/v1/catalog${url.search}`,
+                {
+                    method: 'GET',
+                    headers: buildUpstreamHeaders(env, false, '', true),
+                },
+                UPSTREAM_CATALOG_TIMEOUT_MS
+            );
+            const rawText = await upstreamRes.text();
+            let parsed = null;
+            try {
+                parsed = rawText ? JSON.parse(rawText) : {};
+            } catch (_) {
+                return adminError('Upstream origin returned invalid JSON.', 502, 'upstream_bad_json');
+            }
+            return adminJson(parsed, upstreamRes.status);
+        } catch (err) {
+            return adminError(
+                err && err.isTimeout ? 'Upstream catalog request timed out.' : 'Failed to reach upstream origin.',
+                err && err.isTimeout ? 504 : 502,
+                err && err.isTimeout ? 'upstream_timeout' : 'upstream_unreachable'
+            );
+        }
+    }
+
+    if (path === '/v1/admin/indev/questions' && request.method === 'POST') {
+        const parsedBody = await readJsonBodyWithLimit(request, MAX_POST_BODY_BYTES);
+        if (!parsedBody.ok) {
+            return adminError(parsedBody.error, parsedBody.status, parsedBody.code);
+        }
+        const payload = parsedBody.data || {};
+        const upstreamBase = getUpstreamBase(env);
+        if (!isUpstreamConfigured(upstreamBase)) {
+            return adminError('Upstream API origin is not configured.', 503, 'origin_not_configured');
+        }
+        const rawCount = payload.count === undefined || payload.count === null || payload.count === '' ? 10 : Number(payload.count);
+        if (!Number.isInteger(rawCount) || rawCount < 1 || rawCount > ABSOLUTE_MAX_COUNT) {
+            return adminError(`'count' must be an integer between 1 and ${ABSOLUTE_MAX_COUNT}.`, 400, 'invalid_count');
+        }
+        const forwardBody = { ...payload, count: rawCount };
+        try {
+            const upstreamRes = await fetchWithTimeout(
+                `${upstreamBase}/v1/questions`,
+                {
+                    method: 'POST',
+                    headers: buildUpstreamHeaders(env, true, '', true),
+                    body: JSON.stringify(forwardBody),
+                },
+                UPSTREAM_QUESTIONS_TIMEOUT_MS
+            );
+            const rawText = await upstreamRes.text();
+            let parsed = null;
+            try {
+                parsed = rawText ? JSON.parse(rawText) : {};
+            } catch (_) {
+                return adminError('Upstream origin returned invalid JSON.', 502, 'upstream_bad_json');
+            }
+            return adminJson(parsed, upstreamRes.status);
+        } catch (err) {
+            return adminError(
+                err && err.isTimeout ? 'Upstream question generation timed out.' : 'Failed to reach upstream origin.',
+                err && err.isTimeout ? 504 : 502,
+                err && err.isTimeout ? 'upstream_timeout' : 'upstream_unreachable'
+            );
+        }
     }
 
     return adminError(`Unknown admin route '${path}'.`, 404, 'not_found');
