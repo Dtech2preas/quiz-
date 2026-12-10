@@ -33,42 +33,68 @@
 </header>
 
 <main class="wrap">
-    <section class="page-head">
-        <h1>API Key, Credits &amp; Quota Admin Console</h1>
-        <p class="lead">
-            Provision hashed developer keys across Subscriptions (Monthly/Weekly), Prepaid Credit Packs, and Pay-As-You-Go, top up credits, set caps, suspend keys, or reset period counters.
+    <section id="auth-gate" class="panel" style="max-width:540px; margin:48px auto;">
+        <div class="panel-head">
+            <h1 style="margin:0; font-size:1.35rem;">Operator Sign-In</h1>
+            <span class="badge warn">ADMIN ONLY</span>
+        </div>
+        <p class="muted" style="margin:0 0 14px; font-size:0.9rem;">
+            Authenticate with your gateway operator secret to unlock the admin console.
         </p>
+        <form id="auth-form" autocomplete="off" style="display:grid; gap:12px;">
+            <div>
+                <label for="gw-url">Gateway Base URL</label>
+                <input id="gw-url" class="mono" type="text" value="https://qapi.dtech-services.co.za" />
+            </div>
+            <div>
+                <label for="admin-secret">Operator Secret</label>
+                <input id="admin-secret" class="mono" type="password" required autocomplete="current-password" placeholder="Enter operator secret" />
+            </div>
+            <div>
+                <button id="btn-load" type="submit" style="width:100%;">Unlock Admin Console</button>
+            </div>
+        </form>
+        <div id="admin-msg" class="muted" style="margin-top:12px; font-size:0.84rem;">
+            Enter your operator secret to unlock the console.
+        </div>
         <div class="callout warn" style="margin:14px 0 0;">
             <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
             <code>sessionStorage</code> only and cleared when you close this tab or click <strong>Lock / Clear Secret</strong>.
         </div>
     </section>
 
-    <section class="panel">
-        <div class="panel-head">
-            <h2 style="margin:0;">Authenticate Gateway Session</h2>
-            <button id="btn-clear-secret" type="button" class="secondary sm">Lock / Clear Secret</button>
-        </div>
-        <div class="row">
-            <div class="grow">
-                <label for="gw-url">Gateway Base URL</label>
-                <input id="gw-url" class="mono" type="text" value="https://qapi.dtech-services.co.za" />
+    <div id="admin-workspace" class="hidden">
+        <section class="page-head">
+            <h1>API Key, Credits &amp; Quota Admin Console</h1>
+            <p class="lead">
+                Provision hashed developer keys across Subscriptions (Monthly/Weekly), Prepaid Credit Packs, and Pay-As-You-Go, top up credits, set caps, suspend keys, or reset period counters.
+            </p>
+            <div class="callout warn" style="margin:14px 0 0;">
+                <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
+                <code>sessionStorage</code> only and cleared when you close this tab or click <strong>Lock / Clear Secret</strong>.
             </div>
-            <div class="grow">
-                <label for="admin-secret">Operator Secret</label>
-                <input id="admin-secret" class="mono" type="password" placeholder="Enter operator secret" />
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button id="btn-load" type="button">Load Keys &amp; Plans</button>
-                <a href="#indev-lab-panel" class="btn secondary" style="text-decoration:none;">Open In-Dev Lab &darr;</a>
-            </div>
-        </div>
-        <div id="admin-msg" class="muted" style="margin-top:10px; font-size:0.84rem;">
-            Enter your operator secret to manage API keys.
-        </div>
-    </section>
+        </section>
 
-    <section class="kpi-strip" aria-label="Key summary metrics">
+        <section class="panel">
+            <div class="panel-head" style="margin-bottom:8px;">
+                <div>
+                    <h2 style="margin:0;">Authenticated Session</h2>
+                    <div class="muted" style="font-size:0.82rem; margin-top:4px;">
+                        Connected to <code id="session-gw-label">https://qapi.dtech-services.co.za</code>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <button id="btn-refresh" type="button" class="secondary sm">Refresh</button>
+                    <a href="#indev-lab-panel" class="btn secondary sm" style="text-decoration:none;">Open In-Dev Lab &darr;</a>
+                    <button id="btn-clear-secret" type="button" class="secondary sm">Lock / Clear Secret</button>
+                </div>
+            </div>
+            <div id="workspace-msg" class="muted" style="font-size:0.84rem;">
+                Authenticated.
+            </div>
+        </section>
+
+        <section class="kpi-strip" aria-label="Key summary metrics">
         <div class="kpi-cell">
             <div class="kpi-label">Issued Keys</div>
             <div id="kpi-total-keys" class="kpi-value">0</div>
@@ -107,18 +133,7 @@
             </div>
             <div>
                 <label for="new-plan">Plan Tier</label>
-                <select id="new-plan">
-                    <option value="free">free — Free Account / Sandbox [weekly] (100/wk, max 20, 8 rpm)</option>
-                    <option value="weekly">weekly — Weekly Pass [weekly] (3,000/wk, max 50, 30 rpm)</option>
-                    <option value="indie">indie — Indie / Tutor [monthly] (25,000/mo, max 100, 60 rpm)</option>
-                    <option value="indie_term">indie_term — Indie Term Pass 90d [monthly] (25,000/mo, max 100, 60 rpm)</option>
-                    <option value="school">school — School / Platform [monthly] (200,000/mo, max 150, 120 rpm)</option>
-                    <option value="school_term">school_term — School Term Pass 90d [monthly] (200,000/mo, max 150, 120 rpm)</option>
-                    <option value="enterprise">enterprise — Enterprise [monthly] (1,000,000/mo, max 250, 300 rpm)</option>
-                    <option value="credits">credits — Prepaid Credits [credits] (max 150, 90 rpm)</option>
-                    <option value="payg">payg — Pay-As-You-Go (Invoiced) [payg] (max 200, 120 rpm)</option>
-                    <option value="unlimited">unlimited — Unlimited Internal [monthly] (max 500, 600 rpm)</option>
-                </select>
+                <select id="new-plan"></select>
             </div>
             <div>
                 <label for="new-custom-quota">Custom Quota / PAYG Cap</label>
@@ -343,6 +358,7 @@
 
         <div id="indev-results" style="display:grid; gap:12px; margin-top:14px;"></div>
     </section>
+    </div>
 </main>
 
 <footer class="footer">
@@ -351,6 +367,12 @@
 </footer>
 
 <script>
+const authGate = document.getElementById('auth-gate');
+const authForm = document.getElementById('auth-form');
+const adminWorkspace = document.getElementById('admin-workspace');
+const sessionGwLabel = document.getElementById('session-gw-label');
+const workspaceMsg = document.getElementById('workspace-msg');
+const btnRefresh = document.getElementById('btn-refresh');
 const gwUrlEl = document.getElementById('gw-url');
 const secretEl = document.getElementById('admin-secret');
 const connPill = document.getElementById('conn-pill');
@@ -401,6 +423,7 @@ let allLoadedKeys = [];
 let activeCreditHash = '';
 let lastCreatedData = null;
 let showRawKey = false;
+let isAuthenticated = false;
 
 const savedSecret = sessionStorage.getItem('dtech_admin_secret');
 if (savedSecret) secretEl.value = savedSecret;
@@ -413,17 +436,59 @@ function escapeHtml(s) {
         .replace(/"/g, '&quot;');
 }
 
-function headers() {
-    const sec = secretEl.value.trim();
-    if (sec) sessionStorage.setItem('dtech_admin_secret', sec);
-    return {
-        'Content-Type': 'application/json',
-        'X-Admin-Secret': sec,
-    };
-}
-
 function baseUrl() {
     return gwUrlEl.value.trim().replace(/\/+$/, '');
+}
+
+function setAuthenticated(authed) {
+    isAuthenticated = Boolean(authed);
+    authGate.classList.toggle('hidden', isAuthenticated);
+    adminWorkspace.classList.toggle('hidden', !isAuthenticated);
+    if (isAuthenticated) {
+        sessionGwLabel.textContent = baseUrl();
+    }
+}
+
+function lockSession(reasonMsg, isError = false) {
+    sessionStorage.removeItem('dtech_admin_secret');
+    secretEl.value = '';
+    activeCreditHash = '';
+    allLoadedKeys = [];
+    loadedPlans = {};
+    lastCreatedData = null;
+    showRawKey = false;
+    keySearchEl.value = '';
+    newPlanEl.innerHTML = '';
+    creditPanel.classList.add('hidden');
+    createdBox.classList.add('hidden');
+    createdKeyText.textContent = '';
+    keysTbody.innerHTML = '<tr><td colspan="5" class="muted">Sign in to view issued API keys.</td></tr>';
+    kpiTotalKeys.textContent = '0';
+    kpiActiveKeys.textContent = '0';
+    kpiTotalUsed.textContent = '0';
+    kpiPaygSub.textContent = 'Questions delivered (200 OK)';
+    kpiCreditsPool.textContent = '0';
+    kpiPeriodSub.textContent = 'Month: — • Week: —';
+    keyCountEl.textContent = '0';
+    periodLabel.textContent = '';
+    workspaceMsg.textContent = '';
+    workspaceMsg.style.color = 'var(--muted)';
+    resetIndevLab();
+    setAuthenticated(false);
+    connPill.className = isError ? 'status-box err' : 'status-box';
+    connPill.innerHTML = isError
+        ? '<span class="dot"></span><span>AUTH ERROR</span>'
+        : '<span class="dot"></span><span>DISCONNECTED</span>';
+    adminMsg.textContent = reasonMsg;
+    adminMsg.style.color = isError ? 'var(--err)' : 'var(--muted)';
+    secretEl.focus();
+}
+
+function headers() {
+    return {
+        'Content-Type': 'application/json',
+        'X-Admin-Secret': secretEl.value.trim(),
+    };
 }
 
 async function apiFetch(path, opts = {}) {
@@ -438,7 +503,14 @@ async function apiFetch(path, opts = {}) {
     } catch (_) {
         data = { error: raw || `HTTP ${res.status}` };
     }
-    if (!res.ok) throw new Error(`${res.status} (${data.error_code || 'error'}): ${data.error || 'Request failed'}`);
+    if (!res.ok) {
+        const err = new Error(`${res.status} (${data.error_code || 'error'}): ${data.error || 'Request failed'}`);
+        err.status = res.status;
+        if ((res.status === 401 || res.status === 403) && isAuthenticated) {
+            lockSession('Session unauthorized — please sign in again.', true);
+        }
+        throw err;
+    }
     return data;
 }
 
@@ -470,17 +542,32 @@ function formatPlanOption(id, p) {
 }
 
 async function loadAll() {
-    adminMsg.textContent = 'Loading keys & plans...';
-    adminMsg.style.color = 'var(--muted)';
+    const sec = secretEl.value.trim();
+    if (!sec) {
+        setAuthenticated(false);
+        adminMsg.textContent = 'Enter your operator secret to unlock.';
+        adminMsg.style.color = 'var(--warn)';
+        return;
+    }
+    btnLoad.disabled = true;
+    btnLoad.textContent = 'Verifying...';
+    btnRefresh.disabled = true;
+    if (isAuthenticated) {
+        workspaceMsg.textContent = 'Refreshing keys & plans...';
+        workspaceMsg.style.color = 'var(--muted)';
+    } else {
+        adminMsg.textContent = 'Verifying operator secret...';
+        adminMsg.style.color = 'var(--muted)';
+    }
     try {
         const [plansData, keysData] = await Promise.all([
             apiFetch('/v1/admin/plans'),
             apiFetch('/v1/admin/keys'),
         ]);
+        sessionStorage.setItem('dtech_admin_secret', sec);
         connPill.className = 'status-box ok';
         connPill.innerHTML = '<span class="dot"></span><span>AUTHENTICATED</span>';
-        adminMsg.textContent = `Loaded ${keysData.total} API key(s) for month ${keysData.period} / week ${keysData.week_period || '—'}.`;
-        adminMsg.style.color = 'var(--ok)';
+        adminMsg.textContent = '';
 
         if (plansData.plans) {
             loadedPlans = plansData.plans;
@@ -509,12 +596,28 @@ async function loadAll() {
         periodLabel.textContent = `UTC Month: ${keysData.period} • ISO Week: ${keysData.week_period || '—'}`;
         allLoadedKeys = items;
         applyKeyFilter();
+        setAuthenticated(true);
+        workspaceMsg.textContent = `Loaded ${keysData.total} API key(s) for month ${keysData.period} / week ${keysData.week_period || '—'}.`;
+        workspaceMsg.style.color = 'var(--ok)';
         loadIndevCatalog().catch(() => {});
     } catch (err) {
-        connPill.className = 'status-box err';
-        connPill.innerHTML = '<span class="dot"></span><span>AUTH ERROR</span>';
-        adminMsg.textContent = err.message;
-        adminMsg.style.color = 'var(--err)';
+        if (err.status === 401 || err.status === 403) {
+            sessionStorage.removeItem('dtech_admin_secret');
+            setAuthenticated(false);
+        }
+        if (!isAuthenticated) {
+            connPill.className = 'status-box err';
+            connPill.innerHTML = '<span class="dot"></span><span>AUTH ERROR</span>';
+            adminMsg.textContent = err.message;
+            adminMsg.style.color = 'var(--err)';
+        } else {
+            workspaceMsg.textContent = err.message;
+            workspaceMsg.style.color = 'var(--err)';
+        }
+    } finally {
+        btnLoad.disabled = false;
+        btnLoad.textContent = 'Unlock Admin Console';
+        btnRefresh.disabled = false;
     }
 }
 
@@ -776,8 +879,8 @@ btnCreate.addEventListener('click', async () => {
         newClaimPinEl.checked = false;
         loadAll();
     } catch (err) {
-        adminMsg.textContent = err.message;
-        adminMsg.style.color = 'var(--err)';
+        workspaceMsg.textContent = err.message;
+        workspaceMsg.style.color = 'var(--err)';
     }
 });
 
@@ -828,29 +931,7 @@ btnToggleRawKey.addEventListener('click', () => {
 keySearchEl.addEventListener('input', applyKeyFilter);
 
 btnClearSecret.addEventListener('click', () => {
-    sessionStorage.removeItem('dtech_admin_secret');
-    secretEl.value = '';
-    activeCreditHash = '';
-    allLoadedKeys = [];
-    lastCreatedData = null;
-    keySearchEl.value = '';
-    creditPanel.classList.add('hidden');
-    createdBox.classList.add('hidden');
-    createdKeyText.textContent = '';
-    connPill.className = 'status-box';
-    connPill.innerHTML = '<span class="dot"></span><span>DISCONNECTED</span>';
-    keysTbody.innerHTML = '<tr><td colspan="5" class="muted">Session cleared. Enter your operator secret and click "Load Keys & Plans" above.</td></tr>';
-    kpiTotalKeys.textContent = '0';
-    kpiActiveKeys.textContent = '0';
-    kpiTotalUsed.textContent = '0';
-    kpiPaygSub.textContent = 'Questions delivered (200 OK)';
-    kpiCreditsPool.textContent = '0';
-    kpiPeriodSub.textContent = 'Month: — • Week: —';
-    keyCountEl.textContent = '0';
-    periodLabel.textContent = '';
-    adminMsg.textContent = 'Session cleared. Enter your operator secret and click "Load Keys & Plans".';
-    adminMsg.style.color = 'var(--muted)';
-    resetIndevLab();
+    lockSession('Session locked and secret cleared. Enter your operator secret to sign back in.', false);
 });
 
 // ---- In-Dev Curriculum Lab ----
@@ -1104,7 +1185,11 @@ btnIndevRun.addEventListener('click', async () => {
     }
 });
 
-btnLoad.addEventListener('click', loadAll);
+authForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadAll();
+});
+btnRefresh.addEventListener('click', loadAll);
 if (savedSecret) loadAll();
 </script>
 </body>
