@@ -1,0 +1,1306 @@
+[
+  {
+    "id": "MATH_P1_ALG_0999",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "For which values of $m$ will the roots of $x^2 - 6x + m = 0$ be non-real?",
+    "correct_answer": "m > 9",
+    "wrong_answers_pool": [
+      "m < 9",
+      "m >= 9",
+      "m <= 9",
+      "m > 4",
+      "m > 18",
+      "m = 9",
+      "m < -9"
+    ],
+    "explanation": "Non-real roots require $\\Delta < 0$: $(6)^2 - 4(1)m < 0 \\implies m > 9$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Nature of Roots",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_1"
+  },
+  {
+    "id": "MATH_P1_CALC_0750",
+    "topic": "Differential Calculus",
+    "question": "Determine the gradient of the tangent to $y = 5x^2 + 3x - 5$ at $x = 1$.",
+    "correct_answer": "13",
+    "wrong_answers_pool": [
+      "-2",
+      "9",
+      "-13",
+      "2",
+      "3",
+      "-1",
+      "1",
+      "17"
+    ],
+    "explanation": "$\\frac{dy}{dx} = 10x + 3$. At $x = 1$, $m = 13$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Tangents to Curves",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_2"
+  },
+  {
+    "id": "MATH_P1_PROB_0972",
+    "topic": "Probability",
+    "question": "A word is formed by randomly rearranging all letters of **\"ASSESSMENT\"**. Determine the probability that the arrangement starts with 'A' and ends with 'T'.",
+    "correct_answer": "1/90",
+    "wrong_answers_pool": [
+      "1/91",
+      "89/90",
+      "1/89",
+      "2/90",
+      "33/178",
+      "7/131",
+      "83/131",
+      "12/95"
+    ],
+    "explanation": "Total arrangements $n(S) = \\frac{10!}{\\text{repeats}} = 75600$. Fixing 'A' at the start and 'T' at the end leaves $(10-2)$ positions, giving $n(E) = 840$ favorable arrangements. $P = \\frac{840}{75600} = 1/90$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Probability with Counting Principle",
+      "cognitive_level": "Problem Solving",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_3"
+  },
+  {
+    "id": "MATH_P1_PROB_0402",
+    "topic": "Probability",
+    "question": "$10$ people, including Bandile and Khaya, are seated in a cinema queue. How many arrangements are possible if Bandile and Khaya must always sit next to each other?",
+    "correct_answer": "725760",
+    "wrong_answers_pool": [
+      "362880",
+      "181440",
+      "725780",
+      "2903040",
+      "725755",
+      "725770",
+      "725759",
+      "3628800"
+    ],
+    "explanation": "Treat Bandile and Khaya as a single unit. There are now $(10 - 1) = 9$ units, which can be arranged in $(9)!$ ways. The $2$ people can switch positions in $2!$ ways. Total $= (9)! \\times 2! = 725760$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Counting Principle",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_4"
+  },
+  {
+    "id": "MATH_P1_PROB_0595",
+    "topic": "Probability",
+    "question": "Given events $A$ and $B$ where $P(A) = 0.45$, $P(B) = 0.31$, and $P(A \\cap B) = 0.20$. Calculate $P(A \\cup B)$.",
+    "correct_answer": "0.56",
+    "wrong_answers_pool": [
+      "0.66",
+      "0.44",
+      "0.46",
+      "0.48",
+      "0.64",
+      "0.36",
+      "0.41",
+      "0.51"
+    ],
+    "explanation": "By the addition rule: $P(A \\cup B) = P(A) + P(B) - P(A \\cap B) = 0.45 + 0.31 - 0.20 = 0.56$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Addition Rule",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_5"
+  },
+  {
+    "id": "MATH_P1_ALG_0946",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Solve simultaneously for $x$ and $y$: $y - 1x = -3$ and $y = x^2 + 1x - 7$.",
+    "correct_answer": "(x = -2; y = -5) or (x = 2; y = -1)",
+    "wrong_answers_pool": [
+      "(x = 2; y = -5) or (x = -2; y = -1)",
+      "(x = -1; y = -4) or (x = 1; y = -2)",
+      "(x = -5; y = -2) or (x = -1; y = 2)",
+      "(x = -2; y = -1) or (x = 2; y = -5)",
+      "(x = -3; y = -5) or (x = 3; y = -1)",
+      "(x = -2; y = 5) or (x = 2; y = 1)"
+    ],
+    "explanation": "Substitute $y = 1x - 3$ into the quadratic: $x^2 - 0x - 4 = 0 \\implies (x + 2)(x - 2) = 0$, giving $(-2; -5)$ and $(2; -1)$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Simultaneous Equations",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_6"
+  },
+  {
+    "id": "MATH_P1_ALG_0971",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Determine the values of $k$ for which $x^2 + 2kx + (k + 6) = 0$ has real and unequal roots.",
+    "correct_answer": "k < -2 or k > 3",
+    "wrong_answers_pool": [
+      "-2 < k < 3",
+      "k <= -2 or k >= 3",
+      "-3 < k < 2",
+      "k < -3 or k > 2",
+      "k = -2 or k = 3",
+      "k > 3",
+      "k < -2"
+    ],
+    "explanation": "$\\Delta = 4k^2 - 4(k + 6) = 4(k + 2)(k - 3) > 0 \\implies k < -2$ or $k > 3$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Nature of Roots",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_7"
+  },
+  {
+    "id": "MATH_P1_CALC_0854",
+    "topic": "Differential Calculus",
+    "question": "For the cubic function $f(x) = -x^3 - 12x^2 - 1x + 8$, on which interval is the graph concave down?",
+    "correct_answer": "x > -4",
+    "wrong_answers_pool": [
+      "x < -4",
+      "x > -2",
+      "x < -6",
+      "x = -4",
+      "-5 < x < -3",
+      "x >= 4",
+      "x in R"
+    ],
+    "explanation": "$f''(x) = -6x - 24$. Inflection at $x = -4$; concave down ($f''(x)<0$) gives $x > -4$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_8"
+  },
+  {
+    "id": "MATH_P1_FUNC_0307",
+    "topic": "Functions and Graphs",
+    "question": "Calculate the coordinates of the turning point of the parabola $f(x) = x^2 - 6x - 6$.",
+    "correct_answer": "(3; -15)",
+    "wrong_answers_pool": [
+      "(-3; -15)",
+      "(3; 15)",
+      "(-3; 15)",
+      "(4; -16)",
+      "(2; -14)",
+      "(-15; 3)",
+      "(0; -6)"
+    ],
+    "explanation": "$x = -\\frac{b}{2a} = -\\frac{-6}{2(1)} = 3$. Substituting into $f(3) = -15 \\implies (3; -15)$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Functions",
+      "subtopic": "Parabola Turning Point",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_9"
+  },
+  {
+    "id": "MATH_P1_PROB_0940",
+    "topic": "Probability",
+    "question": "In a cohort of $113$ Grade 12 learners: $43$ take Mathematics, $63$ take Physical Sciences, and $62$ take Life Sciences. Furthermore, $24$ take Mathematics and Physical Sciences, $26$ take Mathematics and Life Sciences, $32$ take Physical Sciences and Life Sciences, while $10$ learners take none of these three subjects. How many learners take ALL THREE subjects?",
+    "correct_answer": "17",
+    "wrong_answers_pool": [
+      "68",
+      "19",
+      "34",
+      "51",
+      "85",
+      "18",
+      "16",
+      "22"
+    ],
+    "explanation": "Using the inclusion-exclusion formula: Total learners $= n(M) + n(P) + n(L) - [n(M \\cap P) + n(M \\cap L) + n(P \\cap L)] + x + \\text{neither}$. $113 = 43 + 63 + 62 - (24 + 26 + 32) + x + 10$. Solving for $x$: $x = 17$ learners take all three subjects.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Venn Diagrams",
+      "cognitive_level": "Problem Solving",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_10"
+  },
+  {
+    "id": "MATH_P1_FIN_0911",
+    "topic": "Financial Mathematics",
+    "question": "A company buys equipment for R500,000. It depreciates at $18\\%$ p.a. on a reducing-balance basis over $4$ years, while replacement cost increases by $8\\%$ p.a. compound inflation. If the old equipment is traded in at scrap value, what net amount must a sinking fund accumulate over the $4$ years?",
+    "correct_answer": "R454,183.60",
+    "wrong_answers_pool": [
+      "R680,244.48",
+      "R226,060.88",
+      "R906,305.36",
+      "R508,685.63",
+      "R399,681.57",
+      "R469,183.60",
+      "R439,183.60"
+    ],
+    "explanation": "Replacement cost $= 500000(1 + 0.08)^{4} = \\text{R}680,244.48$. Scrap value $= 500000(1 - 0.18)^{4} = \\text{R}226,060.88$. Sinking fund required $= \\text{R}680,244.48 - \\text{R}226,060.88 = \\text{R}454,183.60$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Sinking Funds",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_11"
+  },
+  {
+    "id": "MATH_P1_FIN_0804",
+    "topic": "Financial Mathematics",
+    "question": "A borrower repays a loan of R310,000 at $11.0\\%$ p.a. compounded monthly by making regular monthly payments of R5,800. How many full monthly payments of R5,800 are required before a smaller final payment?",
+    "correct_answer": "73 full payments",
+    "wrong_answers_pool": [
+      "74 full payments",
+      "72 full payments",
+      "77 full payments",
+      "69 full payments",
+      "81 full payments",
+      "65 full payments",
+      "53 full payments"
+    ],
+    "explanation": "$1 - \\frac{310000 \\cdot i}{5800} = (1 + i)^{-n} \\implies n = 73.78$. Therefore, $73$ full monthly payments are required (with a smaller final payment).",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Loan Term (Logarithms)",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_12"
+  },
+  {
+    "id": "MATH_P1_CALC_0457",
+    "topic": "Differential Calculus",
+    "question": "Find the x-coordinate of the point of inflection of the curve $f(x) = -x^3 - 6x^2 + 4x - 1$.",
+    "correct_answer": "-2",
+    "wrong_answers_pool": [
+      "-6",
+      "2",
+      "3",
+      "-1",
+      "1",
+      "-3",
+      "-16",
+      "-13"
+    ],
+    "explanation": "$f'(x) = -3x^2 - 12x + 4$, $f''(x) = -6x - 12 = 0 \\implies x = -2$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Points of Inflection",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_13"
+  },
+  {
+    "id": "MATH_P1_SEQ_0604",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $7;\\ 15;\\ 23;\\ \\dots$, determine the term position $n$ if $T_n = 231$.",
+    "correct_answer": "n = 29",
+    "wrong_answers_pool": [
+      "n = 30",
+      "n = 28",
+      "n = 32",
+      "n = 26",
+      "n = 58",
+      "n = 14",
+      "n = 34"
+    ],
+    "explanation": "$T_n = 7 + 8(n - 1) = 231 \\implies n = 29$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_14"
+  },
+  {
+    "id": "MATH_P1_SEQ_0991",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In an arithmetic sequence, $T_{6} = 38$ and $T_{15} = 83$. Find the first term ($a$) and common difference ($d$).",
+    "correct_answer": "a = 13 and d = 5",
+    "wrong_answers_pool": [
+      "a = 5 and d = 13",
+      "a = 14 and d = 5",
+      "a = 13 and d = 6",
+      "a = 11 and d = 7",
+      "a = -13 and d = 5",
+      "a = 13 and d = -5"
+    ],
+    "explanation": "Subtracting $T_{6} = a + 5d$ from $T_{15} = a + 14d$ gives $9d = 45 \\implies d = 5,\\ a = 13$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Simultaneous Arithmetic Sequences",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_15"
+  },
+  {
+    "id": "MATH_P1_FIN_0520",
+    "topic": "Financial Mathematics",
+    "question": "A loan of R625,000 is repaid over $15$ years ($180$ monthly installments) at $10.5\\%$ p.a. compounded monthly. Calculate the monthly repayment.",
+    "correct_answer": "R6,908.74",
+    "wrong_answers_pool": [
+      "R7,737.79",
+      "R6,079.69",
+      "R7,558.74",
+      "R6,258.74",
+      "R3,472.22",
+      "R7,323.26",
+      "R6,494.22"
+    ],
+    "explanation": "$x = \\frac{P_v i}{1 - (1 + i)^{-n}} = \\text{R}6,908.74$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Present Value Annuities",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_16"
+  },
+  {
+    "id": "MATH_P1_ALG_0942",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Solve simultaneously for $x$ and $y$: $y - 2x = 1$ and $y = x^2 + 5x + 1$.",
+    "correct_answer": "(x = -3; y = -5) or (x = 0; y = 1)",
+    "wrong_answers_pool": [
+      "(x = 3; y = -5) or (x = 0; y = 1)",
+      "(x = -2; y = -4) or (x = -1; y = 0)",
+      "(x = -5; y = -3) or (x = 1; y = 0)",
+      "(x = -3; y = 1) or (x = 0; y = -5)",
+      "(x = -4; y = -5) or (x = 1; y = 1)",
+      "(x = -3; y = 5) or (x = 0; y = -1)"
+    ],
+    "explanation": "Substitute $y = 2x + 1$ into the quadratic: $x^2 + 3x + 0 = 0 \\implies (x + 3)(x - 0) = 0$, giving $(-3; -5)$ and $(0; 1)$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Simultaneous Equations",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_17"
+  },
+  {
+    "id": "MATH_P1_CALC_0878",
+    "topic": "Differential Calculus",
+    "question": "For the cubic function $f(x) = -x^3 + 1x + 9$, on which interval is the graph concave down?",
+    "correct_answer": "x > 0",
+    "wrong_answers_pool": [
+      "x < 0",
+      "x > 2",
+      "x < -2",
+      "x = 0",
+      "-1 < x < 1",
+      "x >= 0",
+      "x in R"
+    ],
+    "explanation": "$f''(x) = -6x + 0$. Inflection at $x = 0$; concave down ($f''(x)<0$) gives $x > 0$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_18"
+  },
+  {
+    "id": "MATH_P1_FIN_0399",
+    "topic": "Financial Mathematics",
+    "question": "A loan of R1,325,000 is repaid over $5$ years ($60$ monthly installments) at $11.0\\%$ p.a. compounded monthly. Calculate the monthly repayment.",
+    "correct_answer": "R28,808.71",
+    "wrong_answers_pool": [
+      "R32,265.76",
+      "R25,351.66",
+      "R29,458.71",
+      "R28,158.71",
+      "R22,083.33",
+      "R30,537.23",
+      "R27,080.19"
+    ],
+    "explanation": "$x = \\frac{P_v i}{1 - (1 + i)^{-n}} = \\text{R}28,808.71$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Present Value Annuities",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_19"
+  },
+  {
+    "id": "MATH_P1_FIN_0627",
+    "topic": "Financial Mathematics",
+    "question": "An investor deposits R3,300 at the end of each month into an annuity earning $10.5\\%$ p.a. compounded monthly for $12$ years ($144$ months). What is the future value ($F_v$) of the investment?",
+    "correct_answer": "R945,177.73",
+    "wrong_answers_pool": [
+      "R1,039,695.50",
+      "R850,659.96",
+      "R475,200.00",
+      "R948,677.73",
+      "R941,677.73",
+      "R1,134,213.28",
+      "R756,142.18"
+    ],
+    "explanation": "$F_v = \\frac{x[(1 + i)^n - 1]}{i} = \\text{R}945,177.73$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Future Value Annuities",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_20"
+  },
+  {
+    "id": "MATH_P1_SEQ_0759",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $17;\\ 21;\\ 25;\\ \\dots$, determine the term position $n$ if $T_n = 81$.",
+    "correct_answer": "n = 17",
+    "wrong_answers_pool": [
+      "n = 18",
+      "n = 16",
+      "n = 20",
+      "n = 14",
+      "n = 34",
+      "n = 8",
+      "n = 22"
+    ],
+    "explanation": "$T_n = 17 + 4(n - 1) = 81 \\implies n = 17$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_21"
+  },
+  {
+    "id": "MATH_P1_FIN_0979",
+    "topic": "Financial Mathematics",
+    "question": "A borrower takes out a loan of R140,000 at $12.0\\%$ p.a. compounded monthly. The first payment is made $3$ months after the loan is granted, followed by $47$ further monthly payments ($48$ total payments). Calculate the required monthly repayment.",
+    "correct_answer": "R3,760.84",
+    "wrong_answers_pool": [
+      "R3,686.74",
+      "R3,798.45",
+      "R4,212.14",
+      "R3,309.54",
+      "R4,210.84",
+      "R3,310.84",
+      "R2,916.67"
+    ],
+    "explanation": "Interest capitalizes for $2$ months: $P_{2} = \\text{R}142,814.00$. Then $x = \\frac{P_{2} i}{1 - (1 + i)^{-48}} = \\text{R}3,760.84$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Deferred Annuities",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_22"
+  },
+  {
+    "id": "MATH_P1_FIN_0958",
+    "topic": "Financial Mathematics",
+    "question": "A borrower repays a loan of R140,000 at $8.0\\%$ p.a. compounded monthly by making regular monthly payments of R3,800. How many full monthly payments of R3,800 are required before a smaller final payment?",
+    "correct_answer": "42 full payments",
+    "wrong_answers_pool": [
+      "43 full payments",
+      "41 full payments",
+      "46 full payments",
+      "38 full payments",
+      "50 full payments",
+      "34 full payments",
+      "37 full payments"
+    ],
+    "explanation": "$1 - \\frac{140000 \\cdot i}{3800} = (1 + i)^{-n} \\implies n = 42.42$. Therefore, $42$ full monthly payments are required (with a smaller final payment).",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Loan Term (Logarithms)",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_23"
+  },
+  {
+    "id": "MATH_P1_CALC_0836",
+    "topic": "Differential Calculus",
+    "question": "A cubic function $f(x)$ has local turning points at $(-3; 8)$ and $(1; -14)$. For which values of $k$ will the equation $f(x) = k$ have three distinct real roots?",
+    "correct_answer": "-14 < k < 8",
+    "wrong_answers_pool": [
+      "k < -14 or k > 8",
+      "-3 < k < 1",
+      "k = -14 or k = 8",
+      "-14 <= k <= 8",
+      "k > 0",
+      "k < 8",
+      "k > -14"
+    ],
+    "explanation": "A horizontal line $y = k$ cuts the cubic in three distinct points when $k$ lies strictly between the local minimum and maximum: $-14 < k < 8$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_24"
+  },
+  {
+    "id": "MATH_P1_PROB_0906",
+    "topic": "Probability",
+    "question": "In a cohort of $115$ Grade 12 learners: $62$ take Mathematics, $54$ take Physical Sciences, and $53$ take Life Sciences. Furthermore, $21$ take Mathematics and Physical Sciences, $29$ take Mathematics and Life Sciences, $27$ take Physical Sciences and Life Sciences, while $10$ learners take none of these three subjects. How many learners take ALL THREE subjects?",
+    "correct_answer": "13",
+    "wrong_answers_pool": [
+      "23",
+      "14",
+      "52",
+      "18",
+      "26",
+      "65",
+      "12",
+      "11"
+    ],
+    "explanation": "Using the inclusion-exclusion formula: Total learners $= n(M) + n(P) + n(L) - [n(M \\cap P) + n(M \\cap L) + n(P \\cap L)] + x + \\text{neither}$. $115 = 62 + 54 + 53 - (21 + 29 + 27) + x + 10$. Solving for $x$: $x = 13$ learners take all three subjects.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Venn Diagrams",
+      "cognitive_level": "Problem Solving",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_25"
+  },
+  {
+    "id": "MATH_P1_FIN_0530",
+    "topic": "Financial Mathematics",
+    "question": "An investor deposits R5,800 at the end of each month into an annuity earning $10.0\\%$ p.a. compounded monthly for $6$ years ($72$ months). What is the future value ($F_v$) of the investment?",
+    "correct_answer": "R569,045.62",
+    "wrong_answers_pool": [
+      "R625,950.18",
+      "R512,141.06",
+      "R417,600.00",
+      "R572,545.62",
+      "R565,545.62",
+      "R682,854.74",
+      "R455,236.50"
+    ],
+    "explanation": "$F_v = \\frac{x[(1 + i)^n - 1]}{i} = \\text{R}569,045.62$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Future Value Annuities",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_26"
+  },
+  {
+    "id": "MATH_P1_FUNC_0666",
+    "topic": "Functions and Graphs",
+    "question": "State the range of the exponential function $f(x) = 3^{x - 2} + 3$.",
+    "correct_answer": "y > 3",
+    "wrong_answers_pool": [
+      "y \\ge 3",
+      "y < 3",
+      "y \\le 3",
+      "y \\in \\mathbb{R}",
+      "y > 0",
+      "y > -3",
+      "x > 3"
+    ],
+    "explanation": "Since $3^{x - 2} > 0$ for all real $x$, the range is $y > 3$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Functions",
+      "subtopic": "Function Range",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_27"
+  },
+  {
+    "id": "MATH_P1_SEQ_0723",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $26;\\ 32;\\ 38;\\ \\dots$, determine the term position $n$ if $T_n = 260$.",
+    "correct_answer": "n = 40",
+    "wrong_answers_pool": [
+      "n = 41",
+      "n = 39",
+      "n = 43",
+      "n = 37",
+      "n = 80",
+      "n = 20",
+      "n = 45"
+    ],
+    "explanation": "$T_n = 26 + 6(n - 1) = 260 \\implies n = 40$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_28"
+  },
+  {
+    "id": "MATH_P1_FUNC_0890",
+    "topic": "Functions and Graphs",
+    "question": "The parabola $f(x) = -(x - 2)(x - 6)$ and the line $g(x) = x - 5$ are sketched. For which values of $x$ is $f(x) \\cdot g(x) \\le 0$ for $x > 0$?",
+    "correct_answer": "2 <= x <= 5 or x >= 6",
+    "wrong_answers_pool": [
+      "x <= 2 or 5 <= x <= 6",
+      "2 < x < 6",
+      "5 <= x <= 6",
+      "x >= 5",
+      "0 < x <= 2",
+      "2 <= x <= 6"
+    ],
+    "explanation": "$f(x) \\ge 0$ on $[2; 6]$ and $g(x) \\ge 0$ for $x \\ge 5$; opposite signs or zeros occur on $2 <= x <= 5 or x >= 6$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Functions",
+      "subtopic": "Graphical Inequalities",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_29"
+  },
+  {
+    "id": "MATH_P1_CALC_0436",
+    "topic": "Differential Calculus",
+    "question": "Find the x-coordinates of the stationary points of the function $f(x) = x^3 + 3x^2 - 9x - 5$.",
+    "correct_answer": "x = -3 and x = 1",
+    "wrong_answers_pool": [
+      "x = 3 and x = -1",
+      "x = -3 and x = -1",
+      "x = 3 and x = 1",
+      "x = -2 and x = 0",
+      "x = -3 only",
+      "x = 1 only",
+      "x = 0 and x = 1"
+    ],
+    "explanation": "$f'(x) = 3x^2 + 6x - 9 = 0 \\implies 3(x + 3)(x - 1) = 0 \\implies x = -3 and x = 1$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Stationary Points",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_30"
+  },
+  {
+    "id": "MATH_P1_FIN_0810",
+    "topic": "Financial Mathematics",
+    "question": "A borrower takes out a loan of R840,000 at $13.5\\%$ p.a. compounded monthly. The first payment is made $3$ months after the loan is granted, followed by $95$ further monthly payments ($96$ total payments). Calculate the required monthly repayment.",
+    "correct_answer": "R14,678.84",
+    "wrong_answers_pool": [
+      "R14,354.05",
+      "R14,843.98",
+      "R16,440.30",
+      "R12,917.38",
+      "R15,128.84",
+      "R14,228.84",
+      "R8,750.00"
+    ],
+    "explanation": "Interest capitalizes for $2$ months: $P_{2} = \\text{R}859,006.31$. Then $x = \\frac{P_{2} i}{1 - (1 + i)^{-96}} = \\text{R}14,678.84$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Deferred Annuities",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_31"
+  },
+  {
+    "id": "MATH_P1_ALG_0347",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Solve for $x$: $x^2 - 7x + 12 < 0$",
+    "correct_answer": "3 < x < 4",
+    "wrong_answers_pool": [
+      "x < 3 or x > 4",
+      "3 \\le x \\le 4",
+      "x \\le 3 or x \\ge 4",
+      "-4 < x < -3",
+      "x < -4 or x > -3",
+      "x > 4",
+      "x < 3"
+    ],
+    "explanation": "$(x - 3)(x - 4) < 0$. The parabola is below the x-axis between the critical values: $3 < x < 4$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Quadratic Inequalities",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_32"
+  },
+  {
+    "id": "MATH_P1_PROB_0987",
+    "topic": "Probability",
+    "question": "All letters of the word **\"PROBABILITY\"** are randomly shuffled in a straight row. Calculate the probability that the arrangement starts with 'B' and ends with 'Y'.",
+    "correct_answer": "1/55",
+    "wrong_answers_pool": [
+      "1/56",
+      "2/55",
+      "1/54",
+      "54/55",
+      "20/57",
+      "89/98",
+      "71/75",
+      "34/41"
+    ],
+    "explanation": "Total arrangements $n(S) = \\frac{11!}{\\text{repeats}} = 9979200$. Fixing 'B' at the start and 'Y' at the end leaves $(11-2)$ positions, giving $n(E) = 181440$ favorable arrangements. $P = \\frac{181440}{9979200} = 1/55$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Probability with Counting Principle",
+      "cognitive_level": "Problem Solving",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_33"
+  },
+  {
+    "id": "MATH_P1_SEQ_0410",
+    "topic": "Patterns, Sequences and Series",
+    "question": "Which term of the arithmetic progression $4;\\ 8;\\ 12;\\ \\dots$ is equal to $100$?",
+    "correct_answer": "n = 25",
+    "wrong_answers_pool": [
+      "n = 26",
+      "n = 24",
+      "n = 27",
+      "n = 23",
+      "n = 50",
+      "n = 12",
+      "n = 100"
+    ],
+    "explanation": "$T_n = a + (n - 1)d = 4 + 4(n - 1) = 100 \\implies 4(n - 1) = 96 \\implies n - 1 = 24 \\implies n = 25$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_34"
+  },
+  {
+    "id": "MATH_P1_CALC_0914",
+    "topic": "Differential Calculus",
+    "question": "The displacement of a particle along a straight line is $s(t) = 2t^3 - 24t^2 + 42t + 11$ (metres, $t \\ge 0$). At what times $t$ is the particle momentarily at rest?",
+    "correct_answer": "t = 1 s and t = 7 s",
+    "wrong_answers_pool": [
+      "t = 1 s",
+      "t = 7 s",
+      "t = 2 s and t = 8 s",
+      "t = 8 s",
+      "t = 0 s and t = 7 s",
+      "t = 1 s and t = 9 s"
+    ],
+    "explanation": "$v(t) = s'(t) = 6t^2 - 48t + 42 = 6(t - 1)(t - 7) = 0 \\implies t = 1$ s and $t = 7$ s.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_35"
+  },
+  {
+    "id": "MATH_P1_PROB_0912",
+    "topic": "Probability",
+    "question": "In a cohort of $100$ Grade 12 learners: $42$ take Mathematics, $48$ take Physical Sciences, and $37$ take Life Sciences. Furthermore, $14$ take Mathematics and Physical Sciences, $14$ take Mathematics and Life Sciences, $16$ take Physical Sciences and Life Sciences, while $11$ learners take none of these three subjects. How many learners take ALL THREE subjects?",
+    "correct_answer": "6",
+    "wrong_answers_pool": [
+      "2",
+      "5",
+      "24",
+      "18",
+      "16",
+      "26",
+      "1",
+      "12"
+    ],
+    "explanation": "Using the inclusion-exclusion formula: Total learners $= n(M) + n(P) + n(L) - [n(M \\cap P) + n(M \\cap L) + n(P \\cap L)] + x + \\text{neither}$. $100 = 42 + 48 + 37 - (14 + 14 + 16) + x + 11$. Solving for $x$: $x = 6$ learners take all three subjects.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Venn Diagrams",
+      "cognitive_level": "Problem Solving",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_36"
+  },
+  {
+    "id": "MATH_P1_FUNC_0657",
+    "topic": "Functions and Graphs",
+    "question": "State the range of the exponential function $f(x) = 6^{x + 2} - 10$.",
+    "correct_answer": "y > -10",
+    "wrong_answers_pool": [
+      "y \\ge -10",
+      "y < -10",
+      "y \\le -10",
+      "y \\in \\mathbb{R}",
+      "y > 0",
+      "y > 10",
+      "x > -10"
+    ],
+    "explanation": "Since $6^{x + 2} > 0$ for all real $x$, the range is $y > -10$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Functions",
+      "subtopic": "Function Range",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_37"
+  },
+  {
+    "id": "MATH_P1_CALC_0949",
+    "topic": "Differential Calculus",
+    "question": "A cubic function $f(x)$ has local turning points at $(-2; 3)$ and $(3; -16)$. For which values of $k$ will the equation $f(x) = k$ have three distinct real roots?",
+    "correct_answer": "-16 < k < 3",
+    "wrong_answers_pool": [
+      "k < -16 or k > 3",
+      "-2 < k < 3",
+      "k = -16 or k = 3",
+      "-16 <= k <= 3",
+      "k > 0",
+      "k < 3",
+      "k > -16"
+    ],
+    "explanation": "A horizontal line $y = k$ cuts the cubic in three distinct points when $k$ lies strictly between the local minimum and maximum: $-16 < k < 3$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_38"
+  },
+  {
+    "id": "MATH_P1_SEQ_0404",
+    "topic": "Patterns, Sequences and Series",
+    "question": "Which term of the arithmetic progression $3;\\ 8;\\ 13;\\ \\dots$ is equal to $198$?",
+    "correct_answer": "n = 40",
+    "wrong_answers_pool": [
+      "n = 41",
+      "n = 39",
+      "n = 42",
+      "n = 38",
+      "n = 80",
+      "n = 20",
+      "n = 100"
+    ],
+    "explanation": "$T_n = a + (n - 1)d = 3 + 5(n - 1) = 198 \\implies 5(n - 1) = 195 \\implies n - 1 = 39 \\implies n = 40$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_39"
+  },
+  {
+    "id": "MATH_P1_FIN_0913",
+    "topic": "Financial Mathematics",
+    "question": "A company buys equipment for R225,000. It depreciates at $20\\%$ p.a. on a reducing-balance basis over $5$ years, while replacement cost increases by $10\\%$ p.a. compound inflation. If the old equipment is traded in at scrap value, what net amount must a sinking fund accumulate over the $5$ years?",
+    "correct_answer": "R288,636.75",
+    "wrong_answers_pool": [
+      "R362,364.75",
+      "R73,728.00",
+      "R436,092.75",
+      "R323,273.16",
+      "R254,000.34",
+      "R303,636.75",
+      "R273,636.75"
+    ],
+    "explanation": "Replacement cost $= 225000(1 + 0.1)^{5} = \\text{R}362,364.75$. Scrap value $= 225000(1 - 0.2)^{5} = \\text{R}73,728.00$. Sinking fund required $= \\text{R}362,364.75 - \\text{R}73,728.00 = \\text{R}288,636.75$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Sinking Funds",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_40"
+  },
+  {
+    "id": "MATH_P1_SEQ_0304",
+    "topic": "Patterns, Sequences and Series",
+    "question": "Calculate the sum to infinity ($S_\\infty$) of the geometric series: $18 + 6 + \\dots$",
+    "correct_answer": "27",
+    "wrong_answers_pool": [
+      "1",
+      "-1",
+      "2",
+      "3",
+      "32",
+      "13",
+      "54",
+      "-2"
+    ],
+    "explanation": "$S_\\infty = \\frac{a}{1 - r} = \\frac{18}{1 - \\frac{1}{3}} = 27$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Sum to Infinity",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_41"
+  },
+  {
+    "id": "MATH_P1_FUNC_0469",
+    "topic": "Functions and Graphs",
+    "question": "State the range of the exponential function $f(x) = -7^{x - 2} - 8$.",
+    "correct_answer": "y < -8",
+    "wrong_answers_pool": [
+      "y \\le -8",
+      "y > -8",
+      "y \\ge -8",
+      "y \\in \\mathbb{R}",
+      "y > 0",
+      "y > 8",
+      "x > -8"
+    ],
+    "explanation": "Since $-7^{x - 2} < 0$ for all real $x$, the range is $y < -8$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Functions",
+      "subtopic": "Function Range",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_42"
+  },
+  {
+    "id": "MATH_P1_SEQ_0572",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $20;\\ 24;\\ 28;\\ \\dots$, determine the term position $n$ if $T_n = 224$.",
+    "correct_answer": "n = 52",
+    "wrong_answers_pool": [
+      "n = 53",
+      "n = 51",
+      "n = 55",
+      "n = 49",
+      "n = 104",
+      "n = 26",
+      "n = 57"
+    ],
+    "explanation": "$T_n = 20 + 4(n - 1) = 224 \\implies n = 52$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_43"
+  },
+  {
+    "id": "MATH_P1_SEQ_0657",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $8;\\ 13;\\ 18;\\ \\dots$, determine the term position $n$ if $T_n = 203$.",
+    "correct_answer": "n = 40",
+    "wrong_answers_pool": [
+      "n = 41",
+      "n = 39",
+      "n = 43",
+      "n = 37",
+      "n = 80",
+      "n = 20",
+      "n = 45"
+    ],
+    "explanation": "$T_n = 8 + 5(n - 1) = 203 \\implies n = 40$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_44"
+  },
+  {
+    "id": "MATH_P1_PROB_0398",
+    "topic": "Probability",
+    "question": "In how many different orders can all the letters in the word be arranged: **\"SUCCESS\"**?",
+    "correct_answer": "420",
+    "wrong_answers_pool": [
+      "440",
+      "422",
+      "1680",
+      "415",
+      "105",
+      "430",
+      "2100",
+      "210"
+    ],
+    "explanation": "Using the permutation formula with repeated letters: $\\frac{n!}{n_1! n_2! \\dots} = \\frac{7!}{3! \\times 2!} = \\frac{5040}{12} = 420$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Probability",
+      "subtopic": "Counting Principle",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_45"
+  },
+  {
+    "id": "MATH_P1_SEQ_0705",
+    "topic": "Patterns, Sequences and Series",
+    "question": "In the arithmetic sequence $26;\\ 30;\\ 34;\\ \\dots$, determine the term position $n$ if $T_n = 90$.",
+    "correct_answer": "n = 17",
+    "wrong_answers_pool": [
+      "n = 18",
+      "n = 16",
+      "n = 20",
+      "n = 14",
+      "n = 34",
+      "n = 8",
+      "n = 22"
+    ],
+    "explanation": "$T_n = 26 + 4(n - 1) = 90 \\implies n = 17$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Sequences and Series",
+      "subtopic": "Arithmetic Sequences",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_46"
+  },
+  {
+    "id": "MATH_P1_CALC_0811",
+    "topic": "Differential Calculus",
+    "question": "An open rectangular box is formed from a rectangular sheet of metal measuring $47$ cm by $30$ cm by cutting equal squares of side length $x$ cm from each corner and folding up the sides. What value of $x$ (to 2 decimal places) maximizes the volume?",
+    "correct_answer": "x = 5.96 cm",
+    "wrong_answers_pool": [
+      "x = 7.21 cm",
+      "x = 4.81 cm",
+      "x = 15.00 cm",
+      "x = 12.83 cm",
+      "x = 19.70 cm",
+      "x = 8.34 cm"
+    ],
+    "explanation": "$V(x) = x(47 - 2x)(30 - 2x)$. Setting $V'(x) = 12x^2 - 4(77)x + 1410 = 0$ and taking $x < 15.0$ gives $x = 5.96$ cm.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Optimization & Curve Sketching",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_47"
+  },
+  {
+    "id": "MATH_P1_ALG_0891",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Solve simultaneously for $x$ and $y$: $y - 1x = -2$ and $y = x^2 + 9x + 13$.",
+    "correct_answer": "(x = -5; y = -7) or (x = -3; y = -5)",
+    "wrong_answers_pool": [
+      "(x = 5; y = -7) or (x = 3; y = -5)",
+      "(x = -4; y = -6) or (x = -4; y = -6)",
+      "(x = -7; y = -5) or (x = -5; y = -3)",
+      "(x = -5; y = -5) or (x = -3; y = -7)",
+      "(x = -6; y = -7) or (x = -2; y = -5)",
+      "(x = -5; y = 7) or (x = -3; y = 5)"
+    ],
+    "explanation": "Substitute $y = 1x - 2$ into the quadratic: $x^2 + 8x + 15 = 0 \\implies (x + 5)(x + 3) = 0$, giving $(-5; -7)$ and $(-3; -5)$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Simultaneous Equations",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_48"
+  },
+  {
+    "id": "MATH_P1_ALG_0835",
+    "topic": "Algebra, Equations and Inequalities",
+    "question": "Solve simultaneously for $x$ and $y$: $y - 2x = 1$ and $y = x^2 + 10x + 16$.",
+    "correct_answer": "(x = -5; y = -9) or (x = -3; y = -5)",
+    "wrong_answers_pool": [
+      "(x = 5; y = -9) or (x = 3; y = -5)",
+      "(x = -4; y = -8) or (x = -4; y = -6)",
+      "(x = -9; y = -5) or (x = -5; y = -3)",
+      "(x = -5; y = -5) or (x = -3; y = -9)",
+      "(x = -6; y = -9) or (x = -2; y = -5)",
+      "(x = -5; y = 9) or (x = -3; y = 5)"
+    ],
+    "explanation": "Substitute $y = 2x + 1$ into the quadratic: $x^2 + 8x + 15 = 0 \\implies (x + 5)(x + 3) = 0$, giving $(-5; -9)$ and $(-3; -5)$.",
+    "difficulty": "hard",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Algebra",
+      "subtopic": "Simultaneous Equations",
+      "cognitive_level": "Analysis",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_49"
+  },
+  {
+    "id": "MATH_P1_CALC_0558",
+    "topic": "Differential Calculus",
+    "question": "Determine the gradient of the tangent to $y = 4x^2 - 3x - 6$ at $x = -2$.",
+    "correct_answer": "-19",
+    "wrong_answers_pool": [
+      "-2",
+      "2",
+      "3",
+      "-23",
+      "-1",
+      "1",
+      "-15",
+      "19"
+    ],
+    "explanation": "$\\frac{dy}{dx} = 8x - 3$. At $x = -2$, $m = -19$.",
+    "difficulty": "medium",
+    "tags": {
+      "grade": "12",
+      "subject": "Mathematics",
+      "topic": "Calculus",
+      "subtopic": "Tangents to Curves",
+      "cognitive_level": "Application",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W50_grade12_mathematics_paper1_50"
+  }
+]
