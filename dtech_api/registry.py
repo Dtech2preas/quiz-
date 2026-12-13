@@ -38,12 +38,15 @@ _TOPIC_PREFIXES: Tuple[str, ...] = (
     "physci_",
     "lifesci11_",
     "lifesci12_",
+    "lifesci10_",
     "lifesci_",
     "mathlit11_",
     "mathlit12_",
+    "mathlit10_",
     "mathlit_",
     "agrisci11_",
     "agrisci12_",
+    "agrisci10_",
     "agrisci_",
     "techmath_",
     "techsci_",
@@ -51,6 +54,7 @@ _TOPIC_PREFIXES: Tuple[str, ...] = (
     "math12_",
     "math10_",
     "math_",
+    "acc10_",
     "acc_",
 )
 

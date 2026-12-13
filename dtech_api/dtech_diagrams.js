@@ -4526,6 +4526,130 @@
                     <text x="${cx}" y="${cy - 2}" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${z}p+</text>
                     <text x="${cx}" y="${cy + 9}" fill="${c.text}" font-size="9" text-anchor="middle">${neutrons}n0</text>
                 </svg>`;
+            },
+
+            cell_organelle_diagram(cfg) {
+                const c = this.getColors();
+                const width = 340;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const isPlant = cfg.kind === 'plant';
+                const title = esc(cfg.title || (isPlant ? 'Plant Cell Diagram' : 'Animal Cell Diagram'));
+                const scaleLabel = cfg.scale_label ? esc(cfg.scale_label) : '';
+                let body = '';
+                if (isPlant) {
+                    body = `
+                    <rect x="70" y="40" width="180" height="140" rx="14" fill="rgba(16, 185, 129, 0.08)" stroke="${c.green}" stroke-width="3"/>
+                    <rect x="78" y="48" width="164" height="124" rx="10" fill="none" stroke="${c.cyan}" stroke-width="1.4" stroke-dasharray="4,2"/>
+                    <rect x="135" y="75" width="90" height="75" rx="12" fill="rgba(56, 189, 248, 0.14)" stroke="${c.cyan}" stroke-width="1.6"/>
+                    <circle cx="108" cy="92" r="18" fill="rgba(59, 130, 246, 0.22)" stroke="${c.blue}" stroke-width="1.8"/>
+                    <ellipse cx="105" cy="144" rx="12" ry="7" fill="rgba(245, 158, 11, 0.2)" stroke="${c.yellow}" stroke-width="1.5"/>
+                    <ellipse cx="195" cy="59" rx="11" ry="6" fill="rgba(16, 185, 129, 0.3)" stroke="${c.green}" stroke-width="1.5"/>
+                    <line x1="108" y1="92" x2="36" y2="78" stroke="${c.text}" stroke-width="1"/>
+                    <text x="32" y="81" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="end">A</text>
+                    <line x1="105" y1="144" x2="36" y2="148" stroke="${c.text}" stroke-width="1"/>
+                    <text x="32" y="151" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="end">B</text>
+                    <line x1="180" y1="112" x2="275" y2="112" stroke="${c.text}" stroke-width="1"/>
+                    <text x="280" y="115" fill="${c.yellow}" font-size="10" font-weight="bold">C (Vacuole)</text>
+                    <line x1="206" y1="59" x2="275" y2="59" stroke="${c.text}" stroke-width="1"/>
+                    <text x="280" y="62" fill="${c.yellow}" font-size="10" font-weight="bold">D (Chloroplast)</text>
+                    <line x1="250" y1="156" x2="275" y2="156" stroke="${c.text}" stroke-width="1"/>
+                    <text x="280" y="159" fill="${c.yellow}" font-size="10" font-weight="bold">E (Cell wall)</text>`;
+                } else {
+                    body = `
+                    <ellipse cx="165" cy="112" rx="90" ry="66" fill="rgba(59, 130, 246, 0.08)" stroke="${c.cyan}" stroke-width="2.2"/>
+                    <circle cx="155" cy="108" r="22" fill="rgba(59, 130, 246, 0.24)" stroke="${c.blue}" stroke-width="1.8"/>
+                    <ellipse cx="210" cy="86" rx="13" ry="7" fill="rgba(245, 158, 11, 0.2)" stroke="${c.yellow}" stroke-width="1.5"/>
+                    <ellipse cx="112" cy="136" rx="12" ry="7" fill="rgba(245, 158, 11, 0.2)" stroke="${c.yellow}" stroke-width="1.5"/>
+                    <line x1="155" y1="108" x2="54" y2="82" stroke="${c.text}" stroke-width="1"/>
+                    <text x="50" y="85" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="end">A (Nucleus)</text>
+                    <line x1="210" y1="86" x2="275" y2="74" stroke="${c.text}" stroke-width="1"/>
+                    <text x="280" y="77" fill="${c.yellow}" font-size="10" font-weight="bold">B (Mitochondrion)</text>
+                    <line x1="250" y1="126" x2="275" y2="136" stroke="${c.text}" stroke-width="1"/>
+                    <text x="280" y="139" fill="${c.yellow}" font-size="10" font-weight="bold">C (Membrane)</text>`;
+                }
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="20" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${body}
+                    ${scaleLabel ? `<line x1="120" y1="196" x2="200" y2="196" stroke="${c.green}" stroke-width="2"/><text x="160" y="210" fill="${c.green}" font-size="9.5" font-weight="bold" text-anchor="middle">${scaleLabel}</text>` : ''}
+                </svg>`;
+            },
+
+            heart_circulation_diagram(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const title = esc(cfg.title || 'Mammalian Double Circulation');
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="20" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <rect x="130" y="28" width="100" height="24" rx="6" fill="rgba(56, 189, 248, 0.15)" stroke="${c.cyan}" stroke-width="1.5"/>
+                    <text x="180" y="44" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">Lungs</text>
+                    <rect x="120" y="178" width="120" height="26" rx="6" fill="rgba(245, 158, 11, 0.15)" stroke="${c.yellow}" stroke-width="1.5"/>
+                    <text x="180" y="195" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">Body Tissues</text>
+                    <rect x="135" y="76" width="44" height="36" fill="rgba(59, 130, 246, 0.18)" stroke="${c.blue}" stroke-width="1.6"/>
+                    <text x="157" y="98" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">RA</text>
+                    <rect x="135" y="112" width="44" height="42" fill="rgba(59, 130, 246, 0.28)" stroke="${c.blue}" stroke-width="1.6"/>
+                    <text x="157" y="137" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">RV</text>
+                    <rect x="181" y="76" width="44" height="36" fill="rgba(239, 68, 68, 0.18)" stroke="${c.red || '#ef4444'}" stroke-width="1.6"/>
+                    <text x="203" y="98" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">LA</text>
+                    <rect x="181" y="112" width="44" height="42" fill="rgba(239, 68, 68, 0.28)" stroke="${c.red || '#ef4444'}" stroke-width="1.6"/>
+                    <text x="203" y="137" fill="${c.text}" font-size="10" font-weight="bold" text-anchor="middle">LV</text>
+                    <polyline points="135,133 88,133 88,40 130,40" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    <text x="82" y="90" fill="${c.cyan}" font-size="9" text-anchor="end">Pulm. Artery</text>
+                    <polyline points="230,40 272,40 272,94 225,94" fill="none" stroke="${c.red || '#ef4444'}" stroke-width="2"/>
+                    <text x="278" y="68" fill="${c.yellow}" font-size="9">Pulm. Vein</text>
+                    <polyline points="225,133 272,133 272,191 240,191" fill="none" stroke="${c.red || '#ef4444'}" stroke-width="2"/>
+                    <text x="278" y="164" fill="${c.yellow}" font-size="9">Aorta</text>
+                    <polyline points="120,191 88,191 88,94 135,94" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    <text x="82" y="164" fill="${c.cyan}" font-size="9" text-anchor="end">Vena Cava</text>
+                </svg>`;
+            },
+
+            ecological_pyramid(cfg) {
+                const c = this.getColors();
+                const width = 350;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const title = esc(cfg.title || 'Ecological Energy Pyramid');
+                const unit = esc(cfg.unit || 'kJ');
+                const levels = Array.isArray(cfg.levels) && cfg.levels.length >= 3
+                    ? cfg.levels
+                    : [
+                        { label: 'Producers', value: '10000' },
+                        { label: 'Primary Consumers', value: '1000' },
+                        { label: 'Secondary Consumers', value: '100' },
+                        { label: 'Tertiary Consumers', value: '10' },
+                    ];
+                const n = levels.length;
+                const colors = [c.green, c.cyan, c.yellow, c.blue];
+                let tiers = '';
+                const topY = 38;
+                const tierH = 38;
+                levels.forEach((lv, i) => {
+                    // i=0 is bottom (widest)
+                    const row = (n - 1) - i;
+                    const y = topY + row * tierH;
+                    const w = 260 - i * 48;
+                    const x = (width - w) / 2;
+                    const col = colors[i % colors.length];
+                    tiers += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${tierH - 4}" rx="4" fill="rgba(59, 130, 246, 0.14)" stroke="${col}" stroke-width="1.8"/>`;
+                    tiers += `<text x="${width / 2}" y="${(y + 16).toFixed(1)}" fill="${c.text}" font-size="9.5" font-weight="bold" text-anchor="middle">${esc(lv.label)}</text>`;
+                    tiers += `<text x="${width / 2}" y="${(y + 29).toFixed(1)}" fill="${col}" font-size="9.5" font-weight="bold" text-anchor="middle">${esc(lv.value)} ${unit}</text>`;
+                });
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="20" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${tiers}
+                </svg>`;
             }
 
 
