@@ -1,239 +1,469 @@
+"""Grade 10 Mathematics — Exponents (Paper 1, CAPS Term 1).
+
+DBE scope: integer exponent laws, algebraic exponential simplification,
+prime-base numerical simplification, common-power factorisation, and
+exponential equations (matching bases & common-factor equations).
+EXCLUDED: logarithms, Grade 11 surd equations.
+"""
+
+import math
 import os
-import random
 import sys
 from fractions import Fraction
 
-cur_dir = os.path.dirname(__file__)
+cur_dir = os.path.dirname(os.path.abspath(__file__))
 if cur_dir not in sys.path:
     sys.path.insert(0, cur_dir)
 
-from math10_common import Math10BankBuilder, fmt_linear
+from math10_common import (  # noqa: E402
+    CP, K, PS, RP, Math10Bank, fmt_frac, fmt_num, m, memo, numeric_wrongs,
+)
+
+bank = Math10Bank(
+    "paper1_math10_exponents.json",
+    "MATH10_P1_EXP",
+    "Exponents",
+    "paper1",
+    term=1,
+    default_seed=10102,
+)
 
 
-def _fmt_frac_or_int(fr: Fraction) -> str:
-    if fr.denominator == 1:
-        return str(fr.numerator)
-    if fr.numerator < 0:
-        return f"-\\frac{{{abs(fr.numerator)}}}{{{fr.denominator}}}"
-    return f"\\frac{{{fr.numerator}}}{{{fr.denominator}}}"
+def _pow_str(base: str, exp: int) -> str:
+    if exp == 0:
+        return "1"
+    if exp == 1:
+        return base
+    return f"{base}^{{{exp}}}" if (exp < 0 or exp > 9) else f"{base}^{exp}"
 
 
-def generate_math10_exponents():
-    random.seed(10102)
-    b = Math10BankBuilder(
-        "paper1_math10_exponents.json",
-        "MATH10_P1_EXP",
-        "Exponents",
-        "paper1",
-    )
+def _lin_exp(k: int, shift: int, var: str = "x") -> str:
+    v = var if k == 1 else f"{k}{var}"
+    if shift == 0:
+        return v
+    return f"{v} + {shift}" if shift > 0 else f"{v} - {abs(shift)}"
 
-    # ==========================================================
-    # 1. EASY (300): Exponent Laws, Negative Exponents & Simple Equations b^x = b^k
-    # ==========================================================
-    # 1a. Product & quotient law: x^m * x^n / x^k (110)
-    easy_law = 0
-    for m in range(2, 9):
-        for n in range(1, 8):
-            for k in range(1, 7):
-                if easy_law >= 110 or b.done("easy"):
-                    break
-                ans_exp = m + n - k
-                if ans_exp <= 1:
-                    continue
-                q = f"Simplify using exponent laws ($x \\neq 0$): $\\frac{{x^{{{m}}} \\cdot x^{{{n}}}}}{{x^{{{k}}}}}$."
-                corr = f"$x^{{{ans_exp}}}$"
-                wrongs = [f"$x^{{{o}}}$" for o in [m * n - k, m + n + k, m - n + k, ans_exp + 1, ans_exp - 1, abs(m - n) + k, ans_exp + 2] if o != ans_exp and o > 0]
-                if b.add_q("easy", "Laws of Exponents", q, corr, wrongs,
-                           f"Apply $x^a \\cdot x^b = x^{{a+b}}$ and $\\frac{{x^p}}{{x^q}} = x^{{p-q}}$: $x^{{{m} + {n} - {k}}} = x^{{{ans_exp}}}$."):
-                    easy_law += 1
 
-    # 1b. Zero and negative integer powers: c * a^(-n) or (p/q)^(-n) (100)
-    easy_neg = 0
-    for base in [2, 3, 4, 5, 6]:
-        for exp in [1, 2, 3]:
-            for mult in [1, 2, 3, 4, 5, 6]:
-                if easy_neg >= 100 or b.done("easy"):
-                    break
-                if base ** exp > 250:
-                    continue
-                fr = Fraction(mult, base ** exp)
-                q = f"Evaluate and simplify without negative exponents: ${mult} \\cdot {base}^{{-{exp}}}$." if mult > 1 else f"Evaluate as a fraction: ${base}^{{-{exp}}}$."
-                corr = f"${_fmt_frac_or_int(fr)}$"
-                wrongs = [
-                    f"${-fr.numerator * (base ** exp) if fr.denominator == 1 else '-' + _fmt_frac_or_int(fr)}$",
-                    f"${mult * (base ** exp)}$",
-                    f"${_fmt_frac_or_int(Fraction(mult, base * exp))}$",
-                    f"${_fmt_frac_or_int(Fraction(mult, base ** (exp + 1)))}$",
-                    f"${_fmt_frac_or_int(Fraction(mult + 1, base ** exp))}$",
-                    f"${-mult * base * exp}$",
-                    f"$0$",
-                ]
-                if b.add_q("easy", "Negative and Zero Exponents", q, corr, wrongs,
-                           f"${base}^{{-{exp}}} = \\frac{{1}}{{{base ** exp}}}$, so the value is ${_fmt_frac_or_int(fr)}$."):
-                    easy_neg += 1
+# ===========================================================================
+# EASY (300) — Knowledge & Routine Procedures
+# ===========================================================================
 
-    # 1c. Simple exponential equations: b^(ax + c) = b^k (remaining easy -> 300)
-    for base in [2, 3, 5]:
-        for a in [1, 2, 3]:
-            for sol in range(-4, 6):
-                for c in range(-5, 6):
-                    if b.done("easy"):
-                        break
-                    rhs_exp = a * sol + c
-                    if rhs_exp < 1 or rhs_exp > 5 or (base == 5 and rhs_exp > 3):
-                        continue
-                    rhs_val = base ** rhs_exp
-                    lhs_exp = fmt_linear(a, c)
-                    q = f"Solve for $x$: ${base}^{{{lhs_exp}}} = {rhs_val}$."
-                    corr = f"$x = {sol}$"
-                    wrongs = [f"$x = {sol + o}$" for o in [-3, -2, -1, 1, 2, 3, 4] if sol + o != sol]
-                    b.add_q("easy", "Exponential Equations", q, corr, wrongs,
-                            f"Write ${rhs_val} = {base}^{{{rhs_exp}}}$, equate exponents: ${lhs_exp} = {rhs_exp} \\Rightarrow x = {sol}$.")
+@bank.archetype("easy", "Exponent Laws (Product & Quotient)", K)
+def e_prod_quot_law(rng):
+    var = rng.choice(["x", "a", "m", "p"])
+    b1 = rng.randint(2, 9)
+    b2 = rng.randint(2, 9)
+    e1 = rng.randint(2, 7)
+    e2 = rng.randint(2, 7)
+    e3 = rng.randint(1, e1 + e2 - 1)
+    coeff = b1 * b2
+    ans_e = e1 + e2 - e3
+    ans = m(f"{coeff}{_pow_str(var, ans_e)}")
+    wrongs = [
+        m(f"{coeff}{_pow_str(var, e1 + e2 + e3)}"),
+        m(f"{b1 + b2}{_pow_str(var, ans_e)}"),
+        m(f"{coeff}{_pow_str(var, e1 * e2 - e3)}"),
+        m(f"{coeff}{_pow_str(var, max(1, abs(e1 - e2) + e3))}"),
+        m(f"{b1 * b2 + 1}{_pow_str(var, ans_e)}"),
+        m(f"{coeff}{_pow_str(var, ans_e + 1)}"),
+        m(f"{coeff}{_pow_str(var, ans_e + 2)}"),
+    ]
+    expr = f"\\frac{{{b1}{var}^{e1} \\cdot {b2}{var}^{e2}}}{{{var}^{e3}}}"
+    return {
+        "q": f"Simplify without leaving negative exponents: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Multiply coefficients and add exponents in the numerator: ${coeff}{var}^{{{e1 + e2}}}$.",
+            f"Subtract the denominator exponent: ${coeff}{var}^{{{e1 + e2} - {e3}}} = {coeff}{_pow_str(var, ans_e)}$.",
+            answer=ans,
+        ),
+    }
 
-    # ==========================================================
-    # 2. MEDIUM (500): Prime-Base Simplification, Power-of-Power with Variables, Exponential Equations
-    # ==========================================================
-    # 2a. Numerical prime-base simplification: (p^a * q^b) / (pq)^c with p, q primes (180)
-    med_prime = 0
-    for p, q_p in [(2, 3), (2, 5), (3, 5)]:
-        for x_exp in range(1, 6):
-            for c1 in range(1, 4):
-                for c2 in range(1, 4):
-                    if med_prime >= 180 or b.done("medium"):
-                        break
-                    # Evaluate (p^(x+c1) * q^(x+c2)) / ((p*q)^x) = p^c1 * q^c2
-                    val = (p ** c1) * (q_p ** c2)
-                    pq = p * q_p
-                    q = f"Simplify without a calculator: $\\frac{{{p}^{{x + {c1}}} \\cdot {q_p}^{{x + {c2}}}}}{{{pq}^x}}$."
-                    corr = f"${val}$"
-                    wrongs = [
-                        f"${(p ** c2) * (q_p ** c1)}$",
-                        f"${val * p}$",
-                        f"${val * q_p}$",
-                        f"${p * c1 + q_p * c2}$",
-                        f"${pq ** (c1 + c2)}$",
-                        f"${val + pq}$",
-                        f"${max(1, val - p)}$",
-                    ]
-                    if b.add_q("medium", "Prime-Base Simplification", q, corr, wrongs,
-                               f"Write ${pq}^x = {p}^x \\cdot {q_p}^x$. Cancelling ${p}^x$ and ${q_p}^x$ leaves ${p}^{{{c1}}} \\cdot {q_p}^{{{c2}}} = {val}$."):
-                        med_prime += 1
 
-    # 2b. Algebraic power-of-a-power & quotient simplification (160)
-    med_alg = 0
-    for m in range(2, 6):
-        for n in range(2, 6):
-            for p_e in range(1, 5):
-                for k_e in range(1, 4):
-                    if med_alg >= 160 or b.done("medium"):
-                        break
-                    # (a^m * b^n)^k_e / (a^p_e * b^m)
-                    net_a = m * k_e - p_e
-                    net_b = n * k_e - m
-                    if net_a <= 0 or net_b <= 0:
-                        continue
-                    q = f"Simplify: $\\frac{{(a^{{{m}}} b^{{{n}}})^{{{k_e}}}}}{{a^{{{p_e}}} b^{{{m}}}}}$."
-                    corr = f"$a^{{{net_a}}}b^{{{net_b}}}$"
-                    wrongs = [
-                        f"$a^{{{m + k_e - p_e}}}b^{{{n + k_e - m}}}$",
-                        f"$a^{{{net_a + p_e}}}b^{{{net_b}}}$",
-                        f"$a^{{{net_b}}}b^{{{net_a}}}$" if net_a != net_b else f"$a^{{{net_a + 1}}}b^{{{net_b + 1}}}$",
-                        f"$a^{{{net_a + 1}}}b^{{{net_b}}}$",
-                        f"$a^{{{net_a}}}b^{{{net_b + 1}}}$",
-                        f"$a^{{{m * k_e + p_e}}}b^{{{n * k_e + m}}}$",
-                        f"$a^{{{net_a - 1 if net_a > 1 else net_a + 2}}}b^{{{net_b}}}$",
-                    ]
-                    if b.add_q("medium", "Laws of Exponents", q, corr, wrongs,
-                               f"Numerator becomes $a^{{{m * k_e}}}b^{{{n * k_e}}}$. Subtracting denominator exponents gives $a^{{{net_a}}}b^{{{net_b}}}$."):
-                        med_alg += 1
+@bank.archetype("easy", "Zero & Negative Exponents", K)
+def e_zero_neg_exp(rng):
+    base = rng.randint(2, 6)
+    e_neg = rng.randint(1, 3)
+    c = rng.randint(2, 7)
+    kind = rng.choice(["zero", "neg"])
+    if kind == "zero":
+        inner = f"{c}x^{{{rng.randint(2, 5)}}}"
+        ans_val = 1 + base ** e_neg
+        ans = str(ans_val)
+        wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[0, c + base ** e_neg, base ** e_neg], integer=True)
+        return {
+            "q": f"Evaluate without using a calculator: {m(f'({inner})^0 + {base}^{{{e_neg}}}')}.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                f"Any non-zero expression to the power $0$ equals $1$, so $({inner})^0 = 1$.",
+                f"Compute ${base}^{{{e_neg}}} = {base ** e_neg}$ and add $1 + {base ** e_neg} = {ans_val}$.",
+                answer=ans,
+            ),
+        }
+    den = base ** e_neg
+    ans = m(fmt_frac(c, den))
+    wrongs = [
+        m(f"-{c * den}"),
+        m(fmt_frac(-c, den)),
+        m(fmt_frac(1, c * den)),
+        m(str(c * den)),
+        m(fmt_frac(c, base * e_neg)),
+        m(fmt_frac(c + 1, den)),
+        m(fmt_frac(c, den + base)),
+    ]
+    expr = f"{c} \\cdot {base}^{{-{e_neg}}}"
+    return {
+        "q": f"Simplify with positive exponents only: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Rewrite the negative exponent using $a^{{-n}} = \\frac{{1}}{{a^n}}$: ${c} \\cdot \\frac{{1}}{{{base}^{e_neg}}}$.",
+            f"Evaluate ${base}^{e_neg} = {den}$ to obtain ${fmt_frac(c, den)}$.",
+            answer=ans,
+        ),
+    }
 
-    # 2c. Exponential equations requiring prime-base rewrite & fractional answer: c_b^(ax+d) = target^k (remaining medium -> 500)
-    for base, pow_lhs, pow_rhs in [(2, 2, 3), (2, 3, 2), (3, 2, 1), (2, 1, 3), (5, 2, 1), (3, 1, 2)]:
-        b_lhs = base ** pow_lhs
-        b_rhs = base ** pow_rhs
-        for a in [1, 2, 3]:
-            for d in range(-4, 5):
-                for k_rhs in [-2, -1, 1, 2, 3]:
-                    if b.done("medium"):
-                        break
-                    # pow_lhs * (a*x + d) = pow_rhs * k_rhs
-                    sol = Fraction(pow_rhs * k_rhs - pow_lhs * d, pow_lhs * a)
-                    rhs_str = f"\\frac{{1}}{{{b_rhs ** abs(k_rhs)}}}" if k_rhs < 0 else str(b_rhs ** k_rhs)
-                    lhs_exp = fmt_linear(a, d)
-                    q = f"Solve for $x$: ${b_lhs}^{{{lhs_exp}}} = {rhs_str}$."
-                    corr = f"$x = {_fmt_frac_or_int(sol)}$"
-                    w_cands = [sol + o for o in [-2, -1, Fraction(1, 2), Fraction(-1, 2), 1, 2, 3]] + [-sol]
-                    wrongs = [f"$x = {_fmt_frac_or_int(w)}$" for w in w_cands if w != sol]
-                    b.add_q("medium", "Exponential Equations", q, corr, wrongs,
-                            f"Express both sides with base ${base}$: ${base}^{{{pow_lhs}({lhs_exp})}} = {base}^{{{pow_rhs * k_rhs}}} \\Rightarrow x = {_fmt_frac_or_int(sol)}$.")
 
-    # ==========================================================
-    # 3. HARD (200): Factorising Common Exponential Powers & Multi-term Exponential Equations
-    # ==========================================================
-    # 3a. Factorising common power in sums: (b^(x+r) +- c*b^(x+s)) / (b^(x+t) +- b^x) (110)
-    hard_fac = 0
-    for base in [2, 3, 5]:
-        for r in [1, 2, 3]:
-            for s in [0, 1, 2]:
-                for t in [1, 2]:
-                    for c_coef in [1, 2, 3]:
-                        if hard_fac >= 110 or b.done("hard"):
-                            break
-                        if r == s:
-                            continue
-                        num = (base ** r) + c_coef * (base ** s)
-                        den = (base ** t) + 1
-                        val = Fraction(num, den)
-                        if val.denominator == 1 and val.numerator > 1:
-                            c_str = "" if c_coef == 1 else f"{c_coef} \\cdot "
-                            s_str = "x" if s == 0 else f"x + {s}"
-                            q = (
-                                f"Simplify completely without a calculator: "
-                                f"$\\frac{{{base}^{{x + {r}}} + {c_str}{base}^{{{s_str}}}}}{{{base}^{{x + {t}}} + {base}^x}}$."
-                            )
-                            corr = f"${val.numerator}$"
-                            wrongs = [
-                                f"${val.numerator + 1}$",
-                                f"${max(1, val.numerator - 1)}$",
-                                f"${val.numerator * base}$",
-                                f"${num}$",
-                                f"${base}^{{{r + s - t}}}$",
-                                f"${val.numerator + base}$",
-                                f"$\\frac{{{num}}}{{{den + 1}}}$",
-                            ]
-                            if b.add_q("hard", "Factorising Exponentials", q, corr, wrongs,
-                                       f"Factor out ${base}^x$ from numerator and denominator: $\\frac{{{base}^x({base}^{{{r}}} + {c_coef * (base ** s)})}}{{{base}^x({base}^{{{t}}} + 1)}} = \\frac{{{num}}}{{{den}}} = {val.numerator}$."):
-                                hard_fac += 1
+@bank.archetype("easy", "Power of a Product Law", RP)
+def e_power_of_product(rng):
+    var1, var2 = rng.choice([("x", "y"), ("a", "b"), ("p", "q")])
+    c = rng.randint(2, 5)
+    p1 = rng.randint(2, 4)
+    p2 = rng.randint(1, 3)
+    outer = rng.randint(2, 3)
+    c_out = c ** outer
+    e1 = p1 * outer
+    e2 = p2 * outer
+    ans = m(f"{c_out}{_pow_str(var1, e1)}{_pow_str(var2, e2)}")
+    wrongs = [
+        m(f"{c * outer}{_pow_str(var1, e1)}{_pow_str(var2, e2)}"),
+        m(f"{c_out}{_pow_str(var1, p1 + outer)}{_pow_str(var2, p2 + outer)}"),
+        m(f"{c}{_pow_str(var1, e1)}{_pow_str(var2, e2)}"),
+        m(f"{c_out}{_pow_str(var1, e1)}{_pow_str(var2, p2)}"),
+        m(f"{c_out + 1}{_pow_str(var1, e1)}{_pow_str(var2, e2)}"),
+        m(f"{c_out}{_pow_str(var1, e1 + 1)}{_pow_str(var2, e2)}"),
+        m(f"{c_out}{_pow_str(var1, e1)}{_pow_str(var2, e2 + 1)}"),
+    ]
+    return {
+        "q": f"Simplify: {m(f'({c}{_pow_str(var1, p1)}{_pow_str(var2, p2)})^{outer}')}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Apply the power ${outer}$ to the coefficient and each variable: ${c}^{outer} \\cdot ({_pow_str(var1, p1)})^{outer} \\cdot ({_pow_str(var2, p2)})^{outer}$.",
+            f"Multiply exponents: ${c}^{outer} = {c_out}$, giving ${c_out}{_pow_str(var1, e1)}{_pow_str(var2, e2)}$.",
+            answer=ans,
+        ),
+    }
 
-    # 3b. Exponential equations via factorisation: b^(x+r) + k*b^x = RHS (remaining hard -> 200)
-    for base in [2, 3, 5, 7]:
-        for r in [1, 2, 3]:
-            for k_c in [1, -1, 2, 3]:
-                for x_sol in range(-2, 5):
-                    if b.done("hard"):
-                        break
-                    coef_sum = (base ** r) + k_c
-                    if coef_sum <= 1:
-                        continue
-                    if x_sol >= 0:
-                        rhs_val = coef_sum * (base ** x_sol)
-                        rhs_tex = str(rhs_val)
-                    else:
-                        fr = Fraction(coef_sum, base ** abs(x_sol))
-                        if fr.denominator == 1:
-                            rhs_tex = str(fr.numerator)
-                        else:
-                            rhs_tex = f"\\frac{{{fr.numerator}}}{{{fr.denominator}}}"
-                    op = "+" if k_c > 0 else "-"
-                    k_lead = "" if abs(k_c) == 1 else f"{abs(k_c)} \\cdot "
-                    q = f"Solve for $x$: ${base}^{{x + {r}}} {op} {k_lead}{base}^x = {rhs_tex}$."
-                    corr = f"$x = {x_sol}$"
-                    wrongs = [f"$x = {x_sol + o}$" for o in [-3, -2, -1, 1, 2, 3, 4] if x_sol + o != x_sol]
-                    b.add_q("hard", "Exponential Equations", q, corr, wrongs,
-                            f"Factor out ${base}^x$: ${base}^x({base}^{{{r}}} {op} {abs(k_c)}) = {rhs_tex} \\Rightarrow {coef_sum} \\cdot {base}^x = {rhs_tex} \\Rightarrow {base}^x = {base}^{{{x_sol}}} \\Rightarrow x = {x_sol}$.")
 
-    b.save()
+@bank.archetype("easy", "Basic Exponential Equation (Matching Base)", RP)
+def e_basic_exp_eq(rng):
+    base = rng.choice([2, 3, 5])
+    x_ans = rng.randint(2, 6) if base == 2 else rng.randint(2, 4)
+    shift = rng.choice([-2, -1, 0, 1, 2])
+    rhs_exp = x_ans + shift
+    if rhs_exp < 1 or rhs_exp > 6:
+        return None
+    rhs = base ** rhs_exp
+    lhs = f"{base}^{{{_lin_exp(1, shift)}}}" if shift != 0 else f"{base}^x"
+    ans = m(f"x = {x_ans}")
+    wrongs = [m(f"x = {v}") for v in [x_ans + 1, x_ans - 1, rhs_exp, -x_ans, x_ans + 2, x_ans + 3, shift] if v != x_ans]
+    return {
+        "q": f"Solve for $x$: {m(f'{lhs} = {rhs}')}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Write ${rhs}$ as a power of ${base}$: ${rhs} = {base}^{rhs_exp}$.",
+            f"Equate the exponents: ${_lin_exp(1, shift)} = {rhs_exp}$, so $x = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+# ===========================================================================
+# MEDIUM (500) — Routine & Complex Procedures
+# ===========================================================================
+
+@bank.archetype("medium", "Algebraic Simplification with Negative Exponents", RP)
+def m_alg_neg_exp(rng):
+    var1, var2 = rng.choice([("x", "y"), ("a", "b"), ("m", "n")])
+    c1 = rng.randint(2, 6)
+    c2 = rng.randint(2, 5)
+    p = rng.randint(2, 3)
+    a1 = rng.randint(2, 4)
+    b1 = rng.randint(-3, -1)
+    a2 = rng.randint(-3, -1)
+    b2 = rng.randint(2, 4)
+    num_c = (c1 ** p) * c2
+    e1 = a1 * p + a2
+    e2 = b1 * p + b2
+    if e1 <= 0 or e2 >= 0:
+        return None
+    ans = m(f"\\frac{{{num_c}{_pow_str(var1, e1)}}}{{{_pow_str(var2, -e2)}}}")
+    wrongs = [
+        m(f"\\frac{{{num_c}{_pow_str(var1, e1)}}}{{{_pow_str(var2, abs(e2) + 1)}}}"),
+        m(f"{num_c}{_pow_str(var1, e1)}{_pow_str(var2, -e2)}"),
+        m(f"\\frac{{{c1 * p * c2}{_pow_str(var1, e1)}}}{{{_pow_str(var2, -e2)}}}"),
+        m(f"\\frac{{{num_c}{_pow_str(var1, e1 + 1)}}}{{{_pow_str(var2, -e2)}}}"),
+        m(f"\\frac{{{num_c}{_pow_str(var1, abs(a1 * p - a2))}}}{{{_pow_str(var2, -e2)}}}"),
+        m(f"\\frac{{{num_c}}}{{{_pow_str(var1, e1)}{_pow_str(var2, -e2)}}}"),
+        m(f"\\frac{{{num_c}{_pow_str(var1, e1)}}}{{{_pow_str(var2, max(1, -e2 - 1))}}}"),
+    ]
+    expr = f"({c1}{var1}^{{{a1}}}{var2}^{{{b1}}})^{{{p}}} \\cdot {c2}{var1}^{{{a2}}}{var2}^{{{b2}}}"
+    return {
+        "q": f"Simplify and leave your answer with positive exponents: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Expand the power: ${c1 ** p}{var1}^{{{a1 * p}}}{var2}^{{{b1 * p}}} \\cdot {c2}{var1}^{{{a2}}}{var2}^{{{b2}}}$.",
+            f"Add exponents of like bases: ${num_c}{var1}^{{{e1}}}{var2}^{{{e2}}}$.",
+            f"Move negative exponent to the denominator: $\\frac{{{num_c}{_pow_str(var1, e1)}}}{{{_pow_str(var2, -e2)}}}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Prime-Base Numerical Simplification", CP)
+def m_prime_base_frac(rng):
+    # (2^a * 3^b)^n * ... / ... -> clean integer or simple fraction
+    p, q = rng.choice([(2, 3), (2, 5), (3, 5)])
+    pq = p * q
+    p2 = p * p
+    s1 = rng.choice([0, 1, -1])
+    s2 = rng.choice([0, 1, -1])
+    s3 = rng.choice([0, 1, -1])
+    # Expression: (pq)^(n + s1) * p^(n + s2) / (p2^(n + s3) * q^n)
+    # Net p exponent: (n+s1) + (n+s2) - 2(n+s3) = s1 + s2 - 2*s3 (independent of n!)
+    # Net q exponent: (n+s1) - n = s1
+    ep = s1 + s2 - 2 * s3
+    eq = s1
+    if abs(ep) > 3 or abs(eq) > 2:
+        return None
+    val = (Fraction(p) ** ep) * (Fraction(q) ** eq)
+    ans = m(fmt_frac(val.numerator, val.denominator))
+    cands = [val * p, val / p if val != 0 else Fraction(2), val * q, val + 1, val - 1, Fraction(1, max(1, val.denominator + 1)), val * pq]
+    wrongs = [m(fmt_frac(c.numerator, c.denominator)) for c in cands if c != val]
+    e_pq = _lin_exp(1, s1, "n")
+    e_p = _lin_exp(1, s2, "n")
+    e_p2 = _lin_exp(1, s3, "n")
+    expr = f"\\frac{{{pq}^{{{e_pq}}} \\cdot {p}^{{{e_p}}}}}{{{p2}^{{{e_p2}}} \\cdot {q}^n}}"
+    return {
+        "q": f"Simplify without using a calculator: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Write composite bases as products of primes: ${pq} = {p}\\cdot{q}$ and ${p2} = {p}^2$.",
+            f"Collect exponents of base ${p}$: $({e_pq}) + ({e_p}) - 2({e_p2}) = {ep}$; and base ${q}$: $({e_pq}) - n = {eq}$.",
+            f"Evaluate ${p}^{{{ep}}} \\cdot {q}^{{{eq}}} = {fmt_frac(val.numerator, val.denominator)}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Common-Power Factorisation", CP)
+def m_common_power_factor(rng):
+    base = rng.choice([2, 3, 5])
+    a = rng.randint(1, 3)
+    b = rng.randint(1, 3)
+    c = rng.randint(1, 2)
+    op = rng.choice(["+", "-"])
+    num_val = (base ** a) + (base ** b) if op == "+" else (base ** a) - (base ** b)
+    if num_val == 0:
+        return None
+    val = Fraction(num_val, base ** c)
+    ans = m(fmt_frac(val.numerator, val.denominator))
+    cands = [
+        Fraction(base ** (a + b), base ** c),
+        Fraction((base ** a) - (base ** b) if op == "+" else (base ** a) + (base ** b), base ** c),
+        Fraction(num_val, base ** (c + 1)),
+        Fraction(num_val + 1, base ** c),
+        Fraction(max(1, abs(num_val) - 1), base ** c),
+        val * base,
+        Fraction(a + b, c),
+    ]
+    wrongs = [m(fmt_frac(k.numerator, k.denominator)) for k in cands if k != val]
+    expr = f"\\frac{{{base}^{{x+{a}}} {op} {base}^{{x+{b}}}}}{{{base}^{{x+{c}}}}}"
+    return {
+        "q": f"Simplify without a calculator: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Factor out ${base}^x$ from the numerator: $\\frac{{{base}^x({base}^{a} {op} {base}^{b})}}{{{base}^x \\cdot {base}^{c}}}$.",
+            f"Cancel ${base}^x$ and evaluate $\\frac{{{base ** a} {op} {base ** b}}}{{{base ** c}}} = {fmt_frac(val.numerator, val.denominator)}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Exponential Equation with Coefficient & Linear Exponent", RP)
+def m_exp_eq_linear(rng):
+    base = rng.choice([2, 3, 5])
+    k = rng.choice([2, 3, 4])
+    x_ans = rng.randint(1, 5)
+    shift = rng.choice([-2, -1, 0, 1, 2])
+    exp_val = k * x_ans + shift
+    if exp_val < 1 or base ** exp_val > 2500:
+        return None
+    coeff = rng.randint(2, 5)
+    rhs = coeff * (base ** exp_val)
+    ans = m(f"x = {x_ans}")
+    wrongs = [m(f"x = {v}") for v in [x_ans + 1, x_ans - 1, exp_val, -x_ans, x_ans + 2, k * x_ans, x_ans + 3] if v != x_ans]
+    expr = f"{coeff} \\cdot {base}^{{{_lin_exp(k, shift)}}} = {rhs}"
+    return {
+        "q": f"Solve for $x$: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Divide both sides by ${coeff}$: ${base}^{{{_lin_exp(k, shift)}}} = {base ** exp_val}$.",
+            f"Write the right-hand side as ${base}^{{{exp_val}}}$ and equate exponents: ${_lin_exp(k, shift)} = {exp_val}$.",
+            f"Solve the linear equation to get $x = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+# ===========================================================================
+# HARD (200) — Complex Procedures & Problem-Solving
+# ===========================================================================
+
+@bank.archetype("hard", "Exponential Equation via Common Factor", CP)
+def h_exp_eq_common_factor(rng):
+    base = rng.choice([2, 3, 5, 7])
+    s1 = rng.randint(1, 3)
+    s2 = rng.randint(0, s1 - 1)
+    op = rng.choice(["+", "-"])
+    factor = (base ** s1) + (base ** s2) if op == "+" else (base ** s1) - (base ** s2)
+    x_ans = rng.randint(1, 5) if base == 2 else rng.randint(1, 3)
+    coeff = rng.choice([1, 2, 3])
+    rhs = coeff * factor * (base ** x_ans)
+    c_str = "" if coeff == 1 else f"{coeff} \\cdot "
+    t1 = f"{c_str}{base}^{{{_lin_exp(1, s1)}}}"
+    t2 = f"{c_str}{base}^{{{_lin_exp(1, s2)}}}" if s2 > 0 else f"{c_str}{base}^x"
+    ans = m(f"x = {x_ans}")
+    wrongs = [m(f"x = {v}") for v in [x_ans + 1, x_ans - 1, -x_ans, x_ans + 2, s1, x_ans + s1, x_ans + 3] if v != x_ans]
+    return {
+        "q": f"Solve for $x$: {m(f'{t1} {op} {t2} = {rhs}')}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Factor out ${c_str}{base}^x$ on the left-hand side: ${c_str}{base}^x({base}^{{{s1}}} {op} {base}^{{{s2}}}) = {rhs}$.",
+            f"Simplify the bracket to ${factor}$ and divide: ${base}^x = {base ** x_ans} = {base}^{{{x_ans}}}$.",
+            f"Equate exponents to obtain $x = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Negative/Fractional Base Exponential Equation", CP)
+def h_frac_base_exp_eq(rng):
+    base = rng.choice([2, 3, 5, 7])
+    a = rng.randint(1, 3)
+    shift = rng.choice([-1, 0, 1, 2])
+    x_ans = rng.randint(-4, -1)
+    rhs_exp = a * x_ans + shift
+    if rhs_exp >= 0 or base ** (-rhs_exp) > 1500:
+        return None
+    den = base ** (-rhs_exp)
+    lhs_exp = _lin_exp(a, shift)
+    ans = m(f"x = {x_ans}")
+    wrongs = [m(f"x = {v}") for v in [-x_ans, x_ans - 1, x_ans + 1, -x_ans + 1, rhs_exp, -rhs_exp, x_ans - 2] if v != x_ans]
+    expr = f"{base}^{{{lhs_exp}}} = \\frac{{1}}{{{den}}}"
+    return {
+        "q": f"Solve for $x$: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Rewrite the right-hand side as a negative power of ${base}$: $\\frac{{1}}{{{den}}} = {base}^{{{rhs_exp}}}$.",
+            f"Equate the exponents: ${lhs_exp} = {rhs_exp}$, giving $x = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Prime-Base Algebraic Fraction with Sum/Difference", PS)
+def h_prime_base_split(rng):
+    p = rng.choice([2, 3, 5, 7])
+    a = rng.randint(1, 3)
+    b = rng.randint(0, 2)
+    c = rng.randint(1, 3)
+    op = rng.choice(["+", "-"])
+    val1 = p ** (a + c)
+    val2 = p ** (b + c)
+    ans_val = val1 + val2 if op == "+" else val1 - val2
+    if ans_val <= 0 or ans_val > 5000:
+        return None
+    ans = str(ans_val)
+    wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[p ** (a + b), p ** a + p ** b, ans_val - p, ans_val + p], positive_only=True, integer=True)
+    t2 = f"{p}^{{n+{b}}}" if b > 0 else f"{p}^n"
+    expr = f"\\frac{{{p}^{{n+{a}}} {op} {t2}}}{{{p}^{{n-{c}}}}}"
+    return {
+        "q": f"Simplify completely without a calculator: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Factor out ${p}^n$ in the numerator: $\\frac{{{p}^n({p}^{a} {op} {p}^{b})}}{{{p}^n \\cdot {p}^{{-{c}}}}}$.",
+            f"Cancel ${p}^n$ and multiply by ${p}^{c}$: $({p ** a} {op} {p ** b}) \\cdot {p ** c} = {ans_val}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Exponential Growth Modelling", PS)
+def h_exp_modelling(rng):
+    init = rng.randrange(50, 500, 50)
+    factor = rng.choice([2, 3, 4])
+    hrs = rng.randint(2, 4) if factor >= 3 else rng.randint(3, 6)
+    target = init * (factor ** hrs)
+    ans = f"{hrs} hours"
+    wrongs = [f"{v} hours" for v in [hrs + 1, hrs - 1, hrs + 2, hrs * 2, factor ** hrs, hrs + 3, max(1, hrs - 2)] if v != hrs]
+    return {
+        "q": (
+            f"A bacteria culture starts with ${init}$ cells and multiplies by a factor of ${factor}$ every hour, "
+            f"according to $N(t) = {init} \\cdot {factor}^t$. After how many hours $t$ will there be ${target}$ cells?"
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Substitute $N(t) = {target}$: ${init} \\cdot {factor}^t = {target}$.",
+            f"Divide by ${init}$: ${factor}^t = {factor ** hrs} = {factor}^{{{hrs}}}$, so $t = {hrs}$ hours.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Algebraic Quotient of Powers with Variable Exponent", CP)
+def h_var_exp_quotient(rng):
+    p = rng.choice([2, 3, 5])
+    q = rng.choice([2, 3, 5])
+    if p == q:
+        return None
+    pq = p * q
+    a = rng.randint(1, 3)
+    b = rng.randint(-2, 2)
+    c = rng.randint(-2, 2)
+    # (pq)^(x+a) / (p^(x+b) * q^(x+c)) = p^(a-b) * q^(a-c)
+    ep = a - b
+    eq = a - c
+    if abs(ep) > 3 or abs(eq) > 3:
+        return None
+    val = (Fraction(p) ** ep) * (Fraction(q) ** eq)
+    ans = m(fmt_frac(val.numerator, val.denominator))
+    cands = [val * p, val / p if val != 0 else Fraction(2), val * q, val + 1, val - 1, val * pq, Fraction(1, max(1, val.denominator + 1))]
+    wrongs = [m(fmt_frac(k.numerator, k.denominator)) for k in cands if k != val]
+    expr = f"\\frac{{{pq}^{{{_lin_exp(1, a)}}}}}{{{p}^{{{_lin_exp(1, b)}}} \\cdot {q}^{{{_lin_exp(1, c)}}}}}"
+    return {
+        "q": f"Simplify without a calculator: {m(expr)}.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Factorise the base ${pq} = {p} \\cdot {q}$: $\\frac{{{p}^{{{_lin_exp(1, a)}}} \\cdot {q}^{{{_lin_exp(1, a)}}}}}{{{p}^{{{_lin_exp(1, b)}}} \\cdot {q}^{{{_lin_exp(1, c)}}}}}$.",
+            f"Subtract exponents for each prime base: ${p}^{{{ep}}} \\cdot {q}^{{{eq}}} = {fmt_frac(val.numerator, val.denominator)}$.",
+            answer=ans,
+        ),
+    }
 
 
 if __name__ == "__main__":
-    generate_math10_exponents()
+    bank.save()

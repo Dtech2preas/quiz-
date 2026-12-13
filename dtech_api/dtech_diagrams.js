@@ -4031,6 +4031,266 @@
                     ${headerSvg}
                     ${bodySvg}
                 </svg>`;
+            },
+
+            /**
+             * 76. NUMBER LINE INEQUALITY (Grade 10 Equations & Inequalities)
+             * Config: { min: -6, max: 6, mode: 'ray'|'interval', a: -2, b: 4, a_closed: true, b_closed: false, dir: 'right'|'left', title: 'Number Line' }
+             */
+            number_line_inequality(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const width = 360;
+                const height = 120;
+                const min = Number.isFinite(Number(cfg.min)) ? Number(cfg.min) : -6;
+                const max = Number.isFinite(Number(cfg.max)) && Number(cfg.max) > min ? Number(cfg.max) : min + 12;
+                const mode = cfg.mode === 'interval' ? 'interval' : 'ray';
+                const a = Number.isFinite(Number(cfg.a)) ? Number(cfg.a) : 0;
+                const b = Number.isFinite(Number(cfg.b)) ? Number(cfg.b) : a + 3;
+                const aClosed = cfg.a_closed !== false;
+                const bClosed = cfg.b_closed === true;
+                const dir = cfg.dir === 'left' ? 'left' : 'right';
+                const title = esc(cfg.title || 'Number Line Solution');
+
+                const x1 = 28;
+                const x2 = 332;
+                const yLine = 68;
+                const span = Math.max(1, max - min);
+                const mapX = (v) => x1 + ((v - min) / span) * (x2 - x1);
+
+                let ticksSvg = '';
+                const step = span > 16 ? 2 : 1;
+                for (let v = min; v <= max; v += step) {
+                    const tx = mapX(v).toFixed(2);
+                    ticksSvg += `<line x1="${tx}" y1="${yLine - 5}" x2="${tx}" y2="${yLine + 5}" stroke="${c.muted}" stroke-width="1.2"/>`;
+                    ticksSvg += `<text x="${tx}" y="${yLine + 20}" fill="${c.muted}" font-size="10" text-anchor="middle">${v}</text>`;
+                }
+
+                let overlaySvg = '';
+                const ax = Math.max(x1, Math.min(x2, mapX(a)));
+                if (mode === 'interval') {
+                    const bx = Math.max(x1, Math.min(x2, mapX(b)));
+                    overlaySvg += `<line x1="${ax.toFixed(2)}" y1="${yLine}" x2="${bx.toFixed(2)}" y2="${yLine}" stroke="${c.blue}" stroke-width="4"/>`;
+                    overlaySvg += `<circle cx="${ax.toFixed(2)}" cy="${yLine}" r="5.5" fill="${aClosed ? c.blue : c.bg}" stroke="${c.blue}" stroke-width="2.5"/>`;
+                    overlaySvg += `<circle cx="${bx.toFixed(2)}" cy="${yLine}" r="5.5" fill="${bClosed ? c.blue : c.bg}" stroke="${c.blue}" stroke-width="2.5"/>`;
+                } else {
+                    const endX = dir === 'right' ? x2 - 6 : x1 + 6;
+                    overlaySvg += `<line x1="${ax.toFixed(2)}" y1="${yLine}" x2="${endX}" y2="${yLine}" stroke="${c.blue}" stroke-width="4" marker-end="url(#dtech-arrow-blue)"/>`;
+                    overlaySvg += `<circle cx="${ax.toFixed(2)}" cy="${yLine}" r="5.5" fill="${aClosed ? c.blue : c.bg}" stroke="${c.blue}" stroke-width="2.5"/>`;
+                }
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="${x1 - 10}" y1="${yLine}" x2="${x2 + 10}" y2="${yLine}" stroke="${c.text}" stroke-width="1.5"/>
+                    ${ticksSvg}
+                    ${overlaySvg}
+                </svg>`;
+            },
+
+            /**
+             * 77. RIGHT-ANGLED TRIANGLE TRIGONOMETRY (Exact side & angle labels)
+             * Config: { labels: ['A','B','C'], opp: '6', adj: '8', hyp: '10', angle_label: 'θ', angle_at: 'A', title: 'Right Triangle ABC' }
+             */
+            right_triangle_trig(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const width = 340;
+                const height = 210;
+                const labels = Array.isArray(cfg.labels) && cfg.labels.length >= 3 ? cfg.labels : ['A', 'B', 'C'];
+                const title = esc(cfg.title || `Right Triangle ${labels[0]}${labels[1]}${labels[2]}`);
+                const angleLabel = esc(cfg.angle_label || '');
+                const angleAt = cfg.angle_at === 'C' ? 'C' : 'A';
+                const opp = cfg.opp !== undefined && cfg.opp !== null && cfg.opp !== '' ? esc(cfg.opp) : '';
+                const adj = cfg.adj !== undefined && cfg.adj !== null && cfg.adj !== '' ? esc(cfg.adj) : '';
+                const hyp = cfg.hyp !== undefined && cfg.hyp !== null && cfg.hyp !== '' ? esc(cfg.hyp) : '';
+
+                const ax = 72, ay = 168;
+                const bx = 252, by = 168;
+                const cx = 252, cy = 48;
+
+                let angleSvg = '';
+                if (angleLabel) {
+                    if (angleAt === 'C') {
+                        angleSvg += `<path d="M 252 80 A 32 32 0 0 1 225 66" fill="none" stroke="${c.yellow}" stroke-width="2"/>`;
+                        angleSvg += `<text x="225" y="88" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="end">${angleLabel}</text>`;
+                    } else {
+                        angleSvg += `<path d="M 106 168 A 34 34 0 0 0 100 149" fill="none" stroke="${c.yellow}" stroke-width="2"/>`;
+                        angleSvg += `<text x="114" y="159" fill="${c.yellow}" font-size="11" font-weight="bold">${angleLabel}</text>`;
+                    }
+                }
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <polygon points="${ax},${ay} ${bx},${by} ${cx},${cy}" fill="rgba(59, 130, 246, 0.12)" stroke="${c.blue}" stroke-width="2.2"/>
+                    <polyline points="${bx - 14},${by} ${bx - 14},${by - 14} ${bx},${by - 14}" fill="none" stroke="${c.cyan}" stroke-width="1.6"/>
+                    ${angleSvg}
+                    <text x="${ax - 14}" y="${ay + 4}" fill="${c.text}" font-size="12" font-weight="bold">${esc(labels[0])}</text>
+                    <text x="${bx + 10}" y="${by + 4}" fill="${c.text}" font-size="12" font-weight="bold">${esc(labels[1])}</text>
+                    <text x="${cx + 10}" y="${cy}" fill="${c.text}" font-size="12" font-weight="bold">${esc(labels[2])}</text>
+                    ${adj ? `<text x="${(ax + bx) / 2}" y="${ay + 20}" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="middle">${adj}</text>` : ''}
+                    ${opp ? `<text x="${bx + 12}" y="${(by + cy) / 2 + 4}" fill="${c.green}" font-size="11" font-weight="bold">${opp}</text>` : ''}
+                    ${hyp ? `<text x="${(ax + cx) / 2 - 14}" y="${(ay + cy) / 2 - 8}" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="end">${hyp}</text>` : ''}
+                </svg>`;
+            },
+
+            /**
+             * 78. QUADRILATERAL ANGLES & SIDES (Euclidean Geometry)
+             * Config: { shape: 'parallelogram'|'rhombus'|'rectangle'|'kite'|'trapezium', vertices: ['A','B','C','D'], angles: {A:'70°',B:'x'}, sides: {}, diagonals: false, title: '...' }
+             */
+            quadrilateral_angles(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const width = 340;
+                const height = 210;
+                const shape = cfg.shape || 'parallelogram';
+                const v = Array.isArray(cfg.vertices) && cfg.vertices.length >= 4 ? cfg.vertices : ['A', 'B', 'C', 'D'];
+                const angles = cfg.angles || {};
+                const sides = cfg.sides || {};
+                const title = esc(cfg.title || `${shape.charAt(0).toUpperCase() + shape.slice(1)} ${v.join('')}`);
+
+                const polys = {
+                    rectangle: [[75, 56], [265, 56], [265, 164], [75, 164]],
+                    parallelogram: [[100, 56], [275, 56], [240, 164], [65, 164]],
+                    rhombus: [[112, 56], [256, 56], [228, 164], [84, 164]],
+                    trapezium: [[112, 56], [228, 56], [274, 164], [66, 164]],
+                    kite: [[170, 38], [244, 96], [170, 178], [96, 96]],
+                };
+                const pts = polys[shape] || polys.parallelogram;
+                const ptStr = pts.map((p) => `${p[0]},${p[1]}`).join(' ');
+                const cxMid = pts.reduce((s, p) => s + p[0], 0) / 4;
+                const cyMid = pts.reduce((s, p) => s + p[1], 0) / 4;
+
+                let diagSvg = '';
+                if (cfg.diagonals) {
+                    diagSvg += `<line x1="${pts[0][0]}" y1="${pts[0][1]}" x2="${pts[2][0]}" y2="${pts[2][1]}" stroke="${c.muted}" stroke-width="1.4" stroke-dasharray="5,4"/>`;
+                    diagSvg += `<line x1="${pts[1][0]}" y1="${pts[1][1]}" x2="${pts[3][0]}" y2="${pts[3][1]}" stroke="${c.muted}" stroke-width="1.4" stroke-dasharray="5,4"/>`;
+                }
+
+                let labelsSvg = '';
+                pts.forEach((p, idx) => {
+                    const dx = p[0] - cxMid;
+                    const dy = p[1] - cyMid;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const vx = p[0] + (dx / len) * 18;
+                    const vy = p[1] + (dy / len) * 16 + 4;
+                    labelsSvg += `<text x="${vx.toFixed(1)}" y="${vy.toFixed(1)}" fill="${c.text}" font-size="12" font-weight="bold" text-anchor="middle">${esc(v[idx])}</text>`;
+                    const aKey = v[idx];
+                    const aVal = angles[aKey] !== undefined ? angles[aKey] : angles[String(idx)];
+                    if (aVal) {
+                        const ax = p[0] - (dx / len) * 24;
+                        const ay = p[1] - (dy / len) * 20 + 4;
+                        labelsSvg += `<text x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${esc(aVal)}</text>`;
+                    }
+                });
+
+                const edgePairs = [[0, 1], [1, 2], [2, 3], [3, 0]];
+                edgePairs.forEach(([i, j]) => {
+                    const key = `${v[i]}${v[j]}`;
+                    const sVal = sides[key];
+                    if (sVal) {
+                        const mx = (pts[i][0] + pts[j][0]) / 2;
+                        const my = (pts[i][1] + pts[j][1]) / 2;
+                        const ox = (mx - cxMid) * 0.25;
+                        const oy = (my - cyMid) * 0.25 + 4;
+                        labelsSvg += `<text x="${(mx + ox).toFixed(1)}" y="${(my + oy).toFixed(1)}" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${esc(sVal)}</text>`;
+                    }
+                });
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <polygon points="${ptStr}" fill="rgba(16, 185, 129, 0.12)" stroke="${c.green}" stroke-width="2.2"/>
+                    ${diagSvg}
+                    ${labelsSvg}
+                </svg>`;
+            },
+
+            /**
+             * 79. 3D SOLID MEASUREMENT (Cylinder, Cone, Pyramid, Sphere, Hemisphere, Prism)
+             * Config: { solid: 'cylinder'|'cone'|'pyramid'|'sphere'|'hemisphere'|'prism', r: '5 cm', h: '12 cm', l: '13 cm', w: '', title: '...' }
+             */
+            solid_3d_measurement(cfg) {
+                const c = this.getColors();
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const width = 340;
+                const height = 210;
+                const solid = cfg.solid || 'cylinder';
+                const r = cfg.r ? esc(cfg.r) : '';
+                const h = cfg.h ? esc(cfg.h) : '';
+                const l = cfg.l ? esc(cfg.l) : '';
+                const w = cfg.w ? esc(cfg.w) : '';
+                const title = esc(cfg.title || `${solid.charAt(0).toUpperCase() + solid.slice(1)}`);
+
+                let bodySvg = '';
+                if (solid === 'cylinder') {
+                    bodySvg = `
+                    <ellipse cx="170" cy="60" rx="58" ry="16" fill="rgba(59, 130, 246, 0.15)" stroke="${c.blue}" stroke-width="2"/>
+                    <line x1="112" y1="60" x2="112" y2="155" stroke="${c.blue}" stroke-width="2"/>
+                    <line x1="228" y1="60" x2="228" y2="155" stroke="${c.blue}" stroke-width="2"/>
+                    <path d="M 112 155 A 58 16 0 0 0 228 155" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    <path d="M 112 155 A 58 16 0 0 1 228 155" fill="none" stroke="${c.blue}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="170" y1="60" x2="228" y2="60" stroke="${c.yellow}" stroke-width="1.8"/>
+                    ${r ? `<text x="199" y="54" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${r}</text>` : ''}
+                    ${h ? `<text x="242" y="112" fill="${c.cyan}" font-size="11" font-weight="bold">${h}</text>` : ''}`;
+                } else if (solid === 'cone') {
+                    bodySvg = `
+                    <path d="M 112 158 L 170 46 L 228 158" fill="rgba(59, 130, 246, 0.12)" stroke="${c.blue}" stroke-width="2"/>
+                    <path d="M 112 158 A 58 16 0 0 0 228 158" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    <path d="M 112 158 A 58 16 0 0 1 228 158" fill="none" stroke="${c.blue}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <line x1="170" y1="46" x2="170" y2="158" stroke="${c.cyan}" stroke-width="1.5" stroke-dasharray="4,3"/>
+                    <line x1="170" y1="158" x2="228" y2="158" stroke="${c.yellow}" stroke-width="1.8"/>
+                    ${r ? `<text x="199" y="182" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${r}</text>` : ''}
+                    ${h ? `<text x="162" y="114" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="end">${h}</text>` : ''}
+                    ${l ? `<text x="212" y="96" fill="${c.green}" font-size="11" font-weight="bold">${l}</text>` : ''}`;
+                } else if (solid === 'pyramid') {
+                    bodySvg = `
+                    <polygon points="105,162 205,162 238,132 138,132" fill="rgba(16, 185, 129, 0.1)" stroke="${c.green}" stroke-width="1.5"/>
+                    <line x1="171" y1="44" x2="105" y2="162" stroke="${c.green}" stroke-width="2"/>
+                    <line x1="171" y1="44" x2="205" y2="162" stroke="${c.green}" stroke-width="2"/>
+                    <line x1="171" y1="44" x2="238" y2="132" stroke="${c.green}" stroke-width="2"/>
+                    <line x1="171" y1="44" x2="138" y2="132" stroke="${c.green}" stroke-width="1.4" stroke-dasharray="4,4"/>
+                    <line x1="171" y1="44" x2="171" y2="147" stroke="${c.cyan}" stroke-width="1.5" stroke-dasharray="4,3"/>
+                    ${w ? `<text x="155" y="180" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${w}</text>` : ''}
+                    ${h ? `<text x="163" y="106" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="end">${h}</text>` : ''}
+                    ${l ? `<text x="220" y="92" fill="${c.green}" font-size="11" font-weight="bold">${l}</text>` : ''}`;
+                } else if (solid === 'sphere') {
+                    bodySvg = `
+                    <circle cx="170" cy="112" r="62" fill="rgba(59, 130, 246, 0.14)" stroke="${c.blue}" stroke-width="2"/>
+                    <ellipse cx="170" cy="112" rx="62" ry="18" fill="none" stroke="${c.blue}" stroke-width="1.4" stroke-dasharray="4,4"/>
+                    <line x1="170" y1="112" x2="232" y2="112" stroke="${c.yellow}" stroke-width="2"/>
+                    <circle cx="170" cy="112" r="3" fill="${c.yellow}"/>
+                    ${r ? `<text x="201" y="105" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${r}</text>` : ''}`;
+                } else if (solid === 'hemisphere') {
+                    bodySvg = `
+                    <path d="M 105 130 A 65 65 0 0 1 235 130" fill="rgba(59, 130, 246, 0.14)" stroke="${c.blue}" stroke-width="2"/>
+                    <ellipse cx="170" cy="130" rx="65" ry="18" fill="rgba(59, 130, 246, 0.08)" stroke="${c.blue}" stroke-width="2"/>
+                    <line x1="170" y1="130" x2="235" y2="130" stroke="${c.yellow}" stroke-width="2"/>
+                    ${r ? `<text x="202" y="123" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${r}</text>` : ''}`;
+                } else {
+                    bodySvg = `
+                    <polygon points="95,85 215,85 215,165 95,165" fill="rgba(59, 130, 246, 0.14)" stroke="${c.blue}" stroke-width="2"/>
+                    <polyline points="95,85 135,55 255,55 215,85" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    <polyline points="255,55 255,135 215,165" fill="none" stroke="${c.blue}" stroke-width="2"/>
+                    ${l ? `<text x="155" y="182" fill="${c.yellow}" font-size="11" font-weight="bold" text-anchor="middle">${l}</text>` : ''}
+                    ${w ? `<text x="242" y="158" fill="${c.green}" font-size="11" font-weight="bold">${w}</text>` : ''}
+                    ${h ? `<text x="84" y="128" fill="${c.cyan}" font-size="11" font-weight="bold" text-anchor="end">${h}</text>` : ''}`;
+                }
+
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${bodySvg}
+                </svg>`;
             }
 
 

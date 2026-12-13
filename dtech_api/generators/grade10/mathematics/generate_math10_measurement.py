@@ -1,288 +1,424 @@
+"""Grade 10 Mathematics — Measurement (Paper 2, CAPS Term 4).
+
+DBE scope: volume and total surface area of rectangular/triangular prisms,
+cylinders, right square pyramids, right cones, spheres, hemispheres,
+composite 3D solids, scale-factor effects (k^2 on surface area, k^3 on volume),
+and inverse problems (finding radius or height).
+EXCLUDED: calculus optimization (dV/dr = 0, derivative).
+"""
+
 import math
 import os
-import random
 import sys
 
-cur_dir = os.path.dirname(__file__)
+cur_dir = os.path.dirname(os.path.abspath(__file__))
 if cur_dir not in sys.path:
     sys.path.insert(0, cur_dir)
 
-from math10_common import Math10BankBuilder, fmt_num
+from math10_common import (  # noqa: E402
+    CP, K, PS, RP, Math10Bank, fmt_fixed, fmt_num, m, memo, numeric_wrongs,
+)
+
+bank = Math10Bank(
+    "paper2_math10_measurement.json",
+    "MATH10_P2_MEA",
+    "Measurement",
+    "paper2",
+    term=4,
+    default_seed=10205,
+)
 
 
-def generate_math10_measurement():
-    random.seed(10205)
-    b = Math10BankBuilder(
-        "paper2_math10_measurement.json",
-        "MATH10_P2_MEAS",
-        "Measurement",
-        "paper2",
-    )
+# ===========================================================================
+# EASY (300) — Knowledge & Routine Procedures
+# ===========================================================================
 
-    # ==========================================================
-    # 1. EASY (300): Rectangular & Triangular Prisms, Cylinders (Volume & Surface Area)
-    # ==========================================================
-    # 1a. Rectangular prisms volume & surface area (150)
-    easy_rec = 0
-    for l_v in range(4, 14):
-        for w_v in range(3, 10):
-            for h_v in range(2, 8):
-                if easy_rec >= 150 or b.done("easy"):
-                    break
-                if l_v == w_v:
-                    continue
-                if easy_rec % 2 == 0:
-                    vol = l_v * w_v * h_v
-                    sa = 2 * (l_v * w_v + l_v * h_v + w_v * h_v)
-                    q = f"Calculate the volume of a rectangular prism with length ${l_v}\\text{{ cm}}$, width ${w_v}\\text{{ cm}}$, and height ${h_v}\\text{{ cm}}$."
-                    corr = f"${vol}\\text{{ cm}}^3$"
-                    wrongs = [f"${w_val}\\text{{ cm}}^3$" for w_val in [sa, 2 * vol, l_v * w_v + h_v, vol + l_v * w_v, max(4, vol - l_v * w_v), vol + h_v * w_v] if w_val != vol]
-                    expl = f"$V = l \\times b \\times h = {l_v} \\times {w_v} \\times {h_v} = {vol}\\text{{ cm}}^3$."
-                else:
-                    sa = 2 * (l_v * w_v + l_v * h_v + w_v * h_v)
-                    vol = l_v * w_v * h_v
-                    q = f"Calculate the total surface area of a closed rectangular box with dimensions ${l_v}\\text{{ cm}} \\times {w_v}\\text{{ cm}} \\times {h_v}\\text{{ cm}}$."
-                    corr = f"${sa}\\text{{ cm}}^2$"
-                    half_sa = l_v * w_v + l_v * h_v + w_v * h_v
-                    wrongs = [f"${w_val}\\text{{ cm}}^2$" for w_val in [vol, half_sa, sa + 2 * l_v * w_v, max(6, sa - 2 * w_v * h_v), sa + 12, max(6, sa - 12)] if w_val != sa]
-                    expl = f"$\\text{{SA}} = 2(lb + lh + bh) = 2({l_v * w_v} + {l_v * h_v} + {w_v * h_v}) = {sa}\\text{{ cm}}^2$."
-                if b.add_q("easy", "Prisms", q, corr, wrongs, expl):
-                    easy_rec += 1
+@bank.archetype("easy", "Rectangular Prism Volume & Surface Area", K, visual=True)
+def e_rect_prism(rng):
+    l = rng.randint(5, 16)
+    w = rng.randint(3, 12)
+    h = rng.randint(3, 12)
+    ask_vol = rng.choice([True, False])
+    if ask_vol:
+        vol = l * w * h
+        ans = f"{vol} cm^3"
+        wrongs = numeric_wrongs(vol, lambda v: f"{int(round(v))} cm^3", extra=[2 * (l * w + l * h + w * h), l + w + h, vol + l * w, max(10, vol - l * w)], positive_only=True, integer=True)
+        return {
+            "q": f"Calculate the volume of a rectangular prism with length ${l}\\text{{ cm}}$, width ${w}\\text{{ cm}}$, and height ${h}\\text{{ cm}}$.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                "Use $V = l \\times w \\times h$.",
+                f"Multiply: $V = {l} \\times {w} \\times {h} = {vol}\\text{{ cm}}^3$.",
+                answer=ans,
+            ),
+            "diagram": {"type": "solid_3d_measurement", "solid": "prism", "l": f"{l} cm", "w": f"{w} cm", "h": f"{h} cm", "title": "Rectangular Prism"},
+        }
+    tsa = 2 * (l * w + l * h + w * h)
+    ans = f"{tsa} cm^2"
+    wrongs = numeric_wrongs(tsa, lambda v: f"{int(round(v))} cm^2", extra=[l * w + l * h + w * h, l * w * h, tsa + 12, max(10, tsa - 12)], positive_only=True, integer=True)
+    return {
+        "q": f"Calculate the total surface area of a closed rectangular prism with dimensions ${l}\\text{{ cm}} \\times {w}\\text{{ cm}} \\times {h}\\text{{ cm}}$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use $\\text{TSA} = 2(lw + lh + wh)$.",
+            f"Substitute: $\\text{{TSA}} = 2({l}\\cdot{w} + {l}\\cdot{h} + {w}\\cdot{h}) = {tsa}\\text{{ cm}}^2$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "prism", "l": f"{l} cm", "w": f"{w} cm", "h": f"{h} cm", "title": "Rectangular Prism"},
+    }
 
-    # 1b. Right Cylinder Volume & Surface Area (remaining easy -> 300)
-    for r in range(2, 13):
-        for h in range(4, 22):
-            if b.done("easy"):
-                break
-            vol = round(math.pi * r * r * h, 2)
-            q = f"Calculate the volume of a right circular cylinder with radius $r = {r}\\text{{ cm}}$ and height $h = {h}\\text{{ cm}}$ (correct to 2 decimal places)."
-            corr = f"${fmt_num(vol)}\\text{{ cm}}^3$"
-            sa = round(2 * math.pi * r * (r + h), 2)
-            lat = round(2 * math.pi * r * h, 2)
-            cone_v = round(vol / 3.0, 2)
-            wrongs = [
-                f"${fmt_num(sa)}\\text{{ cm}}^3$",
-                f"${fmt_num(lat)}\\text{{ cm}}^3$",
-                f"${fmt_num(cone_v)}\\text{{ cm}}^3$",
-                f"${fmt_num(round(2 * vol, 2))}\\text{{ cm}}^3$",
-                f"${fmt_num(round(vol + math.pi * r, 2))}\\text{{ cm}}^3$",
-                f"${fmt_num(round(math.pi * r * h * h, 2))}\\text{{ cm}}^3$",
-            ]
-            b.add_q("easy", "Cylinders", q, corr, wrongs,
-                    f"$V = \\pi r^2 h = \\pi ({r})^2 ({h}) \\approx {fmt_num(vol)}\\text{{ cm}}^3$.")
 
-    # ==========================================================
-    # 2. MEDIUM (500): Right Cones, Square Pyramids, Spheres & Hemispheres, Triangular Prisms
-    # ==========================================================
-    # 2a. Right circular cone Volume and Total Surface Area (pythagorean triples r, h, l) (160)
-    cone_triples = [(3, 4, 5), (6, 8, 10), (5, 12, 13), (9, 12, 15), (8, 15, 17), (12, 16, 20)]
-    med_cone = 0
-    for scale in [1, 2, 3]:
-        for r0, h0, l0 in cone_triples:
-            for alt_order in [False, True]:
-                if med_cone >= 160 or b.done("medium"):
-                    break
-                r_v, h_v, l_v = (h0 * scale, r0 * scale, l0 * scale) if alt_order else (r0 * scale, h0 * scale, l0 * scale)
-                # Alternate Volume & Surface Area
-                vol = round((1.0 / 3.0) * math.pi * r_v * r_v * h_v, 2)
-                sa = round(math.pi * r_v * (r_v + l_v), 2)
-                if med_cone % 2 == 0:
-                    q = (
-                        f"A right circular cone has base radius $r = {r_v}\\text{{ cm}}$ and vertical height $h = {h_v}\\text{{ cm}}$. "
-                        f"Calculate its volume (to 2 decimal places)."
-                    )
-                    corr = f"${fmt_num(vol)}\\text{{ cm}}^3$"
-                    wrongs = [
-                        f"${fmt_num(round(vol * 3, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(round(vol * 2, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(sa)}\\text{{ cm}}^3$",
-                        f"${fmt_num(round((1.0 / 3.0) * math.pi * r_v * r_v * l_v, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(round(vol + 15.0, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(max(2.0, round(vol - 15.0, 2)))}\\text{{ cm}}^3$",
-                    ]
-                    expl = f"$V = \\frac{{1}}{{3}}\\pi r^2 h = \\frac{{1}}{{3}}\\pi({r_v})^2({h_v}) \\approx {fmt_num(vol)}\\text{{ cm}}^3$."
-                else:
-                    q = (
-                        f"A right circular cone has base radius $r = {r_v}\\text{{ cm}}$ and vertical height $h = {h_v}\\text{{ cm}}$. "
-                        f"Calculate its total surface area (to 2 decimal places)."
-                    )
-                    corr = f"${fmt_num(sa)}\\text{{ cm}}^2$"
-                    wrongs = [
-                        f"${fmt_num(round(math.pi * r_v * l_v, 2))}\\text{{ cm}}^2$",
-                        f"${fmt_num(round(math.pi * r_v * (r_v + h_v), 2))}\\text{{ cm}}^2$",
-                        f"${fmt_num(round(2 * math.pi * r_v * (r_v + l_v), 2))}\\text{{ cm}}^2$",
-                        f"${fmt_num(vol)}\\text{{ cm}}^2$",
-                        f"${fmt_num(round(sa + math.pi * r_v * r_v, 2))}\\text{{ cm}}^2$",
-                        f"${fmt_num(round(sa + 20.0, 2))}\\text{{ cm}}^2$",
-                    ]
-                    expl = f"Slant height $l = \\sqrt{{{r_v}^2 + {h_v}^2}} = {l_v}\\text{{ cm}}$. $\\text{{SA}} = \\pi r^2 + \\pi r l \\approx {fmt_num(sa)}\\text{{ cm}}^2$."
-                if b.add_q("medium", "Right Cones", q, corr, wrongs, expl):
-                    med_cone += 1
+@bank.archetype("easy", "Cylinder Volume", K, visual=True)
+def e_cylinder_volume(rng):
+    r = rng.randint(2, 11)
+    h = rng.randint(4, 18)
+    vol = round(math.pi * r * r * h, 2)
+    ans = f"{fmt_fixed(vol, 2)} cm^3"
+    cands = [
+        round(2 * math.pi * r * h, 2),
+        round(math.pi * r * h, 2),
+        round(math.pi * r * r * h / 3, 2),
+        round(vol + 25, 2),
+        round(max(5, vol - 25), 2),
+    ]
+    wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+    return {
+        "q": f"Calculate the volume of a cylinder with radius $r = {r}\\text{{ cm}}$ and height $h = {h}\\text{{ cm}}$, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use the cylinder volume formula $V = \\pi r^2 h$.",
+            f"Substitute: $V = \\pi ({r})^2 ({h}) = {r * r * h}\\pi \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "cylinder", "r": f"{r} cm", "h": f"{h} cm", "title": "Cylinder"},
+    }
 
-    # Add simple non-triple cone volumes so med_cone reaches 160 cleanly
-    for r_v in range(3, 14):
-        for h_v in range(5, 22):
-            if med_cone >= 160 or b.done("medium"):
-                break
-            vol = round((1.0 / 3.0) * math.pi * r_v * r_v * h_v, 2)
-            cyl_v = round(math.pi * r_v * r_v * h_v, 2)
-            q = (
-                f"Calculate the volume of a cone of base radius ${r_v}\\text{{ m}}$ and height ${h_v}\\text{{ m}}$ "
-                f"(correct to 2 decimal places)."
-            )
-            corr = f"${fmt_num(vol)}\\text{{ m}}^3$"
-            wrongs = [
-                f"${fmt_num(cyl_v)}\\text{{ m}}^3$",
-                f"${fmt_num(round(cyl_v / 2.0, 2))}\\text{{ m}}^3$",
-                f"${fmt_num(round(vol * 2.0, 2))}\\text{{ m}}^3$",
-                f"${fmt_num(round(vol + 10.0, 2))}\\text{{ m}}^3$",
-                f"${fmt_num(max(1.0, round(vol - 10.0, 2)))}\\text{{ m}}^3$",
-                f"${fmt_num(round(2 * math.pi * r_v * h_v, 2))}\\text{{ m}}^3$",
-            ]
-            if b.add_q("medium", "Right Cones", q, corr, wrongs,
-                       f"$V = \\frac{{1}}{{3}}\\pi r^2 h = \\frac{{1}}{{3}}\\pi({r_v})^2({h_v}) \\approx {fmt_num(vol)}\\text{{ m}}^3$."):
-                med_cone += 1
 
-    # 2b. Spheres & Hemispheres (170)
-    med_sph = 0
-    for r_v in range(3, 60):
-        for is_hemi in [False, True]:
-            for ask_sa in [False, True]:
-                if med_sph >= 170 or b.done("medium"):
-                    break
-                if not is_hemi and not ask_sa:
-                    val = round((4.0 / 3.0) * math.pi * (r_v ** 3), 2)
-                    q = f"Calculate the volume of a solid sphere with radius $r = {r_v}\\text{{ cm}}$ (to 2 decimal places)."
-                    unit = "\\text{cm}^3"
-                    expl = f"$V = \\frac{{4}}{{3}}\\pi r^3 = \\frac{{4}}{{3}}\\pi({r_v})^3 \\approx {fmt_num(val)}\\text{{ cm}}^3$."
-                elif not is_hemi and ask_sa:
-                    val = round(4.0 * math.pi * (r_v ** 2), 2)
-                    q = f"Calculate the surface area of a sphere with radius $r = {r_v}\\text{{ cm}}$ (to 2 decimal places)."
-                    unit = "\\text{cm}^2"
-                    expl = f"$\\text{{SA}} = 4\\pi r^2 = 4\\pi({r_v})^2 \\approx {fmt_num(val)}\\text{{ cm}}^2$."
-                elif is_hemi and not ask_sa:
-                    val = round((2.0 / 3.0) * math.pi * (r_v ** 3), 2)
-                    q = f"Calculate the volume of a solid hemisphere with radius $r = {r_v}\\text{{ cm}}$ (to 2 decimal places)."
-                    unit = "\\text{cm}^3"
-                    expl = f"$V = \\frac{{2}}{{3}}\\pi r^3 = \\frac{{2}}{{3}}\\pi({r_v})^3 \\approx {fmt_num(val)}\\text{{ cm}}^3$."
-                else:
-                    val = round(3.0 * math.pi * (r_v ** 2), 2)
-                    q = f"Calculate the total surface area (including the circular base) of a solid hemisphere of radius $r = {r_v}\\text{{ cm}}$ (to 2 decimal places)."
-                    unit = "\\text{cm}^2"
-                    expl = f"$\\text{{SA}} = 2\\pi r^2 + \\pi r^2 = 3\\pi r^2 = 3\\pi({r_v})^2 \\approx {fmt_num(val)}\\text{{ cm}}^2$."
-                corr = f"${fmt_num(val)}\\text{{ }}{unit.replace(chr(92) + 'text{', '').rstrip('}')}$" if False else f"${fmt_num(val)}\\,{unit}$"
-                wrongs = [
-                    f"${fmt_num(round(val * 2.0, 2))}\\,{unit}$",
-                    f"${fmt_num(round(val / 2.0, 2))}\\,{unit}$",
-                    f"${fmt_num(round(val * 0.75, 2))}\\,{unit}$",
-                    f"${fmt_num(round(val * 1.33, 2))}\\,{unit}$",
-                    f"${fmt_num(round(val + 18.0, 2))}\\,{unit}$",
-                    f"${fmt_num(max(2.0, round(val - 18.0, 2)))}\\,{unit}$",
-                ]
-                if b.add_q("medium", "Spheres and Hemispheres", q, corr, wrongs, expl):
-                    med_sph += 1
+@bank.archetype("easy", "Sphere Volume & Surface Area", RP, visual=True)
+def e_sphere(rng):
+    r = rng.randint(3, 14)
+    if rng.choice([True, False]):
+        vol = round((4 / 3) * math.pi * (r ** 3), 2)
+        ans = f"{fmt_fixed(vol, 2)} cm^3"
+        cands = [round(4 * math.pi * r * r, 2), round((2 / 3) * math.pi * (r ** 3), 2), round(math.pi * (r ** 3), 2), round(vol + 30, 2)]
+        wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+        return {
+            "q": f"Calculate the volume of a sphere with radius $r = {r}\\text{{ cm}}$, correct to TWO decimal places.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                "Use the sphere volume formula $V = \\frac{4}{3}\\pi r^3$.",
+                f"Substitute $r = {r}$: $V = \\frac{{4}}{{3}}\\pi ({r})^3 \\approx {ans}$.",
+                answer=ans,
+            ),
+            "diagram": {"type": "solid_3d_measurement", "solid": "sphere", "r": f"{r} cm", "title": "Sphere"},
+        }
+    sa = round(4 * math.pi * r * r, 2)
+    ans = f"{fmt_fixed(sa, 2)} cm^2"
+    cands = [round((4 / 3) * math.pi * (r ** 3), 2), round(2 * math.pi * r * r, 2), round(math.pi * r * r, 2), round(sa + 20, 2)]
+    wrongs = numeric_wrongs(sa, lambda v: f"{fmt_fixed(v, 2)} cm^2", extra=cands, positive_only=True)
+    return {
+        "q": f"Calculate the surface area of a sphere with radius $r = {r}\\text{{ cm}}$, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use the sphere surface area formula $A = 4\\pi r^2$.",
+            f"Substitute $r = {r}$: $A = 4\\pi ({r})^2 \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "sphere", "r": f"{r} cm", "title": "Sphere"},
+    }
 
-    # 2c. Square Pyramids: Volume & Surface Area (remaining medium -> 500)
-    # Use half_base (3, 6, 5, 8) and height (4, 8, 12, 15) so slant height is integer!
-    pyr_triples = [(3, 4, 5), (6, 8, 10), (5, 12, 13), (8, 15, 17), (9, 12, 15)]
-    for scale in range(1, 14):
-        for half_b, h0, slant0 in pyr_triples:
-            for ask_sa in [False, True]:
-                if b.done("medium"):
-                    break
-                base_side = 2 * half_b * scale
-                h_v = h0 * scale
-                slant = slant0 * scale
-                if not ask_sa:
-                    vol = round((base_side * base_side * h_v) / 3.0, 2)
-                    q = f"A right square pyramid has base side ${base_side}\\text{{ cm}}$ and vertical height ${h_v}\\text{{ cm}}$. Calculate its volume."
-                    corr = f"${fmt_num(vol)}\\text{{ cm}}^3$"
-                    wrongs = [
-                        f"${fmt_num(base_side * base_side * h_v)}\\text{{ cm}}^3$",
-                        f"${fmt_num(round(vol * 1.5, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(round(vol / 2.0, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(round(vol + base_side, 2))}\\text{{ cm}}^3$",
-                        f"${fmt_num(max(4, round(vol - base_side, 2)))}\\text{{ cm}}^3$",
-                        f"${fmt_num(round((base_side * base_side * slant) / 3.0, 2))}\\text{{ cm}}^3$",
-                    ]
-                    expl = f"$V = \\frac{{1}}{{3}}b^2 h = \\frac{{1}}{{3}}({base_side})^2({h_v}) = {fmt_num(vol)}\\text{{ cm}}^3$."
-                else:
-                    sa = base_side * base_side + 2 * base_side * slant
-                    q = f"A right square pyramid has base side ${base_side}\\text{{ cm}}$ and vertical height ${h_v}\\text{{ cm}}$. Calculate its total surface area."
-                    corr = f"${sa}\\text{{ cm}}^2$"
-                    wrongs = [
-                        f"${2 * base_side * slant}\\text{{ cm}}^2$",
-                        f"${base_side * base_side + base_side * slant}\\text{{ cm}}^2$",
-                        f"${base_side * base_side + 2 * base_side * h_v}\\text{{ cm}}^2$",
-                        f"${sa + base_side * base_side}\\text{{ cm}}^2$",
-                        f"${sa + 24}\\text{{ cm}}^2$",
-                        f"${max(10, sa - 24)}\\text{{ cm}}^2$",
-                    ]
-                    expl = f"Slant height $h_s = \\sqrt{{{half_b * scale}^2 + {h_v}^2}} = {slant}\\text{{ cm}}$. $\\text{{SA}} = {base_side}^2 + 4(\\frac{{1}}{{2}} \\cdot {base_side} \\cdot {slant}) = {sa}\\text{{ cm}}^2$."
-                b.add_q("medium", "Right Pyramids", q, corr, wrongs, expl)
 
-    # ==========================================================
-    # 3. HARD (200): Linear Scaling k^2 / k^3 Effect & Solving for Unknown Height/Radius
-    # ==========================================================
-    # 3a. CAPS Scaling Effect: multiplying dimensions by scale factor k (100)
-    hard_sc = 0
-    for shape in ["rectangular prism", "right cylinder", "cone", "sphere", "square pyramid"]:
-        for orig_v in range(18, 95, 7):
-            for k in [2, 3, 4, 5]:
-                if hard_sc >= 100 or b.done("hard"):
-                    break
-                if hard_sc % 2 == 0:
-                    new_v = orig_v * (k ** 3)
-                    q = (
-                        f"A solid {shape} has a volume of ${orig_v}\\text{{ cm}}^3$. "
-                        f"If all of its linear dimensions are multiplied by ${k}$, what is the new volume?"
-                    )
-                    corr = f"${new_v}\\text{{ cm}}^3$"
-                    wrongs = [
-                        f"${orig_v * k}\\text{{ cm}}^3$",
-                        f"${orig_v * (k ** 2)}\\text{{ cm}}^3$",
-                        f"${orig_v * (k ** 3) + orig_v}\\text{{ cm}}^3$",
-                        f"${new_v * 2}\\text{{ cm}}^3$",
-                        f"${new_v // 2}\\text{{ cm}}^3$",
-                        f"${orig_v * (k + 3)}\\text{{ cm}}^3$",
-                    ]
-                    expl = f"Scaling linear dimensions by $k = {k}$ multiplies volume by $k^3 = {k}^3 = {k ** 3}$, giving ${orig_v} \\times {k ** 3} = {new_v}\\text{{ cm}}^3$."
-                else:
-                    new_sa = orig_v * (k ** 2)
-                    q = (
-                        f"A {shape} has a total surface area of ${orig_v}\\text{{ cm}}^2$. "
-                        f"If all of its linear dimensions are multiplied by ${k}$, calculate the new surface area."
-                    )
-                    corr = f"${new_sa}\\text{{ cm}}^2$"
-                    wrongs = [
-                        f"${orig_v * k}\\text{{ cm}}^2$",
-                        f"${orig_v * (k ** 3)}\\text{{ cm}}^2$",
-                        f"${new_sa + orig_v}\\text{{ cm}}^2$",
-                        f"${new_sa * 2}\\text{{ cm}}^2$",
-                        f"${max(4, new_sa - orig_v)}\\text{{ cm}}^2$",
-                        f"${orig_v * (2 * k)}\\text{{ cm}}^2$",
-                    ]
-                    expl = f"Scaling linear dimensions by $k = {k}$ multiplies surface area by $k^2 = {k}^2 = {k ** 2}$, giving ${orig_v} \\times {k ** 2} = {new_sa}\\text{{ cm}}^2$."
-                if b.add_q("hard", "Dimension Scaling Effect", q, corr, wrongs, expl):
-                    hard_sc += 1
+@bank.archetype("easy", "Right Cone Volume", RP, visual=True)
+def e_cone_volume(rng):
+    r = rng.randint(3, 12)
+    h = rng.randint(4, 18)
+    vol = round((1 / 3) * math.pi * r * r * h, 2)
+    ans = f"{fmt_fixed(vol, 2)} cm^3"
+    cands = [round(math.pi * r * r * h, 2), round((2 / 3) * math.pi * r * r * h, 2), round(math.pi * r * h, 2), round(vol + 15, 2)]
+    wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+    return {
+        "q": f"Calculate the volume of a right circular cone with radius $r = {r}\\text{{ cm}}$ and perpendicular height $h = {h}\\text{{ cm}}$, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use $V = \\frac{1}{3}\\pi r^2 h$.",
+            f"Substitute: $V = \\frac{{1}}{{3}}\\pi ({r})^2 ({h}) \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "cone", "r": f"{r} cm", "h": f"{h} cm", "title": "Right Cone"},
+    }
 
-    # 3b. Reverse measurement: solve for cylinder/cone radius or height given Volume (remaining hard -> 200)
-    for r_ans in range(3, 14):
-        for h_v in range(5, 20):
-            if b.done("hard"):
-                break
-            vol_pi = r_ans * r_ans * h_v
-            q = (
-                f"A closed cylindrical water tank has exact volume ${vol_pi}\\pi\\text{{ cm}}^3$ and height $h = {h_v}\\text{{ cm}}$. "
-                f"Calculate the base radius $r$."
-            )
-            corr = f"${r_ans}\\text{{ cm}}$"
-            wrongs = [f"${r_ans + o}\\text{{ cm}}$" for o in [-2, -1, 1, 2, 3, 4] if r_ans + o > 0 and r_ans + o != r_ans] + [f"${r_ans * r_ans}\\text{{ cm}}$"]
-            b.add_q("hard", "Inverse Measurement Problems", q, corr, wrongs,
-                    f"Solve $\\pi r^2 ({h_v}) = {vol_pi}\\pi \\Rightarrow r^2 = {r_ans * r_ans} \\Rightarrow r = {r_ans}\\text{{ cm}}$.")
 
-    b.save()
+# ===========================================================================
+# MEDIUM (500) — Routine & Complex Procedures
+# ===========================================================================
+
+@bank.archetype("medium", "Right Cone Total Surface Area (with Slant Height)", RP, visual=True)
+def m_cone_tsa(rng):
+    r = rng.randint(3, 16)
+    h = rng.randint(4, 22)
+    l = math.hypot(r, h)
+    tsa = round(math.pi * r * (r + l), 2)
+    ans = f"{fmt_fixed(tsa, 2)} cm^2"
+    cands = [
+        round(math.pi * r * l, 2),
+        round(math.pi * r * (r + h), 2),
+        round(2 * math.pi * r * l, 2),
+        round(tsa + 25, 2),
+        round(max(10, tsa - 25), 2),
+    ]
+    wrongs = numeric_wrongs(tsa, lambda v: f"{fmt_fixed(v, 2)} cm^2", extra=cands, positive_only=True)
+    return {
+        "q": f"A right cone has base radius $r = {r}\\text{{ cm}}$ and perpendicular height $h = {h}\\text{{ cm}}$. Calculate its total surface area, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the slant height using Pythagoras: $l = \\sqrt{{{r}^2 + {h}^2}} = {l:.2f}\\text{{ cm}}$.",
+            f"Apply $\\text{{TSA}} = \\pi r^2 + \\pi r l = \\pi ({r})({r} + {l:.2f}) \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "cone", "r": f"{r} cm", "h": f"{h} cm", "l": f"{l:.1f} cm", "title": "Right Cone"},
+    }
+
+
+@bank.archetype("medium", "Square-Based Right Pyramid Volume & Surface Area", RP, visual=True)
+def m_square_pyramid(rng):
+    b = rng.randrange(4, 28, 2)
+    h = rng.randint(4, 22)
+    s = math.hypot(b / 2, h)
+    if rng.choice([True, False]):
+        vol = round((1 / 3) * b * b * h, 2)
+        ans = f"{fmt_fixed(vol, 2)} cm^3"
+        wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=[round(b * b * h, 2), round(0.5 * b * b * h, 2), round(vol + 20, 2)], positive_only=True)
+        return {
+            "q": f"Calculate the volume of a right square-based pyramid with base side ${b}\\text{{ cm}}$ and perpendicular height ${h}\\text{{ cm}}$, correct to TWO decimal places.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                f"Base area $= {b}^2 = {b * b}\\text{{ cm}}^2$. Use $V = \\frac{{1}}{{3}}(\\text{{base area}}) \\times h$.",
+                f"Compute $V = \\frac{{1}}{{3}}({b * b})({h}) \\approx {ans}$.",
+                answer=ans,
+            ),
+            "diagram": {"type": "solid_3d_measurement", "solid": "pyramid", "w": f"{b} cm", "h": f"{h} cm", "title": "Square Pyramid"},
+        }
+    tsa = round(b * b + 2 * b * s, 2)
+    ans = f"{fmt_fixed(tsa, 2)} cm^2"
+    wrongs = numeric_wrongs(tsa, lambda v: f"{fmt_fixed(v, 2)} cm^2", extra=[round(b * b + b * s, 2), round(2 * b * s, 2), round(tsa + 24, 2), round(max(10, tsa - 24), 2)], positive_only=True)
+    return {
+        "q": f"A right square-based pyramid has base side ${b}\\text{{ cm}}$ and perpendicular height ${h}\\text{{ cm}}$. Calculate its total surface area, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find slant height $s = \\sqrt{{({b // 2})^2 + {h}^2}} = {s:.2f}\\text{{ cm}}$. Base area $= {b * b}\\text{{ cm}}^2$.",
+            f"Total surface area $= {b * b} + 2({b})({s:.2f}) \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "pyramid", "w": f"{b} cm", "h": f"{h} cm", "l": f"{s:.1f} cm", "title": "Square Pyramid"},
+    }
+
+
+@bank.archetype("medium", "Cylinder Total Surface Area", RP, visual=True)
+def m_cylinder_tsa(rng):
+    r = rng.randint(2, 12)
+    h = rng.randint(5, 20)
+    tsa = round(2 * math.pi * r * (r + h), 2)
+    ans = f"{fmt_fixed(tsa, 2)} cm^2"
+    cands = [
+        round(2 * math.pi * r * h, 2),
+        round(math.pi * r * r * h, 2),
+        round(math.pi * r * (r + h), 2),
+        round(tsa + 25, 2),
+        round(max(10, tsa - 25), 2),
+    ]
+    wrongs = numeric_wrongs(tsa, lambda v: f"{fmt_fixed(v, 2)} cm^2", extra=cands, positive_only=True)
+    return {
+        "q": f"Calculate the total surface area of a closed cylinder of radius $r = {r}\\text{{ cm}}$ and height $h = {h}\\text{{ cm}}$, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use $\\text{TSA} = 2\\pi r^2 + 2\\pi rh = 2\\pi r(r + h)$.",
+            f"Substitute: $\\text{{TSA}} = 2\\pi({r})({r} + {h}) \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "cylinder", "r": f"{r} cm", "h": f"{h} cm", "title": "Closed Cylinder"},
+    }
+
+
+@bank.archetype("medium", "Hemisphere Volume & Total Surface Area", CP, visual=True)
+def m_hemisphere(rng):
+    r = rng.randint(3, 14)
+    if rng.choice([True, False]):
+        tsa = round(3 * math.pi * r * r, 2)
+        ans = f"{fmt_fixed(tsa, 2)} cm^2"
+        cands = [round(2 * math.pi * r * r, 2), round(4 * math.pi * r * r, 2), round((2 / 3) * math.pi * (r ** 3), 2), round(tsa + 20, 2)]
+        wrongs = numeric_wrongs(tsa, lambda v: f"{fmt_fixed(v, 2)} cm^2", extra=cands, positive_only=True)
+        return {
+            "q": f"Calculate the total surface area of a solid hemisphere of radius $r = {r}\\text{{ cm}}$ (including the flat circular base), correct to TWO decimal places.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                "A solid hemisphere has curved surface area $2\\pi r^2$ plus flat circular base $\\pi r^2$, giving $\\text{TSA} = 3\\pi r^2$.",
+                f"Substitute $r = {r}$: $\\text{{TSA}} = 3\\pi({r})^2 \\approx {ans}$.",
+                answer=ans,
+            ),
+            "diagram": {"type": "solid_3d_measurement", "solid": "hemisphere", "r": f"{r} cm", "title": "Solid Hemisphere"},
+        }
+    vol = round((2 / 3) * math.pi * (r ** 3), 2)
+    ans = f"{fmt_fixed(vol, 2)} cm^3"
+    cands = [round((4 / 3) * math.pi * (r ** 3), 2), round(3 * math.pi * r * r, 2), round(math.pi * (r ** 3), 2), round(vol + 25, 2)]
+    wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+    return {
+        "q": f"Calculate the volume of a hemisphere of radius $r = {r}\\text{{ cm}}$, correct to TWO decimal places.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "A hemisphere is half a sphere, so $V = \\frac{2}{3}\\pi r^3$.",
+            f"Substitute $r = {r}$: $V = \\frac{{2}}{{3}}\\pi({r})^3 \\approx {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {"type": "solid_3d_measurement", "solid": "hemisphere", "r": f"{r} cm", "title": "Hemisphere"},
+    }
+
+
+# ===========================================================================
+# HARD (200) — Complex Procedures & Problem-Solving
+# ===========================================================================
+
+@bank.archetype("hard", "Scale Factor Effect (k^2 on Surface Area, k^3 on Volume)", CP)
+def h_scale_factor(rng):
+    k = rng.choice([2, 3, 4, 5])
+    base_val = rng.randrange(12, 90, 4)
+    if rng.choice([True, False]):
+        new_val = base_val * (k ** 3)
+        ans = f"{new_val} cm^3"
+        wrongs = numeric_wrongs(new_val, lambda v: f"{int(round(v))} cm^3", extra=[base_val * k, base_val * (k ** 2), new_val + base_val], positive_only=True, integer=True)
+        return {
+            "q": f"A solid prism has a volume of ${base_val}\\text{{ cm}}^3$. If all its dimensions are multiplied by ${k}$, what is the new volume?",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                f"When all linear dimensions are multiplied by scale factor $k = {k}$, volume scales by $k^3 = {k}^3 = {k ** 3}$.",
+                f"Multiply: $V_{{\\text{{new}}}} = {base_val} \\times {k ** 3} = {new_val}\\text{{ cm}}^3$.",
+                answer=ans,
+            ),
+        }
+    new_val = base_val * (k ** 2)
+    ans = f"{new_val} cm^2"
+    wrongs = numeric_wrongs(new_val, lambda v: f"{int(round(v))} cm^2", extra=[base_val * k, base_val * (k ** 3), new_val + base_val], positive_only=True, integer=True)
+    return {
+        "q": f"A solid cylinder has a total surface area of ${base_val}\\text{{ cm}}^2$. If all its dimensions are multiplied by ${k}$, what is the new surface area?",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"When all linear dimensions are multiplied by $k = {k}$, surface area scales by $k^2 = {k}^2 = {k ** 2}$.",
+            f"Multiply: $A_{{\\text{{new}}}} = {base_val} \\times {k ** 2} = {new_val}\\text{{ cm}}^2$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Inverse Cylinder / Cone Problem (Find r or h)", CP)
+def h_inverse_radius_height(rng):
+    r = rng.randint(3, 10)
+    h = rng.randint(5, 16)
+    vol = round(math.pi * r * r * h, 2)
+    if rng.choice([True, False]):
+        ans = f"{r} cm"
+        wrongs = numeric_wrongs(r, lambda v: f"{int(round(v))} cm", extra=[r * r, r + 1, max(1, r - 1), r + 2], positive_only=True, integer=True)
+        return {
+            "q": f"A cylinder of height ${h}\\text{{ cm}}$ has a volume of ${vol:.2f}\\text{{ cm}}^3$. Calculate its radius $r$ to the nearest whole centimetre.",
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                f"Substitute into $V = \\pi r^2 h$: ${vol:.2f} = \\pi r^2 ({h})$.",
+                f"Solve for $r$: $r^2 = \\frac{{{vol:.2f}}}{{{h}\\pi}} \\approx {r * r} \\implies r = {r}\\text{{ cm}}$.",
+                answer=ans,
+            ),
+        }
+    ans = f"{h} cm"
+    wrongs = numeric_wrongs(h, lambda v: f"{int(round(v))} cm", extra=[h + 1, max(1, h - 1), h + 2, r], positive_only=True, integer=True)
+    return {
+        "q": f"A cylinder of radius ${r}\\text{{ cm}}$ has a volume of ${vol:.2f}\\text{{ cm}}^3$. Calculate its height $h$ to the nearest whole centimetre.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Substitute into $V = \\pi r^2 h$: ${vol:.2f} = \\pi ({r})^2 h$.",
+            f"Solve for $h$: $h = \\frac{{{vol:.2f}}}{{{r * r}\\pi}} \\approx {h}\\text{{ cm}}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Composite Solid Volume (Cylinder + Hemisphere / Cone)", PS)
+def h_composite_solid(rng):
+    r = rng.randint(3, 9)
+    h_cyl = rng.randint(6, 15)
+    if rng.choice([True, False]):
+        vol = round(math.pi * r * r * h_cyl + (2 / 3) * math.pi * (r ** 3), 2)
+        ans = f"{fmt_fixed(vol, 2)} cm^3"
+        cands = [round(math.pi * r * r * h_cyl + (4 / 3) * math.pi * (r ** 3), 2), round(math.pi * r * r * h_cyl, 2), round(vol + 30, 2)]
+        wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+        return {
+            "q": (
+                f"A medicine capsule consists of a cylinder of radius ${r}\\text{{ cm}}$ and height ${h_cyl}\\text{{ cm}}$ "
+                f"topped by a hemisphere of the same radius. Calculate the total volume, correct to TWO decimal places."
+            ),
+            "a": ans,
+            "wrongs": wrongs,
+            "memo": memo(
+                f"Cylinder volume $= \\pi({r})^2({h_cyl})$. Hemisphere volume $= \\frac{{2}}{{3}}\\pi({r})^3$.",
+                f"Add both volumes: $V = \\pi({r})^2({h_cyl}) + \\frac{{2}}{{3}}\\pi({r})^3 \\approx {ans}$.",
+                answer=ans,
+            ),
+        }
+    h_cone = rng.randint(4, 12)
+    vol = round(math.pi * r * r * h_cyl + (1 / 3) * math.pi * r * r * h_cone, 2)
+    ans = f"{fmt_fixed(vol, 2)} cm^3"
+    cands = [round(math.pi * r * r * (h_cyl + h_cone), 2), round(math.pi * r * r * h_cyl, 2), round(vol + 25, 2)]
+    wrongs = numeric_wrongs(vol, lambda v: f"{fmt_fixed(v, 2)} cm^3", extra=cands, positive_only=True)
+    return {
+        "q": (
+            f"A grain silo is shaped as a cylinder of radius ${r}\\text{{ m}}$ and height ${h_cyl}\\text{{ m}}$, "
+            f"topped by a right cone of the same radius and height ${h_cone}\\text{{ m}}$. "
+            f"Calculate the total volume (in $\\text{{cm}}^3$ if scaled, or $\\text{{m}}^3$ — here in $\\text{{cm}}^3$ for a scale model with cm dimensions), correct to TWO decimal places."
+        ).replace("grain silo", "scale rocket model").replace("\\text{ m}", "\\text{ cm}").replace(" (in $\\text{cm}^3$ if scaled, or $\\text{m}^3$ — here in $\\text{cm}^3$ for a scale model with cm dimensions)", ""),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Cylinder volume $= \\pi({r})^2({h_cyl})$. Cone volume $= \\frac{{1}}{{3}}\\pi({r})^2({h_cone})$.",
+            f"Add both volumes: $V \\approx {ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Right Triangular Prism Volume & Surface Area", PS)
+def h_triangular_prism(rng):
+    a, b, c = rng.choice([(3, 4, 5), (5, 12, 13), (6, 8, 10), (8, 15, 17)])
+    length = rng.randint(6, 18)
+    base_area = (a * b) // 2
+    tsa = 2 * base_area + (a + b + c) * length
+    ans = f"{tsa} cm^2"
+    wrongs = numeric_wrongs(tsa, lambda v: f"{int(round(v))} cm^2", extra=[base_area * length, (a + b + c) * length, tsa + 15, max(10, tsa - 15)], positive_only=True, integer=True)
+    return {
+        "q": (
+            f"A right triangular prism has a right-angled triangular base with sides ${a}\\text{{ cm}}$, ${b}\\text{{ cm}}$, "
+            f"and ${c}\\text{{ cm}}$, and prism length ${length}\\text{{ cm}}$. Calculate its total surface area."
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Two triangular faces: $2 \\times \\frac{{1}}{{2}}({a})({b}) = {2 * base_area}\\text{{ cm}}^2$.",
+            f"Three rectangular faces: $({a} + {b} + {c}) \\times {length} = {(a + b + c) * length}\\text{{ cm}}^2$. Total $= {tsa}\\text{{ cm}}^2$.",
+            answer=ans,
+        ),
+    }
 
 
 if __name__ == "__main__":
-    generate_math10_measurement()
+    bank.save()

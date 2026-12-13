@@ -1,222 +1,405 @@
+"""Grade 10 Mathematics — Statistics / Data Handling (Paper 2, CAPS Term 3).
+
+DBE scope: ungrouped mean/median/mode/range (incl. finding missing x and
+combined weighted means), grouped frequency tables (estimated mean via
+midpoints, modal class, median interval), five-number summary, IQR & semi-IQR,
+box-and-whisker interpretation (0-100 scale), histograms, and percentiles.
+EXCLUDED: ogives (cumulative frequency), variance, standard deviation,
+scatter regression, correlation r, skewness formulas.
+"""
+
 import os
-import random
 import sys
 
-cur_dir = os.path.dirname(__file__)
+cur_dir = os.path.dirname(os.path.abspath(__file__))
 if cur_dir not in sys.path:
     sys.path.insert(0, cur_dir)
 
-from math10_common import Math10BankBuilder, fmt_num
+from math10_common import (  # noqa: E402
+    CP, K, PS, RP, Math10Bank, fmt_fixed, fmt_num, memo, numeric_wrongs,
+)
+
+bank = Math10Bank(
+    "paper2_math10_statistics.json",
+    "MATH10_P2_STA",
+    "Statistics",
+    "paper2",
+    term=3,
+    default_seed=10204,
+)
 
 
-def _fmt_data(vals) -> str:
-    return "; ".join(str(v) for v in vals)
+# ===========================================================================
+# EASY (300) — Knowledge & Routine Procedures
+# ===========================================================================
+
+@bank.archetype("easy", "Ungrouped Mean, Median & Range", K)
+def e_ungrouped_stats(rng):
+    n = rng.choice([7, 9])
+    vals = sorted(rng.randint(10, 85) for _ in range(n))
+    if len(set(vals)) < n - 1:
+        return None
+    ask = rng.choice(["median", "range", "mean"])
+    if ask == "median":
+        med = vals[n // 2]
+        ans = str(med)
+        wrongs = numeric_wrongs(med, lambda v: str(int(round(v))), extra=[vals[n // 2 - 1], vals[n // 2 + 1], round(sum(vals) / n)], positive_only=True, integer=True)
+        step = f"The ordered data has $n = {n}$ values, so the middle value is at position $\\frac{{{n} + 1}}{{2}} = {n // 2 + 1}$, which is ${med}$."
+    elif ask == "range":
+        r_val = vals[-1] - vals[0]
+        ans = str(r_val)
+        wrongs = numeric_wrongs(r_val, lambda v: str(int(round(v))), extra=[vals[-1], vals[0], r_val + 2, max(1, r_val - 2)], positive_only=True, integer=True)
+        step = f"Subtract the minimum from the maximum: $\\text{{Range}} = {vals[-1]} - {vals[0]} = {r_val}$."
+    else:
+        rem = sum(vals) % n
+        if rem != 0:
+            vals[-1] += (n - rem)
+        mean_val = sum(vals) // n
+        ans = str(mean_val)
+        wrongs = numeric_wrongs(mean_val, lambda v: str(int(round(v))), extra=[vals[n // 2], vals[-1] - vals[0], mean_val + 2, max(1, mean_val - 2)], positive_only=True, integer=True)
+        step = f"Divide the sum ${sum(vals)}$ by $n = {n}$: $\\bar{{x}} = \\frac{{{sum(vals)}}}{{{n}}} = {mean_val}$."
+    shuffled = list(vals)
+    rng.shuffle(shuffled)
+    data_str = "; ".join(str(v) for v in shuffled)
+    return {
+        "q": f"Consider the test scores: ${data_str}$. Calculate the {ask} of the data.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(f"Arrange the data in ascending order: ${'; '.join(str(v) for v in vals)}$.", step, answer=ans),
+    }
 
 
-def generate_math10_statistics():
-    random.seed(10204)
-    b = Math10BankBuilder(
-        "paper2_math10_statistics.json",
-        "MATH10_P2_STAT",
-        "Statistics",
-        "paper2",
-    )
+@bank.archetype("easy", "Mode of Ungrouped Data", K)
+def e_mode(rng):
+    mode_val = rng.randint(15, 65)
+    others = rng.sample([v for v in range(10, 75) if v != mode_val], 5)
+    vals = others + [mode_val, mode_val, mode_val]
+    rng.shuffle(vals)
+    data_str = "; ".join(str(v) for v in vals)
+    ans = str(mode_val)
+    wrongs = numeric_wrongs(mode_val, lambda v: str(int(round(v))), extra=others[:4], positive_only=True, integer=True)
+    return {
+        "q": f"Identify the mode of the following dataset: ${data_str}$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Count the frequency of each value in the dataset.",
+            f"The value ${mode_val}$ occurs $3$ times (more than any other value), so the mode is ${mode_val}$.",
+            answer=ans,
+        ),
+    }
 
-    # ==========================================================
-    # 1. EASY (300): Mean, Median, Mode & Range of Ungrouped Data + Box-and-Whisker Reading
-    # ==========================================================
-    # 1a. Mean, Median, Range of 7 unsorted integers (180)
-    easy_rng = random.Random(102041)
-    easy_ungr = 0
-    for base in range(8, 70):
-        for step_t in ["mean", "median", "range"]:
-            if easy_ungr >= 180 or b.done("easy"):
-                break
-            # Build 7 integers with clean integer mean
-            vals = [base + easy_rng.randint(-5, 10) for _ in range(6)]
-            rem = (7 - (sum(vals) % 7)) % 7
-            vals.append(base + rem + 7)
-            s_vals = sorted(vals)
-            mean_v = sum(vals) // 7
-            med_v = s_vals[3]
-            rng_v = s_vals[-1] - s_vals[0]
-            data_str = _fmt_data(vals)
-            if step_t == "mean":
-                q = f"Calculate the mean of the dataset: ${data_str}$."
-                ans = mean_v
-                expl = f"Sum $= {sum(vals)}$ divided by $7$ values gives $\\bar{{x}} = {mean_v}$."
-            elif step_t == "median":
-                q = f"Determine the median of the dataset: ${data_str}$."
-                ans = med_v
-                expl = f"Arranged in ascending order (${_fmt_data(s_vals)}$), the middle (4th) value is ${med_v}$."
-            else:
-                q = f"Calculate the range of the dataset: ${data_str}$."
-                ans = rng_v
-                expl = f"Range $= \\text{{max}} - \\text{{min}} = {s_vals[-1]} - {s_vals[0]} = {rng_v}$."
-            wrongs = [f"${ans + o}$" for o in [-4, -3, -2, -1, 1, 2, 3, 5] if ans + o >= 0 and ans + o != ans]
-            if b.add_q("easy", "Ungrouped Data", q, f"${ans}$", wrongs, expl):
-                easy_ungr += 1
 
-    # 1b. Box-and-Whisker diagram IQR / Range / Median reading (remaining easy -> 300)
-    easy_bw = 0
-    for mn in range(10, 26, 3):
-        for q1 in range(mn + 10, mn + 22, 3):
-            for med in range(q1 + 8, q1 + 20, 3):
-                for q3 in range(med + 8, med + 20, 3):
-                    for mx in range(q3 + 8, min(99, q3 + 22), 4):
-                        if b.done("easy"):
-                            break
-                        mode_bw = easy_bw % 3
-                        if mode_bw == 0:
-                            ans = q3 - q1
-                            ask = "interquartile range (IQR)"
-                            expl = f"$\\text{{IQR}} = Q_3 - Q_1 = {q3} - {q1} = {ans}$."
-                        elif mode_bw == 1:
-                            ans = mx - mn
-                            ask = "range"
-                            expl = f"$\\text{{Range}} = \\max - \\min = {mx} - {mn} = {ans}$."
-                        else:
-                            ans = med
-                            ask = "median ($Q_2$)"
-                            expl = f"The vertical line inside the box marks the median $Q_2 = {med}$."
-                        q = (
-                            f"A test-score dataset (out of 100) has five-number summary: "
-                            f"minimum $= {mn}$, $Q_1 = {q1}$, median $= {med}$, $Q_3 = {q3}$, and maximum $= {mx}$. "
-                            f"Calculate the {ask}."
-                        )
-                        wrongs = [f"${w}$" for w in [mx - mn, q3 - q1, med - q1, q3 - med, (q3 - q1) // 2 if (q3 - q1) % 2 == 0 else q3 - q1 + 1, ans + 4, max(1, ans - 4), ans + 2, max(1, ans - 2)] if w != ans]
-                        diag = (
-                            {"type": "box_and_whisker", "min": mn, "q1": q1, "med": med, "q3": q3, "max": mx}
-                            if easy_bw % 2 == 0 else None
-                        )
-                        if b.add_q("easy", "Five-Number Summary and Box Plots", q, f"${ans}$", wrongs, expl, diagram=diag):
-                            easy_bw += 1
+@bank.archetype("easy", "Interquartile Range (IQR) from Five-Number Summary", RP, visual=True)
+def e_iqr_from_five_num(rng):
+    mn = rng.randint(5, 20)
+    q1 = rng.randint(mn + 8, mn + 22)
+    med = rng.randint(q1 + 8, q1 + 20)
+    q3 = rng.randint(med + 8, med + 22)
+    mx = rng.randint(q3 + 6, 98)
+    iqr = q3 - q1
+    ans = str(iqr)
+    wrongs = numeric_wrongs(iqr, lambda v: str(int(round(v))), extra=[mx - mn, q3 - med, med - q1, iqr // 2, iqr + 4], positive_only=True, integer=True)
+    return {
+        "q": (
+            f"A box-and-whisker plot has five-number summary: minimum $= {mn}$, $Q_1 = {q1}$, "
+            f"median $= {med}$, $Q_3 = {q3}$, and maximum $= {mx}$. Calculate the interquartile range (IQR)."
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "Use the interquartile range formula $\\text{IQR} = Q_3 - Q_1$.",
+            f"Substitute: $\\text{{IQR}} = {q3} - {q1} = {iqr}$.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "box_and_whisker",
+            "min": mn,
+            "q1": q1,
+            "med": med,
+            "q3": q3,
+            "max": mx,
+        },
+    }
 
-    # ==========================================================
-    # 2. MEDIUM (500): Five-Number Summary from Raw Data, Semi-IQR, Grouped Frequency Mean & Modal Class
-    # ==========================================================
-    # 2a. Calculate Q1, Q3, or IQR from 9 or 11 ordered numbers (180)
-    med_q = 0
-    for start in range(10, 50):
-        for gap_mode in [(2, 3, 1), (3, 2, 2), (1, 4, 2), (2, 2, 3), (4, 1, 2)]:
-            if med_q >= 180 or b.done("medium"):
-                break
-            g1, g2, g3 = gap_mode
-            # 11 ordered values => Q1 = index 2 (3rd), Median = index 5 (6th), Q3 = index 8 (9th)
-            arr = [start + i * g1 + (i // 3) * g2 + (i // 6) * g3 for i in range(11)]
-            q1_v, med_v, q3_v = arr[2], arr[5], arr[8]
-            iqr = q3_v - q1_v
-            semi_iqr = iqr / 2.0
-            mode_m = med_q % 3
-            d_str = _fmt_data(arr)
-            if mode_m == 0:
-                q = f"For the ordered dataset ${d_str}$, calculate the interquartile range (IQR)."
-                corr = f"${iqr}$"
-                wrongs = [f"${w}$" for w in [arr[-1] - arr[0], q3_v - med_v, med_v - q1_v, iqr + 2, max(1, iqr - 2), iqr + 4, arr[9] - arr[1]] if w != iqr]
-                expl = f"$n = 11$: median $= {med_v}$, lower half 5 values give $Q_1 = {q1_v}$, upper half 5 values give $Q_3 = {q3_v}$, so $\\text{{IQR}} = {q3_v} - {q1_v} = {iqr}$."
-            elif mode_m == 1:
-                q = f"For the ordered dataset ${d_str}$, calculate the semi-interquartile range."
-                corr = f"${fmt_num(semi_iqr, 1)}$"
-                wrongs = [f"${fmt_num(w, 1)}$" for w in [iqr, (arr[-1] - arr[0]) / 2.0, semi_iqr + 1, max(0.5, semi_iqr - 1), semi_iqr + 2, max(0.5, semi_iqr - 2), semi_iqr + 0.5] if fmt_num(w, 1) != fmt_num(semi_iqr, 1)]
-                expl = f"$Q_1 = {q1_v}$, $Q_3 = {q3_v}$, $\\text{{Semi-IQR}} = \\frac{{{q3_v} - {q1_v}}}{{2}} = {fmt_num(semi_iqr, 1)}$."
-            else:
-                q = f"For the ordered dataset ${d_str}$, determine the upper quartile ($Q_3$)."
-                corr = f"${q3_v}$"
-                wrongs = [f"${w}$" for w in [q1_v, med_v, arr[7], arr[9], arr[10], q3_v + 1, q3_v - 1] if w != q3_v]
-                expl = f"The upper half above median ${med_v}$ has 5 values ({_fmt_data(arr[6:])}); its middle value is $Q_3 = {q3_v}$."
-            if b.add_q("medium", "Quartiles and IQR", q, corr, wrongs, expl):
-                med_q += 1
 
-    # 2b. Grouped frequency table: Estimated Mean & Modal Class / Median Interval (remaining medium -> 500)
-    med_grp = 0
-    for f1 in [3, 4, 5, 6]:
-        for f2 in [6, 8, 9, 10, 12]:
-            for f3 in [7, 10, 11, 14]:
-                for f4 in [3, 4, 5, 6]:
-                    if b.done("medium"):
-                        break
-                    # Intervals: [0;10), [10;20), [20;30), [30;40) midpoints 5, 15, 25, 35
-                    tot_f = f1 + f2 + f3 + f4
-                    sum_fx = f1 * 5 + f2 * 15 + f3 * 25 + f4 * 35
-                    est_mean = round(sum_fx / tot_f, 2)
-                    q = (
-                        f"A grouped test-score distribution shows frequencies: "
-                        f"${f1}$ learners in $[0; 10)$, ${f2}$ in $[10; 20)$, ${f3}$ in $[20; 30)$, and ${f4}$ in $[30; 40]$. "
-                        f"Calculate the estimated mean (to 2 decimal places)."
-                    )
-                    corr = f"${fmt_num(est_mean)}$"
-                    wrongs = [
-                        f"${fmt_num(round((f1 * 10 + f2 * 20 + f3 * 30 + f4 * 40) / tot_f, 2))}$",
-                        f"${fmt_num(round((f1 * 0 + f2 * 10 + f3 * 20 + f4 * 30) / tot_f, 2))}$",
-                        f"${fmt_num(round(est_mean + 2.5, 2))}$",
-                        f"${fmt_num(max(1.0, round(est_mean - 2.5, 2)))}$",
-                        f"${fmt_num(round(est_mean + 1.25, 2))}$",
-                        f"${fmt_num(max(1.0, round(est_mean - 1.25, 2)))}$",
-                        f"${fmt_num(round(sum_fx / 4.0, 2))}$",
-                    ]
-                    diag = (
-                        {"type": "histogram_frequency", "title": "Grouped Frequency Distribution"}
-                        if med_grp % 2 == 0 else None
-                    )
-                    if b.add_q("medium", "Grouped Data", q, corr, wrongs,
-                               f"Midpoints are $5, 15, 25, 35$. $\\sum fx = {sum_fx}$ and $n = {tot_f}$, so $\\bar{{x}} \\approx \\frac{{{sum_fx}}}{{{tot_f}}} = {fmt_num(est_mean)}$.",
-                               diagram=diag):
-                        med_grp += 1
+@bank.archetype("easy", "Semi-Interquartile Range", RP, visual=True)
+def e_semi_iqr(rng):
+    mn = rng.randint(6, 18)
+    q1 = rng.randint(mn + 8, mn + 20)
+    med = rng.randint(q1 + 8, q1 + 18)
+    iqr = rng.randrange(12, 42, 2)
+    q3 = q1 + iqr
+    if q3 <= med + 4:
+        q3 = med + 6
+        if (q3 - q1) % 2 == 1:
+            q3 += 1
+    mx = min(99, q3 + rng.randint(8, 18))
+    semi = (q3 - q1) / 2
+    ans = fmt_num(semi, 1)
+    wrongs = numeric_wrongs(semi, lambda v: fmt_num(v, 1), extra=[q3 - q1, mx - mn, semi + 2, max(1, semi - 2)], positive_only=True)
+    return {
+        "q": (
+            f"A dataset has five-number summary $({mn};\\; {q1};\\; {med};\\; {q3};\\; {mx})$. "
+            f"Calculate the semi-interquartile range."
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"First find $\\text{{IQR}} = Q_3 - Q_1 = {q3} - {q1} = {q3 - q1}$.",
+            f"Divide by $2$: $\\text{{semi-IQR}} = \\frac{{{q3 - q1}}}{{2}} = {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "box_and_whisker",
+            "min": mn,
+            "q1": q1,
+            "med": med,
+            "q3": q3,
+            "max": mx,
+        },
+    }
 
-    # ==========================================================
-    # 3. HARD (200): Missing Value Given Mean, Unknowns in Ordered Five-Number/Median Problems, Combined Means
-    # ==========================================================
-    # 3a. Finding missing data value x given target mean (100)
-    hard_rng = random.Random(102042)
-    hard_m = 0
-    for target_mean in range(18, 52):
-        for n_count in [6, 7, 8, 9]:
-            for x_ans in range(12, 48, 3):
-                if hard_m >= 100 or b.done("hard"):
-                    break
-                others = [target_mean + hard_rng.randint(-7, 7) for _ in range(n_count - 2)]
-                needed = target_mean * n_count - x_ans - sum(others)
-                if needed < 2 or needed > 95:
-                    continue
-                vals = others + [needed]
-                d_str = "; ".join(str(v) for v in vals) + "; x"
-                q = f"The mean of the ${n_count}$ values ${d_str}$ is ${target_mean}$. Calculate the value of $x$."
-                corr = f"$x = {x_ans}$"
-                wrongs = [f"$x = {x_ans + o}$" for o in [-8, -5, -3, -2, 2, 3, 5, 8] if x_ans + o > 0 and x_ans + o != x_ans]
-                if b.add_q("hard", "Algebraic Mean Problems", q, corr, wrongs,
-                           f"Total sum $= {n_count} \\times {target_mean} = {n_count * target_mean}$. Known sum $= {sum(vals)}$, so $x = {n_count * target_mean} - {sum(vals)} = {x_ans}$."):
-                    hard_m += 1
 
-    # 3b. Combined weighted mean of two classes / groups + missing unknown x in ordered median & range (remaining hard -> 200)
-    for n1 in [15, 20, 24, 25, 30]:
-        for m1 in [52, 56, 60, 64, 68, 72]:
-            for n2 in [10, 15, 20, 25]:
-                for m2 in [62, 68, 74, 78, 82]:
-                    if b.done("hard"):
-                        break
-                    if m1 == m2:
-                        continue
-                    comb = round((n1 * m1 + n2 * m2) / (n1 + n2), 2)
-                    unweighted = round((m1 + m2) / 2.0, 2)
-                    q = (
-                        f"Class A has ${n1}$ learners with a mean test score of ${m1}\\%$. "
-                        f"Class B has ${n2}$ learners with a mean score of ${m2}\\%$. "
-                        f"Calculate the combined mean percentage across both classes (to 2 decimal places)."
-                    )
-                    corr = f"${fmt_num(comb)}\\%$"
-                    wrongs = [
-                        f"${fmt_num(unweighted)}\\%$",
-                        f"${fmt_num(round(comb + 1.5, 2))}\\%$",
-                        f"${fmt_num(round(comb - 1.5, 2))}\\%$",
-                        f"${fmt_num(round(comb + 3.0, 2))}\\%$",
-                        f"${fmt_num(round(comb - 3.0, 2))}\\%$",
-                        f"${fmt_num(round((n1 * m2 + n2 * m1) / (n1 + n2), 2))}\\%$",
-                    ]
-                    b.add_q("hard", "Combined Mean", q, corr, wrongs,
-                            f"Total marks $= ({n1} \\times {m1}) + ({n2} \\times {m2}) = {n1 * m1 + n2 * m2}$ divided by ${n1 + n2}$ learners gives ${fmt_num(comb)}\\%$.")
+# ===========================================================================
+# MEDIUM (500) — Routine & Complex Procedures
+# ===========================================================================
 
-    b.save()
+@bank.archetype("medium", "Five-Number Summary Quartiles (Q1 & Q3)", RP)
+def m_quartiles_ungrouped(rng):
+    # 11 values -> Q2 at index 5, lower half 5 values -> Q1 at index 2, upper half 5 values -> Q3 at index 8
+    vals = sorted(rng.sample(range(12, 95), 11))
+    q1 = vals[2]
+    q3 = vals[8]
+    ask_q1 = rng.choice([True, False])
+    ans_val = q1 if ask_q1 else q3
+    ans = str(ans_val)
+    wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[vals[5], vals[1], vals[3], vals[7], vals[9]], positive_only=True, integer=True)
+    shuffled = list(vals)
+    rng.shuffle(shuffled)
+    data_str = "; ".join(str(v) for v in shuffled)
+    lbl = "lower quartile ($Q_1$)" if ask_q1 else "upper quartile ($Q_3$)"
+    return {
+        "q": f"Determine the {lbl} of the $11$ scores: ${data_str}$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Order the $11$ values: ${'; '.join(str(v) for v in vals)}$. The median is the $6$th value (${vals[5]}$).",
+            f"The {'lower' if ask_q1 else 'upper'} half has $5$ values, so its middle value is ${ans_val}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Estimated Mean from Grouped Frequency Table", RP, visual=True)
+def m_grouped_mean(rng):
+    w = rng.choice([10, 20])
+    start = rng.choice([0, 10])
+    freqs = [rng.randint(2, 12) for _ in range(4)]
+    tot_f = sum(freqs)
+    mids = [start + w * i + w / 2 for i in range(4)]
+    fx = sum(m_v * f for m_v, f in zip(mids, freqs))
+    mean_est = round(fx / tot_f, 2)
+    ans = fmt_fixed(mean_est, 2)
+    wrongs = numeric_wrongs(mean_est, lambda v: fmt_fixed(v, 2), extra=[round(sum(mids) / 4, 2), round(mean_est + w / 2, 2), round(max(1, mean_est - w / 2), 2)], positive_only=True)
+    rows_txt = "; ".join(f"$[{start + i * w}; {start + (i + 1) * w})$: $f = {freqs[i]}$" for i in range(4))
+    return {
+        "q": (
+            f"A grouped frequency table records learner marks: {rows_txt}. "
+            f"Calculate the estimated mean mark, correct to TWO decimal places."
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Use interval midpoints (${'; '.join(fmt_num(x, 1) for x in mids)}$) and compute $\\sum f \\cdot x = {fx:.1f}$ with $\\sum f = {tot_f}$.",
+            f"Divide: $\\bar{{x}} \\approx \\frac{{{fx:.1f}}}{{{tot_f}}} = {ans}$.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "histogram_frequency",
+            "title": "Grouped Mark Distribution",
+        },
+    }
+
+
+@bank.archetype("medium", "Modal Class & Median Interval", RP, visual=True)
+def m_modal_median_interval(rng):
+    w = 10
+    freqs = [rng.randint(2, 7), rng.randint(4, 9), rng.randint(10, 18), rng.randint(3, 8)]
+    if freqs.count(max(freqs)) > 1:
+        freqs[2] += 3
+    intervals = [f"[{i * w}; {(i + 1) * w})" for i in range(4)]
+    modal_idx = freqs.index(max(freqs))
+    ans = intervals[modal_idx]
+    wrongs = [iv for iv in intervals if iv != ans] + ["[40; 50)", "[0; 40)", "[50; 60)"]
+    rows_txt = "; ".join(f"${intervals[i]}$: $f = {freqs[i]}$" for i in range(4))
+    return {
+        "q": f"The grouped frequency distribution of test times (in minutes) is: {rows_txt}. Identify the modal class.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            "The modal class is the class interval with the highest frequency.",
+            f"The highest frequency is ${freqs[modal_idx]}$, which corresponds to interval {ans}.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "histogram_frequency",
+            "title": "Test Time Histogram",
+        },
+    }
+
+
+@bank.archetype("medium", "Find Missing Data Value x Given Mean", RP)
+def m_missing_x_from_mean(rng):
+    n = rng.randint(5, 8)
+    known = [rng.randint(12, 48) for _ in range(n - 1)]
+    x_ans = rng.randint(15, 55)
+    total = sum(known) + x_ans
+    rem = total % n
+    if rem != 0:
+        x_ans += (n - rem)
+        total = sum(known) + x_ans
+    mean_val = total // n
+    vals_txt = "; ".join([str(v) for v in known] + ["x"])
+    ans = str(x_ans)
+    wrongs = numeric_wrongs(x_ans, lambda v: str(int(round(v))), extra=[mean_val, x_ans + n, max(1, x_ans - n)], positive_only=True, integer=True)
+    return {
+        "q": f"The mean of the ${n}$ numbers ${vals_txt}$ is ${mean_val}$. Determine the value of $x$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Total sum of all ${n}$ numbers $= {n} \\times {mean_val} = {total}$.",
+            f"Sum of known values $= {sum(known)}$, so $x = {total} - {sum(known)} = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+# ===========================================================================
+# HARD (200) — Complex Procedures & Problem-Solving
+# ===========================================================================
+
+@bank.archetype("hard", "Combined Weighted Mean of Two Classes", CP)
+def h_combined_mean(rng):
+    n1 = rng.randint(18, 34)
+    n2 = rng.randint(18, 34)
+    m1 = rng.randint(52, 74)
+    m2 = rng.randint(58, 84)
+    if m1 == m2:
+        m2 += 4
+    comb = round((n1 * m1 + n2 * m2) / (n1 + n2), 2)
+    ans = fmt_fixed(comb, 2)
+    naive = round((m1 + m2) / 2, 2)
+    wrongs = numeric_wrongs(comb, lambda v: fmt_fixed(v, 2), extra=[naive, round(comb + 2, 2), round(comb - 2, 2)], positive_only=True)
+    return {
+        "q": (
+            f"Class 10A has ${n1}$ learners with a mean Maths mark of ${m1}\\%$, and Class 10B has ${n2}$ learners "
+            f"with a mean mark of ${m2}\\%$. Calculate the combined mean mark for both classes together, correct to TWO decimal places."
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find total marks: $({n1} \\times {m1}) + ({n2} \\times {m2}) = {n1 * m1 + n2 * m2}$.",
+            f"Divide by total learners ${n1 + n2}$: $\\bar{{x}} = \\frac{{{n1 * m1 + n2 * m2}}}{{{n1 + n2}}} = {ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Percentile Calculation (p-th Percentile Position)", CP)
+def h_percentile(rng):
+    # Ordered list of n = 15 or 19 values -> index = round(p/100 * n) or p*(n+1)/100
+    n = rng.choice([15, 19])
+    vals = sorted(rng.sample(range(20, 96), n))
+    p = rng.choice([25, 40, 60, 75, 80])
+    pos = (p * (n + 1)) // 100
+    ans_val = vals[pos - 1]
+    ans = str(ans_val)
+    wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[vals[max(0, pos - 2)], vals[min(n - 1, pos)], pos, p], positive_only=True, integer=True)
+    data_str = "; ".join(str(v) for v in vals)
+    return {
+        "q": f"Consider the ordered marks of ${n}$ learners: ${data_str}$. Determine the ${p}$th percentile.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the rank position: $i = \\frac{{{p}}}{{100}}({n} + 1) = {pos}$.",
+            f"The ${pos}$th value in the ordered list is ${ans_val}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Box-and-Whisker Percentage & Spread Interpretation", PS, visual=True)
+def h_box_whisker_pct(rng):
+    mn = rng.randint(12, 24)
+    q1 = rng.randint(mn + 10, mn + 18)
+    med = rng.randint(q1 + 10, q1 + 18)
+    q3 = rng.randint(med + 10, med + 18)
+    mx = rng.randint(q3 + 8, 98)
+    n_learners = rng.choice([40, 60, 80, 120, 160])
+    pct, desc, mult = rng.choice([
+        (25, f"scored at least ${q3}\\%$", 0.25),
+        (50, f"scored between ${q1}\\%$ and ${q3}\\%$", 0.50),
+        (75, f"scored at least ${q1}\\%$", 0.75),
+    ])
+    cnt = int(round(n_learners * mult))
+    ans = f"{cnt} learners"
+    wrongs = [f"{v} learners" for v in [n_learners - cnt, int(round(n_learners * 0.25)), int(round(n_learners * 0.5)), int(round(n_learners * 0.75)), cnt + 5, max(1, cnt - 5), cnt + 10] if v != cnt]
+    return {
+        "q": (
+            f"The marks of ${n_learners}$ learners are summarised by the five-number summary "
+            f"$({mn};\\; {q1};\\; {med};\\; {q3};\\; {mx})$. Approximately how many learners {desc}?"
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Each quartile section of a box-and-whisker plot represents $25\\%$ of the data, so the given range covers ${pct}\\%$.",
+            f"Multiply: ${pct}\\% \\times {n_learners} = {cnt}$ learners.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "box_and_whisker",
+            "min": mn,
+            "q1": q1,
+            "med": med,
+            "q3": q3,
+            "max": mx,
+        },
+    }
+
+
+@bank.archetype("hard", "Grouped Median Class Identification", CP, visual=True)
+def h_grouped_median_class(rng):
+    w = 10
+    freqs = [rng.randint(3, 8), rng.randint(5, 11), rng.randint(6, 12), rng.randint(4, 10)]
+    tot = sum(freqs)
+    half = (tot + 1) / 2
+    cum = 0
+    med_idx = 0
+    for i, f in enumerate(freqs):
+        cum += f
+        if cum >= half:
+            med_idx = i
+            break
+    intervals = [f"[{i * w}; {(i + 1) * w})" for i in range(4)]
+    ans = intervals[med_idx]
+    wrongs = [iv for iv in intervals if iv != ans] + ["[40; 50)", "[50; 60)", "[0; 40)"]
+    rows_txt = "; ".join(f"${intervals[i]}$: $f = {freqs[i]}$" for i in range(4))
+    return {
+        "q": f"Given the grouped frequency table: {rows_txt}. In which class interval does the median lie?",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Total frequency $n = {tot}$, so the median lies at position $\\frac{{{tot} + 1}}{{2}} = {half:.1f}$.",
+            f"Accumulating the frequencies across intervals places position ${half:.1f}$ in {ans}.",
+            answer=ans,
+        ),
+        "diagram": {
+            "type": "histogram_frequency",
+            "title": "Grouped Frequency Histogram",
+        },
+    }
 
 
 if __name__ == "__main__":
-    generate_math10_statistics()
+    bank.save()

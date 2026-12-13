@@ -1,169 +1,347 @@
-import os
-import random
-import sys
-from fractions import Fraction
+"""Grade 10 Mathematics — Number Patterns (Paper 1, CAPS Term 4).
 
-cur_dir = os.path.dirname(__file__)
+DBE scope: linear number patterns only (T_n = dn + c), constant first
+difference, finding T_n, finding T_k, finding position n, finding unknown x
+in three consecutive linear terms, and contextual/visual linear patterns.
+EXCLUDED: quadratic sequences, second difference, geometric sequences, S_n.
+"""
+
+import os
+import sys
+
+cur_dir = os.path.dirname(os.path.abspath(__file__))
 if cur_dir not in sys.path:
     sys.path.insert(0, cur_dir)
 
-from math10_common import Math10BankBuilder, fmt_coeff, fmt_linear, fmt_num, fmt_signed_const
+from math10_common import (  # noqa: E402
+    CP, K, PS, RP, Math10Bank, fmt_coeff, fmt_linear, m, memo, nonzero, numeric_wrongs, par,
+)
+
+bank = Math10Bank(
+    "paper1_math10_number_patterns.json",
+    "MATH10_P1_PAT",
+    "Number Patterns",
+    "paper1",
+    term=4,
+    default_seed=10104,
+)
 
 
-def generate_math10_number_patterns():
-    random.seed(10103)
-    b = Math10BankBuilder(
-        "paper1_math10_number_patterns.json",
-        "MATH10_P1_PAT",
-        "Number Patterns",
-        "paper1",
-    )
+# ===========================================================================
+# EASY (300) — Knowledge & Routine Procedures
+# ===========================================================================
 
-    # ==========================================================
-    # 1. EASY (300): Constant First Difference, Next Terms, Simple Tn Evaluation
-    # ==========================================================
-    # 1a. Find constant difference & next two terms (150)
-    easy_next = 0
-    for a1 in range(-10, 20):
-        for d in [-7, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8, 9]:
-            if easy_next >= 150 or b.done("easy"):
-                break
-            terms = [a1 + i * d for i in range(4)]
-            t5 = a1 + 4 * d
-            t6 = a1 + 5 * d
-            seq_str = "; ".join(str(x) for x in terms)
-            q = f"Write down the next two terms of the linear number pattern: ${seq_str}; \\dots$"
-            corr = f"${t5}$ and ${t6}$"
-            wrongs = [
-                f"${t5 + d}$ and ${t6 + d}$",
-                f"${t5 - 1}$ and ${t6 - 1}$",
-                f"${t5 + 1}$ and ${t6 + 2}$",
-                f"${terms[-1] - d}$ and ${terms[-1] - 2 * d}$",
-                f"${t5}$ and ${t6 + d}$",
-                f"${t5 * 2}$ and ${t6 * 2}$",
-            ]
-            if b.add_q("easy", "Next Terms and Common Difference", q, corr, wrongs,
-                       f"The constant first difference is $d = {d}$. Adding ${d}$ gives $T_5 = {t5}$ and $T_6 = {t6}$."):
-                easy_next += 1
+@bank.archetype("easy", "Next Term of a Linear Pattern", K)
+def e_next_term(rng):
+    d = nonzero(rng, -9, 12)
+    a1 = rng.randint(-15, 35)
+    t = [a1 + i * d for i in range(5)]
+    seq = ", ".join(str(v) for v in t[:4])
+    ans = str(t[4])
+    wrongs = numeric_wrongs(t[4], lambda v: str(int(round(v))), extra=[t[3] + 1, t[3] - 1, t[4] + d, t[4] - d], integer=True)
+    return {
+        "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Write down the next term.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the constant first difference: $d = {t[1]} - ({t[0]}) = {d}$.",
+            f"Add $d = {d}$ to the fourth term: ${t[3]} + ({d}) = {t[4]}$.",
+            answer=ans,
+        ),
+    }
 
-    # 1b. Evaluate specific term given formula Tn = dn + c (remaining easy -> 300)
-    for d in [-6, -5, -3, -2, 2, 3, 4, 5, 7, 9]:
-        for c in range(-8, 12):
-            for n_val in [10, 12, 15, 20, 25, 30, 50]:
-                if b.done("easy"):
-                    break
-                if c == 0:
-                    continue
-                tn_expr = fmt_linear(d, c, "n")
-                val = d * n_val + c
-                q = f"A linear pattern has general term $T_n = {tn_expr}$. Calculate the value of $T_{{{n_val}}}$."
-                corr = f"${val}$"
-                wrongs = [f"${val + o}$" for o in [-d, d, -2 * c, 2 * c, 1, -1, 5, -5] if val + o != val]
-                b.add_q("easy", "Evaluating Terms", q, corr, wrongs,
-                        f"Substitute $n = {n_val}$: $T_{{{n_val}}} = {d}({n_val}){fmt_signed_const(c)} = {val}$.")
 
-    # ==========================================================
-    # 2. MEDIUM (500): Finding General Term Tn = dn + c, Finding Position n, Fractional Linear Sequences
-    # ==========================================================
-    # 2a. Determine general term Tn = dn + c from first 4 terms (260)
-    med_gen = 0
-    for d in [-8, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8, 9, 11]:
-        for c in range(-12, 15):
-            if med_gen >= 260 or b.done("medium"):
-                break
-            if c == 0:
-                continue
-            terms = [d * i + c for i in range(1, 5)]
-            seq_str = "; ".join(str(x) for x in terms)
-            corr_expr = fmt_linear(d, c, "n")
-            q = f"Determine the general term $T_n$ of the linear number pattern: ${seq_str}; \\dots$"
-            corr = f"$T_n = {corr_expr}$"
-            wrongs = [
-                f"$T_n = {fmt_linear(d, -c, 'n')}$",
-                f"$T_n = {fmt_linear(d, terms[0], 'n')}$",
-                f"$T_n = {fmt_linear(-d, c, 'n')}$",
-                f"$T_n = {fmt_linear(d, c + d, 'n')}$",
-                f"$T_n = {fmt_linear(d, c - d, 'n')}$",
-                f"$T_n = {fmt_linear(d + 1, c - 1, 'n')}$",
-            ]
-            if b.add_q("medium", "General Term Formula", q, corr, wrongs,
-                       f"Constant difference $d = {d}$. Since $T_1 = {d}(1) + c = {terms[0]}$, $c = {c}$, so $T_n = {corr_expr}$."):
-                med_gen += 1
+@bank.archetype("easy", "Constant First Difference", K)
+def e_first_diff(rng):
+    d = nonzero(rng, -11, 14)
+    a1 = rng.randint(-10, 40)
+    t = [a1 + i * d for i in range(4)]
+    seq = ", ".join(str(v) for v in t)
+    ans = str(d)
+    wrongs = numeric_wrongs(d, lambda v: str(int(round(v))), extra=[-d, a1, d * 2], integer=True)
+    return {
+        "q": f"Determine the constant difference of the linear pattern: ${seq}; \\ldots$",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Subtract consecutive terms: $T_2 - T_1 = {t[1]} - ({t[0]}) = {d}$.",
+            f"Check $T_3 - T_2 = {t[2]} - ({t[1]}) = {d}$, confirming $d = {d}$.",
+            answer=ans,
+        ),
+    }
 
-    # 2b. Find which term position n equals a target value (remaining medium -> 500)
-    for d in [-7, -5, -4, -3, 3, 4, 5, 6, 7, 8, 9]:
-        for c in range(-10, 12):
-            for n_ans in range(12, 48, 3):
-                if b.done("medium"):
-                    break
-                if c == 0:
-                    continue
-                terms = [d * i + c for i in range(1, 5)]
-                target = d * n_ans + c
-                seq_str = "; ".join(str(x) for x in terms)
-                q = f"Which term in the linear pattern ${seq_str}; \\dots$ is equal to ${target}$?"
-                corr = f"Term {n_ans}"
-                wrongs = [f"Term {n_ans + o}" for o in [-4, -3, -2, -1, 1, 2, 3, 5] if n_ans + o > 4]
-                b.add_q("medium", "Finding Term Position", q, corr, wrongs,
-                        f"General term is $T_n = {fmt_linear(d, c, 'n')}$. Setting ${fmt_linear(d, c, 'n')} = {target}$ gives ${d}n = {target - c} \\Rightarrow n = {n_ans}$.")
 
-    # ==========================================================
-    # 3. HARD (200): Unknown x in Consecutive Terms, Tile/Matchstick Contexts, Rational Sequences
-    # ==========================================================
-    # 3a. Solve for x given three consecutive terms of a linear pattern (90)
-    hard_x = 0
-    # Pattern: T1 = 2x + a, T2 = 5x + b, T3 = 6x + c => (5x+b) - (2x+a) = (6x+c) - (5x+b)
-    # 3x + (b - a) = x + (c - b) => 2x = c - 2b + a
-    for x_sol in range(-6, 12):
-        for a_off in range(-5, 6):
-            for b_off in range(-4, 5):
-                if hard_x >= 90 or b.done("hard"):
-                    break
-                c_off = 2 * x_sol + 2 * b_off - a_off
-                t1_v = 2 * x_sol + a_off
-                t2_v = 5 * x_sol + b_off
-                t3_v = 6 * x_sol + c_off
-                if t2_v - t1_v == 0:
-                    continue
-                s1 = fmt_linear(2, a_off, "x")
-                s2 = fmt_linear(5, b_off, "x")
-                s3 = fmt_linear(6, c_off, "x")
-                q = f"The first three terms of a linear number pattern are ${s1}$; ${s2}$; ${s3}$. Calculate the value of $x$."
-                corr = f"$x = {x_sol}$"
-                wrongs = [f"$x = {x_sol + o}$" for o in [-3, -2, -1, 1, 2, 3, 4] if x_sol + o != x_sol]
-                if b.add_q("hard", "Algebraic Sequences", q, corr, wrongs,
-                           f"Equate first differences: $({s2}) - ({s1}) = ({s3}) - ({s2}) \\Rightarrow 3x{fmt_signed_const(b_off - a_off)} = x{fmt_signed_const(c_off - b_off)} \\Rightarrow x = {x_sol}$."):
-                    hard_x += 1
+@bank.archetype("easy", "Evaluate T_k from Given General Term", RP)
+def e_eval_from_tn(rng):
+    d = nonzero(rng, -6, 9)
+    c = nonzero(rng, -12, 15)
+    k = rng.randint(8, 25)
+    val = d * k + c
+    expr = fmt_linear(d, c, var="n")
+    ans = str(val)
+    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[d * (k - 1) + c, d * (k + 1) + c, d * k - c], integer=True)
+    return {
+        "q": f"The general term of a number pattern is $T_n = {expr}$. Calculate the value of $T_{{{k}}}$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Substitute $n = {k}$ into $T_n = {expr}$.",
+            f"Evaluate: $T_{{{k}}} = {d}({k}) {'+' if c >= 0 else '-'} {abs(c)} = {val}$.",
+            answer=ans,
+        ),
+    }
 
-    # 3b. Contextual matchstick / tile / seating linear pattern problems + rational sequences (remaining hard -> 200)
-    contexts = [
-        ("matchsticks", "pattern"),
-        ("square floor tiles", "row"),
-        ("chairs around joined tables", "table arrangement"),
-        ("wooden fence poles", "section"),
+
+@bank.archetype("easy", "General Term T_n (Positive Difference)", RP)
+def e_general_term_pos(rng):
+    d = rng.randint(2, 9)
+    c = rng.randint(-10, 12)
+    t = [d * n + c for n in range(1, 5)]
+    seq = ", ".join(str(v) for v in t)
+    expr = fmt_linear(d, c, var="n")
+    ans = m(f"T_n = {expr}")
+    wrongs = [
+        m(f"T_n = {fmt_linear(d, -c, var='n')}") if c != 0 else m(f"T_n = {fmt_linear(d, 1, var='n')}"),
+        m(f"T_n = {fmt_linear(d, t[0], var='n')}"),
+        m(f"T_n = {fmt_linear(d + 1, c, var='n')}"),
+        m(f"T_n = {fmt_linear(max(1, d - 1), c, var='n')}"),
+        m(f"T_n = {fmt_linear(d, c + d, var='n')}"),
+        m(f"T_n = {fmt_linear(c if c != 0 else 2, d, var='n')}"),
+        m(f"T_n = {fmt_linear(d, c - 1, var='n')}"),
     ]
-    for item_lbl, step_lbl in contexts:
-        for per_step in [3, 4, 5, 6, 8]:
-            for base_extra in [1, 2, 3, 4]:
-                for target_n in [15, 20, 24, 30, 35, 40]:
-                    if b.done("hard"):
-                        break
-                    t1 = per_step + base_extra
-                    t2 = 2 * per_step + base_extra
-                    t3 = 3 * per_step + base_extra
-                    ans = per_step * target_n + base_extra
-                    q = (
-                        f"A repeating geometric design uses ${t1}$ {item_lbl} in {step_lbl} $1$, "
-                        f"${t2}$ in {step_lbl} $2$, and ${t3}$ in {step_lbl} $3$. "
-                        f"How many {item_lbl} are needed for {step_lbl} ${target_n}$?"
-                    )
-                    corr = f"${ans}$"
-                    wrongs = [f"${ans + o}$" for o in [-per_step, per_step, -base_extra, base_extra, 2 * per_step, -2 * per_step, 1, -1] if ans + o > 0 and ans + o != ans]
-                    b.add_q("hard", "Contextual Linear Patterns", q, corr, wrongs,
-                            f"Constant difference $d = {per_step}$, $T_n = {per_step}n + {base_extra}$. For $n = {target_n}$: $T_{{{target_n}}} = {ans}$.")
+    return {
+        "q": f"Determine the general term $T_n$ of the linear number pattern: ${seq}; \\ldots$",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"The constant difference is $d = {t[1]} - ({t[0]}) = {d}$, so $T_n = {d}n + c$.",
+            f"Using $T_1 = {t[0]}$: ${d}(1) + c = {t[0]} \\implies c = {c}$, giving $T_n = {expr}$.",
+            answer=ans,
+        ),
+    }
 
-    b.save()
+
+# ===========================================================================
+# MEDIUM (500) — Routine & Complex Procedures
+# ===========================================================================
+
+@bank.archetype("medium", "General Term T_n (Decreasing Linear Pattern)", RP)
+def m_general_term_neg(rng):
+    d = -rng.randint(2, 9)
+    c = rng.randint(5, 45)
+    t = [d * n + c for n in range(1, 5)]
+    seq = ", ".join(str(v) for v in t)
+    expr = fmt_linear(d, c, var="n")
+    ans = m(f"T_n = {expr}")
+    wrongs = [
+        m(f"T_n = {fmt_linear(-d, c, var='n')}"),
+        m(f"T_n = {fmt_linear(d, t[0], var='n')}"),
+        m(f"T_n = {fmt_linear(d, -c, var='n')}"),
+        m(f"T_n = {fmt_linear(d - 1, c, var='n')}"),
+        m(f"T_n = {fmt_linear(d + 1, c, var='n')}"),
+        m(f"T_n = {fmt_linear(d, c + abs(d), var='n')}"),
+        m(f"T_n = {fmt_linear(d, c - abs(d), var='n')}"),
+    ]
+    return {
+        "q": f"Find the $n$-th term $T_n$ of the decreasing linear pattern: ${seq}; \\ldots$",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the constant difference: $d = {t[1]} - {par(t[0])} = {d}$.",
+            f"Substitute $T_1 = {t[0]}$ into $T_n = {fmt_coeff(d, 'n', first=True)} + c$: ${d}(1) + c = {t[0]} \\implies c = {c}$, so $T_n = {expr}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Find Term Position n Given Value", RP)
+def m_find_position_n(rng):
+    d = nonzero(rng, -7, 9)
+    c = rng.randint(-10, 20)
+    n_ans = rng.randint(12, 45)
+    val = d * n_ans + c
+    t = [d * i + c for i in range(1, 5)]
+    seq = ", ".join(str(v) for v in t)
+    ans = f"n = {n_ans}"
+    wrongs = [f"n = {v}" for v in [n_ans + 1, n_ans - 1, n_ans + 2, n_ans - 2, n_ans + 5, n_ans * 2, n_ans + 3] if v > 0 and v != n_ans]
+    return {
+        "q": f"Which term of the linear pattern ${seq}; \\ldots$ has a value of ${val}$?",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Determine $T_n = {fmt_linear(d, c, var='n')}$ using $d = {d}$ and $T_1 = {t[0]}$.",
+            f"Set $T_n = {val}$: ${fmt_linear(d, c, var='n')} = {val} \\implies {fmt_coeff(d, 'n', first=True)} = {val - c}$.",
+            f"Divide by ${d}$ to get $n = {n_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Find Large Term T_k from Pattern", RP)
+def m_find_tk_from_seq(rng):
+    d = nonzero(rng, -8, 11)
+    c = rng.randint(-12, 25)
+    k = rng.randint(20, 60)
+    val = d * k + c
+    t = [d * i + c for i in range(1, 5)]
+    seq = ", ".join(str(v) for v in t)
+    ans = str(val)
+    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[val + d, val - d, val + abs(d) * 2], integer=True)
+    return {
+        "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Calculate the value of the ${k}$th term ($T_{{{k}}}$).",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the general term: $d = {d}$ and $c = {t[0]} - ({d}) = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
+            f"Substitute $n = {k}$: $T_{{{k}}} = {d}({k}) {'+' if c >= 0 else '-'} {abs(c)} = {val}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("medium", "Visual Matchstick / Tile Linear Pattern", CP)
+def m_visual_matchsticks(rng):
+    # Stage 1 has a+d, grows by d per stage
+    d = rng.randint(3, 7)
+    base = rng.randint(1, 4)
+    t1 = base + d
+    t2 = base + 2 * d
+    t3 = base + 3 * d
+    k = rng.randint(10, 28)
+    ans_val = base + k * d
+    ans = f"{ans_val} matchsticks"
+    wrongs = [f"{v} matchsticks" for v in [ans_val + d, ans_val - d, ans_val + 1, ans_val - 1, k * t1, ans_val + base, ans_val + 2 * d] if v > 0 and v != ans_val]
+    return {
+        "q": (
+            f"A learner builds a linear pattern with matchsticks: Diagram 1 uses ${t1}$ matchsticks, "
+            f"Diagram 2 uses ${t2}$ matchsticks, and Diagram 3 uses ${t3}$ matchsticks. "
+            f"How many matchsticks are needed for Diagram ${k}$?"
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"The pattern has constant difference $d = {t2} - {t1} = {d}$, so $T_n = {d}n + {base}$.",
+            f"Substitute $n = {k}$: $T_{{{k}}} = {d}({k}) + {base} = {ans_val}$ matchsticks.",
+            answer=ans,
+        ),
+    }
+
+
+# ===========================================================================
+# HARD (200) — Complex Procedures & Problem-Solving
+# ===========================================================================
+
+@bank.archetype("hard", "Solve for Unknown x in 3 Consecutive Linear Terms", CP)
+def h_unknown_x_three_terms(rng):
+    x_ans = nonzero(rng, -6, 8)
+    d = nonzero(rng, 2, 8)
+    a1, b1 = rng.randint(1, 3), nonzero(rng, -5, 5)
+    a2, b2 = rng.randint(2, 5), nonzero(rng, -6, 6)
+    a3, b3 = rng.randint(3, 6), nonzero(rng, -6, 6)
+    if (a2 - a1) == (a3 - a2):
+        return None
+    # Force T1, T2, T3 at x_ans to have difference d
+    v1 = a1 * x_ans + b1
+    v2 = v1 + d
+    v3 = v2 + d
+    b2 = v2 - a2 * x_ans
+    b3 = v3 - a3 * x_ans
+    t1 = fmt_linear(a1, b1)
+    t2 = fmt_linear(a2, b2)
+    t3 = fmt_linear(a3, b3)
+    ans = m(f"x = {x_ans}")
+    wrongs = [m(f"x = {v}") for v in [x_ans + 1, x_ans - 1, -x_ans, x_ans + 2, x_ans - 2, x_ans + 3, x_ans - 3] if v != x_ans]
+    return {
+        "q": f"The first three terms of a linear number pattern are ${t1}$; ${t2}$; ${t3}$. Solve for $x$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Use the constant first difference property $T_2 - T_1 = T_3 - T_2$: $({t2}) - ({t1}) = ({t3}) - ({t2})$.",
+            f"Simplify both sides: ${fmt_linear(a2 - a1, b2 - b1)} = {fmt_linear(a3 - a2, b3 - b2)}$.",
+            f"Solve the linear equation to get $x = {x_ans}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "First Negative or Threshold Term Inequality", PS)
+def h_threshold_term(rng):
+    d = -rng.randint(3, 8)
+    n_target = rng.randint(15, 45)
+    c = -d * n_target + rng.randint(1, abs(d) - 1)
+    # T_n = d*n + c < 0 when n > -c/d = n_target - rem/abs(d) -> first negative is n_target
+    t = [d * i + c for i in range(1, 5)]
+    seq = ", ".join(str(v) for v in t)
+    ans = m(f"T_{{{n_target}}} = {d * n_target + c}")
+    wrongs = [
+        m(f"T_{{{n_target - 1}}} = {d * (n_target - 1) + c}"),
+        m(f"T_{{{n_target + 1}}} = {d * (n_target + 1) + c}"),
+        m(f"T_{{{n_target + 2}}} = {d * (n_target + 2) + c}"),
+        m(f"T_{{{n_target - 2}}} = {d * (n_target - 2) + c}"),
+        m(f"T_{{{n_target}}} = {abs(d * n_target + c)}"),
+        m(f"T_{{{n_target + 3}}} = {d * (n_target + 3) + c}"),
+    ]
+    return {
+        "q": f"Consider the linear pattern ${seq}; \\ldots$ Which term is the first negative term, and what is its value?",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find $T_n = {fmt_linear(d, c, var='n')}$ and set $T_n < 0$: ${fmt_linear(d, c, var='n')} < 0$.",
+            f"Solve for $n$: $n > \\frac{{{c}}}{{{abs(d)}}}$, so the smallest integer is $n = {n_target}$.",
+            f"Substitute $n = {n_target}$: $T_{{{n_target}}} = {d * n_target + c}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Find Pattern Given Two Non-Consecutive Terms", CP)
+def h_two_terms_find_tn(rng):
+    d = nonzero(rng, -6, 8)
+    c = rng.randint(-10, 20)
+    p = rng.randint(3, 7)
+    q = rng.randint(p + 3, p + 8)
+    tp = d * p + c
+    tq = d * q + c
+    k = rng.randint(15, 35)
+    tk = d * k + c
+    ans = str(tk)
+    wrongs = numeric_wrongs(tk, lambda v: str(int(round(v))), extra=[tk + d, tk - d, tk + abs(d) * 2], integer=True)
+    return {
+        "q": f"In a linear number pattern, $T_{{{p}}} = {tp}$ and $T_{{{q}}} = {tq}$. Calculate the value of $T_{{{k}}}$.",
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"Find the constant difference: $d = \\frac{{T_{{{q}}} - T_{{{p}}}}}{{{q} - {p}}} = \\frac{{{tq} - ({tp})}}{{{q - p}}} = {d}$.",
+            f"Find $c$: ${tp} = {d}({p}) + c \\implies c = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
+            f"Evaluate $T_{{{k}}} = {d}({k}) {'+' if c >= 0 else '-'} {abs(c)} = {tk}$.",
+            answer=ans,
+        ),
+    }
+
+
+@bank.archetype("hard", "Contextual Savings / Seating Linear Model", PS)
+def h_contextual_seating(rng):
+    d = rng.randint(4, 10)
+    row1 = rng.randint(12, 26)
+    c = row1 - d
+    n_row = rng.randint(14, 30)
+    target = d * n_row + c
+    ans = f"Row {n_row}"
+    wrongs = [f"Row {v}" for v in [n_row + 1, n_row - 1, n_row + 2, n_row - 2, n_row + 3, n_row + 4, n_row - 3] if v > 0 and v != n_row]
+    return {
+        "q": (
+            f"A school hall has ${row1}$ seats in Row 1, ${row1 + d}$ seats in Row 2, and ${row1 + 2 * d}$ seats in Row 3, "
+            f"continuing in a linear pattern. Which row has exactly ${target}$ seats?"
+        ),
+        "a": ans,
+        "wrongs": wrongs,
+        "memo": memo(
+            f"The constant difference is $d = {d}$ and $c = {row1} - {d} = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
+            f"Set ${fmt_linear(d, c, var='n')} = {target} \\implies {d}n = {target - c} \\implies n = {n_row}$.",
+            answer=ans,
+        ),
+    }
 
 
 if __name__ == "__main__":
-    generate_math10_number_patterns()
+    bank.save()
