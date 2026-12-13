@@ -8,6 +8,13 @@
     <link rel="icon" type="image/jpeg" href="images/logo.jpg" />
     <link rel="apple-touch-icon" href="images/logo.jpg" />
     <meta property="og:image" content="https://www.dtech-services.co.za/images/logo.jpg" />
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -58,7 +65,7 @@
             Enter your operator secret to unlock the console.
         </div>
         <div class="callout warn" style="margin:14px 0 0;">
-            <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
+            <strong>Session Security:</strong> Only MathJax is loaded from jsDelivr for math rendering. Your operator secret is held in
             <code>sessionStorage</code> only and cleared when you close this tab or click <strong>Lock / Clear Secret</strong>.
         </div>
     </section>
@@ -70,7 +77,7 @@
                 Provision hashed developer keys across Subscriptions (Monthly/Weekly), Prepaid Credit Packs, and Pay-As-You-Go, top up credits, set caps, suspend keys, or reset period counters.
             </p>
             <div class="callout warn" style="margin:14px 0 0;">
-                <strong>Session Security:</strong> Zero third-party scripts loaded. Your operator secret is held in
+                <strong>Session Security:</strong> Only MathJax is loaded from jsDelivr for math rendering. Your operator secret is held in
                 <code>sessionStorage</code> only and cleared when you close this tab or click <strong>Lock / Clear Secret</strong>.
             </div>
         </section>
@@ -326,8 +333,8 @@
                 </select>
             </div>
             <div>
-                <label for="indev-count">Count (1–500; SVG max 100)</label>
-                <input id="indev-count" class="mono" type="number" min="1" max="500" value="10" />
+                <label for="indev-count">Count (1–1000; SVG max 100)</label>
+                <input id="indev-count" class="mono" type="number" min="1" max="1000" value="10" />
             </div>
             <div>
                 <label for="indev-seed">Seed (optional)</label>
@@ -342,6 +349,7 @@
             </label>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button id="btn-indev-run" type="button">Run Unlimited Test</button>
+                <button id="btn-indev-download-json" type="button" class="secondary sm" disabled>Download JSON</button>
                 <button id="btn-indev-toggle-json" type="button" class="secondary sm">Show Raw JSON</button>
                 <button id="btn-indev-copy-json" type="button" class="secondary sm">Copy JSON</button>
             </div>
@@ -946,6 +954,7 @@ const indevSeedEl = document.getElementById('indev-seed');
 const indevFreshEl = document.getElementById('indev-fresh');
 const btnIndevRefresh = document.getElementById('btn-indev-refresh');
 const btnIndevRun = document.getElementById('btn-indev-run');
+const btnIndevDownloadJson = document.getElementById('btn-indev-download-json');
 const btnIndevToggleJson = document.getElementById('btn-indev-toggle-json');
 const btnIndevCopyJson = document.getElementById('btn-indev-copy-json');
 const indevStatusEl = document.getElementById('indev-status');
@@ -955,6 +964,10 @@ const indevResultsEl = document.getElementById('indev-results');
 
 let indevCatalog = null;
 let lastIndevPayload = null;
+let lastIndevMeta = { grade: '10', subject: 'mathematics', topic: 'all' };
+let indevAllQuestions = [];
+let indevPage = 1;
+let indevPageSize = 10;
 
 const SAFE_SVG_TAGS = new Set([
     'svg', 'g', 'defs', 'marker', 'path', 'line', 'rect', 'circle', 'ellipse',
@@ -1089,6 +1102,20 @@ btnIndevToggleJson.addEventListener('click', () => {
     btnIndevToggleJson.textContent = hidden ? 'Show Raw JSON' : 'Hide Raw JSON';
 });
 
+btnIndevDownloadJson.addEventListener('click', () => {
+    if (!lastIndevPayload) return;
+    const blob = new Blob([JSON.stringify(lastIndevPayload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const qs = Array.isArray(lastIndevPayload.questions) ? lastIndevPayload.questions : [];
+    a.href = url;
+    a.download = `dtech_indev_g${lastIndevMeta.grade}_${lastIndevMeta.subject}_${lastIndevMeta.topic}_${qs.length}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+});
+
 btnIndevCopyJson.addEventListener('click', () => {
     if (!lastIndevPayload) return;
     navigator.clipboard.writeText(JSON.stringify(lastIndevPayload, null, 2)).then(() => {
@@ -1096,6 +1123,84 @@ btnIndevCopyJson.addEventListener('click', () => {
         setTimeout(() => { btnIndevCopyJson.textContent = 'Copy JSON'; }, 1400);
     });
 });
+
+function renderIndevQuestionsPage() {
+    const total = indevAllQuestions.length;
+    if (!total) {
+        indevResultsEl.innerHTML = '<div class="callout warn">No questions matched your filter criteria.</div>';
+        return;
+    }
+    const totalPages = Math.max(1, Math.ceil(total / indevPageSize));
+    if (indevPage > totalPages) indevPage = totalPages;
+    if (indevPage < 1) indevPage = 1;
+    const startIdx = (indevPage - 1) * indevPageSize;
+    const endIdx = Math.min(total, startIdx + indevPageSize);
+    const slice = indevAllQuestions.slice(startIdx, endIdx);
+
+    const pagerHtml = total > indevPageSize ? `
+        <div class="pg-pager">
+            <span class="muted">Showing <strong>${startIdx + 1}&ndash;${endIdx}</strong> of <strong>${total.toLocaleString()}</strong></span>
+            <div class="pg-pager-controls">
+                <label style="margin:0; font-size:0.78rem; color:var(--muted);">Per page
+                    <select id="indev-page-size">
+                        <option value="10" ${indevPageSize === 10 ? 'selected' : ''}>10</option>
+                        <option value="25" ${indevPageSize === 25 ? 'selected' : ''}>25</option>
+                        <option value="50" ${indevPageSize === 50 ? 'selected' : ''}>50</option>
+                    </select>
+                </label>
+                <button id="btn-indev-prev" type="button" class="secondary sm" ${indevPage <= 1 ? 'disabled' : ''}>Prev</button>
+                <span class="mono" style="font-size:0.78rem;">${indevPage} / ${totalPages}</span>
+                <button id="btn-indev-next" type="button" class="secondary sm" ${indevPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+        </div>
+    ` : '';
+
+    const cardsHtml = slice.map((q, i) => {
+        const idx = startIdx + i;
+        const diff = (q.difficulty || 'medium').toLowerCase();
+        const tags = q.tags || {};
+        const wrongs = Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [];
+        return `
+            <div class="q-card">
+                <div class="q-head">
+                    <span class="badge">#${idx + 1}</span>
+                    <span class="badge ${escapeHtml(diff)}">${escapeHtml(diff.toUpperCase())}</span>
+                    <span class="badge">${escapeHtml(tags.topic || q.topic || '')}</span>
+                    ${(q.subtopic || tags.subtopic) ? `<span class="badge">${escapeHtml(q.subtopic || tags.subtopic)}</span>` : ''}
+                    ${tags.term ? `<span class="badge">Term ${escapeHtml(String(tags.term))}</span>` : ''}
+                    ${tags.cognitive_level ? `<span class="badge">${escapeHtml(tags.cognitive_level)}</span>` : ''}
+                </div>
+                <p class="q-text">${escapeHtml(q.question || '')}</p>
+                ${q.diagram_svg ? `<div class="svg-box">${sanitizeSvg(q.diagram_svg)}</div>` : (q.diagram ? `<div class="wrongs">Diagram config: <code>${escapeHtml(JSON.stringify(q.diagram))}</code></div>` : '')}
+                <div class="ans-box">
+                    <strong>Answer:</strong> ${escapeHtml(q.correct_answer || '')}<br/>
+                    <strong>Explanation:</strong> ${escapeHtml(q.explanation || '—')}
+                </div>
+                ${wrongs.length ? `<div class="wrongs"><strong>Distractors (${wrongs.length}):</strong> ${wrongs.map(escapeHtml).join(' &bull; ')}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+
+    indevResultsEl.innerHTML = `${pagerHtml}<div class="${total > 20 ? 'q-list-viewport' : ''}" style="display:grid; gap:12px;">${cardsHtml}</div>`;
+
+    if (total > indevPageSize) {
+        document.getElementById('indev-page-size').addEventListener('change', (e) => {
+            indevPageSize = Number(e.target.value || 10);
+            indevPage = 1;
+            renderIndevQuestionsPage();
+        });
+        document.getElementById('btn-indev-prev').addEventListener('click', () => {
+            if (indevPage > 1) { indevPage -= 1; renderIndevQuestionsPage(); indevResultsEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+        document.getElementById('btn-indev-next').addEventListener('click', () => {
+            if (indevPage < totalPages) { indevPage += 1; renderIndevQuestionsPage(); indevResultsEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+    }
+
+    if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+        window.MathJax.typesetPromise([indevResultsEl]).catch(() => {});
+    }
+}
 
 btnIndevRun.addEventListener('click', async () => {
     if (!secretEl.value.trim()) {
@@ -1117,15 +1222,16 @@ btnIndevRun.addEventListener('click', async () => {
         difficulty: indevDiffEl.value || 'mixed',
         mode: indevModeEl.value || 'mcq',
         diagrams: indevDiagramsEl.value || 'none',
-        count: Math.max(1, Math.min(500, Number(indevCountEl.value || 10))),
+        count: Math.max(1, Math.min(1000, Number(indevCountEl.value || 10))),
         fresh: Boolean(indevFreshEl.checked),
     };
     const seedRaw = indevSeedEl.value.trim();
     if (seedRaw !== '') body.seed = Number(seedRaw);
 
     btnIndevRun.disabled = true;
+    btnIndevDownloadJson.disabled = true;
     btnIndevRun.textContent = 'Generating...';
-    indevStatusEl.textContent = `Running unlimited preview for Grade ${grade} ${subject} (${body.topic})...`;
+    indevStatusEl.textContent = `Running unlimited preview for Grade ${grade} ${subject} (${body.topic}, count=${body.count})...`;
     indevStatusEl.style.color = 'var(--muted)';
     const t0 = performance.now();
     try {
@@ -1135,9 +1241,18 @@ btnIndevRun.addEventListener('click', async () => {
         });
         const elapsedMs = Math.round(performance.now() - t0);
         lastIndevPayload = res;
-        indevJsonCodeEl.textContent = JSON.stringify(res, null, 2);
-
+        lastIndevMeta = { grade, subject, topic: body.topic };
         const qs = Array.isArray(res.questions) ? res.questions : [];
+        const previewObj = qs.length > 20
+            ? { ...res, questions: qs.slice(0, 10), _preview_note: `Showing first 10 of ${qs.length} questions. Use Download JSON or Copy JSON for all ${qs.length}.` }
+            : res;
+        let formattedJson = JSON.stringify(previewObj, null, 2);
+        if (formattedJson.length > 40000) {
+            formattedJson = formattedJson.slice(0, 40000) + '\n... [truncated in browser view — use Download JSON or Copy JSON]';
+        }
+        indevJsonCodeEl.textContent = formattedJson;
+        btnIndevDownloadJson.disabled = false;
+
         const uniq = new Set(qs.map((q) => q.question)).size;
         const diffCounts = { easy: 0, medium: 0, hard: 0 };
         let svgCount = 0;
@@ -1148,34 +1263,9 @@ btnIndevRun.addEventListener('click', async () => {
         const isInDevGrade = Boolean(indevCatalog?.grades?.[grade]?.in_dev || indevCatalog?.grades?.[grade]?.subjects?.[subject]?.in_dev);
         indevStatusEl.innerHTML = `<strong style="color:var(--ok);">Delivered ${qs.length} questions</strong> (${uniq} unique) in <code>${elapsedMs}ms</code> &bull; E:${diffCounts.easy} / M:${diffCounts.medium} / H:${diffCounts.hard} &bull; SVGs:${svgCount} &bull; Stage: <strong>${isInDevGrade ? 'IN-DEV' : 'LIVE'}</strong> &bull; Quota consumed: <strong>0</strong>`;
 
-        indevResultsEl.innerHTML = qs.map((q, idx) => {
-            const tags = q.tags || {};
-            const metaLine = [
-                q.id || `Q${idx + 1}`,
-                (q.difficulty || '').toUpperCase(),
-                q.subtopic || tags.subtopic || '',
-                tags.term ? `Term ${tags.term}` : '',
-                tags.cognitive_level || '',
-            ].filter(Boolean).join(' • ');
-            const svgHtml = q.diagram_svg ? sanitizeSvg(q.diagram_svg) : '';
-            const optsHtml = Array.isArray(q.options) && q.options.length
-                ? `<ul style="margin:8px 0; padding-left:20px; display:grid; gap:4px;">${q.options.map((opt) => {
-                    const isCorr = opt === q.correct_answer;
-                    return `<li style="${isCorr ? 'color:var(--ok); font-weight:600;' : ''}">${escapeHtml(opt)}${isCorr ? ' ✓' : ''}</li>`;
-                }).join('')}</ul>`
-                : `<p style="margin:8px 0;"><strong style="color:var(--ok);">Answer:</strong> ${escapeHtml(q.correct_answer || '')}</p>`;
-            return `
-                <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:12px;">
-                    <div class="muted mono" style="font-size:0.75rem; margin-bottom:6px;">${escapeHtml(metaLine)}</div>
-                    <div style="font-weight:500; margin-bottom:8px;">${escapeHtml(q.question || '')}</div>
-                    ${svgHtml ? `<div style="margin:10px 0; max-width:380px;">${svgHtml}</div>` : ''}
-                    ${optsHtml}
-                    <div class="muted" style="font-size:0.84rem; border-top:1px solid var(--border); padding-top:6px; margin-top:6px;">
-                        <strong>Memo:</strong> ${escapeHtml(q.explanation || '—')}
-                    </div>
-                </div>
-            `;
-        }).join('');
+        indevAllQuestions = qs;
+        indevPage = 1;
+        renderIndevQuestionsPage();
     } catch (err) {
         indevStatusEl.textContent = `Preview failed: ${err.message}`;
         indevStatusEl.style.color = 'var(--err)';
