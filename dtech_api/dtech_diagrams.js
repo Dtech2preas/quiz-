@@ -4291,6 +4291,241 @@
                     <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
                     ${bodySvg}
                 </svg>`;
+            },
+
+            transverse_wave(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 210;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const mode = cfg.mode === 'longitudinal' ? 'longitudinal' : 'transverse';
+                const title = esc(cfg.title || (mode === 'longitudinal' ? 'Longitudinal Wave' : 'Transverse Wave'));
+                const ampLabel = cfg.amp_label ? esc(cfg.amp_label) : 'A';
+                const lamLabel = cfg.lambda_label ? esc(cfg.lambda_label) : 'λ';
+                const totalLabel = cfg.total_label ? esc(cfg.total_label) : '';
+
+                if (mode === 'longitudinal') {
+                    const cycles = Math.max(2, Math.min(5, Number(cfg.cycles) || 3));
+                    const x0 = 36;
+                    const x1 = 324;
+                    const span = x1 - x0;
+                    const lamPx = span / cycles;
+                    let bars = '';
+                    const totalBars = 52;
+                    for (let i = 0; i <= totalBars; i++) {
+                        const frac = i / totalBars;
+                        const phase = frac * cycles * 2 * Math.PI;
+                        const density = 0.5 + 0.5 * Math.cos(phase);
+                        const bx = x0 + frac * span + 2.5 * Math.sin(phase);
+                        const op = (0.28 + 0.68 * density).toFixed(2);
+                        const sw = (1.1 + 1.4 * density).toFixed(2);
+                        bars += `<line x1="${bx.toFixed(1)}" y1="74" x2="${bx.toFixed(1)}" y2="146" stroke="${c.blue}" stroke-width="${sw}" stroke-opacity="${op}"/>`;
+                    }
+                    const c1 = x0;
+                    const r1 = x0 + lamPx * 0.5;
+                    const c2 = x0 + lamPx;
+                    return `
+                    <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                        ${this.getDefs()}
+                        <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                        <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                        ${bars}
+                        <text x="${c1.toFixed(1)}" y="64" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">Compression</text>
+                        <text x="${r1.toFixed(1)}" y="64" fill="${c.muted}" font-size="10" text-anchor="middle">Rarefaction</text>
+                        <line x1="${c1.toFixed(1)}" y1="162" x2="${c2.toFixed(1)}" y2="162" stroke="${c.green}" stroke-width="1.8"/>
+                        <line x1="${c1.toFixed(1)}" y1="156" x2="${c1.toFixed(1)}" y2="168" stroke="${c.green}" stroke-width="1.5"/>
+                        <line x1="${c2.toFixed(1)}" y1="156" x2="${c2.toFixed(1)}" y2="168" stroke="${c.green}" stroke-width="1.5"/>
+                        <text x="${((c1 + c2) / 2).toFixed(1)}" y="178" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">${lamLabel}</text>
+                        ${totalLabel ? `<text x="${width / 2}" y="196" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${totalLabel}</text>` : ''}
+                    </svg>`;
+                }
+
+                const cycles = Math.max(1.5, Math.min(4.5, Number(cfg.cycles) || 2.5));
+                const x0 = 42;
+                const x1 = 330;
+                const span = x1 - x0;
+                const yMid = 110;
+                const ampPx = 44;
+                const steps = 120;
+                let pts = [];
+                for (let i = 0; i <= steps; i++) {
+                    const f = i / steps;
+                    const x = x0 + f * span;
+                    const y = yMid - ampPx * Math.sin(f * cycles * 2 * Math.PI);
+                    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+                }
+                const lamPx = span / cycles;
+                const crest1X = x0 + lamPx * 0.25;
+                const crest2X = x0 + lamPx * 1.25;
+                const showLam = crest2X <= x1 + 2;
+                const lamEndX = showLam ? crest2X : x0 + lamPx;
+                const lamStartX = showLam ? crest1X : x0;
+                const lamY = showLam ? 54 : 166;
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="22" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="${x0 - 8}" y1="${yMid}" x2="${x1 + 8}" y2="${yMid}" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="4,3"/>
+                    <polyline points="${pts.join(' ')}" fill="none" stroke="${c.blue}" stroke-width="2.4"/>
+                    <line x1="${crest1X.toFixed(1)}" y1="${yMid}" x2="${crest1X.toFixed(1)}" y2="${yMid - ampPx}" stroke="${c.yellow}" stroke-width="1.8"/>
+                    <text x="${(crest1X + 6).toFixed(1)}" y="${yMid - ampPx / 2 + 4}" fill="${c.yellow}" font-size="11" font-weight="bold">${ampLabel}</text>
+                    <line x1="${lamStartX.toFixed(1)}" y1="${lamY}" x2="${lamEndX.toFixed(1)}" y2="${lamY}" stroke="${c.green}" stroke-width="1.8"/>
+                    <line x1="${lamStartX.toFixed(1)}" y1="${lamY - 5}" x2="${lamStartX.toFixed(1)}" y2="${lamY + 5}" stroke="${c.green}" stroke-width="1.5"/>
+                    <line x1="${lamEndX.toFixed(1)}" y1="${lamY - 5}" x2="${lamEndX.toFixed(1)}" y2="${lamY + 5}" stroke="${c.green}" stroke-width="1.5"/>
+                    <text x="${((lamStartX + lamEndX) / 2).toFixed(1)}" y="${lamY - 7}" fill="${c.green}" font-size="11" font-weight="bold" text-anchor="middle">${lamLabel}</text>
+                    ${totalLabel ? `<text x="${width / 2}" y="192" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="middle">${totalLabel}</text>` : ''}
+                </svg>`;
+            },
+
+            motion_graph_1d(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const kind = cfg.kind === 'xt' ? 'xt' : 'vt';
+                const title = esc(cfg.title || (kind === 'xt' ? 'Position vs Time Graph' : 'Velocity vs Time Graph'));
+                const yLabel = esc(cfg.y_label || (kind === 'xt' ? 'x (m)' : 'v (m/s)'));
+                const rawPts = Array.isArray(cfg.points) && cfg.points.length >= 2 ? cfg.points : [[0, 0], [4, 12], [8, 12]];
+                const xs = rawPts.map(p => Number(p[0]) || 0);
+                const ys = rawPts.map(p => Number(p[1]) || 0);
+                const tMin = Math.min(0, ...xs);
+                const tMax = Math.max(1, ...xs);
+                let yMin = Math.min(0, ...ys);
+                let yMax = Math.max(1, ...ys);
+                if (yMax === yMin) yMax = yMin + 1;
+                const padL = 54, padR = 24, padT = 38, padB = 36;
+                const pw = width - padL - padR;
+                const ph = height - padT - padB;
+                const mapX = (t) => padL + ((t - tMin) / (tMax - tMin)) * pw;
+                const mapY = (y) => padT + (1 - (y - yMin) / (yMax - yMin)) * ph;
+                const zeroY = mapY(0);
+                const polyPts = rawPts.map(p => `${mapX(Number(p[0]) || 0).toFixed(1)},${mapY(Number(p[1]) || 0).toFixed(1)}`).join(' ');
+                let guides = '';
+                let dots = '';
+                const seenX = new Set();
+                const seenY = new Set();
+                rawPts.forEach(([t, y]) => {
+                    const px = mapX(t);
+                    const py = mapY(y);
+                    guides += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${px.toFixed(1)}" y2="${zeroY.toFixed(1)}" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.55"/>`;
+                    guides += `<line x1="${padL}" y1="${py.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.55"/>`;
+                    dots += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="${c.yellow}"/>`;
+                    const tKey = String(t);
+                    if (!seenX.has(tKey) && t !== 0) {
+                        seenX.add(tKey);
+                        guides += `<text x="${px.toFixed(1)}" y="${(zeroY + 14).toFixed(1)}" fill="${c.text}" font-size="9.5" text-anchor="middle">${t}</text>`;
+                    }
+                    const yKey = String(y);
+                    if (!seenY.has(yKey) && y !== 0) {
+                        seenY.add(yKey);
+                        guides += `<text x="${padL - 6}" y="${(py + 3).toFixed(1)}" fill="${c.text}" font-size="9.5" text-anchor="end">${y}</text>`;
+                    }
+                });
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="20" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${guides}
+                    <line x1="${padL}" y1="${padT - 6}" x2="${padL}" y2="${height - padB + 4}" stroke="${c.text}" stroke-width="1.6"/>
+                    <line x1="${padL - 4}" y1="${zeroY.toFixed(1)}" x2="${width - padR + 6}" y2="${zeroY.toFixed(1)}" stroke="${c.text}" stroke-width="1.6"/>
+                    <polyline points="${polyPts}" fill="none" stroke="${c.blue}" stroke-width="2.4"/>
+                    ${dots}
+                    <text x="${padL - 6}" y="${padT - 10}" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="end">${yLabel}</text>
+                    <text x="${width - padR + 4}" y="${(zeroY + 14).toFixed(1)}" fill="${c.cyan}" font-size="10" font-weight="bold" text-anchor="end">t (s)</text>
+                    <text x="${padL - 6}" y="${(zeroY + 12).toFixed(1)}" fill="${c.muted}" font-size="9" text-anchor="end">0</text>
+                </svg>`;
+            },
+
+            heating_cooling_curve(cfg) {
+                const c = this.getColors();
+                const width = 360;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const isCooling = cfg.mode === 'cooling';
+                const title = esc(cfg.title || (isCooling ? 'Cooling Curve' : 'Heating Curve'));
+                const tm = Number.isFinite(Number(cfg.tm)) ? Number(cfg.tm) : 0;
+                const tb = Number.isFinite(Number(cfg.tb)) ? Number(cfg.tb) : 100;
+                const tStart = Number.isFinite(Number(cfg.t_start)) ? Number(cfg.t_start) : (isCooling ? tb + 25 : tm - 20);
+                const tEnd = Number.isFinite(Number(cfg.t_end)) ? Number(cfg.t_end) : (isCooling ? tm - 20 : tb + 25);
+                const lo = Math.min(tStart, tEnd, tm) - 10;
+                const hi = Math.max(tStart, tEnd, tb) + 10;
+                const mapY = (temp) => 176 - ((temp - lo) / (hi - lo || 1)) * 130;
+                const yStart = mapY(tStart);
+                const yTm = mapY(tm);
+                const yTb = mapY(tb);
+                const yEnd = mapY(tEnd);
+                const pts = isCooling
+                    ? [[55, yStart], [105, yTb], [175, yTb], [225, yTm], [285, yTm], [330, yEnd]]
+                    : [[55, yStart], [105, yTm], [175, yTm], [225, yTb], [285, yTb], [330, yEnd]];
+                const polyPts = pts.map(([x, y]) => `${x},${y.toFixed(1)}`).join(' ');
+                const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+                let dots = '';
+                pts.forEach(([x, y], i) => {
+                    dots += `<circle cx="${x}" cy="${y.toFixed(1)}" r="3.2" fill="${c.yellow}"/>`;
+                    dots += `<text x="${x}" y="${(y - 8).toFixed(1)}" fill="${c.yellow}" font-size="10" font-weight="bold" text-anchor="middle">${labels[i]}</text>`;
+                });
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="20" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    <line x1="55" y1="36" x2="55" y2="184" stroke="${c.text}" stroke-width="1.6"/>
+                    <line x1="50" y1="184" x2="338" y2="184" stroke="${c.text}" stroke-width="1.6"/>
+                    <line x1="55" y1="${yTm.toFixed(1)}" x2="285" y2="${yTm.toFixed(1)}" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3"/>
+                    <line x1="55" y1="${yTb.toFixed(1)}" x2="285" y2="${yTb.toFixed(1)}" stroke="${c.muted}" stroke-width="1" stroke-dasharray="3,3"/>
+                    <text x="48" y="${(yTm + 3).toFixed(1)}" fill="${c.cyan}" font-size="9.5" text-anchor="end">${tm}°C</text>
+                    <text x="48" y="${(yTb + 3).toFixed(1)}" fill="${c.cyan}" font-size="9.5" text-anchor="end">${tb}°C</text>
+                    <polyline points="${polyPts}" fill="none" stroke="${c.blue}" stroke-width="2.4"/>
+                    ${dots}
+                    <text x="48" y="34" fill="${c.cyan}" font-size="9.5" font-weight="bold" text-anchor="end">T (°C)</text>
+                    <text x="336" y="200" fill="${c.cyan}" font-size="9.5" font-weight="bold" text-anchor="end">Time (min)</text>
+                </svg>`;
+            },
+
+            bohr_atom(cfg) {
+                const c = this.getColors();
+                const width = 260;
+                const height = 220;
+                const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const z = Math.max(1, Math.min(20, parseInt(cfg.z, 10) || 6));
+                const massNum = parseInt(cfg.mass_number, 10) || (z * 2);
+                const neutrons = Math.max(0, massNum - z);
+                const sym = esc(cfg.symbol || 'X');
+                const title = esc(cfg.title || `Bohr Model: ${sym} (Z = ${z})`);
+                const caps = [2, 8, 8, 2];
+                let rem = z;
+                const shells = [];
+                for (const cap of caps) {
+                    if (rem <= 0) break;
+                    const take = Math.min(rem, cap);
+                    shells.push(take);
+                    rem -= take;
+                }
+                const cx = 130, cy = 118;
+                const radii = [36, 54, 72, 90];
+                let rings = '';
+                shells.forEach((count, sIdx) => {
+                    const r = radii[sIdx];
+                    rings += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+                    for (let i = 0; i < count; i++) {
+                        const ang = (2 * Math.PI * i) / count - Math.PI / 2;
+                        const ex = cx + r * Math.cos(ang);
+                        const ey = cy + r * Math.sin(ang);
+                        rings += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.4" fill="${c.cyan}"/>`;
+                    }
+                });
+                return `
+                <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
+                    ${this.getDefs()}
+                    <rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="4" fill="none" stroke="${c.border}" stroke-width="1"/>
+                    <text x="${width / 2}" y="19" fill="${c.text}" font-size="11" font-weight="bold" text-anchor="middle">${title}</text>
+                    ${rings}
+                    <circle cx="${cx}" cy="${cy}" r="21" fill="rgba(59, 130, 246, 0.2)" stroke="${c.blue}" stroke-width="1.8"/>
+                    <text x="${cx}" y="${cy - 2}" fill="${c.yellow}" font-size="9" font-weight="bold" text-anchor="middle">${z}p+</text>
+                    <text x="${cx}" y="${cy + 9}" fill="${c.text}" font-size="9" text-anchor="middle">${neutrons}n0</text>
+                </svg>`;
             }
 
 
