@@ -64,6 +64,17 @@ def build_manifest():
               "dependencies": []
          })
 
+    manifest["datasets"].sort(key=lambda d: d["path"])
+
+    if os.path.exists("manifest.json"):
+        try:
+            with open("manifest.json", "r", encoding="utf-8") as existing_f:
+                existing = json.load(existing_f)
+            if existing.get("datasets") == manifest["datasets"] and existing.get("version"):
+                manifest["version"] = existing["version"]
+        except Exception:
+            pass
+
     with open("manifest.json", "w") as f:
         json.dump(manifest, f, indent=4)
 

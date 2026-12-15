@@ -31,8 +31,30 @@ const ASSETS_TO_CACHE = [
   '/firebase_config.js',
   '/register_sw.js',
   '/update_timer.js',
+  '/map.json',
   '/logo.png'
 ];
+
+const CDN_ASSETS_TO_CACHE = [
+  'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js',
+  'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'
+];
+
+async function cacheCdnAssetsBestEffort(cache) {
+  await Promise.all(
+    CDN_ASSETS_TO_CACHE.map(async (cdnUrl) => {
+      try {
+        const res = await fetch(cdnUrl, { mode: 'cors' });
+        if (res && res.ok) {
+          await cache.put(cdnUrl, res);
+        }
+      } catch (_) {}
+    })
+  );
+}
 
 let cachedActiveCacheName = null;
 let isUpdating = false;
@@ -69,6 +91,7 @@ self.addEventListener('install', (event) => {
       if (!hasExistingCache) {
         const cache = await caches.open(INITIAL_CACHE_NAME);
         await cache.addAll(ASSETS_TO_CACHE);
+        await cacheCdnAssetsBestEffort(cache);
       }
       await self.skipWaiting();
     })()
@@ -98,6 +121,27 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin && !isCdnAsset) return;
   if (url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/dataset/')) return;
+
+  // Network-first for manifest.json & version.json so updates never serve stale metadata
+  if (url.pathname === '/manifest.json' || url.pathname === '/version.json') {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then(async (netRes) => {
+          if (netRes && netRes.ok) {
+            const activeCacheName = await getActiveCacheName();
+            const cache = await caches.open(activeCacheName);
+            cache.put(event.request, netRes.clone());
+          }
+          return netRes;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request, { ignoreSearch: true });
+          if (cached) return cached;
+          return new Response('{}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+        })
+    );
+    return;
+  }
 
   event.respondWith(
     (async () => {
@@ -167,7 +211,7 @@ self.addEventListener('message', (event) => {
 
           // Download all static assets into a temporary cache
           await Promise.all(ASSETS_TO_CACHE.map(async (asset) => {
-            const response = await fetch(asset);
+            const response = await fetch(asset, { cache: 'no-store' });
             if (!response.ok) throw new Error('Failed to fetch ' + asset);
             if (response.type === 'opaque') throw new Error('Opaque response for ' + asset);
 
@@ -207,6 +251,9 @@ self.addEventListener('message', (event) => {
             const response = await tempCache.match(request);
             await newCache.put(request, response);
           }
+
+          // Best-effort refresh of CDN libraries for offline LaTeX & UI
+          await cacheCdnAssetsBestEffort(newCache);
 
           // 2. Carry over any dynamic/runtime cached pages from the old cache
           const oldCache = await caches.open(activeCacheName);
@@ -256,5 +303,103 @@ self.addEventListener('message', (event) => {
         }
       })()
     );
+  } else if (event.data && typeof event.data === 'object' && event.data.type === 'START_OFFLINE_SYNC') {
+    const grade = event.data.grade || 'grade12';
+    event.waitUntil(runBackgroundDatasetSync(grade));
   }
 });
+
+let swSyncInProgress = false;
+
+function _openSwOfflineDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('dtech_offline_db', 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('manifest')) db.createObjectStore('manifest', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('datasets')) {
+        const ds = db.createObjectStore('datasets', { keyPath: 'path' });
+        ds.createIndex('grade', 'grade', { unique: false });
+        ds.createIndex('subject', 'subject', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('user')) db.createObjectStore('user', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('sync_queue')) {
+        const sq = db.createObjectStore('sync_queue', { keyPath: 'id', autoIncrement: true });
+        sq.createIndex('status', 'status', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('metadata')) db.createObjectStore('metadata', { keyPath: 'key' });
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function _idbGetAll(db, storeName) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function _idbPut(db, storeName, val) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readwrite');
+    const req = tx.objectStore(storeName).put(val);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function runBackgroundDatasetSync(grade) {
+  if (swSyncInProgress) return;
+  swSyncInProgress = true;
+  const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dtech-offline-sync') : null;
+  try {
+    const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const remoteManifest = await res.json();
+    const targets = remoteManifest.datasets.filter(ds => ds.grade === grade || ds.grade === '');
+    const db = await _openSwOfflineDb();
+    const existing = await _idbGetAll(db, 'datasets');
+    const existingMap = new Map(existing.map(x => [x.path, x.hash]));
+    let done = 0;
+    const total = targets.length;
+
+    for (const ds of targets) {
+      if (existingMap.get(ds.path) === ds.hash) {
+        done++;
+        if (channel) channel.postMessage({ type: 'progress', current: done, total });
+        continue;
+      }
+      const shortHash = (ds.hash || '').slice(0, 10);
+      const fileRes = await fetch(`${ds.path}${shortHash ? '?h=' + shortHash : ''}`, { cache: 'no-store' });
+      if (!fileRes.ok) throw new Error(`HTTP ${fileRes.status} for ${ds.path}`);
+      const buf = await fileRes.arrayBuffer();
+      if (self.crypto && self.crypto.subtle && ds.hash) {
+        const hashBuf = await self.crypto.subtle.digest('SHA-256', buf);
+        const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (hashHex !== ds.hash) throw new Error(`Hash mismatch for ${ds.path}`);
+      }
+      const data = JSON.parse(new TextDecoder('utf-8').decode(buf));
+      await _idbPut(db, 'datasets', {
+        path: ds.path,
+        grade: ds.grade,
+        subject: ds.subject,
+        hash: ds.hash,
+        data: data,
+        updatedAt: Date.now()
+      });
+      done++;
+      if (channel) channel.postMessage({ type: 'progress', current: done, total });
+    }
+    await _idbPut(db, 'manifest', { id: 'latest', version: remoteManifest.version, downloadedGrade: grade });
+    if (channel) channel.postMessage({ type: 'complete', total });
+  } catch (err) {
+    console.warn('[SW] Background dataset sync paused:', err);
+  } finally {
+    if (channel) channel.close();
+    swSyncInProgress = false;
+  }
+}

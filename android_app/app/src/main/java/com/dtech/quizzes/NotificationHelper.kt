@@ -11,7 +11,7 @@ object NotificationHelper {
     fun scheduleDailyReminder(context: Context, hour: Int, minute: Int) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, NotificationReceiver::class.java).apply {
-            putExtra("NOTIFICATION_TYPE", "DAILY_REMINDERS")
+            putExtra("NOTIFICATION_TYPE", "DAILY_REMINDER")
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
@@ -41,7 +41,7 @@ object NotificationHelper {
     fun cancelDailyReminder(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, NotificationReceiver::class.java).apply {
-            putExtra("NOTIFICATION_TYPE", "DAILY_REMINDERS")
+            putExtra("NOTIFICATION_TYPE", "DAILY_REMINDER")
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,

@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidExternalBrowser(this), "AndroidExternalBrowser")
         webView.addJavascriptInterface(AndroidExit(this), "AndroidExit")
         webView.addJavascriptInterface(AppUpdater(this), "AppUpdater")
+        webView.addJavascriptInterface(AndroidOfflineBridge(this), "AndroidOfflineBridge")
 
 
         webView.webViewClient = object : WebViewClient() {
@@ -164,9 +165,15 @@ class MainActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
+                    val urlStr = request.url?.toString() ?: ""
+                    if (urlStr.startsWith("file://")) return
                     val errorCode = error?.errorCode
                     if (errorCode == WebViewClient.ERROR_HOST_LOOKUP || errorCode == WebViewClient.ERROR_CONNECT || errorCode == WebViewClient.ERROR_TIMEOUT || errorCode == WebViewClient.ERROR_UNKNOWN) {
-                        view?.loadUrl("file:///android_asset/offline.html?url=" + URLEncoder.encode(request?.url.toString(), "UTF-8"))
+                        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                        val isOnline = cm?.activeNetworkInfo?.isConnected == true
+                        if (!isOnline && !urlStr.contains("offline.html")) {
+                            view?.loadUrl("file:///android_asset/offline.html?url=" + URLEncoder.encode(urlStr, "UTF-8"))
+                        }
                     }
                 }
             }
@@ -491,5 +498,22 @@ class AndroidReminders(private val context: Context) {
             .apply()
 
         NotificationHelper.cancelDailyReminder(context)
+    }
+}
+
+class AndroidOfflineBridge(private val context: Context) {
+    @JavascriptInterface
+    fun startBackgroundSync(grade: String) {
+        OfflineSyncService.startSync(context, grade)
+    }
+
+    @JavascriptInterface
+    fun getCachedDataset(path: String): String? {
+        return OfflineSyncService.getCachedDataset(context, path)
+    }
+
+    @JavascriptInterface
+    fun getSyncStatus(): String {
+        return OfflineSyncService.getStatusJson(context)
     }
 }

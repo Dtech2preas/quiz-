@@ -35,6 +35,7 @@ jobs:
 
           if ! git diff --staged --quiet; then
             git commit -m "chore: auto-update manifest.json"
+            git pull --rebase origin main
             git push
           else
             echo "Manifest is already up to date."

@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace 'com.dtech.quizzes'
-    compileSdk 34
+    compileSdk 35
 
     buildFeatures {
         buildConfig true
@@ -14,16 +14,44 @@ android {
     defaultConfig {
         applicationId "com.dtech.quizzes"
         minSdk 21
-        targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        targetSdk 35
+        versionCode (System.getenv("APP_VERSION_CODE") ?: "2").toInteger()
+        versionName (System.getenv("APP_VERSION_NAME") ?: "1.1.0")
 
         def gitTag = System.getenv("APP_VERSION_TAG") ?: "dev-build"
         buildConfigField "String", "GIT_TAG", "\"${gitTag}\""
     }
 
+    flavorDimensions "distribution"
+    productFlavors {
+        direct {
+            dimension "distribution"
+            buildConfigField "boolean", "IS_PLAY_BUILD", "false"
+        }
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "IS_PLAY_BUILD", "true"
+        }
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_FILE")
+            if (ksPath && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            def ksPath = System.getenv("KEYSTORE_FILE")
+            if (ksPath && file(ksPath).exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

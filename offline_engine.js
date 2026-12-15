@@ -1,17 +1,28 @@
 var API_URL = 'https://billowing-hall-4748.nakiaklocko57.workers.dev';
 // Utility snippet to trigger dataset caching manually (e.g. from dashboard)
+function _getOrCreateCachingBanner() {
+    let banner = document.getElementById('caching-progress-banner');
+    if (!banner) {
+        const bannerHtml = `
+            <div id="caching-progress-banner" style="position: fixed; top: 0; left: 0; width: 100%; background: #2d3748; color: #fff; padding: 10px; z-index: 10000; box-shadow: 0 2px 4px rgba(0,0,0,0.3); text-align: center; border-bottom: 1px solid #4a5568;">
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 600px; margin: 0 auto; width: 100%;">
+                    <div id="caching-progress-text" style="font-size: 12px; font-weight: bold; color: #eab308; margin-bottom: 5px;">Downloading offline datasets...</div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', bannerHtml);
+        banner = document.getElementById('caching-progress-banner');
+    }
+    return banner;
+}
+
 window.startOfflineDownload = async function(grade) {
     if (!grade) grade = localStorage.getItem('user_grade') || 'grade12';
+    if (OfflineAPI && OfflineAPI._syncPromise) {
+        return OfflineAPI._syncPromise;
+    }
 
-    // Add banner
-    const bannerHtml = `
-        <div id="caching-progress-banner" style="position: fixed; top: 0; left: 0; width: 100%; background: #2d3748; color: #fff; padding: 10px; z-index: 10000; box-shadow: 0 2px 4px rgba(0,0,0,0.3); text-align: center; border-bottom: 1px solid #4a5568;">
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 600px; margin: 0 auto; width: 100%;">
-                <div id="caching-progress-text" style="font-size: 12px; font-weight: bold; color: #eab308; margin-bottom: 5px;">Downloading offline datasets...</div>
-            </div>
-        </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', bannerHtml);
+    const banner = _getOrCreateCachingBanner();
 
     try {
         const result = await OfflineAPI.syncManifestAndDatasets(grade, (current, total) => {
@@ -20,23 +31,45 @@ window.startOfflineDownload = async function(grade) {
                 progressText.innerText = `Downloading offline datasets... (${current}/${total})`;
             }
         });
-        const banner = document.getElementById('caching-progress-banner');
+        const curBanner = document.getElementById('caching-progress-banner') || banner;
         if (result.success) {
-            banner.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">Download Complete! You can now use the app offline.</div>`;
-            setTimeout(() => banner.remove(), 3000);
+            curBanner.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">Download Complete! You can now use the app offline.</div>`;
+            setTimeout(() => curBanner.remove(), 3000);
         } else {
-            banner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download failed: ${result.message}</div>`;
-            setTimeout(() => banner.remove(), 5000);
+            curBanner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download paused: ${result.message}</div>`;
+            setTimeout(() => curBanner.remove(), 5000);
         }
+        return result;
     } catch (e) {
         console.error(e);
-        const banner = document.getElementById('caching-progress-banner');
-        if (banner) {
-            banner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download failed.</div>`;
-            setTimeout(() => banner.remove(), 5000);
+        const curBanner = document.getElementById('caching-progress-banner');
+        if (curBanner) {
+            curBanner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download failed.</div>`;
+            setTimeout(() => curBanner.remove(), 5000);
         }
+        return { success: false, message: e.message };
     }
 };
+
+// Keep UI banner in sync if Service Worker completes background sync across page navigations
+if (typeof BroadcastChannel !== 'undefined') {
+    const _syncChannel = new BroadcastChannel('dtech-offline-sync');
+    _syncChannel.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg || !msg.type) return;
+        if (msg.type === 'progress') {
+            _getOrCreateCachingBanner();
+            const pt = document.getElementById('caching-progress-text');
+            if (pt) pt.innerText = `Downloading offline datasets... (${msg.current}/${msg.total})`;
+        } else if (msg.type === 'complete') {
+            const b = document.getElementById('caching-progress-banner');
+            if (b) {
+                b.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">Download Complete! You can now use the app offline.</div>`;
+                setTimeout(() => b.remove(), 3000);
+            }
+        }
+    };
+}
 
 // Check for Android App Flag slightly delayed to let WebView finish loading interface
 window.addEventListener('load', () => {
@@ -49,7 +82,7 @@ window.addEventListener('load', () => {
                     let remoteVersion = null;
                     if (navigator.onLine) {
                         try {
-                            const res = await fetch('/manifest.json', { cache: 'no-store' });
+                            const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
                             if (res.ok) {
                                 const remoteManifest = await res.json();
                                 remoteVersion = remoteManifest.version;
@@ -90,6 +123,7 @@ class OfflineEngineClass {
     constructor() {
         this.db = null;
         this.dbPromise = this.initDB();
+        this._syncPromise = null;
     }
 
     async initDB() {
@@ -375,13 +409,40 @@ class OfflineEngineClass {
             return cached.data;
         }
 
+        // Fallback to Android native OfflineSyncService cache if available
+        if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.getCachedDataset === 'function') {
+            try {
+                const rawJson = window.AndroidOfflineBridge.getCachedDataset(cleanPath);
+                if (rawJson) {
+                    const data = JSON.parse(rawJson);
+                    await this.put('datasets', {
+                        path: cleanPath,
+                        grade: '',
+                        subject: '',
+                        hash: '',
+                        data: data,
+                        updatedAt: Date.now()
+                    });
+                    return data;
+                }
+            } catch (bridgeErr) {
+                console.warn("AndroidOfflineBridge cache read failed", bridgeErr);
+            }
+        }
+
         if (navigator.onLine) {
             try {
-                const response = await fetch(cleanPath);
+                const response = await fetch(cleanPath, { cache: 'no-store' });
                 if (response.ok) {
                     const data = await response.json();
-                    // We shouldn't blindly cache here without verifying against manifest,
-                    // but for direct fetches, we return data. Manifest engine handles caching proper.
+                    await this.put('datasets', {
+                        path: cleanPath,
+                        grade: '',
+                        subject: '',
+                        hash: '',
+                        data: data,
+                        updatedAt: Date.now()
+                    });
                     return data;
                 }
             } catch (e) {
@@ -435,92 +496,126 @@ class OfflineEngineClass {
         }
     }
 
-    // Dataset Downloader Logic
+    async _fetchAndVerifyDataset(ds, maxAttempts = 3) {
+        const shortHash = (ds.hash || '').slice(0, 10);
+        const url = `${ds.path}${shortHash ? '?h=' + shortHash : ''}`;
+        let lastErr = null;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                const res = await fetch(url, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status} for ${ds.path}`);
+
+                const buf = await res.arrayBuffer();
+                if (typeof crypto !== 'undefined' && crypto.subtle && ds.hash) {
+                    const hashBuffer = await crypto.subtle.digest('SHA-256', buf);
+                    const hashHex = Array.from(new Uint8Array(hashBuffer))
+                        .map(b => b.toString(16).padStart(2, '0'))
+                        .join('');
+                    if (hashHex !== ds.hash) {
+                        throw new Error(`Hash mismatch for ${ds.path}. Expected ${ds.hash}, got ${hashHex}.`);
+                    }
+                }
+
+                const text = new TextDecoder('utf-8').decode(buf);
+                return JSON.parse(text);
+            } catch (e) {
+                lastErr = e;
+                if (attempt < maxAttempts) {
+                    await new Promise(r => setTimeout(r, 400 * attempt));
+                }
+            }
+        }
+        throw lastErr || new Error(`Failed to download ${ds.path}`);
+    }
+
+    // Dataset Downloader Logic (single-fetch raw-byte SHA-256, delta skip, per-file IndexedDB checkpointing)
     async syncManifestAndDatasets(grade, progressCallback) {
+        if (this._syncPromise) {
+            return this._syncPromise;
+        }
         if (!navigator.onLine) {
             return { success: false, message: "Offline. Cannot download datasets." };
         }
 
-        try {
-            // Fetch remote manifest
-            const res = await fetch('/manifest.json', { cache: 'no-store' });
-            if (!res.ok) throw new Error("Failed to fetch manifest");
-            const remoteManifest = await res.json();
-
-            // Filter datasets for the requested grade + common files like map.json
-            const datasetsToDownload = remoteManifest.datasets.filter(ds => ds.grade === grade || ds.grade === "");
-
-            let downloadedCount = 0;
-            const tempStore = [];
-            const totalDatasets = datasetsToDownload.length;
-
-            if (progressCallback) {
-                progressCallback(0, totalDatasets);
+        // Kick off native Android Foreground Service so downloads persist if user leaves the app
+        if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.startBackgroundSync === 'function') {
+            try {
+                window.AndroidOfflineBridge.startBackgroundSync(grade);
+            } catch (e) {
+                console.warn("AndroidOfflineBridge.startBackgroundSync failed", e);
             }
+        }
 
-            for (const ds of datasetsToDownload) {
-                // Fetch the file
-                const fileRes = await fetch(ds.path);
-                if (!fileRes.ok) throw new Error(`Failed to fetch ${ds.path}`);
+        // Also notify Service Worker for web/PWA background persistence across page navigations
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            try {
+                navigator.serviceWorker.controller.postMessage({ type: 'START_OFFLINE_SYNC', grade: grade });
+            } catch (_) {}
+        }
 
-                const fileData = await fileRes.json();
+        this._syncPromise = (async () => {
+            try {
+                const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
+                if (!res.ok) throw new Error("Failed to fetch manifest");
+                const remoteManifest = await res.json();
 
-                // TODO: Verify SHA-256 hash here if needed, in JS it's async using crypto.subtle
-                // Wait for the raw text to hash it exactly as it is on the server
-                // We fetched json above, let's re-fetch as text just for the hash, or we should have fetched text first.
-                // Re-fetching is okay since service worker caches it.
-                const textRes = await fetch(ds.path);
-                const fileText = await textRes.text();
+                const datasetsToDownload = remoteManifest.datasets.filter(ds => ds.grade === grade || ds.grade === "");
+                const totalDatasets = datasetsToDownload.length;
+                let downloadedCount = 0;
 
-                const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(fileText));
-                const hashArray = Array.from(new Uint8Array(hashBuffer));
-                const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-
-                if (hashHex !== ds.hash) {
-                    throw new Error(`Hash mismatch for ${ds.path}. Expected ${ds.hash}, got ${hashHex}. Download aborted.`);
+                if (progressCallback) {
+                    progressCallback(0, totalDatasets);
                 }
 
-                tempStore.push({
-                    path: ds.path,
-                    grade: ds.grade,
-                    subject: ds.subject,
-                    hash: ds.hash,
-                    data: fileData,
-                    updatedAt: Date.now()
+                // Load existing cached hashes for delta/resume skipping
+                const existingAll = await this.getAll('datasets');
+                const existingHashMap = new Map();
+                for (const item of existingAll) {
+                    if (item && item.path && item.hash && item.data) {
+                        existingHashMap.set(item.path, item.hash);
+                    }
+                }
+
+                for (const ds of datasetsToDownload) {
+                    if (existingHashMap.get(ds.path) === ds.hash) {
+                        downloadedCount++;
+                        if (progressCallback) progressCallback(downloadedCount, totalDatasets);
+                        continue;
+                    }
+
+                    const fileData = await this._fetchAndVerifyDataset(ds, 3);
+                    await this.put('datasets', {
+                        path: ds.path,
+                        grade: ds.grade,
+                        subject: ds.subject,
+                        hash: ds.hash,
+                        data: fileData,
+                        updatedAt: Date.now()
+                    });
+
+                    downloadedCount++;
+                    if (progressCallback) {
+                        progressCallback(downloadedCount, totalDatasets);
+                    }
+                }
+
+                await this.put('manifest', {
+                    id: 'latest',
+                    version: remoteManifest.version,
+                    downloadedGrade: grade
                 });
 
-                downloadedCount++;
-                if (progressCallback) {
-                    progressCallback(downloadedCount, totalDatasets);
-                }
+                return { success: true, count: downloadedCount };
+            } catch (e) {
+                console.error("Dataset sync failed:", e);
+                return { success: false, message: e.message };
+            } finally {
+                this._syncPromise = null;
             }
+        })();
 
-            // Atomic Commit
-            const db = await this.getDB();
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction(['datasets', 'manifest'], 'readwrite');
-                const dsStore = transaction.objectStore('datasets');
-                const manifestStore = transaction.objectStore('manifest');
-
-                // Save datasets
-                tempStore.forEach(ds => dsStore.put(ds));
-
-                // Update manifest state
-                manifestStore.put({ id: 'latest', version: remoteManifest.version, downloadedGrade: grade });
-
-                transaction.oncomplete = () => {
-                    resolve({ success: true, count: downloadedCount });
-                };
-
-                transaction.onerror = (e) => {
-                    reject(e.target.error);
-                };
-            });
-
-        } catch (e) {
-            console.error("Dataset sync failed:", e);
-            return { success: false, message: e.message };
-        }
+        return this._syncPromise;
     }
 }
 
