@@ -102,6 +102,9 @@
 
                 if (response.ok) {
                     localStorage.setItem("user_id", data.user_id);
+                    if (window.firebaseAuthHelpers && window.firebaseAuthHelpers.signInFirebase) {
+                        await window.firebaseAuthHelpers.signInFirebase(username, password);
+                    }
                     window.location.href = "dashboard.html";
                 } else {
                     errorMsg.textContent = data.error;

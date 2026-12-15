@@ -179,6 +179,14 @@
 </div>
 
 <script>
+    if (window.IS_PLAY_BUILD || (window.AppUpdater && window.AppUpdater.isPlayBuild && window.AppUpdater.isPlayBuild())) {
+        window.location.replace("store.html");
+    }
+    window.onAndroidAppDetected = function() {
+        if (window.IS_PLAY_BUILD || (window.AppUpdater && window.AppUpdater.isPlayBuild && window.AppUpdater.isPlayBuild())) {
+            window.location.replace("store.html");
+        }
+    };
     var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
     let userId = localStorage.getItem("user_id");
 

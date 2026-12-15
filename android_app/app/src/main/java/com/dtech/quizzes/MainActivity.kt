@@ -181,6 +181,9 @@ class MainActivity : AppCompatActivity() {
 
         webView.webViewClient = object : WebViewClient() {
             private fun handleUrlLoading(url: String): Boolean {
+                if (BuildConfig.IS_PLAY_BUILD && url.contains("earn_points.html")) {
+                    return true
+                }
                 // If it's the token link for earn_points.html, force it to open in external browser
                 if (url.contains("earn_points.html?token=")) {
                     try {
@@ -274,7 +277,7 @@ class MainActivity : AppCompatActivity() {
                 updatePageSecurityAndAwake(url)
                 hideSplash()
                 // Inject a flag into the window object to notify the web app it's running in Android
-                view?.evaluateJavascript("window.IS_ANDROID_APP = true; if(window.onAndroidAppDetected) { window.onAndroidAppDetected(); }", null)
+                view?.evaluateJavascript("window.IS_ANDROID_APP = true; window.IS_PLAY_BUILD = ${BuildConfig.IS_PLAY_BUILD}; if(window.onAndroidAppDetected) { window.onAndroidAppDetected(); }", null)
             }
         }
 
@@ -304,6 +307,7 @@ class MainActivity : AppCompatActivity() {
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
+                if (BuildConfig.IS_PLAY_BUILD) return false
                 if (view == null || resultMsg == null) return false
 
                 val newWebView = WebView(this@MainActivity)

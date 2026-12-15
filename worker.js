@@ -104,6 +104,9 @@ export default {
       if (request.method === "POST" && path === "/api/login") {
         return await handleLogin(request, env);
       }
+      if (request.method === "POST" && path === "/api/delete-account") {
+        return await handleDeleteAccount(request, env);
+      }
       if (request.method === "GET" && path.startsWith("/api/user/")) {
         return await handleGetUser(request, env, path);
       }
@@ -297,6 +300,59 @@ async function handleLogin(request, env) {
   }
 
   return jsonResponse({ message: "Login successful", user_id: userId });
+}
+
+async function handleDeleteAccount(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: "Invalid JSON body" }, 400);
+  }
+
+  const password = body.password || "";
+  let userId = body.user_id ? String(body.user_id).trim() : "";
+  const username = body.username ? String(body.username).trim() : "";
+
+  if (!password || (!userId && !username)) {
+    return jsonResponse({ error: "Username (or user_id) and password are required" }, 400);
+  }
+
+  if (!userId && username) {
+    userId = await env.RANK_KV.get(`user_by_name:${username}`);
+  }
+  if (!userId) {
+    return jsonResponse({ error: "Invalid username or password" }, 401);
+  }
+
+  const userDataString = await env.RANK_KV.get(`user:${userId}`);
+  if (!userDataString) {
+    return jsonResponse({ error: "Account not found" }, 404);
+  }
+
+  const userData = JSON.parse(userDataString);
+  const passwordHash = await hashPassword(password);
+  if (userData.password_hash !== passwordHash) {
+    return jsonResponse({ error: "Invalid password" }, 401);
+  }
+
+  await env.RANK_KV.delete(`user:${userId}`);
+  if (userData.username) {
+    await env.RANK_KV.delete(`user_by_name:${userData.username}`);
+  }
+
+  // Best-effort cleanup of pending Firebase RTDB command queue for this user
+  try {
+    const token = await getFirebaseAuthToken(env);
+    const fbAuth = token ? `?auth=${encodeURIComponent(token)}` : "";
+    await fetch(`${FIREBASE_DB_URL}/user_commands/${encodeURIComponent(userId)}.json${fbAuth}`, {
+      method: "DELETE"
+    });
+  } catch (e) {
+    console.warn("Firebase RTDB cleanup skipped:", e);
+  }
+
+  return jsonResponse({ success: true, message: "Account and associated data permanently deleted." });
 }
 
 async function handleGetUser(request, env, path) {

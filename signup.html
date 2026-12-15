@@ -90,6 +90,16 @@
                 <option value="grade1">Grade 1</option>
             </select>
 
+            <div id="parentConsentBox" style="display: none; background: rgba(59, 130, 246, 0.1); border: 1px solid #3b82f6; border-radius: 8px; padding: 12px; text-align: left; font-size: 0.88rem; color: #cbd5e1;">
+                <strong style="color: #60a5fa; display: block; margin-bottom: 6px;">Parent / Guardian Approval Required (Grades 1–7)</strong>
+                <p style="margin: 0 0 8px 0; font-size: 0.84rem; color: #94a3b8;">Learners under 13 need a parent or legal guardian to approve this account. Real name and surname are hidden for child privacy.</p>
+                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; margin-bottom: 8px;">
+                    <input type="checkbox" id="parentConsentCheck" style="width: auto; margin-top: 3px;">
+                    <span>I am a parent or legal guardian approving this account for a learner under 13.</span>
+                </label>
+                <input type="email" id="parentEmail" placeholder="Parent / Guardian Email (optional)" style="margin-top: 4px;">
+            </div>
+
             <div style="position: relative; width: 100%;">
                 <input type="text" id="school" placeholder="School Name (e.g. Pretoria Boys High School)" autocomplete="off">
                 <div id="school-autocomplete-list" class="autocomplete-items"></div>
@@ -163,16 +173,47 @@
             }
         });
 
+        const gradeSelect = document.getElementById("grade");
+        const parentConsentBox = document.getElementById("parentConsentBox");
+        const parentConsentCheck = document.getElementById("parentConsentCheck");
+        const nameInput = document.getElementById("name");
+        const surnameInput = document.getElementById("surname");
+
+        function isUnder13Grade(g) {
+            return /^grade[1-7]$/.test(g || "");
+        }
+
+        gradeSelect.addEventListener("change", () => {
+            const under13 = isUnder13Grade(gradeSelect.value);
+            parentConsentBox.style.display = under13 ? "block" : "none";
+            parentConsentCheck.required = under13;
+            nameInput.style.display = under13 ? "none" : "block";
+            surnameInput.style.display = under13 ? "none" : "block";
+            if (under13) {
+                nameInput.value = "";
+                surnameInput.value = "";
+            }
+        });
+
         document.getElementById("signupForm").addEventListener("submit", async (e) => {
             e.preventDefault();
             const username = document.getElementById("username").value.trim();
             const password = document.getElementById("password").value;
-            const name = document.getElementById("name").value;
-            const surname = document.getElementById("surname").value;
-            const grade = document.getElementById("grade").value;
+            const grade = gradeSelect.value;
+            const under13 = isUnder13Grade(grade);
+            const name = under13 ? "" : nameInput.value;
+            const surname = under13 ? "" : surnameInput.value;
+            const parent_consent = under13 ? parentConsentCheck.checked : false;
+            const parent_email = under13 ? document.getElementById("parentEmail").value.trim() : "";
             const school = document.getElementById("school").value.trim();
             const errorMsg = document.getElementById("errorMsg");
             const btn = document.getElementById("signupBtn");
+
+            if (under13 && !parent_consent) {
+                errorMsg.textContent = "Parent or guardian approval is required for Grades 1–7.";
+                errorMsg.style.display = "block";
+                return;
+            }
 
             btn.disabled = true;
             btn.textContent = "Creating Account...";
@@ -191,13 +232,16 @@
                 const response = await fetch(`${API_URL}/api/signup`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ username, password, name, surname, grade, school })
+                    body: JSON.stringify({ username, password, name, surname, grade, school, parent_consent, parent_email })
                 });
 
                 const data = await response.json();
 
                 if (response.ok) {
                     localStorage.setItem("user_id", data.user_id);
+                    if (window.firebaseAuthHelpers && window.firebaseAuthHelpers.signUpFirebase) {
+                        await window.firebaseAuthHelpers.signUpFirebase(username, password);
+                    }
                     window.location.href = "dashboard.html";
                 } else {
                     errorMsg.textContent = data.error;

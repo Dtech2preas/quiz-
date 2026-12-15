@@ -527,6 +527,13 @@ footer a:hover{ text-decoration:underline; }
         <div id="updateStatusMsg" style="margin-top: 1rem; font-size: 0.9rem;"></div>
     </div>
 
+    <div id="deleteAccountSection" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(239, 68, 68, 0.35); text-align: center;">
+        <h3 style="color: #f87171;">Danger Zone</h3>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1rem;">Permanently delete your account, profile, XP, streaks, and local offline data.</p>
+        <button type="button" id="deleteAccountBtn" onclick="deleteMyAccount()" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #f87171; width: auto; padding: 8px 16px;">Delete My Account</button>
+        <div id="deleteAccountMsg" style="margin-top: 0.75rem; font-size: 0.9rem;"></div>
+    </div>
+
     <div id="statusMessage" class="message"></div>
 </div>
 
@@ -1031,6 +1038,49 @@ async function clearOfflineNow() {
     } catch (e) {
         msg.style.color = "#f87171";
         msg.innerText = "Failed to clear offline cache.";
+    }
+}
+
+async function deleteMyAccount() {
+    if (!confirm("Are you sure you want to permanently delete your account? This cannot be undone.")) return;
+    const pwd = prompt("Enter your password to confirm account deletion:");
+    if (!pwd) return;
+
+    const btn = document.getElementById("deleteAccountBtn");
+    const msg = document.getElementById("deleteAccountMsg");
+    btn.disabled = true;
+    btn.innerText = "Deleting...";
+    msg.style.color = "#94a3b8";
+    msg.innerText = "Deleting your account and data...";
+
+    try {
+        const res = await fetch(`${API_URL}/api/delete-account`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: userId, password: pwd })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            msg.style.color = "#f87171";
+            msg.innerText = data.error || "Failed to delete account.";
+            btn.disabled = false;
+            btn.innerText = "Delete My Account";
+            return;
+        }
+
+        if (window.OfflineAPI && typeof window.OfflineAPI.clearOfflineCache === "function") {
+            try { await window.OfflineAPI.clearOfflineCache(); } catch (_) {}
+        }
+        if (window.firebaseAuthHelpers && typeof window.firebaseAuthHelpers.signOutFirebase === "function") {
+            try { await window.firebaseAuthHelpers.signOutFirebase(); } catch (_) {}
+        }
+        localStorage.clear();
+        window.location.href = "login.html";
+    } catch (e) {
+        msg.style.color = "#f87171";
+        msg.innerText = "Network error deleting account.";
+        btn.disabled = false;
+        btn.innerText = "Delete My Account";
     }
 }
 

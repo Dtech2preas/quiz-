@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
 import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
+import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBQ4-OjJxoO7x5Gm5OV-yZarDp93W19UwQ",
@@ -18,8 +18,49 @@ const database = getDatabase(app);
 const auth = getAuth(app);
 
 signInAnonymously(auth).catch((error) => {
-    console.error("Firebase Anonymous Auth Error:", error.code, error.message);
+    console.warn("Firebase Anonymous Auth skipped:", error.code, error.message);
 });
+
+window.firebaseAuthHelpers = {
+    toSyntheticEmail(username) {
+        const clean = String(username || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_") || "learner";
+        return `${clean}@users.dtech-services.co.za`;
+    },
+    async signUpFirebase(username, password) {
+        try {
+            const email = this.toSyntheticEmail(username);
+            await createUserWithEmailAndPassword(auth, email, password);
+        } catch (err) {
+            console.warn("Firebase Auth signup bridge skipped:", err.code || err.message);
+        }
+    },
+    async signInFirebase(username, password) {
+        try {
+            const email = this.toSyntheticEmail(username);
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (err) {
+                if (err && (err.code === "auth/user-not-found" || err.code === "auth/invalid-credential")) {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                }
+            }
+        } catch (err) {
+            console.warn("Firebase Auth login bridge skipped:", err.code || err.message);
+        }
+    },
+    async getIdToken() {
+        try {
+            return auth.currentUser ? await auth.currentUser.getIdToken() : null;
+        } catch (_) {
+            return null;
+        }
+    },
+    async signOutFirebase() {
+        try {
+            await signOut(auth);
+        } catch (_) {}
+    }
+};
 
 window.firebaseDatabase = database;
 window.firebaseRef = ref;

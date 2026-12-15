@@ -949,7 +949,30 @@
         document.getElementById('ads-modal').classList.remove('show');
     }
 
+    function _isPlayBuild() {
+        return Boolean(window.IS_PLAY_BUILD || (window.AppUpdater && window.AppUpdater.isPlayBuild && window.AppUpdater.isPlayBuild()));
+    }
+
+    function _applyPlayBuildPolicy() {
+        if (!_isPlayBuild()) return;
+        const adCard = document.getElementById('btn-increase-points')?.closest('.card');
+        if (adCard) adCard.style.display = 'none';
+        const modal = document.getElementById('ads-modal');
+        if (modal) modal.remove();
+    }
+
+    document.addEventListener('DOMContentLoaded', _applyPlayBuildPolicy);
+    const _prevOnAndroid = window.onAndroidAppDetected;
+    window.onAndroidAppDetected = function() {
+        if (typeof _prevOnAndroid === 'function') _prevOnAndroid();
+        _applyPlayBuildPolicy();
+    };
+
     async function proceedToAds() {
+        if (_isPlayBuild()) {
+            showToast("Sponsored ad rewards are disabled in the Google Play edition.", true);
+            return;
+        }
         try {
             const response = await fetch(`${API_URL}/api/generate-token`, {
                 method: "POST",
