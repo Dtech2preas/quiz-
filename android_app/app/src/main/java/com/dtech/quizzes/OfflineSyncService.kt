@@ -71,6 +71,19 @@ class OfflineSyncService : Service() {
             obj.put("version", prefs.getString("version", ""))
             return obj.toString()
         }
+
+        fun clearCachedDatasets(context: Context): Boolean {
+            return try {
+                val dir = File(context.filesDir, "offline_datasets")
+                if (dir.exists()) {
+                    dir.deleteRecursively()
+                }
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -510,6 +510,16 @@ footer a:hover{ text-decoration:underline; }
         <button type="submit" id="saveBtn">Save Changes</button>
     </form>
 
+    <div id="offlineStorageSection" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); text-align: center;">
+        <h3>Offline Storage</h3>
+        <p id="offlineStatsDisplay" style="color: var(--text-muted); margin-bottom: 1rem;">Checking offline storage...</p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" id="offlineSyncBtn" onclick="syncOfflineNow()" style="background: var(--bg-card); border: 1px solid var(--accent-blue); color: var(--accent-blue); width: auto; padding: 8px 16px;">Download / Sync Now</button>
+            <button type="button" id="offlineClearBtn" onclick="clearOfflineNow()" style="background: var(--bg-card); border: 1px solid #ef4444; color: #ef4444; width: auto; padding: 8px 16px;">Clear Offline Cache</button>
+        </div>
+        <div id="offlineStatusMsg" style="margin-top: 0.75rem; font-size: 0.9rem;"></div>
+    </div>
+
     <div id="appUpdateSection" style="display: none; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); text-align: center;">
         <h3>App Updates</h3>
         <p style="color: var(--text-muted); margin-bottom: 1rem;">Current Version: <span id="appVersionDisplay">Unknown</span></p>
@@ -969,7 +979,63 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 <script>
+async function refreshOfflineStats() {
+    const el = document.getElementById("offlineStatsDisplay");
+    if (!el || !window.OfflineAPI || typeof window.OfflineAPI.getOfflineStats !== "function") return;
+    const stats = await window.OfflineAPI.getOfflineStats();
+    if (stats.count > 0) {
+        el.innerText = `Offline Ready: ${stats.count} datasets (~${stats.approxMB} MB)${stats.grade ? " · " + stats.grade.toUpperCase() : ""}`;
+    } else {
+        el.innerText = "Offline cache is empty. Tap Download / Sync Now while online.";
+    }
+}
+
+async function syncOfflineNow() {
+    const btn = document.getElementById("offlineSyncBtn");
+    const msg = document.getElementById("offlineStatusMsg");
+    const gradeSelect = document.getElementById("grade");
+    const grade = (gradeSelect && gradeSelect.value) || localStorage.getItem("user_grade") || "grade12";
+    btn.disabled = true;
+    btn.innerText = "Syncing...";
+    msg.style.color = "#60a5fa";
+    msg.innerText = "Syncing offline datasets for " + grade + "...";
+    try {
+        const res = window.startOfflineDownload
+            ? await window.startOfflineDownload(grade)
+            : await window.OfflineAPI.syncManifestAndDatasets(grade);
+        if (res && res.success) {
+            msg.style.color = "#34d399";
+            msg.innerText = `Synced ${res.count} datasets successfully.`;
+        } else {
+            msg.style.color = "#f87171";
+            msg.innerText = (res && res.message) ? res.message : "Offline sync failed.";
+        }
+    } catch (e) {
+        msg.style.color = "#f87171";
+        msg.innerText = "Offline sync failed.";
+    } finally {
+        btn.disabled = false;
+        btn.innerText = "Download / Sync Now";
+        refreshOfflineStats();
+    }
+}
+
+async function clearOfflineNow() {
+    if (!confirm("Clear all downloaded offline quizzes? You will need internet to re-download them.")) return;
+    const msg = document.getElementById("offlineStatusMsg");
+    try {
+        await window.OfflineAPI.clearOfflineCache();
+        msg.style.color = "#eab308";
+        msg.innerText = "Offline cache cleared.";
+        refreshOfflineStats();
+    } catch (e) {
+        msg.style.color = "#f87171";
+        msg.innerText = "Failed to clear offline cache.";
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    refreshOfflineStats();
     if (window.IS_ANDROID_APP) {
         const updateSection = document.getElementById("appUpdateSection");
         if (updateSection) updateSection.style.display = "block";

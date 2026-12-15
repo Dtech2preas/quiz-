@@ -28,12 +28,17 @@ import android.widget.Toast
 import android.view.View
 
 import android.webkit.ValueCallback
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.Window
 import android.graphics.Color
 import android.view.WindowManager
+import android.widget.LinearLayout
 
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -41,6 +46,10 @@ import java.io.OutputStream
 class MainActivity : AppCompatActivity() {
 
     lateinit var webView: WebView
+    private lateinit var swipeRefresh: SwipeRefreshLayout
+    private var splashOverlay: LinearLayout? = null
+    private var splashHidden = false
+    private var lastBackPressMs = 0L
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
     private val fileChooserLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -66,14 +75,64 @@ class MainActivity : AppCompatActivity() {
     }
 
 
+    private fun isQuizUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.contains("quiz.html") || url.contains("weekly_quiz.html") || url.contains("test_run_quiz.html")
+    }
+
+    private fun isRefreshDisabledUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return true
+        return isQuizUrl(url) || url.contains("login.html") || url.contains("signup.html") || url.startsWith("file://")
+    }
+
+    private fun updatePageSecurityAndAwake(url: String?) {
+        runOnUiThread {
+            if (isQuizUrl(url)) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            if (::swipeRefresh.isInitialized) {
+                swipeRefresh.isEnabled = !isRefreshDisabledUrl(url)
+            }
+        }
+    }
+
+    private fun hideSplash() {
+        if (splashHidden) return
+        splashHidden = true
+        val overlay = splashOverlay ?: return
+        overlay.animate()
+            .alpha(0f)
+            .setDuration(250L)
+            .withEndAction {
+                overlay.visibility = View.GONE
+            }
+            .start()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Block screenshots and screen recording
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-
         setContentView(R.layout.activity_main)
+
+        val rootContainer = findViewById<FrameLayout>(R.id.rootContainer)
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        splashOverlay = findViewById(R.id.splashOverlay)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ hideSplash() }, 6000L)
+
+        swipeRefresh = findViewById(R.id.swipeRefresh)
+        swipeRefresh.setColorSchemeColors(Color.parseColor("#3b82f6"), Color.parseColor("#eab308"))
+        swipeRefresh.setProgressBackgroundColorSchemeColor(Color.parseColor("#1e293b"))
+        swipeRefresh.isEnabled = false
 
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -84,7 +143,15 @@ class MainActivity : AppCompatActivity() {
 
         val webViewContainer = findViewById<FrameLayout>(R.id.webViewContainer)
         webView = WebView(this)
+        webView.setBackgroundColor(Color.parseColor("#0b0f19"))
         webViewContainer.addView(webView)
+
+        swipeRefresh.setOnRefreshListener {
+            webView.reload()
+        }
+        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            webView.scrollY > 0
+        }
 
 
         webView.addJavascriptInterface(AndroidTheme(this), "AndroidTheme")
@@ -109,6 +176,7 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AndroidExit(this), "AndroidExit")
         webView.addJavascriptInterface(AppUpdater(this), "AppUpdater")
         webView.addJavascriptInterface(AndroidOfflineBridge(this), "AndroidOfflineBridge")
+        webView.addJavascriptInterface(AndroidScreen(this), "AndroidScreen")
 
 
         webView.webViewClient = object : WebViewClient() {
@@ -158,6 +226,11 @@ class MainActivity : AppCompatActivity() {
             }
 
 
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                updatePageSecurityAndAwake(url)
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
@@ -165,6 +238,8 @@ class MainActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
+                    if (::swipeRefresh.isInitialized) swipeRefresh.isRefreshing = false
+                    hideSplash()
                     val urlStr = request.url?.toString() ?: ""
                     if (urlStr.startsWith("file://")) return
                     val errorCode = error?.errorCode
@@ -186,6 +261,8 @@ class MainActivity : AppCompatActivity() {
                 failingUrl: String?
             ) {
                 super.onReceivedError(view, errorCode, description, failingUrl)
+                if (::swipeRefresh.isInitialized) swipeRefresh.isRefreshing = false
+                hideSplash()
                 if (errorCode == WebViewClient.ERROR_HOST_LOOKUP || errorCode == WebViewClient.ERROR_CONNECT || errorCode == WebViewClient.ERROR_TIMEOUT || errorCode == WebViewClient.ERROR_UNKNOWN) {
                     view?.loadUrl("file:///android_asset/offline.html?url=" + URLEncoder.encode(failingUrl ?: "", "UTF-8"))
                 }
@@ -193,6 +270,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                if (::swipeRefresh.isInitialized) swipeRefresh.isRefreshing = false
+                updatePageSecurityAndAwake(url)
+                hideSplash()
                 // Inject a flag into the window object to notify the web app it's running in Android
                 view?.evaluateJavascript("window.IS_ANDROID_APP = true; if(window.onAndroidAppDetected) { window.onAndroidAppDetected(); }", null)
             }
@@ -338,36 +418,49 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl("https://quiz.dtech-services.co.za/login.html")
         }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val parent = webView.parent as? ViewGroup
+                if (parent != null && parent.childCount > 1) {
+                    val topView = parent.getChildAt(parent.childCount - 1)
+                    if (topView is WebView && topView != webView) {
+                        if (topView.canGoBack()) {
+                            topView.goBack()
+                        } else {
+                            parent.removeView(topView)
+                            topView.destroy()
+                            webView.evaluateJavascript("if(window.onAdClosed) window.onAdClosed();", null)
+                        }
+                        return
+                    }
+                }
+
+                val now = System.currentTimeMillis()
+                if (webView.canGoBack()) {
+                    if (isQuizUrl(webView.url) && now - lastBackPressMs > 2000L) {
+                        lastBackPressMs = now
+                        Toast.makeText(this@MainActivity, "Press back again to leave quiz", Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    webView.goBack()
+                } else {
+                    if (now - lastBackPressMs > 2000L) {
+                        lastBackPressMs = now
+                        Toast.makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT).show()
+                        return
+                    }
+                    webView.evaluateJavascript("if(window.OfflineAPI) { window.OfflineAPI.attemptSync(); }", null)
+                    finish()
+                }
+            }
+        })
     }
 
 
     override fun onPause() {
         super.onPause()
         webView.evaluateJavascript("if(window.OfflineAPI) { window.OfflineAPI.attemptSync(); }", null)
-    }
-
-    override fun onBackPressed() {
-        // If there's a secondary WebView added on top, we should handle going back in it or closing it
-        val parent = webView.parent as? ViewGroup
-        if (parent != null && parent.childCount > 1) {
-            val topView = parent.getChildAt(parent.childCount - 1)
-            if (topView is WebView && topView != webView) {
-                if (topView.canGoBack()) {
-                    topView.goBack()
-                } else {
-                    parent.removeView(topView)
-                    topView.destroy()
-                    webView.evaluateJavascript("if(window.onAdClosed) window.onAdClosed();", null)
-                }
-                return
-            }
-        }
-
-        if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            webView.evaluateJavascript("if(window.OfflineAPI) { window.OfflineAPI.attemptSync(); } window.AndroidExit.closeApp();", null)
-        }
     }
 }
 
@@ -515,5 +608,23 @@ class AndroidOfflineBridge(private val context: Context) {
     @JavascriptInterface
     fun getSyncStatus(): String {
         return OfflineSyncService.getStatusJson(context)
+    }
+
+    @JavascriptInterface
+    fun clearCachedDatasets(): Boolean {
+        return OfflineSyncService.clearCachedDatasets(context)
+    }
+}
+
+class AndroidScreen(private val activity: AppCompatActivity) {
+    @JavascriptInterface
+    fun setKeepAwake(enabled: Boolean) {
+        activity.runOnUiThread {
+            if (enabled) {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
     }
 }

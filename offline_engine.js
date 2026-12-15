@@ -617,6 +617,44 @@ class OfflineEngineClass {
 
         return this._syncPromise;
     }
+
+    async getOfflineStats() {
+        try {
+            const all = await this.getAll('datasets');
+            const manifest = await this.get('manifest', 'latest');
+            let totalBytes = 0;
+            for (const item of all) {
+                if (item && item.data) {
+                    totalBytes += JSON.stringify(item.data).length;
+                }
+            }
+            return {
+                count: all.length,
+                grade: manifest ? manifest.downloadedGrade : (localStorage.getItem('user_grade') || ''),
+                version: manifest ? manifest.version : '',
+                approxMB: (totalBytes / (1024 * 1024)).toFixed(1)
+            };
+        } catch (e) {
+            return { count: 0, grade: '', version: '', approxMB: '0.0' };
+        }
+    }
+
+    async clearOfflineCache() {
+        const db = await this.getDB();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(['datasets', 'manifest'], 'readwrite');
+            tx.objectStore('datasets').clear();
+            tx.objectStore('manifest').clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = (e) => reject(e.target.error);
+        });
+        if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.clearCachedDatasets === 'function') {
+            try {
+                window.AndroidOfflineBridge.clearCachedDatasets();
+            } catch (_) {}
+        }
+        return true;
+    }
 }
 
 
