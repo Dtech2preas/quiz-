@@ -326,26 +326,40 @@ def hard_scale_bar_magnification(rng):
 @bank.archetype("hard", "Diffusion and Osmosis", EVAL, weight=3.0)
 def hard_isotonic_concentration_estimate(rng):
     # Potato strips in 0.0, 0.2, 0.4, 0.6 M sucrose -> find isotonic point where % change = 0
-    iso = rng.choice([0.25, 0.30, 0.35, 0.40, 0.45])
+    iso = rng.choice([0.10, 0.15, 0.25, 0.30, 0.35, 0.45, 0.50, 0.55])
     c_list = [0.0, 0.2, 0.4, 0.6]
-    changes = [round((iso - c) * rng.randint(35, 50), 1) for c in c_list]
+    slope = rng.randint(35, 50)
+    changes = [round((iso - c) * slope, 1) for c in c_list]
+    bracket = None
+    for idx in range(len(c_list) - 1):
+        if changes[idx] > 0 and changes[idx + 1] < 0:
+            bracket = (c_list[idx], c_list[idx + 1])
+            break
+    if bracket is None:
+        return None
+    c_lo, c_hi = bracket
+    ans = f"Between ${c_lo}$ and ${c_hi}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$, because the percentage mass change crosses $0\\%$ (no net osmosis) in that interval."
+    all_intervals = [
+        (0.0, 0.2, "Between $0.0$ and $0.2\\text{ mol}\\cdot\\text{dm}^{-3}$, because mass gain is largest there."),
+        (0.2, 0.4, "Between $0.2$ and $0.4\\text{ mol}\\cdot\\text{dm}^{-3}$, because the solution is near neutral."),
+        (0.4, 0.6, "Between $0.4$ and $0.6\\text{ mol}\\cdot\\text{dm}^{-3}$, because mass loss is greatest there."),
+    ]
+    wrongs = [txt for lo_i, hi_i, txt in all_intervals if (lo_i, hi_i) != bracket] + [
+        "At $0.0\\text{ mol}\\cdot\\text{dm}^{-3}$, because pure water has no solutes.",
+        "At $0.6\\text{ mol}\\cdot\\text{dm}^{-3}$, because all water has left the cells.",
+        "Cannot be determined because osmosis does not depend on concentration.",
+        "At $0.1\\text{ mol}\\cdot\\text{dm}^{-3}$, where all cells burst.",
+    ]
     data_str = ", ".join(f"${c}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}} \\to {fmt_num(ch, 1)}\\%$" for c, ch in zip(c_list, changes))
     return {
         "q": f"Potato strips were placed in sucrose solutions of different concentrations and their percentage mass changes were recorded: {data_str}. Between which two concentrations does the isotonic point of the potato cell sap lie, and why?",
-        "a": f"Between $0.2$ and $0.4\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$, because the percentage mass change crosses $0\\%$ (no net osmosis) in that interval.",
-        "wrongs": [
-            "Between $0.0$ and $0.2\\text{ mol}\\cdot\\text{dm}^{-3}$, because mass gain is largest there.",
-            "Between $0.4$ and $0.6\\text{ mol}\\cdot\\text{dm}^{-3}$, because mass loss is greatest there.",
-            "At $0.0\\text{ mol}\\cdot\\text{dm}^{-3}$, because pure water has no solutes.",
-            "At $0.6\\text{ mol}\\cdot\\text{dm}^{-3}$, because all water has left the cells.",
-            "Cannot be determined because osmosis does not depend on concentration.",
-            "At $0.1\\text{ mol}\\cdot\\text{dm}^{-3}$, where all cells burst.",
-        ],
+        "a": ans,
+        "wrongs": wrongs,
         "memo": memo(
             f"Given: Data {data_str}.",
             "Isotonic point: Concentration at which water potential inside and outside the cells is equal (0% net mass change).",
-            "Read table: Mass change switches from positive at $0.2$ to negative at $0.4\\text{ mol}\\cdot\\text{dm}^{-3}$.",
-            "Answer: Between $0.2$ and $0.4\\text{ mol}\\cdot\\text{dm}^{-3}$.",
+            f"Read table: Mass change switches from positive at ${c_lo}$ to negative at ${c_hi}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$.",
+            f"Answer: Between ${c_lo}$ and ${c_hi}\\text{{ mol}}\\cdot\\text{{dm}}^{{-3}}$.",
         ),
     }
 

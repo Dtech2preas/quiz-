@@ -134,10 +134,13 @@ def e_special_angles(rng):
     s2 = f"{k // 2}\\sqrt{{2}}" if k % 2 == 0 else f"\\frac{{{k}\\sqrt{{2}}}}{{2}}"
     if k == 2:
         s2 = "\\sqrt{2}"
+    r3 = f"{k // 3}\\sqrt{{3}}" if k % 3 == 0 else f"\\frac{{{k}}}{{\\sqrt{{3}}}}"
+    if k == 3:
+        r3 = "\\sqrt{3}"
     if tex1 == "\\sqrt{3}":
         ans = m(f"{k}\\sqrt{{3}}")
     elif tex1 == "\\frac{1}{\\sqrt{3}}":
-        ans = m(f"\\frac{{{k}}}{{\\sqrt{{3}}}}")
+        ans = m(r3)
     elif tex1 == "\\frac{\\sqrt{3}}{2}":
         ans = m(s3)
     elif tex1 == "\\frac{\\sqrt{2}}{2}":
@@ -151,9 +154,10 @@ def e_special_angles(rng):
         m(s3),
         m(f"{k}\\sqrt{{3}}"),
         m(f"{k}\\sqrt{{2}}"),
-        m(f"\\frac{{{k}}}{{\\sqrt{{3}}}}"),
+        m(r3),
+        m(f"\\frac{{{k + 1}}}{{\\sqrt{{3}}}}"),
     ]
-    wrongs = [w for w in wrongs if w != ans]
+    wrongs = [w for w in dict.fromkeys(wrongs) if w != ans]
     return {
         "q": f"Evaluate without using a calculator: {m(f'{k}{expr1}')}.",
         "a": ans,

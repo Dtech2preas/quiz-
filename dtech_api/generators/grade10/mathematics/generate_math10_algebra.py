@@ -309,6 +309,8 @@ def e_common_factor(rng):
         return None
     ex1, ey1 = rng.randint(1, 3), rng.randint(0, 2)
     ex2, ey2 = rng.randint(0, 2), rng.randint(1, 3)
+    if (ex1, ey1) == (ex2, ey2):
+        return None
     mx, my = min(ex1, ex2), min(ey1, ey2)
     sign = rng.choice([1, -1])
 

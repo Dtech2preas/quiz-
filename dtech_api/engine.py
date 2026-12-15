@@ -705,6 +705,17 @@ def _sample_single_topic(
     return dealt, from_cache
 
 
+_SVG_SUB_MAP = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
+def _normalize_svg_text_subscripts(svg: str) -> str:
+    def _sub_node(m: re.Match[str]) -> str:
+        open_tag, inner, close_tag = m.group(1), m.group(2), m.group(3)
+        fixed = re.sub(r"([A-Za-z\)])_\{?(\d+)\}?", lambda sm: sm.group(1) + sm.group(2).translate(_SVG_SUB_MAP), inner)
+        return open_tag + fixed + close_tag
+    return re.sub(r"(<text\b[^>]*>)(.*?)(</text>)", _sub_node, svg, flags=re.DOTALL)
+
+
 def _format_question(
     raw_q: Dict[str, Any],
     mode: str,
@@ -966,7 +977,7 @@ def generate_questions(
             svgs = render_diagrams_batch(diag_configs)
             for q, svg in zip(formatted, svgs):
                 if q.get("diagram") is not None and svg:
-                    q["diagram_svg"] = svg
+                    q["diagram_svg"] = _normalize_svg_text_subscripts(svg)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
     spec0 = specs[0]

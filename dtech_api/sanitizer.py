@@ -343,6 +343,63 @@ def _norm_math_units(m: re.Match[str]) -> str:
     return "\\text{ " + u + "}"
 
 
+_ARTICLE_VOWEL_RE = re.compile(
+    r"\b(A|a)\s+(\$?(?:8\d?|11|18)\b|(?:apple|oak|insect|amphibian|indigenous|animal|oscillating|early|isotonic|alkaline|acidic|aqueous|electrode|electron|atom|ion|enzyme|organelle|equation|isosceles|equilateral|obtuse|acute)\b)",
+    re.IGNORECASE,
+)
+_UNIT_SINGULAR_MAP = {
+    "minutes": "minute",
+    "hours": "hour",
+    "tins": "tin",
+    "half-lives": "half-life",
+    "units": "unit",
+    "bags": "bag",
+    "camps": "camp",
+    "valence electrons": "valence electron",
+}
+_PLURAL_ONE_UNIT_RE = re.compile(
+    r"(?<![.\d])(\$?1\$?(?:\\text\{\s*|\s+))(minutes|hours|tins|half-lives|units|bags|camps|valence electrons)\b"
+)
+_ORDINAL_TH_RE = re.compile(r"(?<!\d)(\d+)th\b")
+_IMPERATIVE_START_RE = re.compile(r"^(?:Identify|Name|State|Classify|Calculate|Determine)\b")
+_INTERROGATIVE_RE = re.compile(r"\b(?:which|what|how|why|when|where|who|will|does|do|is|are|can|could|would|should)\b", re.IGNORECASE)
+_PART_OF_WHOLE_PCT_RE = re.compile(
+    r"\b(?:probability|relative frequency|laying percentage|porosity|percentage of clay|percentage share|chance that)\b",
+    re.IGNORECASE,
+)
+_GROWTH_OR_MARKUP_RE = re.compile(
+    r"\b(?:increase|growth|markup|mark-up|profit|variance|overspend|appreciate|inflation)\b",
+    re.IGNORECASE,
+)
+
+
+def _fix_article(m: re.Match[str]) -> str:
+    art, nxt = m.group(1), m.group(2)
+    rep = "An" if art == "A" else "an"
+    return f"{rep} {nxt}"
+
+
+def _fix_plural_one(m: re.Match[str]) -> str:
+    lead, unit = m.group(1), m.group(2)
+    return lead + _UNIT_SINGULAR_MAP.get(unit, unit)
+
+
+def _fix_ordinal_th(m: re.Match[str]) -> str:
+    n = int(m.group(1))
+    if 11 <= (n % 100) <= 13:
+        return m.group(0)
+    suf = {1: "st", 2: "nd", 3: "rd"}.get(n % 10)
+    return f"{n}{suf}" if suf else m.group(0)
+
+
+def _clean_prose_span(text: str) -> str:
+    text = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", text)
+    text = re.sub(r"(\d)->(\d)", r"\1→\2", text)
+    text = text.replace(" -> ", " → ")
+    text = _ORDINAL_TH_RE.sub(_fix_ordinal_th, text)
+    return text
+
+
 def clean_math_and_text(text: str) -> str:
     """Clean double signs, raw e-notation, plain chem subscripts, and redundant whitespace."""
     s = str(text or "")
@@ -370,6 +427,7 @@ def clean_math_and_text(text: str) -> str:
         norm_parts: List[str] = []
         for idx, part in enumerate(parts):
             if idx % 2 == 1:
+                part = re.sub(r"\^(\d{2,})", r"^{\1}", part)
                 part = re.sub(r"(?<!\\)%", r"\\%", part)
                 part = re.sub(r"\\text\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", _fix_text_subscripts, part)
                 part = re.sub(r"(?<![A-Za-z\\])R(?=\d)", r"\\text{R}", part)
@@ -379,15 +437,14 @@ def clean_math_and_text(text: str) -> str:
                 part = part.replace(" -> ", " \\to ")
                 part = part.strip()
             else:
-                part = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", part)
-                part = re.sub(r"(\d)->(\d)", r"\1→\2", part)
-                part = part.replace(" -> ", " → ")
+                part = _clean_prose_span(part)
             norm_parts.append(part)
         s = "$".join(norm_parts)
     else:
-        s = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", s)
-        s = re.sub(r"(\d)->(\d)", r"\1→\2", s)
-        s = s.replace(" -> ", " → ")
+        s = _clean_prose_span(s)
+
+    s = _ARTICLE_VOWEL_RE.sub(_fix_article, s)
+    s = _PLURAL_ONE_UNIT_RE.sub(_fix_plural_one, s)
 
     # Collapse multi-spaces inside each line (preserve intentional newlines)
     lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in s.splitlines()]
@@ -422,6 +479,8 @@ def clean_prompt_text(text: str) -> str:
 
     if s and s[0].islower():
         s = s[0].upper() + s[1:]
+    if s.endswith("?") and _IMPERATIVE_START_RE.match(s) and not _INTERROGATIVE_RE.search(s):
+        s = s[:-1] + "."
     return s
 
 
@@ -623,6 +682,11 @@ def sanitize_question(
     corr_bare = is_bare_value(corr)
     corr_has_note = _has_strippable_trailing_note(corr)
     corr_key = canonical_choice_key(corr)
+    corr_is_dollar = corr.startswith("$") and corr.endswith("$") and corr.count("$") == 2
+    corr_num_m = _NUMERIC_CHOICE_RE.match(corr) if corr_bare else None
+    corr_dp = len(corr_num_m.group(2).split(".")[1]) if (corr_num_m and "." in corr_num_m.group(2)) else 0
+    q_text = str(q.get("question", ""))
+    part_of_whole_pct = bool(_PART_OF_WHOLE_PCT_RE.search(q_text) and not _GROWTH_OR_MARKUP_RE.search(q_text))
 
     seen_keys: Set[str] = {corr_key} if corr_key else set()
     clean_wrongs: List[str] = []
@@ -636,6 +700,22 @@ def sanitize_question(
         )
         if not w_clean:
             continue
+        if corr_is_dollar and "$" not in w_clean and is_bare_value(w_clean):
+            w_clean = f"${w_clean}$"
+        if corr_dp > 0 and is_bare_value(w_clean):
+            wm = _NUMERIC_CHOICE_RE.match(w_clean)
+            if wm and "." not in wm.group(2):
+                w_pre, w_num, w_suf = wm.groups()
+                w_clean = f"{w_pre}{w_num}.{'0' * corr_dp}{w_suf}"
+        if part_of_whole_pct:
+            pm = _NUMERIC_CHOICE_RE.match(w_clean)
+            if pm and "%" in pm.group(3):
+                try:
+                    pval = float(pm.group(2).replace(",", "").replace(" ", ""))
+                    if pval < 0 or pval > 100:
+                        continue
+                except ValueError:
+                    pass
         wk = canonical_choice_key(w_clean)
         if not wk or wk in seen_keys:
             continue
