@@ -153,7 +153,7 @@ def med_trading_stock_closing_balance(rng):
         "wrongs": rand_distractors(close_s, rng, extras=[close_s - daj_cos, close_s + caj_ret, open_s + cj_p + cpj_p - cos_sold, close_s * 1.2], dp=0),
         "memo": memo(
             f"Given: Dr $= {fmt_rand(open_s + cj_p + cpj_p + daj_cos, 0)}$; Cr $= {fmt_rand(cos_sold + caj_ret, 0)}$.",
-            "Trading Stock T-account: Debits = Open + CPJ + CJ + DAJ(COS); Credits = COS(CRJ/DJ) + CAJ.",
+            "Trading Stock T-account: Debits = Opening balance + CPJ + CJ + Cost of Sales on returns (DAJ); Credits = Cost of Sales (CRJ/DJ) + CAJ.",
             f"Calculate: ${fmt_num(open_s + cj_p + cpj_p + daj_cos, 0)} - {fmt_num(cos_sold + caj_ret, 0)}$.",
             f"Answer: {fmt_rand(close_s, 0)}.",
         ),
@@ -197,7 +197,7 @@ def med_errors_not_revealed_by_trial_balance(rng):
         "The Trial Balance totals will both become R0.",
         "Bank balance will automatically double.",
         "Only Nominal Accounts are affected.",
-        "Assets will exceed Equity + Liabilities by R500.",
+        "Assets will exceed Equity + Liabilities by R1 200.",
     ]
     return {
         "q": f"An error occurred in the books: {err_desc}. Will the Trial Balance still balance?",

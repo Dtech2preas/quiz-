@@ -1,7 +1,15 @@
 """Grade 10 Agricultural Sciences — Basic Soil Science (Paper 2, Term 3)."""
 from agrisci10_common import (
-    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, numeric_distractors, memo
+    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, numeric_distractors, round_half_up, memo
 )
+
+
+def _cap_sent(s: str) -> str:
+    s = s.strip()
+    if not s:
+        return s
+    s = s[0].upper() + s[1:]
+    return s if s.endswith(".") else s + "."
 
 bank = AgriSci10Bank(
     filename="paper2_agrisci10_soil_science_basic.json",
@@ -165,8 +173,9 @@ def med_air_water_balance(rng):
         f"After irrigation, soil water occupies {water}% of the total soil volume. "
         f"What percentage of the total soil volume is occupied by soil air?"
     )
-    a = f"{air}%"
-    wrongs = [f"{v}%" for v in sorted({max(1, air + d) for d in [-12, -8, -4, 4, 8, 12, 16] if air + d != air})][:6]
+    a = fmt_qty(air, "%", dp=0)
+    err_cands = [100 - water, pore_total, mineral - water, water, abs(mineral - om - water)]
+    wrongs = numeric_distractors(air, "%", rng, extras=err_cands, dp=0)
     m = memo(
         f"Mineral = {mineral}%, organic matter = {om}%, water = {water}%",
         "Total soil volume (100%) = mineral + organic matter + water + air.",
@@ -185,8 +194,9 @@ def med_texture_missing_fraction(rng):
         f"In a mechanical soil texture analysis, the mineral fraction contains {sand}% sand and {silt}% silt. "
         f"Determine the percentage of clay in this soil."
     )
-    a = f"{clay}%"
-    wrongs = [f"{v}%" for v in sorted({max(1, clay + d) for d in [-15, -10, -5, 5, 10, 15, 20] if clay + d != clay})][:6]
+    a = fmt_qty(clay, "%", dp=0)
+    err_cands = [100 - sand, 100 - silt, abs(sand - silt), sand + silt]
+    wrongs = numeric_distractors(clay, "%", rng, extras=err_cands, dp=0)
     m = memo(
         f"Sand = {sand}%, Silt = {silt}%",
         "The mineral particle-size fractions (sand + silt + clay) always sum to 100%.",
@@ -234,17 +244,14 @@ def med_texture_class_from_triangle(rng):
 def med_bulk_density(rng):
     mass = rng.randint(200, 420)
     vol = rng.choice([160, 180, 200, 220, 240, 250, 280])
-    bd = round(mass / vol, 2)
+    bd = round_half_up(mass / vol, 2)
     q = (
-        f"An oven-dry undisturbed soil core has a mass of {mass} g and a total core volume of {vol} cm^3. "
-        f"Calculate the bulk density of the soil in g/cm^3."
+        f"An oven-dry undisturbed soil core has a mass of {mass} g and a total core volume of ${vol}\\text{{ cm}}^3$. "
+        f"Calculate the bulk density of the soil in $\\text{{g/cm}}^3$."
     )
-    a = f"{fmt_num(bd, 2)} g/cm^3"
-    wrongs = [
-        f"{fmt_num(round(bd + d, 2), 2)} g/cm^3"
-        for d in [-0.45, -0.30, -0.15, 0.15, 0.30, 0.45, 0.60]
-        if round(bd + d, 2) > 0.2
-    ][:6]
+    a = fmt_qty(bd, "g/cm^3", dp=2)
+    err_cands = [round_half_up(vol / mass, 2), round_half_up(bd * 2, 2), round_half_up(bd / 2.0, 2)]
+    wrongs = numeric_distractors(bd, "g/cm^3", rng, extras=err_cands, dp=2)
     m = memo(
         f"Dry soil mass = {mass} g, total volume = {vol} cm^3",
         "Bulk density = (oven-dry mass of soil) / (total bulk volume of soil).",
@@ -281,17 +288,14 @@ def med_topography_aspect(rng):
 def hard_porosity_from_bulk_density(rng):
     bd = round(rng.uniform(0.95, 1.85), 2)
     pd = 2.65
-    porosity = round((1.0 - (bd / pd)) * 100.0, 1)
+    porosity = round_half_up((1.0 - (bd / pd)) * 100.0, 1)
     q = (
-        f"A compacted cultivated soil has a bulk density of {fmt_num(bd, 2)} g/cm^3 and a particle density of 2.65 g/cm^3. "
+        f"A compacted cultivated soil has a bulk density of ${fmt_num(bd, 2)}\\text{{ g/cm}}^3$ and a particle density of $2.65\\text{{ g/cm}}^3$. "
         f"Calculate the total percentage porosity of this soil (to 1 decimal place)."
     )
-    a = f"{fmt_num(porosity, 1)}%"
-    wrongs = [
-        f"{fmt_num(round(porosity + d, 1), 1)}%"
-        for d in [-12.0, -8.0, -4.0, 4.0, 8.0, 12.0, 15.0]
-        if 5.0 < porosity + d < 90.0
-    ][:6]
+    a = fmt_qty(porosity, "%", dp=1, fixed=True)
+    err_cands = [round_half_up((bd / pd) * 100.0, 1), round_half_up((1.0 - (pd / bd)) * 100.0, 1) if bd > pd else round_half_up(pd - bd, 1) * 10]
+    wrongs = numeric_distractors(porosity, "%", rng, extras=err_cands, dp=1)
     m = memo(
         f"Bulk density (Db) = {fmt_num(bd, 2)} g/cm^3, Particle density (Dp) = 2.65 g/cm^3",
         "Total porosity (%) = [1 - (Db / Dp)] x 100.",
@@ -354,16 +358,17 @@ def hard_horizon_diagnostic(rng):
     ]
     obs, ans, wrongs = rng.choice(cases)
     q = f"While inspecting the soil profile diagram and a field pit, you observe {obs}. What soil-forming condition does this indicate?"
+    obs_cap = obs[0].upper() + obs[1:]
     m = memo(
-        f"Field observation: {obs}",
+        f"Field observation: {obs}.",
         "Soil colour and horizon differentiation record long-term moisture, leaching, and aeration regimes.",
-        f"{obs.capitalize()} indicates {ans}.",
-        ans,
+        f"{obs_cap} indicates {ans}.",
+        f"Answer: {_cap_sent(ans)}",
     )
     return {
         "q": q,
-        "a": ans,
-        "wrongs": wrongs,
+        "a": _cap_sent(ans),
+        "wrongs": [_cap_sent(w) for w in wrongs],
         "memo": m,
         "diagram": {"type": "soil_profile", "title": "Diagnostic Soil Profile"},
     }

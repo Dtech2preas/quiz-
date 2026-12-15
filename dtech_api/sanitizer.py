@@ -302,7 +302,25 @@ def clean_math_and_text(text: str) -> str:
     s = re.sub(r"(?<=\s)\+\s+-\s*(\d)", r"- \1", s)
     s = re.sub(r"(?<=\s)-\s+-\s*(\d)", r"+ \1", s)
 
+    # Strip accidental f-string double braces in LaTeX commands (e.g. \hat{{B}}, t_{{1/2}}, \text{{ mm}})
+    s = re.sub(r"(\\[A-Za-z]+|[_^])\{\{([^{}]+)\}\}", r"\1{\2}", s)
+
     s = _format_sci_and_chem(s)
+
+    # Per-span LaTeX normalization: escape % inside $...$, strip trailing spaces before $, wrap bare unit carets outside math
+    if s.count("$") >= 2 and s.count("$") % 2 == 0:
+        parts = s.split("$")
+        norm_parts: List[str] = []
+        for idx, part in enumerate(parts):
+            if idx % 2 == 1:
+                part = re.sub(r"(?<!\\)%", r"\\%", part)
+                part = part.strip()
+            else:
+                part = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", part)
+            norm_parts.append(part)
+        s = "$".join(norm_parts)
+    else:
+        s = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", s)
 
     # Collapse multi-spaces inside each line (preserve intentional newlines)
     lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in s.splitlines()]
@@ -376,10 +394,34 @@ def strip_choice_note(
     return s
 
 
+_ROOT_PAIR_RE = re.compile(
+    r"^\$?\s*([a-z])\s*=\s*([-+]?\d+(?:\.\d+)?(?:/\d+)?)\s*(?:\\text\{\s*or\s*\}|\bor\b)\s*\1\s*=\s*([-+]?\d+(?:\.\d+)?(?:/\d+)?)\s*\$?$",
+    re.IGNORECASE,
+)
+_REPEATED_BINOM_RE = re.compile(r"^\$?\(([^()]+)\)\(\1\)\$?$")
+
+
+def _norm_sq_key(m: re.Match[str]) -> str:
+    inner = re.sub(r"\s+", "", m.group(1).lower())
+    return f"sq:({inner})^2"
+
+
 def canonical_choice_key(text: str) -> str:
-    """Normalize equivalent number/currency formatting for collision & dup detection."""
+    """Normalize equivalent number/currency/root-set/algebra formatting for collision & dup detection."""
     s = str(text or "").strip().rstrip(".")
     s = s.replace("−", "-").replace("–", "-")
+    rm = _ROOT_PAIR_RE.match(s)
+    if rm:
+        var, r1, r2 = rm.group(1).lower(), rm.group(2), rm.group(3)
+        pair = sorted([r1, r2])
+        return f"rootset:{var}={pair[0]},{pair[1]}"
+    bm = _REPEATED_BINOM_RE.match(s)
+    if bm:
+        inner = re.sub(r"\s+", "", bm.group(1).lower())
+        return f"sq:({inner})^2"
+    if s.strip("$ ").lower() in ("ass", "ssa"):
+        return "cong:ssa"
+    s = re.sub(r"^\$?\(([^()]+)\)\^2\$?$", _norm_sq_key, s)
     s = re.sub(r"\s*=\s*", "=", s)
     s = re.sub(r"(?<=\d)[\s,](?=\d{3}\b)", "", s)
     s = re.sub(r"\.(\d*?[1-9])0+\b", r".\1", s)

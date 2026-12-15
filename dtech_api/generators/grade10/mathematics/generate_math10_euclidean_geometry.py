@@ -138,7 +138,7 @@ def e_congruence_criteria(rng):
         ("AAS", "Two angles and a corresponding side of one triangle equal two angles and the corresponding side of the other."),
     ])
     ans = crit
-    wrongs = ["SSA", "AAA", "ASS", "SSS", "SAS", "RHS", "AAS"]
+    wrongs = ["SSA", "AAA", "AA", "SSS", "SAS", "RHS", "AAS"]
     wrongs = [w for w in wrongs if w != ans]
     return {
         "q": f"Two triangles satisfy the condition: {desc} Which valid congruence test proves the triangles congruent?",
@@ -226,9 +226,9 @@ def m_dbe_reasons(rng):
     items = [
         ("In parallelogram $ABCD$, $AB = CD$ and $AD = BC$.", "opp sides of parm", "alt angles; AB || CD", "Midpoint Theorem"),
         ("In $\\triangle ABC$, $D$ is the midpoint of $AB$ and $E$ is the midpoint of $AC$, so $DE \\parallel BC$.", "Midpoint Theorem", "opp angles of parm", "co-int angles; DE || BC"),
-        ("Given $AB \\parallel CD$ with transversal $PQ$, alternate interior angles $\\hat{{P}}_1 = \\hat{{Q}}_2$.", "alt angles; AB || CD", "corr angles; AB || CD", "angles on a str line"),
+        ("Given $AB \\parallel CD$ with transversal $PQ$, alternate interior angles $\\hat{P}_1 = \\hat{Q}_2$.", "alt angles; AB || CD", "corr angles; AB || CD", "angles on a str line"),
         ("In kite $ABCD$ with $AB = AD$ and $CB = CD$, diagonals $AC \\perp BD$.", "diags of kite perp", "diags of rect equal", "opp sides of parm"),
-        ("In $\\triangle ABC$ with $AB = AC$, the base angles satisfy $\\hat{{B}} = \\hat{{C}}$.", "angles opp equal sides", "sides opp equal angles", "ext angle of triangle"),
+        ("In $\\triangle ABC$ with $AB = AC$, the base angles satisfy $\\hat{B} = \\hat{C}$.", "angles opp equal sides", "sides opp equal angles", "ext angle of triangle"),
     ]
     stmt, ans, w1, w2 = rng.choice(items)
     wrongs = [
@@ -414,7 +414,7 @@ def h_similarity_ratio(rng):
     wrongs = numeric_wrongs(ef, lambda v: f"{int(round(v))} cm", extra=[bc + (de - ab), ef + k, max(1, ef - k), de, ab + bc], positive_only=True, integer=True)
     return {
         "q": (
-            f"Given $\\triangle ABC \\parallel\\!\\parallel\\!\\parallel \\triangle DEF$ with $AB = {ab}\\text{{ cm}}$, "
+            f"Given $\\triangle ABC \\sim \\triangle DEF$ with $AB = {ab}\\text{{ cm}}$, "
             f"$BC = {bc}\\text{{ cm}}$, and $DE = {de}\\text{{ cm}}$, calculate the length of $EF$."
         ),
         "a": ans,

@@ -40,7 +40,7 @@ def easy_five_kingdoms(rng):
     ]
     ans, desc = rng.choice(kingdoms)
     wrongs = [k[0] for k in kingdoms if k[0] != ans] + ["Viruses", "Archaea only"]
-    ctx = rng.choice(["In Whittaker's Five-Kingdom system, which kingdom consists of", "Identify the biological kingdom characterised by"])
+    ctx = rng.choice(["In Whittaker's Five-Kingdom system, which kingdom consists of", "Which biological kingdom is characterised by"])
     return {
         "q": f"{ctx} {desc}?",
         "a": ans,
@@ -48,7 +48,7 @@ def easy_five_kingdoms(rng):
         "memo": memo(
             f"Given: Characteristics = {desc}.",
             "Five Kingdoms: Monera (prokaryotic), Protista (simple eukaryotic), Fungi (chitin, saprotrophic), Plantae (autotrophic, cellulose), Animalia (heterotrophic, no cell wall).",
-            "Match: {ans}.",
+            f"Match: {ans}.",
             f"Answer: {ans}.",
         ),
     }
@@ -153,7 +153,7 @@ def easy_geological_eras_and_intervals(rng):
         "wrongs": wrongs[:6],
         "memo": memo(
             f"Given: Geological event = {desc}.",
-            "Geological Eras: Precambrian -> Palaeozoic (541–252 Ma) -> Mesozoic (252–66 Ma) -> Cenozoic (66 Ma–present).",
+            "Geological Eras: Precambrian → Palaeozoic (541–252 Ma) → Mesozoic (252–66 Ma) → Cenozoic (66 Ma–present).",
             f"Match: {era}.",
             f"Answer: {era}.",
         ),
@@ -177,7 +177,7 @@ def easy_sa_fossils_and_living_fossils(rng):
         "memo": memo(
             f"Given: {desc}.",
             "South African fossil heritage (CAPS Grade 10).",
-            "Match: {ans}.",
+            f"Match: {ans}.",
             f"Answer: {ans}.",
         ),
     }
@@ -210,7 +210,7 @@ def easy_geological_age_difference(rng):
 
 @bank.archetype("medium", "Radiometric Fossil Dating", APP, weight=4.0)
 def med_half_life_fossil_age(rng):
-    t_half = rng.choice([2000, 3000, 4000, 5000, 5730, 8000, 10000, 12000, 15000, 20000, 50000, 100000, 1000000])
+    t_half = rng.randint(10, 200) * 500
     k = rng.randint(1, 5)
     age = k * t_half
     frac_pct = 100.0 / (2 ** k)
@@ -220,7 +220,7 @@ def med_half_life_fossil_age(rng):
         "wrongs": numeric_distractors(age, "years", rng, extras=[t_half, (k + 1) * t_half, max(1, k - 1) * t_half, age * 2, age / 2.0], dp=0),
         "memo": memo(
             f"Given: $t_{{1/2}} = {t_half}\\text{{ years}}$, remaining $= {fmt_num(frac_pct, 2)}\\% = \\left(\\frac{{1}}{{2}}\\right)^{{{k}}}$.",
-            "Formula: $\\text{Age} = k \\times t_{{1/2}}$ after $k$ half-lives.",
+            "Formula: $\\text{Age} = k \\times t_{1/2}$ after $k$ half-lives.",
             f"Calculate: $k = {k}$ half-lives, $\\text{{Age}} = {k} \\times {t_half}$.",
             f"Answer: ${age}\\text{{ years}}$.",
         ),
@@ -240,7 +240,7 @@ def med_half_life_remaining_mass(rng):
         "wrongs": numeric_distractors(rem, "mg", rng, extras=[m0 / k, m0 - rem, rem * 2, rem / 2.0, m0], dp=1),
         "memo": memo(
             f"Given: $m_0 = {m0}\\text{{ mg}}$, $t = {total_t}\\text{{ years}}$, $t_{{1/2}} = {t_half}\\text{{ years}}$.",
-            "Formula: $k = \\frac{t}{t_{{1/2}}}$, $m = m_0 \\left(\\frac{1}{2}\\right)^k$.",
+            "Formula: $k = \\frac{t}{t_{1/2}}$, $m = m_0 \\left(\\frac{1}{2}\\right)^k$.",
             f"Calculate: $k = {k}$, $m = \\frac{{{m0}}}{{2^{{{k}}}}}$.",
             f"Answer: ${fmt_num(rem, 1)}\\text{{ mg}}$.",
         ),
@@ -253,20 +253,20 @@ def med_taxonomic_hierarchy_order(rng):
     if ask_broad:
         return {
             "q": "Which sequence correctly orders the seven main taxonomic ranks from the broadest (most inclusive) to the most specific?",
-            "a": "Kingdom -> Phylum -> Class -> Order -> Family -> Genus -> Species",
+            "a": "Kingdom → Phylum → Class → Order → Family → Genus → Species",
             "wrongs": [
-                "Species -> Genus -> Family -> Order -> Class -> Phylum -> Kingdom",
-                "Kingdom -> Class -> Phylum -> Order -> Family -> Genus -> Species",
-                "Kingdom -> Phylum -> Order -> Class -> Family -> Genus -> Species",
-                "Phylum -> Kingdom -> Class -> Family -> Order -> Genus -> Species",
-                "Kingdom -> Phylum -> Class -> Family -> Order -> Species -> Genus",
-                "Domain -> Order -> Class -> Phylum -> Genus -> Species -> Kingdom",
+                "Species → Genus → Family → Order → Class → Phylum → Kingdom",
+                "Kingdom → Class → Phylum → Order → Family → Genus → Species",
+                "Kingdom → Phylum → Order → Class → Family → Genus → Species",
+                "Phylum → Kingdom → Class → Family → Order → Genus → Species",
+                "Kingdom → Phylum → Class → Family → Order → Species → Genus",
+                "Domain → Order → Class → Phylum → Genus → Species → Kingdom",
             ],
             "memo": memo(
                 "Given: Linnaean taxonomic hierarchy (broadest to most specific).",
                 "Mnemonic: King Philip Came Over For Good Soup.",
-                "Order: Kingdom -> Phylum -> Class -> Order -> Family -> Genus -> Species.",
-                "Answer: Kingdom -> Phylum -> Class -> Order -> Family -> Genus -> Species.",
+                "Order: Kingdom → Phylum → Class → Order → Family → Genus → Species.",
+                "Answer: Kingdom → Phylum → Class → Order → Family → Genus → Species.",
             ),
         }
     return {
@@ -334,7 +334,7 @@ def hard_relative_dating_strata_layers(rng):
             "Trilobites and mammals lived in the exact same layer.",
         ],
         "memo": memo(
-            f"Given: Undisturbed strata: Layer 1 (${age_bottom}\\text{{ Ma}}$) -> fern -> Layer 2 (${age_mid}\\text{{ Ma}}$) -> Layer 3 (${age_top}\\text{{ Ma}}$).",
+            f"Given: Undisturbed strata: Layer 1 (${age_bottom}\\text{{ Ma}}$) → fern → Layer 2 (${age_mid}\\text{{ Ma}}$) → Layer 3 (${age_top}\\text{{ Ma}}$).",
             "Law of Superposition: In undisturbed sedimentary rock, deeper layers are older than upper layers.",
             f"Bracket: Between ${age_mid}\\text{{ Ma}}$ and ${age_bottom}\\text{{ Ma}}$.",
             f"Answer: Older than ${age_mid}\\text{{ Ma}}$ and younger than ${age_bottom}\\text{{ Ma}}$.",
@@ -387,7 +387,7 @@ def hard_dichotomous_key_identification(rng):
         "wrongs": wrongs[:6],
         "memo": memo(
             f"Given: Traits = {traits}.",
-            "Key decision steps: Prokaryotic vs eukaryotic -> unicellular vs multicellular -> cell wall presence/type -> autotrophic vs heterotrophic.",
+            "Key decision steps: Prokaryotic vs eukaryotic → unicellular vs multicellular → cell wall presence/type → autotrophic vs heterotrophic.",
             f"Classify: Matches {ans}.",
             f"Answer: {ans}.",
         ),
@@ -407,7 +407,7 @@ def hard_find_half_life_from_decay(rng):
         "wrongs": numeric_distractors(t_half, "years", rng, extras=[total_t, total_t * 2, t_half * 2, t_half / 2.0, total_t / (k + 1)], dp=0),
         "memo": memo(
             f"Given: $m_0 = {m0}\\text{{ g}}$, $m = {fmt_num(m_rem, 2)}\\text{{ g}}$, $t = {total_t}\\text{{ years}}$.",
-            "Steps: Find $k$ from $\\frac{m}{m_0} = \\left(\\frac{1}{2}\\right)^k$, then $t_{{1/2}} = \\frac{t}{k}$.",
+            "Steps: Find $k$ from $\\frac{m}{m_0} = \\left(\\frac{1}{2}\\right)^k$, then $t_{1/2} = \\frac{t}{k}$.",
             f"Calculate: $\\frac{{{fmt_num(m_rem, 2)}}}{{{m0}}} = \\frac{{1}}{{{2 ** k}}} \\Rightarrow k = {k}$, $t_{{1/2}} = \\frac{{{total_t}}}{{{k}}}$.",
             f"Answer: ${t_half}\\text{{ years}}$.",
         ),

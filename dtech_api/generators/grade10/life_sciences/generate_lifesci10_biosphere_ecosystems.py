@@ -336,7 +336,7 @@ def hard_inverted_pyramid_of_numbers(rng):
             "Caterpillars are decomposers that add energy to trees.",
         ],
         "memo": memo(
-            f"Given: ${n_trees}$ trees -> ${n_insects}$ caterpillars -> ${n_birds}$ birds.",
+            f"Given: ${n_trees}$ trees → ${n_insects}$ caterpillars → ${n_birds}$ birds.",
             "Ecological pyramids: Pyramids of numbers can invert when producers are large; pyramids of energy are ALWAYS upright (Second Law of Thermodynamics).",
             "Explain: Each large tree supports hundreds of tiny herbivores, while energy still drops ~90% per step.",
             "Answer: Huge trees have massive energy/biomass, and energy always decreases upward.",

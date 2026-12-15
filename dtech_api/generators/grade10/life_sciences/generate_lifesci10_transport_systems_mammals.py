@@ -150,14 +150,14 @@ def easy_pulmonary_vs_systemic(rng):
 
 @bank.archetype("medium", "Cardiac Cycle and Output", APP, weight=4.0)
 def med_cardiac_output_calc(rng):
-    hr = rng.randint(55, 160)
     sv = rng.choice([60, 65, 70, 75, 80, 85, 90, 95, 100])
-    co_cm3 = hr * sv
-    co_dm3 = co_cm3 / 1000.0
     in_dm3 = rng.choice([True, False])
     if in_dm3:
+        hr = rng.randint(105, 160)
+        co_cm3 = hr * sv
+        co_dm3 = co_cm3 / 1000.0
         return {
-            "q": f"An athlete has a heart rate of ${hr}\\text{{ beats}}\\cdot\\text{{min}}^{{-1}}$ and a stroke volume of ${sv}\\text{{ cm}}^{{3}}$ per beat. Calculate the cardiac output in $\\text{{dm}}^{{3}}\\cdot\\text{{min}}^{{-1}}$ ($1\\text{{ dm}}^{{3}} = 1000\\text{{ cm}}^{{3}}$).",
+            "q": f"During moderate exercise, an athlete has a heart rate of ${hr}\\text{{ beats}}\\cdot\\text{{min}}^{{-1}}$ and a stroke volume of ${sv}\\text{{ cm}}^{{3}}$ per beat. Calculate the cardiac output in $\\text{{dm}}^{{3}}\\cdot\\text{{min}}^{{-1}}$ ($1\\text{{ dm}}^{{3}} = 1000\\text{{ cm}}^{{3}}$).",
             "a": fmt_qty(co_dm3, "dm^{3}\\cdot min^{-1}", dp=2),
             "wrongs": numeric_distractors(co_dm3, "dm^{3}\\cdot min^{-1}", rng, extras=[co_cm3, hr / sv, co_dm3 * 2, co_dm3 / 2.0], dp=2),
             "memo": memo(
@@ -167,6 +167,9 @@ def med_cardiac_output_calc(rng):
                 f"Answer: ${fmt_num(co_dm3, 2)}\\text{{ dm}}^{{3}}\\cdot\\text{{min}}^{{-1}}$.",
             ),
         }
+    hr = rng.randint(58, 92)
+    co_cm3 = hr * sv
+    co_dm3 = co_cm3 / 1000.0
     return {
         "q": f"A resting patient has a heart rate of ${hr}\\text{{ beats}}\\cdot\\text{{min}}^{{-1}}$ and a stroke volume of ${sv}\\text{{ cm}}^{{3}}$ per beat. Calculate the cardiac output in $\\text{{cm}}^{{3}}\\cdot\\text{{min}}^{{-1}}$.",
         "a": fmt_qty(co_cm3, "cm^{3}\\cdot min^{-1}", dp=0),

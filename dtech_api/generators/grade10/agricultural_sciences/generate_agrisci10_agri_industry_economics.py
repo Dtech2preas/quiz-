@@ -9,6 +9,7 @@ from agrisci10_common import (  # noqa: E402
     EVAL,
     KNOW,
     AgriSci10Bank,
+    fmt_fixed,
     fmt_num,
     fmt_qty,
     fmt_rand,
@@ -121,20 +122,20 @@ def med_export_value_percentage_share(rng):
     prod = rng.choice(["citrus fruit", "wine", "wool", "maize", "macadamia nuts"])
     return {
         "q": f"A province's total agricultural exports equal R{tot_export} million, of which {prod} accounts for R{citrus_val} million. Calculate {prod}'s percentage share of total agricultural exports (to 1 decimal place).",
-        "a": f"${fmt_num(pct, 1)}\\%$",
+        "a": f"${fmt_fixed(pct, 1)}\\%$",
         "wrongs": [
-            f"${fmt_num(100.0 - pct, 1)}\\%$",
-            f"${fmt_num(pct / 2.0, 1)}\\%$",
-            f"${fmt_num(min(99.0, pct * 2.0), 1)}\\%$",
-            f"${fmt_num(citrus_val, 1)}\\%$",
-            f"${fmt_num(max(1.0, pct - 6.5), 1)}\\%$",
-            f"${fmt_num(min(99.0, pct + 8.0), 1)}\\%$",
+            f"${fmt_fixed(100.0 - pct, 1)}\\%$",
+            f"${fmt_fixed(pct / 2.0, 1)}\\%$",
+            f"${fmt_fixed(min(99.0, pct * 2.0), 1)}\\%$",
+            f"${fmt_fixed(citrus_val, 1)}\\%$",
+            f"${fmt_fixed(max(1.0, pct - 6.5), 1)}\\%$",
+            f"${fmt_fixed(min(99.0, pct + 8.0), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: {prod.capitalize()} $= \\text{{R}}{citrus_val}\\text{{ m}}$, Total $= \\text{{R}}{tot_export}\\text{{ m}}$.",
             "Formula: $\\%\\text{ share} = \\frac{\\text{Part}}{\\text{Total}} \\times 100\\%$.",
             f"Substitute: $\\frac{{{citrus_val}}}{{{tot_export}}} \\times 100\\%$.",
-            f"Answer: ${fmt_num(pct, 1)}\\%$.",
+            f"Answer: ${fmt_fixed(pct, 1)}\\%$.",
         ),
     }
 

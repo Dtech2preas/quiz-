@@ -405,7 +405,7 @@ def h_compound_ineq(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Subtract ${b}$ across all three parts: ${L - b} {op1} {m_c}x {op2} {R - b}$.",
+            f"{'Add ' + str(abs(b)) if b < 0 else 'Subtract ' + str(b)} across all three parts: ${L - b} {op1} {m_c}x {op2} {R - b}$.",
             f"Divide all three parts by ${m_c}$: ${lo} {op1} x {op2} {hi}$.",
             answer=ans,
         ),
@@ -439,15 +439,28 @@ def h_quad_rearrange(rng):
     rhs_c = -C
     lhs = f"x({fmt_linear(a, k)})"
     rhs = fmt_linear(rhs_x, rhs_c)
-    ans = m(f"x = {r1} \\text{{ or }} x = {r2}")
-    wrongs = [
-        m(f"x = {-r1} \\text{{ or }} x = {-r2}"),
-        m(f"x = {r1} \\text{{ or }} x = {-r2}"),
-        m(f"x = {-r1} \\text{{ or }} x = {r2}"),
-        m(f"x = {r1 + 1} \\text{{ or }} x = {r2}"),
-        m(f"x = {r1} \\text{{ or }} x = {r2 + 1}"),
-        m(f"x = {r1 - 1} \\text{{ or }} x = {r2 + 1}"),
+    def _fmt_roots(u: int, v: int) -> str:
+        lo_r, hi_r = (u, v) if u <= v else (v, u)
+        return m(f"x = {lo_r} \\text{{ or }} x = {hi_r}")
+
+    ans = _fmt_roots(r1, r2)
+    cand_pairs = [
+        (-r1, -r2),
+        (r1, -r2),
+        (-r1, r2),
+        (r1 + 1, r2),
+        (r1, r2 + 1),
+        (r1 - 1, r2 + 1),
+        (r1 - 1, r2 - 1),
+        (r1 + 2, r2 - 1),
     ]
+    wrongs = []
+    for u, v in cand_pairs:
+        if u == v:
+            continue
+        s = _fmt_roots(u, v)
+        if s != ans and s not in wrongs:
+            wrongs.append(s)
     return {
         "q": f"Solve for $x$: {m(f'{lhs} = {rhs}')}.",
         "a": ans,

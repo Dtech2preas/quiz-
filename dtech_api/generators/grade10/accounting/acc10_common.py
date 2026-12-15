@@ -8,6 +8,7 @@ import os
 import random
 import re
 import time
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 # ---------------------------------------------------------------------------
@@ -91,10 +92,28 @@ def latex_problems(text: str) -> List[str]:
     return probs
 
 
+def round_half_up(val: float, dp: int = 2) -> float:
+    q = Decimal(10) ** (-dp) if dp > 0 else Decimal(1)
+    d = Decimal(str(float(val))).quantize(q, rounding=ROUND_HALF_UP)
+    return float(d)
+
+
+def fmt_fixed(val: float, dp: int = 2) -> str:
+    if abs(val) < 10 ** (-(dp + 2)):
+        val = 0.0
+    rounded = round_half_up(float(val), dp)
+    if abs(rounded) < 10 ** (-(dp + 1)):
+        rounded = 0.0
+    out = f"{rounded:.{dp}f}"
+    if out.startswith("-0") and float(out) == 0.0:
+        out = out[1:]
+    return out
+
+
 def fmt_num(val: float, dp: int = 2) -> str:
     if abs(val) < 10 ** (-(dp + 2)):
         val = 0.0
-    rounded = round(float(val), dp)
+    rounded = round_half_up(float(val), dp)
     if abs(rounded) < 10 ** (-(dp + 1)):
         rounded = 0.0
     if rounded.is_integer():

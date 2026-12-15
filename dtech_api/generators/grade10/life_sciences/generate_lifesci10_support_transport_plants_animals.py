@@ -174,8 +174,8 @@ def med_environmental_factors_transpiration(rng):
             "Transpiration rate remains unchanged because xylem vessels are dead.",
             "Transpiration stops completely because stomata close permanently.",
             "Transpiration reverses so water enters through stomata.",
-            "Transpiration rate drops to zero in bright sunlight.",
-            "Humidity has no effect on evaporation.",
+            "Transpiration rate drops to zero under all conditions.",
+            "Transpiration rate depends only on root pressure, not leaf environment.",
         ],
         "memo": memo(
             f"Given: Environmental change = {fac}.",

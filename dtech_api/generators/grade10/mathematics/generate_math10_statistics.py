@@ -306,24 +306,37 @@ def h_combined_mean(rng):
     }
 
 
+def _ordinal(n: int) -> str:
+    if 11 <= (n % 100) <= 13:
+        return f"{n}th"
+    return f"{n}" + {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+
+
 @bank.archetype("hard", "Percentile Calculation (p-th Percentile Position)", CP)
 def h_percentile(rng):
-    # Ordered list of n = 15 or 19 values -> index = round(p/100 * n) or p*(n+1)/100
-    n = rng.choice([15, 19])
+    # Choose (n, p) pairs where p * (n + 1) / 100 is an exact integer rank
+    n, p_pool = rng.choice([
+        (9, [20, 30, 40, 60, 70, 80, 90]),
+        (15, [25, 50, 75]),
+        (19, [20, 25, 30, 40, 60, 70, 75, 80, 90]),
+        (24, [20, 40, 60, 80]),
+    ])
     vals = sorted(rng.sample(range(20, 96), n))
-    p = rng.choice([25, 40, 60, 75, 80])
+    p = rng.choice(p_pool)
     pos = (p * (n + 1)) // 100
     ans_val = vals[pos - 1]
     ans = str(ans_val)
     wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[vals[max(0, pos - 2)], vals[min(n - 1, pos)], pos, p], positive_only=True, integer=True)
     data_str = "; ".join(str(v) for v in vals)
+    ord_pos = _ordinal(pos)
+    ord_p = _ordinal(p)
     return {
-        "q": f"Consider the ordered marks of ${n}$ learners: ${data_str}$. Determine the ${p}$th percentile.",
+        "q": f"Consider the ordered marks of ${n}$ learners: ${data_str}$. Determine the {ord_p} percentile.",
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
             f"Find the rank position: $i = \\frac{{{p}}}{{100}}({n} + 1) = {pos}$.",
-            f"The ${pos}$th value in the ordered list is ${ans_val}$.",
+            f"The {ord_pos} value in the ordered list is ${ans_val}$.",
             answer=ans,
         ),
     }

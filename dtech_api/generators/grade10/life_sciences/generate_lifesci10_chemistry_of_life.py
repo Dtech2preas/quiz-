@@ -30,6 +30,10 @@ bank = LifeSci10Bank(
 # ---------------------------------------------------------------------------
 
 
+def _cap_first(s: str) -> str:
+    return s[:1].upper() + s[1:] if s else s
+
+
 @bank.archetype("easy", "Organic Compounds", KNOW)
 def easy_organic_monomers(rng):
     cases = [
@@ -42,12 +46,12 @@ def easy_organic_monomers(rng):
     ctx = rng.choice(["What are the basic building blocks (monomers) of", "Name the monomers that join together to form", "In living organisms, what subunits make up"])
     return {
         "q": f"{ctx} {poly}?",
-        "a": mono.capitalize() if mono[0].islower() else mono,
-        "wrongs": [w.capitalize() if w[0].islower() else w for w in wrongs],
+        "a": _cap_first(mono),
+        "wrongs": [_cap_first(w) for w in wrongs],
         "memo": memo(
             f"Given: Macromolecule = {poly}.",
             "CAPS Organic Chemistry of Life: Polymers are built from specific monomers.",
-            f"Match: {poly.capitalize()} are built from {mono}.",
+            f"Match: {_cap_first(poly)} are built from {mono}.",
             f"Answer: {mono}.",
         ),
     }
@@ -69,7 +73,7 @@ def easy_food_tests(rng):
         "wrongs": [w.capitalize() + "." for w in wrongs],
         "memo": memo(
             f"Given: Food test for {nutrient} with {reagent}.",
-            "Standard DBE food tests: Iodine -> starch (blue-black); Benedict's + heat -> reducing sugar (brick-red); Biuret -> protein (violet); Ethanol -> lipid (milky emulsion).",
+            "Standard DBE food tests: Iodine → starch (blue-black); Benedict's + heat → reducing sugar (brick-red); Biuret → protein (violet); Ethanol → lipid (milky emulsion).",
             f"Observe: {result}.",
             f"Answer: {result.capitalize()}.",
         ),
@@ -100,8 +104,8 @@ def easy_mineral_deficiencies(rng):
         }
     return {
         "q": f"A deficiency of which mineral nutrient causes {defic}?",
-        "a": min_name.capitalize(),
-        "wrongs": [m[0].capitalize() for m in minerals if m[0] != min_name] + ["Potassium ($\\text{K}$)", "Sodium ($\\text{Na}$)", "Zinc ($\\text{Zn}$)"],
+        "a": _cap_first(min_name),
+        "wrongs": [_cap_first(m[0]) for m in minerals if m[0] != min_name] + ["Potassium ($\\text{K}$)", "Sodium ($\\text{Na}$)", "Zinc ($\\text{Zn}$)"],
         "memo": memo(
             f"Given: Deficiency symptom = {defic}.",
             f"Role: {min_name.capitalize()} is needed for {func}.",

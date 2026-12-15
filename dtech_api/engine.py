@@ -717,6 +717,13 @@ def _format_question(
     if diagrams == "none":
         q.pop("diagram", None)
         q.pop("diagram_svg", None)
+        if isinstance(q.get("question"), str):
+            qt = q["question"]
+            qt = re.sub(r"\s*\(shown on the [^)]+\)", "", qt, flags=re.IGNORECASE)
+            qt = re.sub(r"\s*\(see diagram[^)]*\)", "", qt, flags=re.IGNORECASE)
+            qt = re.sub(r"^(?:Study|Refer to) the [^.]*diagram\.\s*", "", qt, flags=re.IGNORECASE)
+            qt = re.sub(r"While inspecting the soil profile diagram and a field pit,\s*", "While inspecting a field pit, ", qt, flags=re.IGNORECASE)
+            q["question"] = qt.strip()
     if not isinstance(q.get("tags"), dict) and fallback_spec is not None:
         q["tags"] = {
             "subject": fallback_spec.subject_label,

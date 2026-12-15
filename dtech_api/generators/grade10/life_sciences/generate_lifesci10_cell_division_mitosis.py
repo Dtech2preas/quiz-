@@ -10,6 +10,7 @@ from lifesci10_common import (  # noqa: E402
     KNOW,
     UND,
     LifeSci10Bank,
+    fmt_fixed,
     fmt_num,
     memo,
     numeric_distractors,
@@ -58,8 +59,9 @@ def easy_pmat_phase_identification(rng):
 def easy_daughter_chromosome_count(rng):
     two_n = rng.randrange(4, 98, 2)
     org = rng.choice(["plant root cell", "animal skin cell", "fungal hypha cell", "mammalian liver cell", "insect wing cell", "amphibian embryo cell", "flowering-plant leaf cell", "fish fin cell"])
+    art = "An" if org[0].lower() in "aeiou" else "A"
     return {
-        "q": f"A {org} has a diploid chromosome number of $2n = {two_n}$. After one complete round of mitosis, how many chromosomes are present in each of the two daughter cells?",
+        "q": f"{art} {org} has a diploid chromosome number of $2n = {two_n}$. After one complete round of mitosis, how many chromosomes are present in each of the two daughter cells?",
         "a": f"${two_n}$",
         "wrongs": numeric_distractors(two_n, "", rng, extras=[two_n // 2, two_n * 2, two_n + 2, max(2, two_n - 2), 4], dp=0),
         "memo": memo(
@@ -243,20 +245,20 @@ def hard_mitotic_index_calc(rng):
     mi_pct = (n_div / n_tot) * 100.0
     return {
         "q": f"In an onion root-tip squash viewed under a microscope, a learner counts ${n_tot}$ total cells, of which ${n_div}$ are visibly undergoing mitosis (prophase, metaphase, anaphase, or telophase). Calculate the mitotic index as a percentage.",
-        "a": f"${fmt_num(mi_pct, 1)}\\%$",
+        "a": f"${fmt_fixed(mi_pct, 1)}\\%$",
         "wrongs": [
-            f"${fmt_num(100.0 - mi_pct, 1)}\\%$",
-            f"${fmt_num(mi_pct / 2.0, 1)}\\%$",
-            f"${fmt_num(min(99.0, mi_pct * 2.0), 1)}\\%$",
-            f"${fmt_num((n_tot / n_div), 1)}\\%$",
-            f"${fmt_num(max(1.0, mi_pct - 8.0), 1)}\\%$",
-            f"${fmt_num(min(99.0, mi_pct + 9.0), 1)}\\%$",
+            f"${fmt_fixed(100.0 - mi_pct, 1)}\\%$",
+            f"${fmt_fixed(mi_pct / 2.0, 1)}\\%$",
+            f"${fmt_fixed(min(99.0, mi_pct * 2.0), 1)}\\%$",
+            f"${fmt_fixed((n_tot / n_div), 1)}\\%$",
+            f"${fmt_fixed(max(1.0, mi_pct - 8.0), 1)}\\%$",
+            f"${fmt_fixed(min(99.0, mi_pct + 9.0), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: Cells in mitosis $= {n_div}$, total cells $= {n_tot}$.",
             "Formula: $\\text{Mitotic index} = \\frac{\\text{Cells in mitosis}}{\\text{Total cells}} \\times 100\\%$.",
             f"Substitute: $\\frac{{{n_div}}}{{{n_tot}}} \\times 100\\%$.",
-            f"Answer: ${fmt_num(mi_pct, 1)}\\%$.",
+            f"Answer: ${fmt_fixed(mi_pct, 1)}\\%$.",
         ),
     }
 

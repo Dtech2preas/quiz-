@@ -104,7 +104,7 @@ def easy_plant_vs_animal_differences(rng):
         "memo": memo(
             f"Given: {feat}.",
             "Comparison: Plant cells uniquely possess a cellulose cell wall, chloroplasts, and a large permanent vacuole.",
-            f"Classify: These features identify a {ans.lower()}.",
+            f"Classify: These features identify {'an' if ans[0].lower() in 'aeiou' else 'a'} {ans.lower()}.",
             f"Answer: {ans}.",
         ),
         "diagram": {"type": "cell_organelle_diagram", "kind": "plant" if ans == "Plant cell" else "animal"},
@@ -122,7 +122,7 @@ def easy_mm_to_um_conversion(rng):
             "wrongs": numeric_distractors(um_val, "μm", rng, extras=[mm_val * 100, mm_val / 1000.0, um_val * 10, um_val / 10], dp=0),
             "memo": memo(
                 f"Given: Length $= {fmt_num(mm_val)}\\text{{ mm}}$.",
-                "Conversion: $1\\text{{ mm}} = 1000\\text{{ }}\\mu\\text{{m}}$ (multiply by $1000$).",
+                "Conversion: $1\\text{ mm} = 1000\\text{ }\\mu\\text{m}$ (multiply by $1000$).",
                 f"Calculate: ${fmt_num(mm_val)} \\times 1000$.",
                 f"Answer: ${fmt_num(um_val, 0)}\\text{{ }}\\mu\\text{{m}}$.",
             ),

@@ -1,7 +1,15 @@
 """Grade 10 Agricultural Sciences — Optimal Resource Utilisation & Cell Biology (Paper 2, Term 4)."""
 from agrisci10_common import (
-    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, numeric_distractors, memo
+    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, numeric_distractors, round_half_up, memo
 )
+
+
+def _cap_sent(s: str) -> str:
+    s = s.strip()
+    if not s:
+        return s
+    s = s[0].upper() + s[1:]
+    return s if s.endswith(".") else s + "."
 
 bank = AgriSci10Bank(
     filename="paper2_agrisci10_optimal_resource_utilisation_cell_biology.json",
@@ -40,14 +48,16 @@ def easy_erosion_control(rng):
           "clearing indigenous bush on 40% gradients"]),
     ]
     prac, ans, wrongs = rng.choice(practices)
-    q = f"How does {prac.lower()} help conserve agricultural soil resources?"
+    verb = "do" if "and" in prac.lower() else "does"
+    work_v = "work" if "and" in prac.lower() else "works"
+    q = f"How {verb} {prac.lower()} help conserve agricultural soil resources?"
     m = memo(
-        f"Conservation practice: {prac}",
+        f"Conservation practice: {prac}.",
         "Soil conservation reduces raindrop splash, runoff speed, and wind shear.",
-        f"{prac} works by {ans}.",
-        ans,
+        f"{prac} {work_v} by {ans}.",
+        f"Answer: {_cap_sent(ans)}",
     )
-    return {"q": q, "a": ans, "wrongs": wrongs, "memo": m}
+    return {"q": q, "a": _cap_sent(ans), "wrongs": [_cap_sent(w) for w in wrongs], "memo": m}
 
 
 @bank.archetype("easy", "Water Management and Pollution", KNOW, term=4)
@@ -139,14 +149,14 @@ def easy_magnification_image_size(rng):
     actual_um = rng.randint(12, 95)
     mag = rng.choice([100, 200, 250, 400, 500, 800, 1000])
     image_mm = round((actual_um * mag) / 1000.0, 2)
-    q = f"A plant cell has an actual length of {actual_um} um. What length (in mm) will it appear in a micrograph at x{mag} magnification (1 mm = 1 000 um)?"
+    q = f"A plant cell has an actual length of {actual_um} $\\mu\\text{{m}}$. What length (in mm) will it appear in a micrograph at $\\times {mag}$ magnification ($1\\text{{ mm}} = 1\\;000\\;\\mu\\text{{m}}$)?"
     a = fmt_qty(image_mm, "mm", dp=2)
     wrongs = numeric_distractors(image_mm, "mm", rng, dp=2)
     m = memo(
-        f"Actual length = {actual_um} um, magnification = x{mag}",
-        "Image size = Actual size x Magnification; divide um by 1 000 to convert to mm.",
-        f"Image length = ({actual_um} x {mag}) / 1 000 = {fmt_num(image_mm, 2)} mm.",
-        a,
+        f"Actual length = {actual_um} $\\mu\\text{{m}}$, magnification = $\\times {mag}$.",
+        "Image size = Actual size x Magnification; divide $\\mu\\text{m}$ by $1\\;000$ to convert to mm.",
+        f"Image length = $({actual_um} \\times {mag}) / 1\\;000 = {fmt_num(image_mm, 2)}\\text{{ mm}}$.",
+        f"Answer: {a}.",
     )
     return {"q": q, "a": a, "wrongs": wrongs, "memo": m}
 
@@ -206,16 +216,17 @@ def med_plant_vs_animal_comparison(rng):
     obs, ans, wrongs = rng.choice(cases)
     kind = "plant" if "plant" in ans else "animal"
     q = f"Under a light microscope (see diagram style), a specimen shows {obs}. Identify whether this is a plant cell or an animal cell."
+    art = "an" if ans[0].lower() in "aeiou" else "a"
     m = memo(
-        f"Observed structures: {obs}",
+        f"Observed structures: {obs}.",
         "Plant cells possess cellulose cell walls, plastids (chloroplasts), and a large central vacuole; animal cells lack cell walls and chloroplasts.",
-        f"Presence/absence of these features identifies the specimen as a {ans}.",
-        ans,
+        f"Presence/absence of these features identifies the specimen as {art} {ans}.",
+        f"Answer: {_cap_sent(ans)}",
     )
     return {
         "q": q,
-        "a": ans,
-        "wrongs": wrongs,
+        "a": _cap_sent(ans),
+        "wrongs": [_cap_sent(w) for w in wrongs],
         "memo": m,
         "diagram": {"type": "cell_organelle_diagram", "kind": kind, "scale_label": "10 um"},
     }
@@ -269,19 +280,19 @@ def hard_irrigation_water_savings(rng):
     gross_flood_mm = net_mm / (eff_flood / 100.0)
     gross_drip_mm = net_mm / (eff_drip / 100.0)
     # 1 mm over 1 ha = 10 m^3
-    saved_m3 = int(round((gross_flood_mm - gross_drip_mm) * 10 * area))
+    saved_m3 = int(round_half_up((gross_flood_mm - gross_drip_mm) * 10 * area, 0))
     q = (
         f"A {area} ha orchard needs {net_mm} mm of net irrigation water per season. "
         f"Upgrading from flood irrigation ({eff_flood}% efficiency) to drip irrigation ({eff_drip}% efficiency) saves water "
-        f"(note: 1 mm of water over 1 ha equals 10 m^3). Calculate the volume of water saved per season in m^3."
+        f"(note: $1\\text{{ mm}}$ of water over $1\\text{{ ha}}$ equals $10\\text{{ m}}^3$). Calculate the volume of water saved per season in $\\text{{m}}^3$."
     )
     a = fmt_qty(saved_m3, "m^3", dp=0)
-    wrongs = numeric_distractors(saved_m3, "m^3", rng, dp=0)
+    wrongs = numeric_distractors(saved_m3, "m^3", rng, extras=[int(round_half_up(gross_flood_mm * 10 * area, 0)), int(round_half_up(gross_drip_mm * 10 * area, 0))], dp=0)
     m = memo(
-        f"Area = {area} ha, net = {net_mm} mm, flood = {eff_flood}%, drip = {eff_drip}%, 1 mm/ha = 10 m^3",
-        "Saved volume = (Gross_flood - Gross_drip) x 10 x Area.",
-        f"Gross_flood = {gross_flood_mm:.1f} mm; Gross_drip = {gross_drip_mm:.1f} mm; Difference = {gross_flood_mm - gross_drip_mm:.1f} mm x 10 x {area} = {a}.",
-        a,
+        f"Area = {area} ha, net = {net_mm} mm, flood = {eff_flood}%, drip = {eff_drip}%, $1\\text{{ mm/ha}} = 10\\text{{ m}}^3$.",
+        "Saved volume = $(G_{\\text{flood}} - G_{\\text{drip}}) \\times 10 \\times \\text{Area}$.",
+        f"$G_{{\\text{{flood}}}} = {gross_flood_mm:.2f}\\text{{ mm}}$; $G_{{\\text{{drip}}}} = {gross_drip_mm:.2f}\\text{{ mm}}$; Difference (using unrounded values) $= {gross_flood_mm - gross_drip_mm:.3f}\\text{{ mm}} \\times 10 \\times {area} = {saved_m3}\\text{{ m}}^3$.",
+        f"Answer: {a}.",
     )
     return {"q": q, "a": a, "wrongs": wrongs, "memo": m}
 
@@ -312,18 +323,18 @@ def hard_erosion_reduction_savings(rng):
 def hard_magnification_actual_size(rng):
     image_mm = rng.choice([18, 24, 30, 36, 42, 48])
     mag = rng.choice([400, 500, 600, 800, 1000, 1200])
-    actual_um = round((image_mm * 1000.0) / mag, 1)
+    actual_um = round_half_up((image_mm * 1000.0) / mag, 1)
     q = (
-        f"In a micrograph taken at x{mag} magnification, a plant palisade cell measures {image_mm} mm in length on the print. "
-        f"Calculate the actual length of the cell in micrometres (um) (1 mm = 1 000 um)."
+        f"In a micrograph taken at $\\times {mag}$ magnification, a plant palisade cell measures {image_mm} mm in length on the print. "
+        f"Calculate the actual length of the cell in micrometres ($\\mu\\text{{m}}$) ($1\\text{{ mm}} = 1\\;000\\;\\mu\\text{{m}}$)."
     )
     a = fmt_qty(actual_um, "um", dp=1)
     wrongs = numeric_distractors(actual_um, "um", rng, dp=1)
     m = memo(
-        f"Image length = {image_mm} mm = {image_mm * 1000} um, Magnification = x{mag}",
+        f"Image length = {image_mm} mm = {image_mm * 1000} $\\mu\\text{{m}}$, Magnification = $\\times {mag}$.",
         "Actual size = Image size / Magnification.",
-        f"Actual length = {image_mm * 1000} um / {mag} = {fmt_num(actual_um, 1)} um.",
-        a,
+        f"Actual length = ${image_mm * 1000}\\;\\mu\\text{{m}} / {mag} = {fmt_num(actual_um, 1)}\\;\\mu\\text{{m}}$.",
+        f"Answer: {a}.",
     )
     return {"q": q, "a": a, "wrongs": wrongs, "memo": m}
 

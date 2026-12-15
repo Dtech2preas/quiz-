@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal, ROUND_HALF_UP
 import os
 import random
 import re
@@ -149,9 +150,15 @@ def fmt_num(val: Any, decimals: int = 2) -> str:
     return "0" if out in ("-0", "") else out
 
 
+def round_half_up(val: float, decimals: int = 2) -> float:
+    q = Decimal(10) ** (-decimals) if decimals > 0 else Decimal(1)
+    d = Decimal(str(float(val))).quantize(q, rounding=ROUND_HALF_UP)
+    return float(d)
+
+
 def fmt_fixed(val: float, decimals: int = 2) -> str:
     """Fixed decimals (DBE 'correct to TWO decimal places'), never '-0.00'."""
-    out = f"{round(float(val), decimals):.{decimals}f}"
+    out = f"{round_half_up(float(val), decimals):.{decimals}f}"
     if re.fullmatch(r"-0\.?0*", out):
         out = out[1:]
     return out

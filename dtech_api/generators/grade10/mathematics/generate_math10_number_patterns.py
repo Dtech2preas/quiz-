@@ -44,7 +44,7 @@ def e_next_term(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Find the constant first difference: $d = {t[1]} - ({t[0]}) = {d}$.",
+            f"Find the constant first difference: $d = {t[1]} - {f'({t[0]})' if t[0] < 0 else t[0]} = {d}$.",
             f"Add $d = {d}$ to the fourth term: ${t[3]} + ({d}) = {t[4]}$.",
             answer=ans,
         ),
@@ -64,8 +64,8 @@ def e_first_diff(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Subtract consecutive terms: $T_2 - T_1 = {t[1]} - ({t[0]}) = {d}$.",
-            f"Check $T_3 - T_2 = {t[2]} - ({t[1]}) = {d}$, confirming $d = {d}$.",
+            f"Subtract consecutive terms: $T_2 - T_1 = {t[1]} - {f'({t[0]})' if t[0] < 0 else t[0]} = {d}$.",
+            f"Check $T_3 - T_2 = {t[2]} - {f'({t[1]})' if t[1] < 0 else t[1]} = {d}$, confirming $d = {d}$.",
             answer=ans,
         ),
     }
@@ -114,7 +114,7 @@ def e_general_term_pos(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"The constant difference is $d = {t[1]} - ({t[0]}) = {d}$, so $T_n = {d}n + c$.",
+            f"The constant difference is $d = {t[1]} - {f'({t[0]})' if t[0] < 0 else t[0]} = {d}$, so $T_n = {d}n + c$.",
             f"Using $T_1 = {t[0]}$: ${d}(1) + c = {t[0]} \\implies c = {c}$, giving $T_n = {expr}$.",
             answer=ans,
         ),
@@ -162,8 +162,8 @@ def m_find_position_n(rng):
     val = d * n_ans + c
     t = [d * i + c for i in range(1, 5)]
     seq = ", ".join(str(v) for v in t)
-    ans = f"n = {n_ans}"
-    wrongs = [f"n = {v}" for v in [n_ans + 1, n_ans - 1, n_ans + 2, n_ans - 2, n_ans + 5, n_ans * 2, n_ans + 3] if v > 0 and v != n_ans]
+    ans = m(f"n = {n_ans}")
+    wrongs = [m(f"n = {v}") for v in [n_ans + 1, n_ans - 1, n_ans + 2, n_ans - 2, n_ans + 5, n_ans * 2, n_ans + 3] if v > 0 and v != n_ans]
     return {
         "q": f"Which term of the linear pattern ${seq}; \\ldots$ has a value of ${val}$?",
         "a": ans,
@@ -188,11 +188,11 @@ def m_find_tk_from_seq(rng):
     ans = str(val)
     wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[val + d, val - d, val + abs(d) * 2], integer=True)
     return {
-        "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Calculate the value of the ${k}$th term ($T_{{{k}}}$).",
+        "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Calculate the value of the {f'{k}th' if 11 <= k % 100 <= 13 else f'{k}' + {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')} term ($T_{{{k}}}$).",
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Find the general term: $d = {d}$ and $c = {t[0]} - ({d}) = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
+            f"Find the general term: $d = {d}$ and $c = {t[0]} - {f'({d})' if d < 0 else d} = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
             f"Substitute $n = {k}$: $T_{{{k}}} = {d}({k}) {'+' if c >= 0 else '-'} {abs(c)} = {val}$.",
             answer=ans,
         ),
@@ -311,7 +311,7 @@ def h_two_terms_find_tn(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Find the constant difference: $d = \\frac{{T_{{{q}}} - T_{{{p}}}}}{{{q} - {p}}} = \\frac{{{tq} - ({tp})}}{{{q - p}}} = {d}$.",
+            f"Find the constant difference: $d = \\frac{{T_{{{q}}} - T_{{{p}}}}}{{{q} - {p}}} = \\frac{{{tq} - {f'({tp})' if tp < 0 else tp}}}{{{q - p}}} = {d}$.",
             f"Find $c$: ${tp} = {d}({p}) + c \\implies c = {c}$, so $T_n = {fmt_linear(d, c, var='n')}$.",
             f"Evaluate $T_{{{k}}} = {d}({k}) {'+' if c >= 0 else '-'} {abs(c)} = {tk}$.",
             answer=ans,

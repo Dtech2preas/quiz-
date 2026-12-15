@@ -69,7 +69,8 @@ def easy_sa_livestock_breeds(rng):
     ]
     ans, desc = rng.choice(breeds)
     wrongs = [b[0] for b in breeds if b[0] != ans]
-    ctx = rng.choice(["Identify the livestock breed described as:", "Which South African or commercial breed is a"])
+    art = "an" if desc[0].lower() in "aeiou" else "a"
+    ctx = rng.choice(["Which livestock breed is described as", f"Which South African or commercial breed is {art}"])
     return {
         "q": f"{ctx} {desc}?",
         "a": ans,

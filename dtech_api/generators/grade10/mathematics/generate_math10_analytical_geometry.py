@@ -126,15 +126,15 @@ def e_distance(rng):
     x2 = x1 + sx * dx
     y2 = y1 + sy * dy
     dist = int(round(math.hypot(dx, dy)))
-    ans = f"{dist} units"
-    wrongs = [f"{v} units" for v in [dx + dy, abs(dx - dy), dist + 1, max(1, dist - 1), dist + 2, dist * 2, dx * dy] if v != dist]
+    ans = f"{dist} {'unit' if dist == 1 else 'units'}"
+    wrongs = [f"{v} {'unit' if v == 1 else 'units'}" for v in [dx + dy, abs(dx - dy), dist + 1, max(1, dist - 1), dist + 2, dist * 2, dx * dy] if v != dist]
     return {
         "q": f"Calculate the length of line segment $AB$ joining $A{coord(x1, y1)}$ and $B{coord(x2, y2)}$.",
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
             f"Apply the distance formula $AB = \\sqrt{{(x_2 - x_1)^2 + (y_2 - y_1)^2}}$.",
-            f"Substitute: $AB = \\sqrt{{({x2 - x1})^2 + ({y2 - y1})^2}} = \\sqrt{{{dx * dx + dy * dy}}} = {dist}$ units.",
+            f"Substitute: $AB = \\sqrt{{({x2 - x1})^2 + ({y2 - y1})^2}} = \\sqrt{{{dx * dx + dy * dy}}} = {dist}$ {'unit' if dist == 1 else 'units'}.",
             answer=ans,
         ),
         "diagram": {
@@ -374,8 +374,8 @@ def h_right_triangle_k(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"Find $m_{{AB}} = \\frac{{{dy1}}}{{{dx1}}}$. Since $AB \\perp BC$, $m_{{BC}} = -\\frac{{{dx1}}}{{{dy1}}}$.",
-            f"Set $\\frac{{k - {par(by)}}}{{{cx - bx}}} = -\\frac{{{dx1}}}{{{dy1}}}$ and solve for $k$: $k = {cy}$.",
+            f"Find $m_{{AB}} = {fmt_frac(dy1, dx1)}$. Since $AB \\perp BC$, $m_{{BC}} = {fmt_frac(-dx1, dy1)}$.",
+            f"Set $\\frac{{k - {par(by)}}}{{{cx - bx}}} = {fmt_frac(-dx1, dy1)}$ and solve for $k$: $k = {cy}$.",
             answer=ans,
         ),
     }

@@ -9,6 +9,7 @@ from acc10_common import (  # noqa: E402
     LOW,
     MID,
     Acc10Bank,
+    fmt_fixed,
     fmt_num,
     fmt_rand,
     memo,
@@ -261,20 +262,20 @@ def hard_cash_budget_variance_evaluation(rng):
     item = rng.choice(["Telephone and Data", "Fuel and Delivery", "Stationery", "Overtime Wages"])
     return {
         "q": f"A business budgeted {fmt_rand(budget_exp, 0)} for {item}, but actual cash payments were {fmt_rand(actual_exp, 0)}. Calculate the unfavourable variance as a percentage of the budgeted amount (to 1 decimal place).",
-        "a": f"${fmt_num(pct_over, 1)}\\%$ unfavourable",
+        "a": f"${fmt_fixed(pct_over, 1)}\\%$ unfavourable",
         "wrongs": [
-            f"${fmt_num(pct_over, 1)}\\%$ favourable",
-            f"${fmt_num((over / actual_exp) * 100.0, 1)}\\%$ unfavourable",
-            f"${fmt_num(pct_over / 2.0, 1)}\\%$ unfavourable",
-            f"${fmt_num(pct_over * 2.0, 1)}\\%$ unfavourable",
-            f"${fmt_num(over, 0)}\\%$ unfavourable",
-            f"${fmt_num(max(1.0, pct_over - 8.0), 1)}\\%$ unfavourable",
+            f"${fmt_fixed(pct_over, 1)}\\%$ favourable",
+            f"${fmt_fixed((over / actual_exp) * 100.0, 1)}\\%$ unfavourable",
+            f"${fmt_fixed(pct_over / 2.0, 1)}\\%$ unfavourable",
+            f"${fmt_fixed(pct_over * 2.0, 1)}\\%$ unfavourable",
+            f"${fmt_fixed(over, 1)}\\%$ unfavourable",
+            f"${fmt_fixed(max(1.0, pct_over - 8.0), 1)}\\%$ unfavourable",
         ],
         "memo": memo(
-            f"Given: Budget $= {fmt_rand(budget_exp, 0)}$, Actual $= {fmt_rand(actual_exp, 0)}$, Overspend $= {fmt_rand(over, 0)}$.",
+            f"Given: Budget $= \\text{{R}}{fmt_num(budget_exp, 0)}$, Actual $= \\text{{R}}{fmt_num(actual_exp, 0)}$, Overspend $= \\text{{R}}{fmt_num(over, 0)}$.",
             "Formula: $\\%\\text{ Variance} = \\frac{\\text{Actual} - \\text{Budget}}{\\text{Budget}} \\times 100\\%$ (unfavourable when actual > budget for expenses).",
             f"Substitute: $\\frac{{{over}}}{{{budget_exp}}} \\times 100\\%$.",
-            f"Answer: ${fmt_num(pct_over, 1)}\\%$ unfavourable.",
+            f"Answer: ${fmt_fixed(pct_over, 1)}\\%$ unfavourable.",
         ),
     }
 

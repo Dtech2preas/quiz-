@@ -152,11 +152,11 @@ def med_rotational_grazing_paddocks(rng):
         "q": f"A farmer uses rotational grazing with ${grazing_days}\\text{{ days}}$ of grazing per camp and a ${rest_days}\\text{{ day}}$ rest period before returning to a camp. How many camps (paddocks) are needed for one herd?",
         "a": f"${paddocks}$ camps",
         "wrongs": [
-            f"${paddocks - 1}$ camps",
+            f"${paddocks - 1}$ {'camp' if paddocks - 1 == 1 else 'camps'}",
             f"${paddocks + 1}$ camps",
             f"${paddocks + 2}$ camps",
             f"${paddocks * 2}$ camps",
-            f"${max(1, paddocks // 2)}$ camps",
+            f"${max(1, paddocks // 2)}$ {'camp' if max(1, paddocks // 2) == 1 else 'camps'}",
             f"${grazing_days + rest_days}$ camps",
         ],
         "memo": memo(

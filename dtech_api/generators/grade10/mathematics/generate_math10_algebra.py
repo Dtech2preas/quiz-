@@ -351,7 +351,7 @@ def e_dots(rng):
         expr = f"{fmt_coeff(a * a, 'x^2', True)} - {b * b}"
         fa, fb = ("x" if a == 1 else f"{a}x"), str(b)
     corr = f"({fa} - {fb})({fa} + {fb})"
-    cands = [f"({fa} - {fb})^2", f"({fa} + {fb})^2", f"({fa} - {fb})({fa} - {fb})",
+    cands = [f"({fa} - {fb})^2", f"({fa} + {fb})^2", f"{fa}^2 - {fb}^2",
              f"({fa} - {b * b if not two_var else fb + '^2'})({fa} + 1)",
              f"({a * a}x - {fb})({a * a}x + {fb})" if a > 1 else f"(x - {fb})(x + {b + 1})" if not two_var else f"(x - {b + 1}y)(x + {b + 1}y)",
              f"({fa} - {fb})", f"({fa}^2 - {fb})({fa}^2 + {fb})"]

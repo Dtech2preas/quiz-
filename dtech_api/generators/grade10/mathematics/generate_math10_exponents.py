@@ -176,7 +176,7 @@ def e_basic_exp_eq(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Write ${rhs}$ as a power of ${base}$: ${rhs} = {base}^{rhs_exp}$.",
-            f"Equate the exponents: ${_lin_exp(1, shift)} = {rhs_exp}$, so $x = {x_ans}$.",
+            f"Equate the exponents: $x = {x_ans}$." if shift == 0 else f"Equate the exponents: ${_lin_exp(1, shift)} = {rhs_exp}$, so $x = {x_ans}$.",
             answer=ans,
         ),
     }
@@ -416,8 +416,9 @@ def h_exp_modelling(rng):
     factor = rng.choice([2, 3, 4])
     hrs = rng.randint(2, 4) if factor >= 3 else rng.randint(3, 6)
     target = init * (factor ** hrs)
-    ans = f"{hrs} hours"
-    wrongs = [f"{v} hours" for v in [hrs + 1, hrs - 1, hrs + 2, hrs * 2, factor ** hrs, hrs + 3, max(1, hrs - 2)] if v != hrs]
+    hr_lbl = "hour" if hrs == 1 else "hours"
+    ans = f"{hrs} {hr_lbl}"
+    wrongs = [f"{v} {'hour' if v == 1 else 'hours'}" for v in [hrs + 1, hrs - 1, hrs + 2, hrs * 2, factor ** hrs, hrs + 3, max(1, hrs - 2)] if v != hrs]
     return {
         "q": (
             f"A bacteria culture starts with ${init}$ cells and multiplies by a factor of ${factor}$ every hour, "
@@ -427,7 +428,7 @@ def h_exp_modelling(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Substitute $N(t) = {target}$: ${init} \\cdot {factor}^t = {target}$.",
-            f"Divide by ${init}$: ${factor}^t = {factor ** hrs} = {factor}^{{{hrs}}}$, so $t = {hrs}$ hours.",
+            f"Divide by ${init}$: ${factor}^t = {factor ** hrs} = {factor}^{{{hrs}}}$, so $t = {hrs}$ {hr_lbl}.",
             answer=ans,
         ),
     }

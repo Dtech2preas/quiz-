@@ -18,7 +18,7 @@ if cur_dir not in sys.path:
     sys.path.insert(0, cur_dir)
 
 from math10_common import (  # noqa: E402
-    CP, K, PS, RP, Math10Bank, coord, fmt_fixed, fmt_frac, fmt_signed_const, m, memo, nonzero, numeric_wrongs,
+    CP, K, PS, RP, Math10Bank, coord, fmt_fixed, fmt_frac, fmt_signed_const, m, memo, nonzero, numeric_wrongs, round_half_up,
 )
 
 bank = Math10Bank(
@@ -103,12 +103,18 @@ def e_special_angles(rng):
     if frac1 is not None:
         val = k * frac1
         ans = m(fmt_frac(val.numerator, val.denominator))
+        s3 = f"{k // 2}\\sqrt{{3}}" if k % 2 == 0 else f"\\frac{{{k}\\sqrt{{3}}}}{{2}}"
+        if k == 2:
+            s3 = "\\sqrt{3}"
+        s2 = f"{k // 2}\\sqrt{{2}}" if k % 2 == 0 else f"\\frac{{{k}\\sqrt{{2}}}}{{2}}"
+        if k == 2:
+            s2 = "\\sqrt{2}"
         wrongs = [
             m(fmt_frac((val + 1).numerator, (val + 1).denominator)),
             m(fmt_frac((val + Fraction(1, 2)).numerator, (val + Fraction(1, 2)).denominator)),
             m(f"{k}\\sqrt{{3}}"),
-            m(f"\\frac{{{k}\\sqrt{{3}}}}{{2}}"),
-            m(f"\\frac{{{k}\\sqrt{{2}}}}{{2}}"),
+            m(s3),
+            m(s2),
             m("0"),
             m(str(k + 2)),
         ]
@@ -450,14 +456,14 @@ def h_two_triangle_2d(rng):
     a2 = rng.randint(a1 + 12, 68)
     ab = h / math.tan(math.radians(a1))
     db = h / math.tan(math.radians(a2))
-    ad = round(ab - db, 2)
+    ad = round_half_up(ab - db, 2)
     ans = f"{fmt_fixed(ad, 2)} m"
     cands = [
-        round(ab + db, 2),
-        round(ab, 2),
-        round(db, 2),
-        round(ad + 4, 2),
-        round(max(1.0, ad - 4), 2),
+        round_half_up(ab + db, 2),
+        round_half_up(ab, 2),
+        round_half_up(db, 2),
+        round_half_up(ad + 4, 2),
+        round_half_up(max(1.0, ad - 4), 2),
     ]
     wrongs = numeric_wrongs(ad, lambda v: f"{fmt_fixed(v, 2)} m", extra=cands, positive_only=True)
     return {
@@ -469,9 +475,9 @@ def h_two_triangle_2d(rng):
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
-            f"In $\\triangle ABC$, $AB = \\frac{{{h}}}{{\\tan {a1}^\\circ}} = {ab:.2f}\\text{{ m}}$.",
-            f"In $\\triangle DBC$, $DB = \\frac{{{h}}}{{\\tan {a2}^\\circ}} = {db:.2f}\\text{{ m}}$.",
-            f"Subtract: $AD = AB - DB = {ans}$.",
+            f"In $\\triangle ABC$, $AB = \\frac{{{h}}}{{\\tan {a1}^\\circ}} = {ab:.4f}\\text{{ m}}$.",
+            f"In $\\triangle DBC$, $DB = \\frac{{{h}}}{{\\tan {a2}^\\circ}} = {db:.4f}\\text{{ m}}$.",
+            f"Subtract (retaining full precision): $AD = AB - DB = {ab - db:.4f}\\text{{ m}} \\approx {ans}$.",
             answer=ans,
         ),
     }
@@ -495,7 +501,8 @@ def h_trig_graph_params(rng):
         m(f"y = {lead}{fmt_signed_const(q - 1)}"),
         m(f"y = {y_max}\\{fn}\\, x{fmt_signed_const(y_min)}"),
     ]
-    extra_pt = f"and passes through ${coord(0, y0)}$ and ${coord(90, a + q if fn == 'sin' else q)}$"
+    y90 = a + q if fn == "sin" else q
+    extra_pt = f"and passes through $(0^\\circ; {y0})$ and $(90^\\circ; {y90})$"
     return {
         "q": (
             f"A trigonometric graph of the form $y = a\\{fn}\\, x + q$ has a maximum value of ${y_max}$, "

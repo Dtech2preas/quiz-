@@ -1,7 +1,15 @@
 """Grade 10 Agricultural Sciences — Plant Studies: Crops & Production (Paper 2, Terms 3-4)."""
 from agrisci10_common import (
-    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, fmt_rand, numeric_distractors, rand_distractors, memo
+    KNOW, COMP, EVAL, AgriSci10Bank, fmt_num, fmt_qty, fmt_rand, numeric_distractors, rand_distractors, round_half_up, memo
 )
+
+
+def _cap_sent(s: str) -> str:
+    s = s.strip()
+    if not s:
+        return s
+    s = s[0].upper() + s[1:]
+    return s if s.endswith(".") else s + "."
 
 bank = AgriSci10Bank(
     filename="paper2_agrisci10_plant_studies_crops.json",
@@ -91,7 +99,7 @@ def easy_lucerne_forestry_role(rng):
           "a root vegetable grown in acidic peat bogs",
           "a non-legume grass that depletes soil nitrogen rapidly",
           "a fibre crop harvested for linen textiles"]),
-        ("Commercial agroforestry windbreaks", "reduce wind erosion, lower crop moisture loss, and provide shelter for livestock",
+        ("Commercial agroforestry windbreaks", "planted to reduce wind erosion, lower crop moisture loss, and provide shelter for livestock",
          ["increase soil salinity in irrigated orchards",
           "eliminate the need for soil nutrients completely",
           "replace all cereal crops on arable farmland",
@@ -101,13 +109,14 @@ def easy_lucerne_forestry_role(rng):
     ]
     subj, ans, wrongs = rng.choice(cases)
     q = f"Which statement accurately describes {subj} in South African farming systems?"
+    verb = "are" if subj.startswith("Commercial") else "is"
     m = memo(
-        f"Topic: {subj}",
+        f"Topic: {subj}.",
         "Fodder legumes and farm forestry trees support sustainable livestock and soil conservation.",
-        f"{subj} is {ans}.",
-        ans,
+        f"{subj} {verb} {ans}.",
+        f"Answer: {_cap_sent(ans)}",
     )
-    return {"q": q, "a": ans, "wrongs": wrongs, "memo": m}
+    return {"q": q, "a": _cap_sent(ans), "wrongs": [_cap_sent(w) for w in wrongs], "memo": m}
 
 
 @bank.archetype("easy", "Yield and Economics", KNOW, term=3)
@@ -141,7 +150,10 @@ def med_seeding_rate_total(rng):
         f"Seed is sold in {bag_size} kg bags. How many full bags of seed must the farmer buy?"
     )
     a = fmt_qty(bags, "bags", dp=0)
-    wrongs = numeric_distractors(bags, "bags", rng, dp=0)
+    wrongs = [
+        "1 bag" if w.startswith("$1\\text{") else w
+        for w in numeric_distractors(bags, "bags", rng, dp=0)
+    ]
     m = memo(
         f"Area = {area} ha, seeding rate = {rate} kg/ha, bag size = {bag_size} kg",
         "Total seed required = Area x Seeding rate; Bags = ceil(Total seed / Bag size).",
@@ -234,13 +246,13 @@ def hard_germination_adjusted_seeding(rng):
     area = rng.randint(8, 40)
     pls_frac = (germ_pct / 100.0) * (purity_pct / 100.0)
     adj_rate = target_kg_ha / pls_frac
-    total_kg = round(adj_rate * area, 1)
+    total_kg = round_half_up(adj_rate * area, 1)
     q = (
         f"A recommended pure-live-seed (PLS) sowing rate for pasture grass is {target_kg_ha} kg/ha. "
         f"The seed lot has {germ_pct}% germination and {purity_pct}% purity. "
         f"Calculate the total mass of commercial seed (in kg, to 1 decimal place) needed to sow {area} ha."
     )
-    a = fmt_qty(total_kg, "kg", dp=1)
+    a = fmt_qty(total_kg, "kg", dp=1, fixed=True)
     wrongs = numeric_distractors(total_kg, "kg", rng, dp=1)
     m = memo(
         f"Target PLS = {target_kg_ha} kg/ha, germination = {germ_pct}%, purity = {purity_pct}%, area = {area} ha",
@@ -328,12 +340,12 @@ def hard_silage_harvest_tonnage(rng):
     dm_yield = rng.choice([10.5, 11.2, 12.0, 13.5, 14.0])
     dm_pct = rng.choice([30, 32, 35])
     fresh_t_ha = dm_yield / (dm_pct / 100.0)
-    total_fresh = round(fresh_t_ha * area, 1)
+    total_fresh = round_half_up(fresh_t_ha * area, 1)
     q = (
         f"A {area} ha fodder maize crop is harvested for silage at {dm_pct}% dry matter (DM), "
         f"yielding {fmt_num(dm_yield, 1)} t DM/ha. Calculate the total fresh (wet) silage mass harvested in tonnes (to 1 decimal place)."
     )
-    a = fmt_qty(total_fresh, "t", dp=1)
+    a = fmt_qty(total_fresh, "t", dp=1, fixed=True)
     wrongs = numeric_distractors(total_fresh, "t", rng, dp=1)
     m = memo(
         f"Area = {area} ha, DM yield = {fmt_num(dm_yield, 1)} t/ha, DM% = {dm_pct}%",

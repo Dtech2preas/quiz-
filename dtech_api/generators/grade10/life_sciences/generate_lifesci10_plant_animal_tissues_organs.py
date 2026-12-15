@@ -90,7 +90,7 @@ def easy_leaf_layers(rng):
         ("Waxy cuticle", "waterproof layer on the upper epidermis that reduces water loss by evaporation"),
         ("Palisade mesophyll", "tightly packed, elongated cells rich in chloroplasts beneath the upper epidermis for maximum light absorption"),
         ("Spongy mesophyll", "loosely packed cells with large intercellular air spaces for gaseous exchange ($\\text{CO}_2$ and $\\text{O}_2$)"),
-        ("Guard cells and stomata", "regulate the opening and closing of pores for gas exchange and transpiration"),
+        ("Guard cells and stomata", "pair of specialised epidermal cells that regulate the opening and closing of pores for gas exchange and transpiration"),
         ("Vascular bundle (vein)", "contains xylem and phloem to transport water in and sugars out of the leaf"),
     ]
     ans, desc = rng.choice(layers)
@@ -227,26 +227,28 @@ def med_blood_cell_ratio_or_count(rng):
 
 @bank.archetype("medium", "Plant Tissues", UND)
 def med_collenchyma_vs_sclerenchyma(rng):
-    ask_coll = rng.choice([True, False])
-    if ask_coll:
-        return {
-            "q": "Why is collenchyma rather than sclerenchyma found just beneath the epidermis of young, growing herbaceous stems?",
-            "a": "Collenchyma cells are living and flexible, allowing the stem to grow and bend without snapping.",
-            "wrongs": [
-                "Collenchyma cells are dead and lignified, preventing any stem growth.",
-                "Sclerenchyma cells carry out photosynthesis more rapidly.",
-                "Collenchyma transports water faster than xylem.",
-                "Sclerenchyma cells have no cell walls.",
-                "Collenchyma is waterproof and blocks all gas exchange.",
-                "Sclerenchyma only occurs in animal tendons.",
-            ],
-            "memo": memo(
-                "Given: Comparing collenchyma vs sclerenchyma in young stems.",
-                "Structure-function: Collenchyma (living, cellulose thickenings at corners) allows elongation; sclerenchyma (dead, lignified) is rigid.",
-                "Apply: Growing stems need flexible support.",
-                "Answer: Collenchyma cells are living and flexible.",
-            ),
-        }
+    return {
+        "q": "Why is collenchyma rather than sclerenchyma found just beneath the epidermis of young, growing herbaceous stems?",
+        "a": "Collenchyma cells are living and flexible, allowing the stem to grow and bend without snapping.",
+        "wrongs": [
+            "Collenchyma cells are dead and lignified, preventing any stem growth.",
+            "Sclerenchyma cells carry out photosynthesis more rapidly.",
+            "Collenchyma transports water faster than xylem.",
+            "Sclerenchyma cells have no cell walls.",
+            "Collenchyma is waterproof and blocks all gas exchange.",
+            "Sclerenchyma only occurs in animal tendons.",
+        ],
+        "memo": memo(
+            "Given: Comparing collenchyma vs sclerenchyma in young stems.",
+            "Structure-function: Collenchyma (living, cellulose thickenings at corners) allows elongation; sclerenchyma (dead, lignified) is rigid.",
+            "Apply: Growing stems need flexible support.",
+            "Answer: Collenchyma cells are living and flexible.",
+        ),
+    }
+
+
+@bank.archetype("medium", "Animal Tissues", UND)
+def med_tendons_ligaments_connective(rng):
     return {
         "q": "Explain why tendons (attaching muscle to bone) and ligaments (joining bone to bone) are classified as dense connective tissues.",
         "a": "They consist of tightly packed collagen fibres (with fibroblasts) embedded in an extracellular matrix that withstands high tensile forces.",

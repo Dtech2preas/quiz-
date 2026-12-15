@@ -9,6 +9,7 @@ from acc10_common import (  # noqa: E402
     LOW,
     MID,
     Acc10Bank,
+    fmt_fixed,
     fmt_num,
     fmt_rand,
     memo,
@@ -35,7 +36,7 @@ def easy_straight_line_depreciation(rng):
     cost = rng.randrange(40000, 280000, 10000)
     rate = rng.choice([10, 15, 20, 25])
     dep = cost * (rate / 100.0)
-    asset = rng.choice(["delivery vehicle", "computer system", "office equipment", "machinery"])
+    asset = rng.choice(["delivery vehicle", "computer system", "office equipment", "machine"])
     return {
         "q": f"A {asset} has an original cost price of {fmt_rand(cost, 0)} and is depreciated at ${rate}\\%$ per annum on cost (straight-line method). Calculate the annual depreciation.",
         "a": fmt_rand(dep, 0),
@@ -106,20 +107,20 @@ def easy_current_ratio_calc(rng):
     ratio = ca / cl
     return {
         "q": f"A sole trader's Balance Sheet shows Current Assets of {fmt_rand(ca, 0)} and Current Liabilities of {fmt_rand(cl, 0)}. Calculate the Current Ratio (to 2 decimal places).",
-        "a": f"${fmt_num(ratio, 2)} : 1$",
+        "a": f"${fmt_fixed(ratio, 2)} : 1$",
         "wrongs": [
-            f"$1 : {fmt_num(ratio, 2)}$",
-            f"${fmt_num(ratio * 2, 2)} : 1$",
-            f"${fmt_num(ratio / 2.0, 2)} : 1$",
-            f"${fmt_num(cl / ca, 2)} : 1$",
-            f"${fmt_num(ratio + 0.5, 2)} : 1$",
-            f"${fmt_num(max(0.1, ratio - 0.5), 2)} : 1$",
+            f"$1 : {fmt_fixed(ratio, 2)}$",
+            f"${fmt_fixed(ratio * 2, 2)} : 1$",
+            f"${fmt_fixed(ratio / 2.0, 2)} : 1$",
+            f"${fmt_fixed(cl / ca, 2)} : 1$",
+            f"${fmt_fixed(ratio + 0.5, 2)} : 1$",
+            f"${fmt_fixed(max(0.1, ratio - 0.5), 2)} : 1$",
         ],
         "memo": memo(
-            f"Given: Current Assets $= {fmt_rand(ca, 0)}$, Current Liabilities $= {fmt_rand(cl, 0)}$.",
+            f"Given: Current Assets $= \\text{{R}}{fmt_num(ca, 0)}$, Current Liabilities $= \\text{{R}}{fmt_num(cl, 0)}$.",
             "Formula: $\\text{Current Ratio} = \\text{Current Assets} : \\text{Current Liabilities}$.",
             f"Substitute: $\\frac{{{ca}}}{{{cl}}} : 1$.",
-            f"Answer: ${fmt_num(ratio, 2)} : 1$.",
+            f"Answer: ${fmt_fixed(ratio, 2)} : 1$.",
         ),
     }
 
@@ -206,20 +207,20 @@ def med_acid_test_ratio(rng):
     acid = quick_assets / cl
     return {
         "q": f"Current Assets consist of Trading Stock {fmt_rand(stock, 0)}, Debtors {fmt_rand(debtors, 0)}, and Cash {fmt_rand(cash, 0)}. Current Liabilities are {fmt_rand(cl, 0)}. Calculate the Acid-Test Ratio (to 2 decimal places).",
-        "a": f"${fmt_num(acid, 2)} : 1$",
+        "a": f"${fmt_fixed(acid, 2)} : 1$",
         "wrongs": [
-            f"${fmt_num((stock + debtors + cash) / cl, 2)} : 1$",
-            f"$1 : {fmt_num(acid, 2)}$",
-            f"${fmt_num(acid * 2, 2)} : 1$",
-            f"${fmt_num(acid / 2.0, 2)} : 1$",
-            f"${fmt_num(cash / cl, 2)} : 1$",
-            f"${fmt_num(acid + 0.4, 2)} : 1$",
+            f"${fmt_fixed((stock + debtors + cash) / cl, 2)} : 1$",
+            f"$1 : {fmt_fixed(acid, 2)}$",
+            f"${fmt_fixed(acid * 2, 2)} : 1$",
+            f"${fmt_fixed(acid / 2.0, 2)} : 1$",
+            f"${fmt_fixed(cash / cl, 2)} : 1$",
+            f"${fmt_fixed(acid + 0.4, 2)} : 1$",
         ],
         "memo": memo(
-            f"Given: Quick Assets (excl. stock) $= {fmt_rand(debtors, 0)} + {fmt_rand(cash, 0)} = {fmt_rand(quick_assets, 0)}$; $CL = {fmt_rand(cl, 0)}$.",
+            f"Given: Quick Assets (excl. stock) $= \\text{{R}}{fmt_num(debtors, 0)} + \\text{{R}}{fmt_num(cash, 0)} = \\text{{R}}{fmt_num(quick_assets, 0)}$; $CL = \\text{{R}}{fmt_num(cl, 0)}$.",
             "Formula: $\\text{Acid-Test Ratio} = (\\text{Current Assets} - \\text{Inventories}) : \\text{Current Liabilities}$.",
             f"Substitute: $\\frac{{{quick_assets}}}{{{cl}}} : 1$.",
-            f"Answer: ${fmt_num(acid, 2)} : 1$.",
+            f"Answer: ${fmt_fixed(acid, 2)} : 1$.",
         ),
     }
 
@@ -300,13 +301,16 @@ def hard_fixed_asset_carrying_value_note(rng):
 
 @bank.archetype("hard", "Financial Statement Ratios", HIGH, weight=2.5)
 def hard_liquidity_solvency_evaluation(rng):
-    ca = rng.randrange(40000, 90000, 5000)
-    stock = rng.randrange(25000, ca - 10000, 5000)
-    cl = rng.randrange(45000, 85000, 5000)
+    cl = rng.randrange(40000, 85000, 5000)
+    curr_mult = rng.choice([1.4, 1.5, 1.6, 1.8, 2.0])
+    acid_mult = rng.choice([0.35, 0.45, 0.55, 0.60])
+    ca = int(round(cl * curr_mult / 1000.0)) * 1000
+    quick = int(round(cl * acid_mult / 1000.0)) * 1000
+    stock = ca - quick
     curr_r = ca / cl
-    acid_r = (ca - stock) / cl
+    acid_r = quick / cl
     return {
-        "q": f"A business has a Current Ratio of ${fmt_num(curr_r, 2)} : 1$ (Current Assets {fmt_rand(ca, 0)}, including {fmt_rand(stock, 0)} Trading Stock) and an Acid-Test Ratio of ${fmt_num(acid_r, 2)} : 1$ (Current Liabilities {fmt_rand(cl, 0)}). What liquidity risk does this reveal?",
+        "q": f"A business has a Current Ratio of ${fmt_fixed(curr_r, 2)} : 1$ (Current Assets {fmt_rand(ca, 0)}, including {fmt_rand(stock, 0)} Trading Stock) and an Acid-Test Ratio of ${fmt_fixed(acid_r, 2)} : 1$ (Current Liabilities {fmt_rand(cl, 0)}). What liquidity risk does this reveal?",
         "a": "Too much cash is tied up in slow-moving Trading Stock, leaving insufficient liquid assets to pay short-term debts promptly.",
         "wrongs": [
             "The business is insolvent because Total Assets are less than Total Liabilities.",

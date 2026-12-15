@@ -169,7 +169,7 @@ def med_net_salary_and_employer_cost(rng):
     tot_ded = paye + uif + pension_emp + med_emp
     net = gross - tot_ded
     return {
-        "q": f"An employee's gross salary is {fmt_rand(gross, 0)}. Deductions are PAYE {fmt_rand(paye)}, UIF {fmt_rand(uif)}, Pension {fmt_rand(pension_emp)}, and Medical Aid {fmt_rand(med_emp, 0)}. Calculate the net salary.",
+        "q": f"An employee's gross salary is {fmt_rand(gross)}. Deductions are PAYE {fmt_rand(paye)}, UIF {fmt_rand(uif)}, Pension {fmt_rand(pension_emp)}, and Medical Aid {fmt_rand(med_emp)}. Calculate the net salary.",
         "a": fmt_rand(net),
         "wrongs": rand_distractors(net, rng, extras=[tot_ded, gross - paye, net + med_emp, gross + tot_ded]),
         "memo": memo(

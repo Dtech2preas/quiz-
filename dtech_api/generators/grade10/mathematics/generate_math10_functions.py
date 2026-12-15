@@ -248,7 +248,7 @@ def m_parabola_sign_interval(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Find the $x$-intercepts by setting $f(x) = 0$: ${eq} = 0 \\implies x^2 = {k * k} \\implies x = \\pm {k}$.",
-            f"Since $a = {a} {'< 0 (concave down)' if a < 0 else '> 0 (concave up)'}$, the graph is on or above the $x$-axis for ${ans.strip('$')}$.",
+            f"Since $a = {a} < 0$ (concave down)" if a < 0 else f"Since $a = {a} > 0$ (concave up)" + f", the graph is on or above the $x$-axis for ${ans.strip('$')}$.",
             answer=ans,
         ),
         "diagram": {
@@ -293,13 +293,13 @@ def m_hyperbola_sym(rng):
     a = nonzero(rng, -6, 6)
     q = nonzero(rng, -8, 8)
     pos = rng.choice([True, False])
-    ans = m(f"y = x {fmt_signed_const(q)}") if pos else m(f"y = -x {fmt_signed_const(q)}")
+    ans = m(f"y = x{fmt_signed_const(q)}") if pos else m(f"y = -x{fmt_signed_const(q)}")
     wrongs = [
-        m(f"y = -x {fmt_signed_const(q)}") if pos else m(f"y = x {fmt_signed_const(q)}"),
-        m(f"y = x {fmt_signed_const(-q)}"),
-        m(f"y = -x {fmt_signed_const(-q)}"),
-        m(f"y = x {fmt_signed_const(q + 1)}"),
-        m(f"y = x {fmt_signed_const(q - 1)}"),
+        m(f"y = -x{fmt_signed_const(q)}") if pos else m(f"y = x{fmt_signed_const(q)}"),
+        m(f"y = x{fmt_signed_const(-q)}"),
+        m(f"y = -x{fmt_signed_const(-q)}"),
+        m(f"y = x{fmt_signed_const(q + 1)}"),
+        m(f"y = x{fmt_signed_const(q - 1)}"),
         m(f"y = {fmt_linear(a if abs(a) > 1 else 2, q)}"),
     ]
     kind_txt = "positive" if pos else "negative"
@@ -418,10 +418,12 @@ def h_vertical_length_ab(rng):
     if yf == yg:
         return None
     dist = abs(yf - yg)
-    ans = f"{dist} units"
-    wrongs = [f"{v} units" for v in [abs(yf + yg), dist + 1, max(1, dist - 1), dist + 2, abs(yf), abs(yg), dist + 3] if v != dist]
+    unit_lbl = "unit" if dist == 1 else "units"
+    ans = f"{dist} {unit_lbl}"
+    wrongs = [f"{v} {'unit' if v == 1 else 'units'}" for v in [abs(yf + yg), dist + 1, max(1, dist - 1), dist + 2, abs(yf), abs(yg), dist + 3] if v != dist]
     f_eq = _fmt_parab(a, q)
     g_eq = fmt_linear(m_l, c_l)
+    yg_disp = f"({yg})" if yg < 0 else str(yg)
     return {
         "q": (
             f"Given $f(x) = {f_eq}$ and $g(x) = {g_eq}$. Points $A$ on $f$ and $B$ on $g$ both lie on the vertical line $x = {k}$. "
@@ -431,7 +433,7 @@ def h_vertical_length_ab(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Evaluate both functions at $x = {k}$: $f({k}) = {yf}$ and $g({k}) = {yg}$.",
-            f"The vertical distance is $|f({k}) - g({k})| = |{yf} - ({yg})| = {dist}$ units.",
+            f"The vertical distance is $|f({k}) - g({k})| = |{yf} - {yg_disp}| = {dist}$ {unit_lbl}.",
             answer=ans,
         ),
     }

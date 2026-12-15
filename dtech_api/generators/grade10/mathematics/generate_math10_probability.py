@@ -247,7 +247,7 @@ def m_venn_counts(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Find the Venn regions: only $A = {only_a + both} - {both} = {only_a}$, only $B = {only_b + both} - {both} = {only_b}$, both $= {both}$, neither $= {neither}$.",
-            f"Favourable count for {desc} is ${num}$ out of ${tot}$, giving $\\frac{{{num}}}{{{tot}}} = {fmt_frac(p.numerator, p.denominator)}$.",
+            f"Favourable count for {desc} is ${num}$ out of ${tot}$, giving $P = {fmt_frac(p.numerator, p.denominator)}$.",
             answer=ans,
         ),
         "diagram": {
