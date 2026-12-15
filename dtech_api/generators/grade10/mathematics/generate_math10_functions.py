@@ -143,6 +143,7 @@ def e_hyperbola_asymp(rng):
             "a": a,
             "p": 0,
             "q": q,
+            "show_asymptote_values": False,
             "title": f"g(x) = {a}/x {'+' if q > 0 else '-'} {abs(q)}",
         },
     }
@@ -177,7 +178,11 @@ def e_exp_asymp_yint(rng):
         ),
         "diagram": {
             "type": "exponential_log_graph",
+            "a": a,
+            "q": q,
             "base": b,
+            "func_label": "y = h(x)",
+            "show_asymptote_value": True,
             "only_exp": True,
             "hide_inverse": True,
             "title": f"h(x) = {a}·{b}^x {'+' if q > 0 else '-'} {abs(q)}",

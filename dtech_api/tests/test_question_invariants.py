@@ -142,6 +142,52 @@ def run_invariants() -> list[str]:
                     if "\\tan 30^\\circ" in qt and "\\frac{3}{\\sqrt{3}}" in ans:
                         failures.append(f"{subj}/{topic} {qid}: unrationalized 3/sqrt(3) in {ans}")
 
+                    # Grade 10 Math regression checks
+                    if subj == "mathematics":
+                        if re.search(r"\\frac\{([^}]+)\}\{([^}]+)\}\s*=\s*\\frac\{\1\}\{\2\}", exp):
+                            failures.append(f"{subj}/{topic} {qid}: redundant fraction identity in memo")
+                        if topic == "probability":
+                            for w in wrongs:
+                                mw = re.fullmatch(r"\$?(\d+\.\d+)\$?", w.strip())
+                                if mw and (float(mw.group(1)) < 0.0 or float(mw.group(1)) > 1.0):
+                                    failures.append(f"{subj}/{topic} {qid}: out-of-range probability distractor '{w}'")
+                        if diag_mode == "svg" and isinstance(q.get("diagram"), dict):
+                            d_cfg = q["diagram"]
+                            svg = str(q.get("diagram_svg") or "")
+                            if d_cfg.get("type") == "histogram_frequency":
+                                if not d_cfg.get("bins") or not d_cfg.get("freqs"):
+                                    failures.append(f"{subj}/{topic} {qid}: histogram_frequency missing bins/freqs")
+                                else:
+                                    for freq_val in d_cfg["freqs"]:
+                                        if f">{freq_val}<" not in svg:
+                                            failures.append(f"{subj}/{topic} {qid}: histogram SVG missing freq {freq_val}")
+                            if d_cfg.get("type") == "hyperbola_graph" and "Write down the equations of the asymptotes" in qt:
+                                q_param = d_cfg.get("q")
+                                if q_param is not None and f">y = {q_param}<" in svg:
+                                    failures.append(f"{subj}/{topic} {qid}: hyperbola SVG leaks asymptote y = {q_param}")
+
+    # Cross-seed ID stability check (no colliding IDs for different questions)
+    p111, _ = engine.generate_questions("10", "mathematics", topic="algebra", count=30, seed=111, include_indev=True)
+    p222, _ = engine.generate_questions("10", "mathematics", topic="algebra", count=30, seed=222, include_indev=True)
+    id_map_111 = {q["id"]: q["question"] for q in p111["questions"]}
+    for q in p222["questions"]:
+        if q["id"] in id_map_111 and id_map_111[q["id"]] != q["question"]:
+            failures.append(f"id_collision: {q['id']} reused for different questions across seeds")
+
+    # Public catalog & selective Grade 10 Math promotion check
+    pub_cat = registry.get_catalog(include_indev=False)
+    if pub_cat["total_topics"] != 120:
+        failures.append(f"public catalog total_topics={pub_cat['total_topics']} (expected 120)")
+    if "10" not in pub_cat["grades"]:
+        failures.append("public catalog missing Grade 10")
+    else:
+        g10_subjs = list(pub_cat["grades"]["10"]["subjects"].keys())
+        if g10_subjs != ["mathematics"]:
+            failures.append(f"public Grade 10 subjects={g10_subjs} (expected ['mathematics'])")
+    _, acc_err = engine.generate_questions("10", "accounting", count=5, include_indev=False)
+    if not acc_err or acc_err[0] != 404:
+        failures.append(f"expected 404 for public grade=10 accounting, got {acc_err}")
+
     print(f"Invariant suite checked {total_checked} questions across {len(SUBJECTS)} subjects.")
     return failures
 

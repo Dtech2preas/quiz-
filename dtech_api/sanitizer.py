@@ -567,11 +567,18 @@ def _format_like(val: float, use_commas: bool, decimals: int) -> str:
     return f"{rounded:,}" if use_commas else str(rounded)
 
 
+_PROB_DECIMAL_Q_RE = re.compile(
+    r"\b(?:probability|venn\s+diagram|addition\s+rule|mutually\s+exclusive|independent\s+events?|complement(?:ary)?\s+event)\b|P\s*\(",
+    re.IGNORECASE,
+)
+
+
 def synthesize_fallback_distractors(
     correct_answer: str,
     existing_keys: Set[str],
     needed: int,
     rng: Optional[random.Random] = None,
+    is_prob_decimal: bool = False,
 ) -> List[str]:
     """Generate clean, non-colliding numeric distractors matching correct format."""
     if needed <= 0:
@@ -617,8 +624,12 @@ def synthesize_fallback_distractors(
     gen_rng.shuffle(factors)
 
     candidates: List[float] = []
+    if is_prob_decimal:
+        for delta in (-0.15, -0.10, -0.05, 0.05, 0.10, 0.15, -0.20, 0.20):
+            candidates.append(base_val + delta)
+        candidates.append(1.0 - base_val)
     if abs(base_val) < 1e-9:
-        candidates.extend([1.0, 2.0, 4.0, 5.0, 8.0, 10.0, 12.0, 15.0])
+        candidates.extend([1.0, 2.0, 4.0, 5.0, 8.0, 10.0, 12.0, 15.0] if not is_prob_decimal else [0.05, 0.10, 0.15, 0.20, 0.25, 0.50])
     else:
         for f in factors:
             candidates.append(base_val * f)
@@ -636,6 +647,8 @@ def synthesize_fallback_distractors(
         if base_val >= 0 and cand_r < 0:
             continue
         if is_pct and (cand_r < 0 or cand_r > 100):
+            continue
+        if is_prob_decimal and (cand_r < 0.0 or cand_r > 1.0):
             continue
         if abs(cand_r - base_val) < (10 ** (-decimals - 1) if decimals > 0 else 0.5):
             continue
@@ -687,6 +700,14 @@ def sanitize_question(
     corr_dp = len(corr_num_m.group(2).split(".")[1]) if (corr_num_m and "." in corr_num_m.group(2)) else 0
     q_text = str(q.get("question", ""))
     part_of_whole_pct = bool(_PART_OF_WHOLE_PCT_RE.search(q_text) and not _GROWTH_OR_MARKUP_RE.search(q_text))
+    is_prob_decimal = False
+    if corr_num_m and "%" not in corr and corr_num_m.group(3).strip("$ .") == "" and _PROB_DECIMAL_Q_RE.search(q_text):
+        try:
+            cval = float(corr_num_m.group(2).replace(",", "").replace(" ", ""))
+            if 0.0 <= cval <= 1.0:
+                is_prob_decimal = True
+        except ValueError:
+            pass
 
     seen_keys: Set[str] = {corr_key} if corr_key else set()
     clean_wrongs: List[str] = []
@@ -716,6 +737,15 @@ def sanitize_question(
                         continue
                 except ValueError:
                     pass
+        if is_prob_decimal:
+            pm = _NUMERIC_CHOICE_RE.match(w_clean)
+            if pm and "%" not in pm.group(3) and pm.group(3).strip("$ .") == "":
+                try:
+                    pval = float(pm.group(2).replace(",", "").replace(" ", ""))
+                    if pval < 0.0 or pval > 1.0:
+                        continue
+                except ValueError:
+                    pass
         wk = canonical_choice_key(w_clean)
         if not wk or wk in seen_keys:
             continue
@@ -725,7 +755,9 @@ def sanitize_question(
     if len(clean_wrongs) < MIN_WRONGS:
         need = MIN_WRONGS - len(clean_wrongs)
         clean_wrongs.extend(
-            synthesize_fallback_distractors(corr, seen_keys, need, rng=rng)
+            synthesize_fallback_distractors(
+                corr, seen_keys, need, rng=rng, is_prob_decimal=is_prob_decimal
+            )
         )
 
     q["wrong_answers_pool"] = clean_wrongs[:MAX_WRONGS]

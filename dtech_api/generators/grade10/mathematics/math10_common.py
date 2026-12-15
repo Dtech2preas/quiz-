@@ -289,23 +289,26 @@ def numeric_wrongs(
     positive_only: bool = False,
     integer: bool = False,
     spread: Sequence[float] = (),
+    max_val: Optional[float] = None,
 ) -> List[str]:
     """Plausible numeric distractors around ``val`` (formatted with ``fmt``)."""
     cands: List[float] = list(extra)
+    if val:
+        cands += [-val, val * 2, val / 2]
     scale = max(1.0, abs(val))
     if not spread:
         if integer:
-            spread = (1, -1, 2, -2, 3, -3, 5, -5, 10, -10)
+            spread = (2, -2, 3, -3, 5, -5, 4, -4, 10, -10, 1, -1)
         else:
             base = 10 ** math.floor(math.log10(scale)) if scale >= 1 else 1
-            spread = tuple(k * base * 0.1 for k in (1, -1, 2, -2, 5, -5, 10, -10))
+            spread = tuple(k * base * 0.1 for k in (2, -2, 5, -5, 10, -10, 1, -1))
     cands += [val + d for d in spread]
-    if val:
-        cands += [-val, val * 2, val / 2]
     out: List[str] = []
     seen = {canonical_key(fmt(val))}
     for c in cands:
         if positive_only and c <= 0:
+            continue
+        if max_val is not None and c > max_val:
             continue
         if integer and abs(c - round(c)) > 1e-9:
             continue

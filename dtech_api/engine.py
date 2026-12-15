@@ -5,6 +5,7 @@ from __future__ import annotations
 import builtins
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import os
@@ -411,6 +412,16 @@ def _sample_stratified(
     return _order_anti_adjacent([q for _, q in picked], rng)
 
 
+def _assign_stable_id(q: Dict[str, Any]) -> Dict[str, Any]:
+    """Assign a deterministic content-hashed ID so identical questions share IDs across seeds."""
+    raw_id = str(q.get("id") or "DTECH_Q").strip()
+    prefix = re.sub(r"_\d+$", "", raw_id) or raw_id
+    payload = f"{q.get('question', '')}|{q.get('correct_answer', '')}".encode("utf-8")
+    digest = hashlib.sha1(payload).hexdigest()[:8]
+    q["id"] = f"{prefix}_{digest}"
+    return q
+
+
 def _run_topic_pool(
     spec: TopicSpec,
     seed: Optional[int],
@@ -428,19 +439,27 @@ def _run_topic_pool(
         )
         qs = _extract_topic_questions(spec, captured)
         if qs:
-            return _dedupe_questions(sanitize_pool(qs, seed=effective_seed))
+            return _dedupe_questions(
+                [_assign_stable_id(q) for q in sanitize_pool(qs, seed=effective_seed)]
+            )
     except Exception:
         if seed is None:
             # Retry with generator's built-in seed if tightly bounded assertions failed.
             captured = _execute_script_once(spec, override_seed=None, target_count=None)
             return _dedupe_questions(
-                sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
+                [
+                    _assign_stable_id(q)
+                    for q in sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
+                ]
             )
         raise
 
     captured = _execute_script_once(spec, override_seed=None, target_count=None)
     return _dedupe_questions(
-        sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
+        [
+            _assign_stable_id(q)
+            for q in sanitize_pool(_extract_topic_questions(spec, captured), seed=effective_seed)
+        ]
     )
 
 

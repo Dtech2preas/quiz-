@@ -58,6 +58,8 @@ def e_sohcahtoa_ratio(rng):
         Fraction(num, den + 1),
     ]
     wrongs = [m(fmt_frac(x.numerator, x.denominator)) for x in cands if x != f_ans]
+    simp_r = fmt_frac(f_ans.numerator, f_ans.denominator)
+    ratio_step = f"\\frac{{{num}}}{{{den}}} = {simp_r}" if (num != f_ans.numerator or den != f_ans.denominator) else simp_r
     return {
         "q": (
             f"In right-angled $\\triangle ABC$ with $\\hat{{B}} = 90^\\circ$, $BC = {opp}$, $AB = {adj}$, and $AC = {hyp}$. "
@@ -67,7 +69,7 @@ def e_sohcahtoa_ratio(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Relative to angle $A$, opposite $= BC = {opp}$, adjacent $= AB = {adj}$, and hypotenuse $= AC = {hyp}$.",
-            f"Apply $\\{fn}\\, A$: $\\frac{{{num}}}{{{den}}} = {fmt_frac(f_ans.numerator, f_ans.denominator)}$.",
+            f"Apply $\\{fn}\\, A$: ${ratio_step}$.",
             answer=ans,
         ),
         "diagram": {
@@ -187,6 +189,8 @@ def e_reciprocal_ratios(rng):
         Fraction(num, den + 1),
     ]
     wrongs = [m(fmt_frac(x.numerator, x.denominator)) for x in cands if x != f_ans]
+    simp_r = fmt_frac(f_ans.numerator, f_ans.denominator)
+    ratio_step = f"\\frac{{{num}}}{{{den}}} = {simp_r}" if (num != f_ans.numerator or den != f_ans.denominator) else simp_r
     return {
         "q": (
             f"In right-angled $\\triangle ABC$ with $\\hat{{B}} = 90^\\circ$, $BC = {opp}$, $AB = {adj}$, and $AC = {hyp}$. "
@@ -196,7 +200,7 @@ def e_reciprocal_ratios(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Use the reciprocal definitions ($\\csc = \\frac{{\\text{{hyp}}}}{{\\text{{opp}}}}$, $\\sec = \\frac{{\\text{{hyp}}}}{{\\text{{adj}}}}$, $\\cot = \\frac{{\\text{{adj}}}}{{\\text{{opp}}}}$).",
-            f"Substitute the sides: ${fn}\\, A = \\frac{{{num}}}{{{den}}} = {fmt_frac(f_ans.numerator, f_ans.denominator)}$.",
+            f"Substitute the sides: ${fn}\\, A = {ratio_step}$.",
             answer=ans,
         ),
     }

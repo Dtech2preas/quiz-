@@ -32,7 +32,7 @@ app = FastAPI(
     title="D-TECH CAPS Question Generation API",
     version="1.0.0",
     description=(
-        "Deterministic, parametric South African CAPS Grade 11 & 12 question "
+        "Deterministic, parametric South African CAPS Grade 10, 11 & 12 question "
         "generator with engineered distractors and SVG diagram support."
     ),
     docs_url=None if _LOCKDOWN_ENABLED else "/docs",
@@ -114,7 +114,7 @@ def health_head() -> Response:
 @app.get("/v1/catalog")
 def catalog(
     request: Request,
-    grade: Optional[str] = Query(default=None, description="Grade filter, e.g. 11 or 12"),
+    grade: Optional[str] = Query(default=None, description="Grade filter, e.g. 10, 11, or 12"),
     subject: Optional[str] = Query(default=None, description="Subject filter, e.g. mathematics"),
 ) -> JSONResponse:
     include_indev = (request.headers.get("x-dtech-indev") or "").strip() == "1"
@@ -125,7 +125,7 @@ def catalog(
 @app.get("/v1/questions")
 def get_questions(
     request: Request,
-    grade: str = Query(..., description="Grade level: 11 or 12"),
+    grade: str = Query(..., description="Grade level: 10, 11, or 12"),
     subject: str = Query(..., description="Subject ID from /v1/catalog"),
     topic: str = Query("all", description="Topic ID, comma-separated IDs, or 'all'"),
     difficulty: str = Query("mixed", description="easy | medium | middle | hard | mixed"),

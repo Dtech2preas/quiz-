@@ -3118,6 +3118,27 @@
                 const hideInverseEq = cfg.hide_inverse !== false;
                 const onlyExp = cfg.only_exp === true;
                 const title = cfg.title || (onlyExp ? 'Exponential Function y = a·b^(x+p) + q' : 'Exponential and Inverse Functions (Reflection y = x)');
+                const qVal = cfg.q !== undefined ? Number(cfg.q) : -2;
+                const asymY = cy - Math.min(35, Math.max(-35, qVal * 8));
+                const asymLabel = (cfg.q !== undefined && cfg.show_asymptote_value !== false) ? `y = ${cfg.q}` : 'y = q';
+                const aNeg = cfg.a !== undefined && Number(cfg.a) < 0;
+                const decaying = cfg.base !== undefined && Number(cfg.base) > 0 && Number(cfg.base) < 1;
+                const funcLabel = cfg.func_label || 'y = f(x)';
+                let expPath;
+                let funcLabelY = 38;
+                if (!aNeg && !decaying) {
+                    expPath = `M 25 ${asymY - 4} Q ${cx} ${asymY - 10} ${cx + 45} ${asymY - 45} Q ${cx + 85} ${asymY - 85} 245 24`;
+                    funcLabelY = 36;
+                } else if (!aNeg && decaying) {
+                    expPath = `M 40 24 Q ${cx - 20} ${asymY - 75} ${cx + 25} ${asymY - 35} Q ${cx + 80} ${asymY - 8} 305 ${asymY - 4}`;
+                    funcLabelY = 36;
+                } else if (aNeg && !decaying) {
+                    expPath = `M 25 ${asymY + 4} Q ${cx} ${asymY + 10} ${cx + 45} ${asymY + 42} Q ${cx + 85} ${asymY + 75} 245 190`;
+                    funcLabelY = 175;
+                } else {
+                    expPath = `M 40 190 Q ${cx - 20} ${asymY + 70} ${cx + 25} ${asymY + 35} Q ${cx + 80} ${asymY + 8} 305 ${asymY + 4}`;
+                    funcLabelY = 175;
+                }
 
                 return `
                 <svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" class="dtech-svg">
@@ -3130,11 +3151,11 @@
 
                     ${onlyExp ? `
                     <!-- Horizontal Asymptote -->
-                    <line x1="20" y1="${cy + 20}" x2="315" y2="${cy + 20}" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="4,4"/>
-                    <text x="295" y="${cy + 34}" fill="${c.yellow}" font-size="9" text-anchor="end">y = q</text>
+                    <line x1="20" y1="${asymY}" x2="315" y2="${asymY}" stroke="${c.yellow}" stroke-width="1.5" stroke-dasharray="4,4"/>
+                    <text x="295" y="${asymY - 5}" fill="${c.yellow}" font-size="9" text-anchor="end">${asymLabel}</text>
                     <!-- Exponential Curve -->
-                    <path d="M 25 ${cy + 16} Q ${cx} ${cy + 10} ${cx + 45} ${cy - 30} Q ${cx + 85} ${cy - 75} 245 28" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
-                    <text x="250" y="38" fill="${c.blue}" font-size="10" font-weight="bold">y = f(x)</text>
+                    <path d="${expPath}" fill="none" stroke="${c.blue}" stroke-width="2.5"/>
+                    <text x="250" y="${funcLabelY}" fill="${c.blue}" font-size="10" font-weight="bold">${funcLabel}</text>
                     ` : `
                     <!-- Line of symmetry y = x -->
                     <line x1="30" y1="210" x2="220" y2="20" stroke="${c.muted}" stroke-width="1.2" stroke-dasharray="3,3"/>

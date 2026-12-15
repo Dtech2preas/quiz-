@@ -233,8 +233,14 @@ def _load_registry() -> Dict[str, Dict[str, Dict[str, TopicSpec]]]:
 
 # Grades / (grade, subject) pairs hidden from public endpoints while still accessible
 # inside the Admin In-Dev Curriculum Lab (via internal X-Dtech-Indev: 1 header).
-INDEV_GRADES = frozenset({"10"})
-INDEV_GRADE_SUBJECTS = frozenset()  # e.g. {("10", "physical_sciences")}
+INDEV_GRADES = frozenset()
+INDEV_GRADE_SUBJECTS = frozenset({
+    ("10", "accounting"),
+    ("10", "agricultural_sciences"),
+    ("10", "life_sciences"),
+    ("10", "mathematical_literacy"),
+    ("10", "physical_sciences"),
+})
 
 
 def is_indev(grade: Optional[str], subject: Optional[str] = None) -> bool:

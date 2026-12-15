@@ -234,11 +234,14 @@ def e_recurring_to_fraction(rng):
     cands = [m(fmt_frac(num, den * 10 // 9 if den == 9 else den + 1)), m(fmt_frac(num, 10 ** len(str(den)))),
              m(fmt_frac(num, 100)), m(fmt_frac(num + 1, den)), m(fmt_frac(den, num)), m(fmt_frac(num, 9 if den != 9 else 99)),
              m(fmt_frac(num, 90 if den != 90 else 99)), m(fmt_frac(num * 2, den))]
+    simp_s = fmt_frac(num, den)
+    raw_s = f"\\frac{{{num}}}{{{den}}}"
+    solve_eq = f"{raw_s} = {simp_s}" if raw_s != simp_s else simp_s
     return dict(
         q=f"Write ${dec}$ as a common fraction in its simplest form.",
         a=corr,
         wrongs=[c for c in cands if c != corr],
-        memo=memo(*steps, f"Solve and simplify: $x = \\frac{{{num}}}{{{den}}} = {fmt_frac(num, den)}$.", answer=corr),
+        memo=memo(*steps, f"Solve and simplify: $x = {solve_eq}$.", answer=corr),
     )
 
 

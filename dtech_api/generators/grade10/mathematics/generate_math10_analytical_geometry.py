@@ -104,13 +104,16 @@ def e_gradient(rng):
         grad + Fraction(1, 2),
     ]
     wrongs = [m(fmt_frac(c.numerator, c.denominator)) for c in cands if c != grad]
+    simp_g = fmt_frac(grad.numerator, grad.denominator)
+    dy, dx = y2 - y1, x2 - x1
+    grad_step = f"\\frac{{{dy}}}{{{dx}}} = {simp_g}" if (dy != grad.numerator or dx != grad.denominator) else simp_g
     return {
         "q": f"Calculate the gradient of the line passing through $P{coord(x1, y1)}$ and $Q{coord(x2, y2)}$.",
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
             f"Use $m = \\frac{{y_2 - y_1}}{{x_2 - x_1}}$: $m = \\frac{{{y2} - {par(y1)}}}{{{x2} - {par(x1)}}}$.",
-            f"Simplify: $m = \\frac{{{y2 - y1}}}{{{x2 - x1}}} = {fmt_frac(grad.numerator, grad.denominator)}$.",
+            f"Simplify: $m = {grad_step}$.",
             answer=ans,
         ),
     }

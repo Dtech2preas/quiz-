@@ -43,12 +43,12 @@ def e_ungrouped_stats(rng):
     if ask == "median":
         med = vals[n // 2]
         ans = str(med)
-        wrongs = numeric_wrongs(med, lambda v: str(int(round(v))), extra=[vals[n // 2 - 1], vals[n // 2 + 1], round(sum(vals) / n)], positive_only=True, integer=True)
+        wrongs = numeric_wrongs(med, lambda v: str(int(round(v))), extra=[vals[n // 2 - 1], vals[n // 2 + 1], round(sum(vals) / n), vals[-1] - vals[0], vals[0], vals[-1]], positive_only=True, integer=True)
         step = f"The ordered data has $n = {n}$ values, so the middle value is at position $\\frac{{{n} + 1}}{{2}} = {n // 2 + 1}$, which is ${med}$."
     elif ask == "range":
         r_val = vals[-1] - vals[0]
         ans = str(r_val)
-        wrongs = numeric_wrongs(r_val, lambda v: str(int(round(v))), extra=[vals[-1], vals[0], r_val + 2, max(1, r_val - 2)], positive_only=True, integer=True)
+        wrongs = numeric_wrongs(r_val, lambda v: str(int(round(v))), extra=[vals[-1], vals[0], vals[n // 2], round(sum(vals) / n), vals[-1] + vals[0]], positive_only=True, integer=True)
         step = f"Subtract the minimum from the maximum: $\\text{{Range}} = {vals[-1]} - {vals[0]} = {r_val}$."
     else:
         rem = sum(vals) % n
@@ -56,7 +56,7 @@ def e_ungrouped_stats(rng):
             vals[-1] += (n - rem)
         mean_val = sum(vals) // n
         ans = str(mean_val)
-        wrongs = numeric_wrongs(mean_val, lambda v: str(int(round(v))), extra=[vals[n // 2], vals[-1] - vals[0], mean_val + 2, max(1, mean_val - 2)], positive_only=True, integer=True)
+        wrongs = numeric_wrongs(mean_val, lambda v: str(int(round(v))), extra=[vals[n // 2], vals[-1] - vals[0], sum(vals), vals[0], vals[-1]], positive_only=True, integer=True)
         step = f"Divide the sum ${sum(vals)}$ by $n = {n}$: $\\bar{{x}} = \\frac{{{sum(vals)}}}{{{n}}} = {mean_val}$."
     shuffled = list(vals)
     rng.shuffle(shuffled)
@@ -137,7 +137,7 @@ def e_semi_iqr(rng):
     mx = min(99, q3 + rng.randint(8, 18))
     semi = (q3 - q1) / 2
     ans = fmt_num(semi, 1)
-    wrongs = numeric_wrongs(semi, lambda v: fmt_num(v, 1), extra=[q3 - q1, mx - mn, semi + 2, max(1, semi - 2)], positive_only=True)
+    wrongs = numeric_wrongs(semi, lambda v: fmt_num(v, 1), extra=[q3 - q1, mx - mn, (mx - mn) / 2, (q3 - med) / 2, (med - q1) / 2, (q3 + q1) / 2], positive_only=True)
     return {
         "q": (
             f"A dataset has five-number summary $({mn};\\; {q1};\\; {med};\\; {q3};\\; {mx})$. "
@@ -217,6 +217,8 @@ def m_grouped_mean(rng):
         ),
         "diagram": {
             "type": "histogram_frequency",
+            "bins": [f"[{start + i * w}; {start + (i + 1) * w})" for i in range(4)],
+            "freqs": list(freqs),
             "title": "Grouped Mark Distribution",
         },
     }
@@ -244,6 +246,8 @@ def m_modal_median_interval(rng):
         ),
         "diagram": {
             "type": "histogram_frequency",
+            "bins": list(intervals),
+            "freqs": list(freqs),
             "title": "Test Time Histogram",
         },
     }
@@ -262,7 +266,7 @@ def m_missing_x_from_mean(rng):
     mean_val = total // n
     vals_txt = "; ".join([str(v) for v in known] + ["x"])
     ans = str(x_ans)
-    wrongs = numeric_wrongs(x_ans, lambda v: str(int(round(v))), extra=[mean_val, x_ans + n, max(1, x_ans - n)], positive_only=True, integer=True)
+    wrongs = numeric_wrongs(x_ans, lambda v: str(int(round(v))), extra=[mean_val, total, sum(known), x_ans + n, max(1, x_ans - n), round(sum(known) / (n - 1))], positive_only=True, integer=True)
     return {
         "q": f"The mean of the ${n}$ numbers ${vals_txt}$ is ${mean_val}$. Determine the value of $x$.",
         "a": ans,
@@ -326,7 +330,7 @@ def h_percentile(rng):
     pos = (p * (n + 1)) // 100
     ans_val = vals[pos - 1]
     ans = str(ans_val)
-    wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[vals[max(0, pos - 2)], vals[min(n - 1, pos)], pos, p], positive_only=True, integer=True)
+    wrongs = numeric_wrongs(ans_val, lambda v: str(int(round(v))), extra=[vals[max(0, pos - 2)], vals[min(n - 1, pos)], vals[max(0, n - pos)], pos, p, vals[n // 2]], positive_only=True, integer=True)
     data_str = "; ".join(str(v) for v in vals)
     ord_pos = _ordinal(pos)
     ord_p = _ordinal(p)
@@ -409,6 +413,8 @@ def h_grouped_median_class(rng):
         ),
         "diagram": {
             "type": "histogram_frequency",
+            "bins": list(intervals),
+            "freqs": list(freqs),
             "title": "Grouped Frequency Histogram",
         },
     }

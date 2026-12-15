@@ -38,7 +38,7 @@ def e_next_term(rng):
     t = [a1 + i * d for i in range(5)]
     seq = ", ".join(str(v) for v in t[:4])
     ans = str(t[4])
-    wrongs = numeric_wrongs(t[4], lambda v: str(int(round(v))), extra=[t[3] + 1, t[3] - 1, t[4] + d, t[4] - d], integer=True)
+    wrongs = numeric_wrongs(t[4], lambda v: str(int(round(v))), extra=[t[3] + d * 2, t[3] - d, t[4] + d, t[4] - d, t[3] + abs(d), a1 + 5 * d], integer=True)
     return {
         "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Write down the next term.",
         "a": ans,
@@ -58,7 +58,7 @@ def e_first_diff(rng):
     t = [a1 + i * d for i in range(4)]
     seq = ", ".join(str(v) for v in t)
     ans = str(d)
-    wrongs = numeric_wrongs(d, lambda v: str(int(round(v))), extra=[-d, a1, d * 2], integer=True)
+    wrongs = numeric_wrongs(d, lambda v: str(int(round(v))), extra=[-d, a1, d * 2, t[2] - t[0], t[1] + t[0]], integer=True)
     return {
         "q": f"Determine the constant difference of the linear pattern: ${seq}; \\ldots$",
         "a": ans,
@@ -79,7 +79,7 @@ def e_eval_from_tn(rng):
     val = d * k + c
     expr = fmt_linear(d, c, var="n")
     ans = str(val)
-    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[d * (k - 1) + c, d * (k + 1) + c, d * k - c], integer=True)
+    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[d * (k - 1) + c, d * (k + 1) + c, d * k - c, -d * k + c, c * k + d], integer=True)
     return {
         "q": f"The general term of a number pattern is $T_n = {expr}$. Calculate the value of $T_{{{k}}}$.",
         "a": ans,
@@ -186,7 +186,7 @@ def m_find_tk_from_seq(rng):
     t = [d * i + c for i in range(1, 5)]
     seq = ", ".join(str(v) for v in t)
     ans = str(val)
-    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[val + d, val - d, val + abs(d) * 2], integer=True)
+    wrongs = numeric_wrongs(val, lambda v: str(int(round(v))), extra=[val + d, val - d, val + abs(d) * 2, -d * k + c, d * k - c], integer=True)
     return {
         "q": f"Consider the linear number pattern: ${seq}; \\ldots$ Calculate the value of the {f'{k}th' if 11 <= k % 100 <= 13 else f'{k}' + {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')} term ($T_{{{k}}}$).",
         "a": ans,
@@ -305,7 +305,7 @@ def h_two_terms_find_tn(rng):
     k = rng.randint(15, 35)
     tk = d * k + c
     ans = str(tk)
-    wrongs = numeric_wrongs(tk, lambda v: str(int(round(v))), extra=[tk + d, tk - d, tk + abs(d) * 2], integer=True)
+    wrongs = numeric_wrongs(tk, lambda v: str(int(round(v))), extra=[tk + d, tk - d, tk + abs(d) * 2, -d * k + c, d * k - c], integer=True)
     return {
         "q": f"In a linear number pattern, $T_{{{p}}} = {tp}$ and $T_{{{q}}} = {tq}$. Calculate the value of $T_{{{k}}}$.",
         "a": ans,

@@ -61,6 +61,12 @@ def e_marbles_prob(rng):
     p = Fraction(cnt, tot)
     ans = m(fmt_frac(p.numerator, p.denominator))
     wrongs = _prob_wrongs(p, [Fraction(r, tot), Fraction(b, tot), Fraction(g, tot), Fraction(1, cnt)])
+    simp_p = fmt_frac(p.numerator, p.denominator)
+    prob_eq = (
+        f"\\frac{{{cnt}}}{{{tot}}} = {simp_p}"
+        if (p.numerator != cnt or p.denominator != tot)
+        else simp_p
+    )
     return {
         "q": (
             f"A bag contains ${r}$ red, ${b}$ blue, and ${g}$ green marbles. "
@@ -70,7 +76,7 @@ def e_marbles_prob(rng):
         "wrongs": wrongs,
         "memo": memo(
             f"Total number of marbles in the sample space: $n(S) = {r} + {b} + {g} = {tot}$.",
-            f"Number of favourable outcomes is ${cnt}$, so $P(\\text{{{color}}}) = \\frac{{{cnt}}}{{{tot}}} = {fmt_frac(p.numerator, p.denominator)}$.",
+            f"Number of favourable outcomes is ${cnt}$, so $P(\\text{{{color}}}) = {prob_eq}$.",
             answer=ans,
         ),
     }
@@ -98,7 +104,13 @@ def e_complement(rng):
     p_dec = round(rng.randint(12, 88) / 100, 2)
     c_dec = round(1 - p_dec, 2)
     ans = fmt_fixed(c_dec, 2)
-    wrongs = numeric_wrongs(c_dec, lambda v: fmt_fixed(v, 2), extra=[p_dec, round(c_dec + 0.1, 2), round(max(0.01, c_dec - 0.1), 2)], positive_only=True)
+    wrongs = numeric_wrongs(
+        c_dec,
+        lambda v: fmt_fixed(v, 2),
+        extra=[p_dec, round(c_dec + 0.1, 2), round(max(0.01, c_dec - 0.1), 2), round(max(0.01, p_dec - 0.1), 2)],
+        positive_only=True,
+        max_val=1.0,
+    )
     return {
         "q": f"The probability that it rains in Durban tomorrow is ${p_dec:.2f}$. What is the probability that it does NOT rain?",
         "a": ans,
@@ -187,8 +199,19 @@ def m_addition_rule(rng):
         return None
     if rng.choice([True, False]):
         ans = fmt_fixed(p_or, 2)
-        cands = [round(pa + pb, 2), round(pa + pb + p_both, 2), round(1 - p_or, 2), round(p_or - 0.1, 2), round(min(0.99, p_or + 0.1), 2)]
-        wrongs = numeric_wrongs(p_or, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True)
+        cands = [
+            v for v in (
+                round(pa + pb, 2),
+                round(1 - p_or, 2),
+                round(1 - pa, 2),
+                round(1 - pb, 2),
+                round(abs(pa - pb), 2),
+                round(p_or - 0.1, 2),
+                round(min(0.99, p_or + 0.1), 2),
+            )
+            if 0.0 < v <= 1.0
+        ]
+        wrongs = numeric_wrongs(p_or, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True, max_val=1.0)
         return {
             "q": f"Given $P(A) = {pa:.2f}$, $P(B) = {pb:.2f}$, and $P(A \\text{{ and }} B) = {p_both:.2f}$, calculate $P(A \\text{{ or }} B)$.",
             "a": ans,
@@ -200,8 +223,18 @@ def m_addition_rule(rng):
             ),
         }
     ans = fmt_fixed(p_both, 2)
-    cands = [round(pa + pb - (1 - p_or), 2), round(p_or - pa, 2), round(p_or - pb, 2), round(p_both + 0.05, 2), round(max(0.01, p_both - 0.05), 2)]
-    wrongs = numeric_wrongs(p_both, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True)
+    cands = [
+        v for v in (
+            round(pa + pb - (1 - p_or), 2),
+            round(p_or - pa, 2),
+            round(p_or - pb, 2),
+            round(p_both + 0.05, 2),
+            round(max(0.01, p_both - 0.05), 2),
+            round(1 - p_or, 2),
+        )
+        if 0.0 < v <= 1.0
+    ]
+    wrongs = numeric_wrongs(p_both, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True, max_val=1.0)
     return {
         "q": f"Given $P(A) = {pa:.2f}$, $P(B) = {pb:.2f}$, and $P(A \\text{{ or }} B) = {p_or:.2f}$, calculate $P(A \\text{{ and }} B)$.",
         "a": ans,
@@ -272,13 +305,15 @@ def m_cards_dice(rng):
         p = Fraction(ways, 36)
         ans = m(fmt_frac(p.numerator, p.denominator))
         wrongs = _prob_wrongs(p, [Fraction(ways + 1, 36), Fraction(max(1, ways - 1), 36), Fraction(1, 6)])
+        simp_p = fmt_frac(p.numerator, p.denominator)
+        prob_eq = f"\\frac{{{ways}}}{{36}} = {simp_p}" if (p.numerator != ways or p.denominator != 36) else simp_p
         return {
             "q": f"Two fair six-sided dice are rolled simultaneously. What is the probability that the sum of the two numbers is ${target}$?",
             "a": ans,
             "wrongs": wrongs,
             "memo": memo(
                 "There are $6 \\times 6 = 36$ equally likely outcomes in the sample space.",
-                f"There are ${ways}$ pairs that sum to ${target}$, so $P(\\text{{sum}} = {target}) = \\frac{{{ways}}}{{36}} = {fmt_frac(p.numerator, p.denominator)}$.",
+                f"There are ${ways}$ pairs that sum to ${target}$, so $P(\\text{{sum}} = {target}) = {prob_eq}$.",
                 answer=ans,
             ),
         }
@@ -378,8 +413,18 @@ def h_venn_prob_x(rng):
     if neither < 0.05:
         return None
     ans = fmt_fixed(x_val, 2)
-    cands = [round(neither + x_val, 2), round(only_a + x_val, 2), round(x_val + 0.05, 2), round(max(0.01, x_val - 0.05), 2), round(1 - only_a - only_b, 2)]
-    wrongs = numeric_wrongs(x_val, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True)
+    cands = [
+        v for v in (
+            round(neither + x_val, 2),
+            round(only_a + x_val, 2),
+            round(only_b + x_val, 2),
+            round(x_val + 0.05, 2),
+            round(max(0.01, x_val - 0.05), 2),
+            round(1 - only_a - only_b, 2),
+        )
+        if 0.0 < v <= 1.0
+    ]
+    wrongs = numeric_wrongs(x_val, lambda v: fmt_fixed(v, 2), extra=cands, positive_only=True, max_val=1.0)
     return {
         "q": (
             f"In a probability Venn diagram, $P(A \\text{{ only}}) = {only_a:.2f}$, $P(B \\text{{ only}}) = {only_b:.2f}$, "
@@ -419,6 +464,8 @@ def h_venn_inclusion_exclusion(rng):
     p = Fraction(both, tot)
     ans = m(fmt_frac(p.numerator, p.denominator))
     wrongs = _prob_wrongs(p, [Fraction(neither, tot), Fraction(only_a, tot), Fraction(only_b, tot)])
+    simp_p = fmt_frac(p.numerator, p.denominator)
+    prob_eq = f"\\frac{{{both}}}{{{tot}}} = {simp_p}" if (p.numerator != both or p.denominator != tot) else simp_p
     return {
         "q": (
             f"Out of ${tot}$ learners at a high school, ${n_a}$ play netball, ${n_b}$ play hockey, "
@@ -430,7 +477,7 @@ def h_venn_inclusion_exclusion(rng):
         "memo": memo(
             f"Number who play at least one sport: ${tot} - {neither} = {tot - neither}$.",
             f"By inclusion-exclusion, $n(N \\cap H) = {n_a} + {n_b} - {tot - neither} = {both}$.",
-            f"Therefore $P(N \\cap H) = \\frac{{{both}}}{{{tot}}} = {fmt_frac(p.numerator, p.denominator)}$.",
+            f"Therefore $P(N \\cap H) = {prob_eq}$.",
             answer=ans,
         ),
     }
