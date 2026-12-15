@@ -270,7 +270,7 @@ def med_penetrating_ability(rng):
             f"{high} {'travel' if high_pl else 'travels'} much faster in a vacuum than {low.lower()}.",
             f"{high} {'have' if high_pl else 'has'} a longer wavelength, allowing them to pass around atoms.",
             f"{low.capitalize()} {'carry' if low_pl else 'carries'} more energy per photon than {high.lower()}.",
-            f"{high} {'are' if high_pl else 'is'} longitudinal waves whereas {low.lower()} {'are' if low_pl else 'is'} transverse.",
+            f"{high} {'are' if high_pl else 'is'} {'longitudinal waves' if high_pl else 'a longitudinal wave'} whereas {low.lower()} {'are' if low_pl else 'is'} transverse.",
             f"{high} {'have' if high_pl else 'has'} a smaller amplitude than {low.lower()}.",
             f"All electromagnetic waves have the same photon energy regardless of frequency.",
         ],

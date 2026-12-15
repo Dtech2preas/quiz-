@@ -187,7 +187,7 @@ def med_track_speed_at_h2(rng):
         return None
     v2 = math.sqrt(2.0 * G_ACCEL * (h1 - h2))
     return {
-        "q": f"A ${m}\\text{{ kg}}$ cart starts from rest at point A at a height of ${h1}\\text{{ m}}$ on a frictionless track and rolls down to point B at a height of ${h2}\\text{{ m}}$. Calculate the speed of the cart at point B ($g = 9.8\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$).",
+        "q": f"A ${m}\\text{{ kg}}$ cart starts from rest at point A at a height of ${h1}\\text{{ m}}$ on a frictionless track and rolls down to point C at a height of ${h2}\\text{{ m}}$. Calculate the speed of the cart at point C ($g = 9.8\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$).",
         "a": fmt_qty(v2, "m\\cdot s^{-1}"),
         "wrongs": numeric_distractors(
             v2, "m\\cdot s^{-1}", rng,
@@ -301,7 +301,7 @@ def hard_track_nonzero_initial_speed(rng):
     v1 = rng.choice([2, 3, 4, 5, 6, 8, 10])
     v2 = math.sqrt(v1 * v1 + 2.0 * G_ACCEL * (h1 - h2))
     return {
-        "q": f"A ${m}\\text{{ kg}}$ sled passes point A at a height of ${h1}\\text{{ m}}$ with a speed of ${v1}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ on a frictionless slope. Calculate its speed at point B at a lower height of ${h2}\\text{{ m}}$ ($g = 9.8\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$).",
+        "q": f"A ${m}\\text{{ kg}}$ sled passes point A at a height of ${h1}\\text{{ m}}$ with a speed of ${v1}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$ on a frictionless slope. Calculate its speed at point C at a lower height of ${h2}\\text{{ m}}$ ($g = 9.8\\text{{ m}}\\cdot\\text{{s}}^{{-2}}$).",
         "a": fmt_qty(v2, "m\\cdot s^{-1}"),
         "wrongs": numeric_distractors(
             v2, "m\\cdot s^{-1}", rng,

@@ -185,7 +185,7 @@ def med_balance_equation_coeff(rng):
         ("\\text{Fe}_2\\text{O}_3 + a\\text{CO} \\to 2\\text{Fe} + 3\\text{CO}_2", "a", 3),
     ]
     eq, var, ans = rng.choice(eqs)
-    ctx = rng.choice(["Balance the chemical equation", "Determine the stoichiometric coefficient", "Find the integer coefficient"])
+    ctx = rng.choice(["Determine the stoichiometric coefficient", "Find the integer coefficient", "What is the balancing coefficient"])
     return {
         "q": f"{ctx} ${var}$ in the balanced reaction: ${eq}$.",
         "a": f"${ans}$",

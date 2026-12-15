@@ -37,8 +37,9 @@ def easy_straight_line_depreciation(rng):
     rate = rng.choice([10, 15, 20, 25])
     dep = cost * (rate / 100.0)
     asset = rng.choice(["delivery vehicle", "computer system", "office equipment", "machine"])
+    subj = "Office equipment" if asset == "office equipment" else f"A {asset}"
     return {
-        "q": f"A {asset} has an original cost price of {fmt_rand(cost, 0)} and is depreciated at ${rate}\\%$ per annum on cost (straight-line method). Calculate the annual depreciation.",
+        "q": f"{subj} has an original cost price of {fmt_rand(cost, 0)} and is depreciated at ${rate}\\%$ per annum on cost (straight-line method). Calculate the annual depreciation.",
         "a": fmt_rand(dep, 0),
         "wrongs": rand_distractors(dep, rng, extras=[cost - dep, dep / 2.0, dep * 2, cost * 0.05], dp=0),
         "memo": memo(
@@ -273,7 +274,8 @@ def hard_net_profit_after_interest_and_adjustments(rng):
             "rows": [
                 ["Operating Profit", fmt_rand(op_prof, 0)],
                 ["Add: Interest Income", fmt_rand(int_inc, 0)],
-                ["Less: Interest Expense (incl. accrued)", f"({fmt_rand(tot_int_exp, 0)})"],
+                ["Less: Interest on Loan (Trial Balance)", f"({fmt_rand(int_exp, 0)})"],
+                ["Less: Accrued Interest (Adjustment)", f"({fmt_rand(accrued_int, 0)})"],
             ],
         },
     }

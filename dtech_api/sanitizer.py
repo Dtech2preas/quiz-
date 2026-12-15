@@ -373,16 +373,20 @@ def clean_math_and_text(text: str) -> str:
                 part = re.sub(r"(?<!\\)%", r"\\%", part)
                 part = re.sub(r"\\text\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", _fix_text_subscripts, part)
                 part = re.sub(r"(?<![A-Za-z\\])R(?=\d)", r"\\text{R}", part)
+                part = re.sub(r"(\\text\{[^{}]*)\\text\{R\}(\d)", r"\1R\2", part)
+                part = re.sub(r"(\\text\{[A-Z][a-z]?(?:_\d+)?\})\^\{?([+-])1\}?", r"\1^{\2}", part)
                 part = re.sub(r"(?<=\d)\s+(cm\^[23]|m|units)\b", _norm_math_units, part)
                 part = part.replace(" -> ", " \\to ")
                 part = part.strip()
             else:
                 part = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", part)
+                part = re.sub(r"(\d)->(\d)", r"\1→\2", part)
                 part = part.replace(" -> ", " → ")
             norm_parts.append(part)
         s = "$".join(norm_parts)
     else:
         s = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", s)
+        s = re.sub(r"(\d)->(\d)", r"\1→\2", s)
         s = s.replace(" -> ", " → ")
 
     # Collapse multi-spaces inside each line (preserve intentional newlines)

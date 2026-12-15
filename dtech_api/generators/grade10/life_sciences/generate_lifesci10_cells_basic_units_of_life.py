@@ -33,17 +33,17 @@ bank = LifeSci10Bank(
 @bank.archetype("easy", "Cell Organelles", KNOW, visual=True)
 def easy_organelle_function(rng):
     orgs = [
-        ("Mitochondrion", "site of cellular respiration, releasing energy (ATP) for the cell"),
-        ("Chloroplast", "site of photosynthesis in plant cells, converting light energy into chemical energy"),
+        ("Mitochondrion", "is the site of cellular respiration, releasing energy (ATP) for the cell"),
+        ("Chloroplast", "is the site of photosynthesis in plant cells, converting light energy into chemical energy"),
         ("Nucleus", "controls cell activities and stores hereditary DNA"),
-        ("Ribosome", "site of protein synthesis"),
+        ("Ribosome", "is the site of protein synthesis"),
         ("Cell wall", "provides rigid structural support and protection in plant cells (made of cellulose)"),
         ("Vacuole (tonoplast)", "stores water and cell sap and maintains turgor pressure in plant cells"),
-        ("Cell membrane", "selectively permeable boundary controlling movement of substances into and out of the cell"),
+        ("Cell membrane", "is a selectively permeable boundary controlling movement of substances into and out of the cell"),
     ]
     org, func = rng.choice(orgs)
     wrongs = [o[0] for o in orgs if o[0] != org]
-    ctx = rng.choice(["Which cell organelle is the", "Identify the eukaryotic cell structure that serves as the", "In a cell diagram, which organelle is the"])
+    ctx = rng.choice(["Which cell organelle", "Which eukaryotic cell structure", "In a cell diagram, which organelle"])
     return {
         "q": f"{ctx} {func}?",
         "a": org,
@@ -51,10 +51,10 @@ def easy_organelle_function(rng):
         "memo": memo(
             f"Given: Function = {func}.",
             "Cell structure-function: Each organelle performs a specialised metabolic or structural role.",
-            f"Match: {org} is the {func}.",
+            f"Match: {org} {func}.",
             f"Answer: {org}.",
         ),
-        "diagram": {"type": "cell_organelle_diagram", "kind": "plant" if org in ("Chloroplast", "Cell wall", "Vacuole (tonoplast)") else "animal"},
+        "diagram": {"type": "cell_organelle_diagram", "kind": "plant" if org in ("Chloroplast", "Cell wall", "Vacuole (tonoplast)") else "animal", "letter_only": True},
     }
 
 
@@ -107,7 +107,7 @@ def easy_plant_vs_animal_differences(rng):
             f"Classify: These features identify {'an' if ans[0].lower() in 'aeiou' else 'a'} {ans.lower()}.",
             f"Answer: {ans}.",
         ),
-        "diagram": {"type": "cell_organelle_diagram", "kind": "plant" if ans == "Plant cell" else "animal"},
+        "diagram": {"type": "cell_organelle_diagram", "kind": "plant" if ans == "Plant cell" else "animal", "title": "Cell Diagram", "blind": True},
     }
 
 

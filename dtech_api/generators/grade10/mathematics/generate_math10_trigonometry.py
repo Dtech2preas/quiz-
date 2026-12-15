@@ -128,18 +128,27 @@ def e_special_angles(rng):
                 answer=ans,
             ),
         }
-    ans = m(f"{k} \\cdot {tex1}" if tex1.startswith("\\sqrt") else tex1.replace("\\frac{", f"\\frac{{{k}").replace("\\frac{1", f"\\frac{{{k}"))
+    s3 = f"{k // 2}\\sqrt{{3}}" if k % 2 == 0 else f"\\frac{{{k}\\sqrt{{3}}}}{{2}}"
+    if k == 2:
+        s3 = "\\sqrt{3}"
+    s2 = f"{k // 2}\\sqrt{{2}}" if k % 2 == 0 else f"\\frac{{{k}\\sqrt{{2}}}}{{2}}"
+    if k == 2:
+        s2 = "\\sqrt{2}"
     if tex1 == "\\sqrt{3}":
         ans = m(f"{k}\\sqrt{{3}}")
     elif tex1 == "\\frac{1}{\\sqrt{3}}":
         ans = m(f"\\frac{{{k}}}{{\\sqrt{{3}}}}")
+    elif tex1 == "\\frac{\\sqrt{3}}{2}":
+        ans = m(s3)
+    elif tex1 == "\\frac{\\sqrt{2}}{2}":
+        ans = m(s2)
     else:
         ans = m(tex1.replace("\\frac{", f"\\frac{{{k}"))
     wrongs = [
         m(str(k)),
-        m(f"\\frac{{{k}}}{{2}}"),
-        m(f"\\frac{{{k}\\sqrt{{2}}}}{{2}}"),
-        m(f"\\frac{{{k}\\sqrt{{3}}}}{{2}}"),
+        m(fmt_frac(k, 2)),
+        m(s2),
+        m(s3),
         m(f"{k}\\sqrt{{3}}"),
         m(f"{k}\\sqrt{{2}}"),
         m(f"\\frac{{{k}}}{{\\sqrt{{3}}}}"),
@@ -519,6 +528,7 @@ def h_trig_graph_params(rng):
             "type": "trig_graph",
             "func": fn,
             "a": a,
+            "q": q,
             "k": 1,
             "title": "y = a·trig(x) + q",
         },

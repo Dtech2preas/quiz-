@@ -41,14 +41,14 @@ def easy_pmat_phase_identification(rng):
     ]
     ans, desc = rng.choice(phases)
     wrongs = [p[0] for p in phases if p[0] != ans] + ["Cytokinesis", "G0 resting phase"]
-    ctx = rng.choice(["During which stage of the cell cycle/mitosis does", "Identify the phase in which", "Name the mitotic stage characterised by the fact that"])
+    ctx = rng.choice(["During which stage of the cell cycle/mitosis does", "Which phase is the stage in which", "Which mitotic stage is characterised by the fact that"])
     return {
         "q": f"{ctx} {desc}?",
         "a": ans,
         "wrongs": wrongs[:6],
         "memo": memo(
             f"Given: Event = {desc}.",
-            "Cell cycle stages: Interphase (DNA replication) -> Prophase (condense) -> Metaphase (equator) -> Anaphase (poles) -> Telophase (two nuclei).",
+            "Cell cycle stages: Interphase (DNA replication) → Prophase (condense) → Metaphase (equator) → Anaphase (poles) → Telophase (two nuclei).",
             f"Match: This describes {ans}.",
             f"Answer: {ans}.",
         ),

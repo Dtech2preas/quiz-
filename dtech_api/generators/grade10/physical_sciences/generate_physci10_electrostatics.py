@@ -98,8 +98,11 @@ def easy_attraction_polarisation(rng):
     opp = "negative" if sign == "positively" else "positive"
     sign_adj = "positive" if sign == "positively" else "negative"
     near_phrase = neutral_obj if "neutral" in neutral_obj else f"neutral {neutral_obj}"
+    is_pl = neutral_obj == "small pieces of paper"
+    pron = "them" if is_pl else "it"
+    verb = "are" if is_pl else "is"
     return {
-        "q": f"A {sign} charged rod is brought close to {neutral_obj} without touching it, and {neutral_obj} is attracted to the rod. Why does this attraction occur?",
+        "q": f"A {sign} charged rod is brought close to {neutral_obj} without touching {pron}, and {neutral_obj} {verb} attracted to the rod. Why does this attraction occur?",
         "a": f"The charged rod polarises {neutral_obj}, inducing an opposite ({opp}) charge on the side nearest the rod.",
         "wrongs": [
             f"Neutral objects always carry a net {opp} charge.",

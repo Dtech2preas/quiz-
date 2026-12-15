@@ -68,7 +68,7 @@ def e_prod_quot_law(rng):
         m(f"{coeff}{_pow_str(var, ans_e + 1)}"),
         m(f"{coeff}{_pow_str(var, ans_e + 2)}"),
     ]
-    expr = f"\\frac{{{b1}{var}^{e1} \\cdot {b2}{var}^{e2}}}{{{var}^{e3}}}"
+    expr = f"\\frac{{{b1}{var}^{{{e1}}} \\cdot {b2}{var}^{{{e2}}}}}{{{var}^{{{e3}}}}}"
     return {
         "q": f"Simplify without leaving negative exponents: {m(expr)}.",
         "a": ans,

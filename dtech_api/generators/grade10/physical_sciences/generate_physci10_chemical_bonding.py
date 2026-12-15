@@ -78,9 +78,13 @@ def easy_lewis_dot_count(rng):
         ("Ne", "Neon", 8), ("Ar", "Argon", 8),
     ]
     sym, name, dots = rng.choice(elems)
-    ctx = rng.choice(["In a Lewis dot diagram for a neutral atom of", "How many valence electron dots are drawn around the symbol in a Lewis structure of", "When drawing the Lewis diagram of a neutral"])
+    q_txt = rng.choice([
+        f"In a Lewis dot diagram for a neutral atom of {name} ($\\text{{{sym}}}$), how many valence electrons are shown?",
+        f"How many valence electron dots are drawn around the symbol in a Lewis structure of {name} ($\\text{{{sym}}}$)?",
+        f"When drawing the Lewis diagram of a neutral atom of {name} ($\\text{{{sym}}}$), how many dots are drawn?",
+    ])
     return {
-        "q": f"{ctx} {name} ($\\text{{{sym}}}$)?",
+        "q": q_txt,
         "a": f"${dots}$",
         "wrongs": [f"${k}$" for k in range(1, 10) if k != dots][:6],
         "memo": memo(
@@ -407,9 +411,12 @@ def med_electrical_conductivity(rng):
         ),
     ]
     sub, ans, wrongs = rng.choice(cases)
-    ctx = rng.choice(["A learner tests the electrical conductivity of", "In a conductivity experiment, what is observed for"])
+    q_txt = rng.choice([
+        f"A learner tests the electrical conductivity of {sub}. What is observed?",
+        f"In a conductivity experiment, what is observed for {sub}?",
+    ])
     return {
-        "q": f"{ctx} {sub}?",
+        "q": q_txt,
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(

@@ -100,17 +100,18 @@ def easy_probability_scale_terms(rng):
 def easy_complement_percentage(rng):
     p_rain = rng.randint(5, 92)
     p_not = 100 - p_rain
+    art = "an" if (str(p_rain).startswith("8") or p_rain in (11, 18)) else "a"
     ctx = rng.choice([
-        ("a weather forecast predicts a", "chance of rain tomorrow", "chance that it will NOT rain"),
-        ("a raffle ticket has a", "chance of winning a prize", "chance of NOT winning"),
-        ("a bus has a", "chance of arriving on time", "chance of NOT arriving on time"),
+        (f"a weather forecast predicts {art}", "chance of rain tomorrow", "chance that it will NOT rain"),
+        (f"a raffle ticket has {art}", "chance of winning a prize", "chance of NOT winning"),
+        (f"a bus has {art}", "chance of arriving on time", "chance of NOT arriving on time"),
     ])
     return {
         "q": f"If {ctx[0]} ${p_rain}\\%$ {ctx[1]}, what is the percentage {ctx[2]}?",
         "a": f"${p_not}\\%$",
         "wrongs": [
             f"${p_rain}\\%$",
-            f"${100 + p_rain}\\%$",
+            f"${min(99, p_rain + 12)}\\%$",
             f"${fmt_num(p_not / 2.0, 1)}\\%$",
             f"${min(99, p_not + 10)}\\%$",
             f"${max(1, p_not - 10)}\\%$",

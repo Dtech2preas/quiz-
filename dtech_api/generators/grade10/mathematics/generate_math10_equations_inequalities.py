@@ -121,16 +121,6 @@ def e_linear_ineq(rng):
             f"Divide both sides by ${a}$ (positive, so the inequality sign stays the same): $x {op_tex} {x_bound}$.",
             answer=ans,
         ),
-        "diagram": {
-            "type": "number_line_inequality",
-            "min": x_bound - 4,
-            "max": x_bound + 4,
-            "mode": "ray",
-            "a": x_bound,
-            "a_closed": closed,
-            "dir": direction,
-            "title": "Solution on Number Line",
-        },
     }
 
 
@@ -363,16 +353,6 @@ def m_neg_coeff_ineq(rng):
             f"Divide both sides by $-{a}$ and reverse the inequality sign: $x {flip_tex} {x_bound}$.",
             answer=ans,
         ),
-        "diagram": {
-            "type": "number_line_inequality",
-            "min": x_bound - 4,
-            "max": x_bound + 4,
-            "mode": "ray",
-            "a": x_bound,
-            "a_closed": closed,
-            "dir": direction,
-            "title": "Solution on Number Line",
-        },
     }
 
 
@@ -409,17 +389,6 @@ def h_compound_ineq(rng):
             f"Divide all three parts by ${m_c}$: ${lo} {op1} x {op2} {hi}$.",
             answer=ans,
         ),
-        "diagram": {
-            "type": "number_line_inequality",
-            "min": lo - 2,
-            "max": hi + 2,
-            "mode": "interval",
-            "a": lo,
-            "b": hi,
-            "a_closed": c1,
-            "b_closed": c2,
-            "title": "Interval Solution",
-        },
     }
 
 

@@ -16,6 +16,7 @@ from mathlit10_common import (  # noqa: E402
     memo,
     numeric_distractors,
     rand_distractors,
+    round_half_up,
 )
 
 bank = MathLit10Bank(
@@ -34,10 +35,14 @@ bank = MathLit10Bank(
 
 @bank.archetype("easy", "Ratios and Rates", KNOW, weight=3.0)
 def easy_unit_rate_price(rng):
-    qty = rng.choice([2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24])
-    unit_p = round(rng.uniform(4.5, 35.0), 2)
-    tot = round(qty * unit_p, 2)
     item = rng.choice(["pens", "apples", "notebooks", "juice boxes", "eggs", "bottles of water"])
+    if item == "eggs":
+        qty = rng.choice([6, 12, 18, 30])
+        unit_p = round(rng.uniform(2.5, 5.5), 2)
+    else:
+        qty = rng.choice([2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24])
+        unit_p = round(rng.uniform(4.5, 35.0), 2)
+    tot = round(qty * unit_p, 2)
     return {
         "q": f"A pack of ${qty}$ {item} costs {fmt_rand(tot)}. Calculate the unit price per item.",
         "a": fmt_rand(unit_p),
@@ -286,7 +291,7 @@ def hard_bulk_vs_small_pack_value(rng):
     if abs(rate_small - rate_large) < 1.5:
         return None
     cheaper = "2 kg pack" if rate_large < rate_small else "750 g pack"
-    diff_kg = abs(rate_small - rate_large)
+    diff_kg = round_half_up(abs(rate_small - rate_large), 2)
     return {
         "q": f"A supermarket sells washing powder in a $750\\text{{ g}}$ box for {fmt_rand(p_small)} and a $2\\text{{ kg}}$ box for {fmt_rand(p_large)}. Which size gives better value per kilogram, and by how much per kg?",
         "a": f"{cheaper} is cheaper by {fmt_rand(diff_kg)}/kg",

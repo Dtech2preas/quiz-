@@ -61,8 +61,9 @@ def easy_geological_age_difference(rng):
     a2 = a1 + diff
     f1 = rng.choice(["mammal fossil", "bird fossil", "angiosperm leaf", "crocodile tooth"])
     f2 = rng.choice(["trilobite fossil", "early fish fossil", "therapsid skull", "seed-fern impression"])
+    art2 = "An" if f2[0].lower() in "aeiou" else "A"
     return {
-        "q": f"A {f2} is dated to ${a2}\\text{{ million years ago}}$ (Ma) and a {f1} in a younger layer is dated to ${a1}\\text{{ Ma}}$. How many millions of years older is the {f2} than the {f1}?",
+        "q": f"{art2} {f2} is dated to ${a2}\\text{{ million years ago}}$ (Ma) and a {f1} in a younger layer is dated to ${a1}\\text{{ Ma}}$. How many millions of years older is the {f2} than the {f1}?",
         "a": f"${diff}\\text{{ million years}}$",
         "wrongs": numeric_distractors(diff, "million years", rng, extras=[a1 + a2, a2, a1, diff * 2, diff / 2.0], dp=0),
         "memo": memo(
@@ -190,8 +191,9 @@ def easy_geological_age_difference(rng):
     a2 = a1 + diff
     f1 = rng.choice(["mammal fossil", "bird fossil", "angiosperm leaf", "crocodile tooth"])
     f2 = rng.choice(["trilobite fossil", "early fish fossil", "therapsid skull", "seed-fern impression"])
+    art2 = "An" if f2[0].lower() in "aeiou" else "A"
     return {
-        "q": f"A {f2} is dated to ${a2}\\text{{ million years ago}}$ (Ma) and a {f1} in a younger layer is dated to ${a1}\\text{{ Ma}}$. How many millions of years older is the {f2} than the {f1}?",
+        "q": f"{art2} {f2} is dated to ${a2}\\text{{ million years ago}}$ (Ma) and a {f1} in a younger layer is dated to ${a1}\\text{{ Ma}}$. How many millions of years older is the {f2} than the {f1}?",
         "a": f"${diff}\\text{{ million years}}$",
         "wrongs": numeric_distractors(diff, "million years", rng, extras=[a1 + a2, a2, a1, diff * 2, diff / 2.0], dp=0),
         "memo": memo(
@@ -221,7 +223,7 @@ def med_half_life_fossil_age(rng):
         "memo": memo(
             f"Given: $t_{{1/2}} = {t_half}\\text{{ years}}$, remaining $= {fmt_num(frac_pct, 2)}\\% = \\left(\\frac{{1}}{{2}}\\right)^{{{k}}}$.",
             "Formula: $\\text{Age} = k \\times t_{1/2}$ after $k$ half-lives.",
-            f"Calculate: $k = {k}$ half-lives, $\\text{{Age}} = {k} \\times {t_half}$.",
+            f"Calculate: $k = {k}$ {'half-life' if k == 1 else 'half-lives'}, $\\text{{Age}} = {k} \\times {t_half}$.",
             f"Answer: ${age}\\text{{ years}}$.",
         ),
     }

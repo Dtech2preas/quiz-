@@ -171,7 +171,7 @@ def med_multi_level_energy_or_reverse(rng):
             "type": "ecological_pyramid",
             "unit": "kJ",
             "levels": [
-                {"label": "Producers", "value": str(e_prod)},
+                {"label": "Producers", "value": "?"},
                 {"label": "Primary", "value": str(e_prim)},
                 {"label": "Secondary", "value": str(e_sec)},
                 {"label": "Tertiary", "value": str(e_tert)},
@@ -206,7 +206,7 @@ def med_why_only_ten_percent_transferred(rng):
 def med_food_web_removal_impact(rng):
     # Grass -> Locust -> Frog -> Snake -> Eagle
     scenarios = [
-        ("all frogs are wiped out by a disease", "Locust numbers increase (less predation) while snake numbers decrease (less food).", "frog"),
+        ("all frogs are wiped out by a disease", "Locust numbers increase due to less predation, while snake numbers decrease due to less food.", "frog"),
         ("locusts are eliminated by heavy pesticide spraying", "Grass biomass increases while frog and snake populations decrease due to food shortage.", "locust"),
         ("eagles are removed by illegal poisoning", "Snake numbers increase initially (fewer predators), causing frog numbers to drop.", "eagle"),
     ]
