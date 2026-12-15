@@ -148,8 +148,8 @@ def med_egg_laying_percentage(rng):
             f"${fmt_num(actual_pct / 2.0, 1)}\\%$",
             f"${fmt_num(min(99.0, actual_pct + 10.0), 1)}\\%$",
             f"${fmt_num(max(1.0, actual_pct - 12.0), 1)}\\%$",
-            f"${fmt_num((hens / eggs) * 10.0, 1)}\\%$",
-            f"${eggs}\\%$",
+            f"${fmt_num(min(99.5, (hens / eggs) * 10.0), 1)}\\%$",
+            f"${fmt_num(max(1.0, actual_pct - 20.0), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: Eggs $= {eggs}$, Hens $= {hens}$.",

@@ -56,7 +56,7 @@ ELEMENTS_20 = [
 @bank.archetype("easy", "Subatomic Particles", REC, visual=True, weight=4.0)
 def easy_protons_neutrons_electrons(rng):
     z, sym, name, a_base, grp, per, sp, fam = rng.choice(ELEMENTS_20[2:])
-    a = a_base + rng.choice([-1, 0, 1, 2, 3, 4])
+    a = a_base + rng.choice([0, 1, 2])
     n_neut = a - z
     if n_neut < 1:
         return None
@@ -94,14 +94,14 @@ def easy_valence_electrons(rng):
             "memo": memo(
                 f"Given: {name} ($Z = {z}$, Group {grp}).",
                 "Rule: For main-group elements, valence electrons equal the units digit of the IUPAC group number (1, 2, or 13->3 ... 18->8).",
-                f"Apply: Group {grp} has ${val}$ valence electrons.",
+                f"Apply: Group {grp} has ${val}$ valence {'electron' if val == 1 else 'electrons'}.",
                 f"Answer: ${val}$.",
             ),
             "diagram": {"type": "bohr_atom", "z": z, "mass_number": a, "symbol": sym},
         }
     core = z - val
     return {
-        "q": f"A neutral atom of {name} ($Z = {z}$) has ${val}$ valence electrons. How many core (inner-shell) electrons does it have?",
+        "q": f"A neutral atom of {name} ($Z = {z}$) has ${val}$ valence {'electron' if val == 1 else 'electrons'}. How many core (inner-shell) electrons does it have?",
         "a": f"${core}$",
         "wrongs": numeric_distractors(core, "", rng, extras=[z, val, core + 2, abs(core - 2) or 1, a - z], dp=0),
         "memo": memo(
@@ -199,7 +199,7 @@ def med_relative_atomic_mass_two_isotopes(rng):
     ar = (m1 * p1 + m2 * p2) / 100.0
     return {
         "q": f"A naturally occurring sample of element X consists of ${p1}\\%$ isotope $^{{{m1}}}\\text{{X}}$ and ${p2}\\%$ isotope $^{{{m2}}}\\text{{X}}$. Calculate the relative atomic mass $A_r$ of element X.",
-        "a": fmt_num(ar, 2),
+        "a": f"${fmt_num(ar, 2)}$",
         "wrongs": numeric_distractors(ar, "", rng, extras=[(m1 + m2) / 2.0, (m1 * p2 + m2 * p1) / 100.0, m1, m2, ar * 2], dp=2),
         "memo": memo(
             f"Given: $^{{{m1}}}\\text{{X}}$ (${p1}\\%$) and $^{{{m2}}}\\text{{X}}$ (${p2}\\%$).",
@@ -418,7 +418,7 @@ def hard_three_isotope_ar(rng):
     ar = (m1 * p1 + m2 * p2 + m3 * p3) / 100.0
     return {
         "q": f"An element has three isotopes: $^{{{m1}}}\\text{{E}}$ (${p1}\\%$), $^{{{m2}}}\\text{{E}}$ (${p2}\\%$), and $^{{{m3}}}\\text{{E}}$ (${p3}\\%$). Calculate its relative atomic mass $A_r$.",
-        "a": fmt_num(ar, 2),
+        "a": f"${fmt_num(ar, 2)}$",
         "wrongs": numeric_distractors(ar, "", rng, extras=[(m1 + m2 + m3) / 3.0, m1, m2, m3, ar + 1.0, ar - 1.0], dp=2),
         "memo": memo(
             f"Given: $^{{{m1}}}\\text{{E}}$ (${p1}\\%$), $^{{{m2}}}\\text{{E}}$ (${p2}\\%$), $^{{{m3}}}\\text{{E}}$ (${p3}\\%$).",

@@ -186,18 +186,18 @@ def med_double_entry_dr_cr_pair(rng):
 @bank.archetype("medium", "Trial Balance", MID, term=2)
 def med_errors_not_revealed_by_trial_balance(rng):
     errors = [
-        ("Error of omission (a credit invoice of R2 500 was completely left out of the journals)", "Yes, the Trial Balance will still balance because both Debit and Credit were omitted."),
-        ("Error of commission (R1 200 paid for Stationery was posted to Advertising instead)", "Yes, the Trial Balance will still balance because a Debit was still posted for R1 200."),
-        ("Single-entry posting error (CRJ Bank total of R18 000 was posted, but Sales credit of R18 000 was omitted)", "No, the Trial Balance will NOT balance (Debits will exceed Credits by R18 000)."),
+        ("Error of omission (a credit invoice of R2 500 was completely left out of the journals)", "Yes, the Trial Balance will still balance because both Debit and Credit were omitted.", "R2 500"),
+        ("Error of commission (R1 200 paid for Stationery was posted to Advertising instead)", "Yes, the Trial Balance will still balance because a Debit was still posted for R1 200.", "R1 200"),
+        ("Single-entry posting error (CRJ Bank total of R18 000 was posted, but Sales credit of R18 000 was omitted)", "No, the Trial Balance will NOT balance; Debits will exceed Credits by R18 000.", "R18 000"),
     ]
-    err_desc, ans = rng.choice(errors)
+    err_desc, ans, amt_lbl = rng.choice(errors)
     wrongs = [
-        "No, the Trial Balance will NOT balance (Credits will exceed Debits).",
-        "Yes, the Trial Balance will still balance because both Debit and Credit were omitted." if ans.startswith("No") else "No, the Trial Balance will NOT balance (Debits will exceed Credits).",
+        f"No, the Trial Balance will NOT balance; Credits will exceed Debits by {amt_lbl}.",
+        "Yes, the Trial Balance will still balance because both Debit and Credit were omitted." if ans.startswith("No") else f"No, the Trial Balance will NOT balance; Debits will exceed Credits by {amt_lbl}.",
         "The Trial Balance totals will both become R0.",
         "Bank balance will automatically double.",
         "Only Nominal Accounts are affected.",
-        "Assets will exceed Equity + Liabilities by R1 200.",
+        f"Assets will exceed Equity + Liabilities by {amt_lbl}.",
     ]
     return {
         "q": f"An error occurred in the books: {err_desc}. Will the Trial Balance still balance?",

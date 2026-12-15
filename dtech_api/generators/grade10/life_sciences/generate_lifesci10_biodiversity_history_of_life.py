@@ -208,7 +208,7 @@ def easy_geological_age_difference(rng):
 # ---------------------------------------------------------------------------
 
 
-@bank.archetype("medium", "Radiometric Fossil Dating", APP, weight=4.0)
+@bank.archetype("medium", "Radiometric Fossil Dating", APP, weight=5.0)
 def med_half_life_fossil_age(rng):
     t_half = rng.randint(10, 200) * 500
     k = rng.randint(1, 5)
@@ -227,7 +227,7 @@ def med_half_life_fossil_age(rng):
     }
 
 
-@bank.archetype("medium", "Radiometric Fossil Dating", APP, weight=4.0)
+@bank.archetype("medium", "Radiometric Fossil Dating", APP, weight=5.0)
 def med_half_life_remaining_mass(rng):
     m0 = rng.randint(40, 960)
     k = rng.randint(1, 4)

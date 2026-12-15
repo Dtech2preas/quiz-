@@ -53,10 +53,13 @@ def easy_ep_mgh(rng):
 
 @bank.archetype("easy", "Kinetic Energy", REC)
 def easy_ek_half_mv2(rng):
-    m = rng.choice([1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 50, 80, 100])
+    m, obj = rng.choice([
+        (0.16, "cricket ball"),
+        (rng.choice([2, 3, 4, 5, 6, 8, 10]), rng.choice(["trolley", "crate", "toy car"])),
+        (rng.choice([12, 15, 20, 50, 80, 100]), rng.choice(["cyclist", "runner", "skateboarder"])),
+    ])
     v = rng.choice([2, 3, 4, 5, 6, 8, 10, 12, 15, 20])
     ek = 0.5 * m * v * v
-    obj = rng.choice(["trolley", "cyclist", "cricket ball", "runner", "toy car", "skateboarder"])
     return {
         "q": f"A ${m}\\text{{ kg}}$ {obj} moves at a speed of ${v}\\text{{ m}}\\cdot\\text{{s}}^{{-1}}$. Calculate its kinetic energy.",
         "a": fmt_qty(ek, "J"),

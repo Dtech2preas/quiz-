@@ -41,7 +41,7 @@ def easy_gaap_principles(rng):
     ]
     ans, desc = rng.choice(principles)
     wrongs = [p[0] for p in principles if p[0] != ans] + ["Double-entry rule"]
-    ctx = rng.choice(["Which GAAP principle states that", "Which accounting concept explains why", "According to which GAAP principle must"])
+    ctx = rng.choice(["Which GAAP principle states that", "Which accounting concept explains why", "According to which GAAP principle is it required that"])
     return {
         "q": f"{ctx} {desc}?",
         "a": ans,

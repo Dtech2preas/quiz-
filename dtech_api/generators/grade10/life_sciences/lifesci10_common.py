@@ -57,8 +57,8 @@ def get_target_counts(easy: int = 300, medium: int = 500, hard: int = 200) -> Di
     diff = os.environ.get("DTECH_TARGET_DIFFICULTY", "mixed").strip().lower()
     if diff in DIFFS:
         return {d: (min(n, defaults[d]) if d == diff else 0) for d in DIFFS}
-    e = max(6, round(n * 0.20))
-    m = max(6, round(n * 0.62))
+    e = max(6, round(n * 0.18))
+    m = max(6, round(n * 0.68))
     h = max(6, n - e - m)
     return {"easy": min(e, easy), "medium": min(m, medium), "hard": min(h, hard)}
 

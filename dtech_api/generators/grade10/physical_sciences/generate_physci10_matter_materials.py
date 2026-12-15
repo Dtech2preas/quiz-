@@ -54,9 +54,13 @@ def easy_classify_matter(rng):
         item = rng.choice(HETEROG_MIXTURES)
         ans = "Heterogeneous mixture"
         wrongs = ["Homogeneous mixture", "Pure substance (element)", "Pure substance (compound)", "Solution", "Alloy", "Chemical element"]
-    ctx = rng.choice(["In a Grade 10 chemistry practical,", "When classifying laboratory samples,", "A learner examines a sample of"])
+    q_txt = rng.choice([
+        f"In a Grade 10 chemistry practical, how is {item} classified?",
+        f"When classifying laboratory samples, how is {item} classified?",
+        f"A learner examines a sample of {item}. How is it classified?",
+    ])
     return {
-        "q": f"{ctx} how is {item} classified?",
+        "q": q_txt,
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(
@@ -81,7 +85,7 @@ def easy_separation_technique(rng):
     mix, ans, why = rng.choice(cases)
     all_methods = ["Filtration", "Simple distillation", "Magnetic separation", "Paper chromatography", "Separating funnel (decanting)", "Fractional distillation", "Evaporation to dryness"]
     wrongs = [m for m in all_methods if m != ans]
-    ctx = rng.choice(["Which separation technique is most suitable to separate", "In the laboratory, which method best separates", "To obtain a pure component from"])
+    ctx = rng.choice(["Which separation technique is most suitable to separate", "In the laboratory, which method best separates", "Which method is used to obtain a pure component from"])
     return {
         "q": f"{ctx} {mix}?",
         "a": ans,

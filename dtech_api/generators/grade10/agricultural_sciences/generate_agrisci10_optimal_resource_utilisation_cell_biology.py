@@ -247,24 +247,24 @@ def med_mitosis_chromosome_count(rng):
     n_divs = rng.choice([3, 4, 5])
     cells = 2 ** n_divs
     q = (
-        f"A somatic body cell of {sp} has a diploid chromosome number of 2n = {two_n}. "
+        f"A somatic body cell of {sp} has a diploid chromosome number of $2n = {two_n}$. "
         f"If one cell undergoes {n_divs} consecutive rounds of mitosis, how many daughter cells are produced "
         f"and how many chromosomes does each daughter cell contain?"
     )
-    a = f"{cells} daughter cells, each with {two_n} chromosomes"
+    a = f"{cells} daughter cells, each with {two_n} chromosomes."
     wrongs = [
-        f"{cells} daughter cells, each with {two_n // 2} chromosomes",
-        f"{n_divs * 2} daughter cells, each with {two_n} chromosomes",
-        f"{cells * 2} daughter cells, each with {two_n} chromosomes",
-        f"{cells} daughter cells, each with {two_n * 2} chromosomes",
-        f"{max(2, cells // 2)} daughter cells, each with {two_n // 2} chromosomes",
-        f"{n_divs * 2} daughter cells, each with {two_n // 2} chromosomes",
+        f"{cells} daughter cells, each with {two_n // 2} chromosomes.",
+        f"{n_divs * 2} daughter cells, each with {two_n} chromosomes.",
+        f"{cells * 2} daughter cells, each with {two_n} chromosomes.",
+        f"{cells} daughter cells, each with {two_n * 2} chromosomes.",
+        f"{max(2, cells // 2)} daughter cells, each with {two_n // 2} chromosomes.",
+        f"{n_divs * 2} daughter cells, each with {two_n // 2} chromosomes.",
     ]
     m = memo(
-        f"Species: {sp}, 2n = {two_n}, mitotic rounds = {n_divs}",
-        "Each round of mitosis doubles the number of cells (2^k) while preserving the exact diploid chromosome number (2n).",
-        f"Cells = 2^{n_divs} = {cells}; chromosome number remains 2n = {two_n}.",
-        a,
+        f"Species: {sp}, $2n = {two_n}$, mitotic rounds $= {n_divs}$.",
+        "Each round of mitosis doubles the number of cells ($2^k$) while preserving the exact diploid chromosome number ($2n$).",
+        f"Cells $= 2^{{{n_divs}}} = {cells}$; chromosome number remains $2n = {two_n}$.",
+        f"Answer: {a}",
     )
     return {"q": q, "a": a, "wrongs": wrongs, "memo": m}
 

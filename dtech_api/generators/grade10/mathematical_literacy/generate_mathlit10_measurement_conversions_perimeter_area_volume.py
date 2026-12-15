@@ -150,10 +150,10 @@ def easy_temp_c_to_f(rng):
 
 @bank.archetype("medium", "Perimeter and Area", MULTI, term=3, weight=3.5)
 def med_circle_area_or_circumference(rng):
-    r = rng.randint(3, 25)
+    r = rng.randint(12, 18)
     use_diam = rng.choice([True, False])
     ask_area = rng.choice([True, False])
-    given_txt = f"diameter ${2 * r}\\text{{ cm}}$" if use_diam else f"radius ${r}\\text{{ cm}}$"
+    given_txt = f"diameter of ${2 * r}\\text{{ cm}}$" if use_diam else f"radius of ${r}\\text{{ cm}}$"
     if ask_area:
         area = PI_LIT * r * r
         return {
@@ -281,7 +281,7 @@ def hard_painting_wall_tins_needed(rng):
         "memo": memo(
             f"Given: Net wall area $= {fmt_num(net_area, 1)}\\text{{ m}}^{{2}}$, $2$ coats $= {fmt_num(tot_area, 1)}\\text{{ m}}^{{2}}$, spread $= {spread}\\text{{ m}}^{{2}}/\\text{{L}}$.",
             "Steps: $\\text{Litres} = \\frac{\\text{Total area}}{\\text{Spread}}$; round UP to whole $5\\text{ L}$ tins; multiply by tin price.",
-            f"Calculate: $\\text{{Litres}} = {fmt_num(litres_needed, 2)}\\text{{ L}} \\Rightarrow {tins}$ tins $\\times {fmt_rand(tin_price)}$.",
+            f"Calculate: $\\text{{Litres}} = {fmt_num(litres_needed, 2)}\\text{{ L}} \\Rightarrow {tins}$ {'tin' if tins == 1 else 'tins'} $\\times {fmt_rand(tin_price)}$.",
             f"Answer: {fmt_rand(tot_cost)}.",
         ),
     }

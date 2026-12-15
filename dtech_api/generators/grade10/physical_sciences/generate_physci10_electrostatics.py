@@ -96,19 +96,21 @@ def easy_attraction_polarisation(rng):
     sign = rng.choice(["positively", "negatively"])
     neutral_obj = rng.choice(["small pieces of paper", "a neutral metal foil", "a thin stream of water", "a neutral pith ball"])
     opp = "negative" if sign == "positively" else "positive"
+    sign_adj = "positive" if sign == "positively" else "negative"
+    near_phrase = neutral_obj if "neutral" in neutral_obj else f"neutral {neutral_obj}"
     return {
         "q": f"A {sign} charged rod is brought close to {neutral_obj} without touching it, and {neutral_obj} is attracted to the rod. Why does this attraction occur?",
         "a": f"The charged rod polarises {neutral_obj}, inducing an opposite ({opp}) charge on the side nearest the rod.",
         "wrongs": [
             f"Neutral objects always carry a net {opp} charge.",
             f"Protons jump through the air from {neutral_obj} to the rod.",
-            f"The rod transfers {sign} charge to {neutral_obj} without contact.",
+            f"The rod transfers {sign_adj} charge to {neutral_obj} without contact.",
             "Gravity between the rod and the object is stronger than electrostatic forces.",
             f"Like charges attract each other when one object is an insulator.",
             "Electrons are created on the side furthest from the rod.",
         ],
         "memo": memo(
-            f"Given: {sign.capitalize()} charged rod near neutral {neutral_obj}.",
+            f"Given: {sign.capitalize()} charged rod near {near_phrase}.",
             "Concept: Electrostatic induction / polarisation shifts electrons within a neutral object.",
             f"Apply: The near side acquires an induced {opp} charge, which is attracted more strongly than the far side is repelled.",
             f"Answer: Polarisation induces an opposite ({opp}) charge on the side nearest the rod.",
@@ -190,9 +192,9 @@ def med_electrons_from_charge(rng):
         "a": fmt_sci_qty(n, "electrons", sig=3),
         "wrongs": numeric_distractors(n, "electrons", rng, extras=[n * 10, n / 10, n * 2, n / 2, Q_val * Q_ELECTRON], sci=True, sig=3),
         "memo": memo(
-            f"Given: $|Q| = {fmt_num(k, 1)}\\text{{ {unit_sym}}} = {fmt_sci(Q_val, 2)}\\text{{ C}}$, $q_e = 1.6 \\times 10^{{-19}}\\text{{ C}}$.",
+            f"Given: $|Q| = {fmt_num(k, 1)}\\text{{ {unit_sym}}} = {fmt_sci(Q_val, 3)}\\text{{ C}}$, $q_e = 1.6 \\times 10^{{-19}}\\text{{ C}}$.",
             "Formula: $n = \\frac{|Q|}{q_e}$.",
-            f"Substitute: $n = \\frac{{{fmt_sci(Q_val, 2)}}}{{1.6 \\times 10^{{-19}}}}$.",
+            f"Substitute: $n = \\frac{{{fmt_sci(Q_val, 3)}}}{{1.6 \\times 10^{{-19}}}}$.",
             f"Answer: $n = {fmt_sci(n, 3)}\\text{{ electrons}}$.",
         ),
     }

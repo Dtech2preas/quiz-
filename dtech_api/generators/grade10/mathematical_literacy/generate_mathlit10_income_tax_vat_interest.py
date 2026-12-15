@@ -10,6 +10,7 @@ from mathlit10_common import (  # noqa: E402
     REAS,
     ROUT,
     MathLit10Bank,
+    fmt_fixed,
     fmt_num,
     fmt_rand,
     memo,
@@ -219,14 +220,14 @@ def med_zar_to_foreign_with_commission(rng):
     usd = net_zar / rate
     return {
         "q": f"A traveller exchanges {fmt_rand(zar_budget)} for US Dollars at $1\\text{{ USD}} = {fmt_rand(rate)}$, after the bureau deducts a ${comm_pct}\\%$ commission from the Rand amount. How many USD does the traveller receive?",
-        "a": f"${fmt_num(usd, 2)}\\text{{ USD}}$",
+        "a": f"${fmt_fixed(usd, 2)}\\text{{ USD}}$",
         "wrongs": [
-            f"${fmt_num(zar_budget / rate, 2)}\\text{{ USD}}$",
-            f"${fmt_num(net_zar * rate, 2)}\\text{{ USD}}$",
-            f"${fmt_num(usd * 2, 2)}\\text{{ USD}}$",
-            f"${fmt_num(usd / 2.0, 2)}\\text{{ USD}}$",
-            f"${fmt_num(usd + 50, 2)}\\text{{ USD}}$",
-            f"${fmt_num(max(1.0, usd - 40), 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(zar_budget / rate, 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(net_zar * rate, 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(usd * 2, 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(usd / 2.0, 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(usd + 50, 2)}\\text{{ USD}}$",
+            f"${fmt_fixed(max(1.0, usd - 40), 2)}\\text{{ USD}}$",
         ],
         "memo": memo(
             f"Given: ZAR $= {fmt_rand(zar_budget)}$, commission $= {comm_pct}\\%$, rate $= {fmt_rand(rate)}$/USD.",

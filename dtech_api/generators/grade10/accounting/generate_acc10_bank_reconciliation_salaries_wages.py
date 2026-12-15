@@ -190,7 +190,7 @@ def med_total_cost_to_company(rng):
     med_er = rng.randrange(1000, 2500, 250)
     ctc = gross + uif_er + sdl + pension_er + med_er
     return {
-        "q": f"An employee's gross salary is {fmt_rand(gross, 0)}. The employer also contributes: UIF {fmt_rand(uif_er)}, Skills Development Levy (SDL) {fmt_rand(sdl)}, Pension {fmt_rand(pension_er)}, and Medical Aid {fmt_rand(med_er, 0)}. Calculate the total Salary Expense (cost to company) for the business.",
+        "q": f"An employee's gross salary is {fmt_rand(gross)}. The employer also contributes: UIF {fmt_rand(uif_er)}, Skills Development Levy (SDL) {fmt_rand(sdl)}, Pension {fmt_rand(pension_er)}, and Medical Aid {fmt_rand(med_er)}. Calculate the total Salary Expense (cost to company) for the business.",
         "a": fmt_rand(ctc),
         "wrongs": rand_distractors(ctc, rng, extras=[gross, uif_er + sdl + pension_er + med_er, gross - (uif_er + sdl + pension_er + med_er), ctc + gross * 0.1]),
         "memo": memo(

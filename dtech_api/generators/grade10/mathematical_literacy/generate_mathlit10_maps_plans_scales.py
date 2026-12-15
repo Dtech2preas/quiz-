@@ -115,17 +115,17 @@ def easy_travel_time_or_speed(rng):
     if rng.choice([True, False]):
         return {
             "q": f"A bus travels ${fmt_num(dist, 1)}\\text{{ km}}$ at a constant average speed of ${speed}\\text{{ km}}\\cdot\\text{{h}}^{{-1}}$. How many hours does the trip take?",
-            "a": fmt_qty(t_hrs, "hours", dp=2),
+            "a": fmt_qty(t_hrs, "hour" if t_hrs == 1 else "hours", dp=2),
             "wrongs": numeric_distractors(t_hrs, "hours", rng, extras=[dist * speed, speed / dist, t_hrs * 2, t_hrs / 2.0], dp=2),
             "memo": memo(
                 f"Given: $d = {fmt_num(dist, 1)}\\text{{ km}}$, $s = {speed}\\text{{ km}}\\cdot\\text{{h}}^{{-1}}$.",
                 "Formula: $t = \\frac{d}{s}$.",
                 f"Substitute: $\\frac{{{fmt_num(dist, 1)}}}{{{speed}}}$.",
-                f"Answer: ${fmt_num(t_hrs, 2)}\\text{{ hours}}$.",
+                f"Answer: ${fmt_num(t_hrs, 2)}\\text{{ {'hour' if t_hrs == 1 else 'hours'}}}$.",
             ),
         }
     return {
-        "q": f"A delivery van drives for ${fmt_num(t_hrs, 1)}\\text{{ hours}}$ at an average speed of ${speed}\\text{{ km}}\\cdot\\text{{h}}^{{-1}}$. Calculate the distance travelled.",
+        "q": f"A delivery van drives for ${fmt_num(t_hrs, 1)}\\text{{ {'hour' if t_hrs == 1 else 'hours'}}}$ at an average speed of ${speed}\\text{{ km}}\\cdot\\text{{h}}^{{-1}}$. Calculate the distance travelled.",
         "a": fmt_qty(dist, "km", dp=1),
         "wrongs": numeric_distractors(dist, "km", rng, extras=[speed / t_hrs, dist * 2, dist / 2.0, dist + speed], dp=1),
         "memo": memo(

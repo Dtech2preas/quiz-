@@ -45,7 +45,7 @@ def easy_identify_bond_type(rng):
         ("aluminium foil ($\\text{Al}$)", "Metallic bonding", "Positive metal kernels surrounded by a sea of delocalised electrons."),
     ]
     sub, ans, why = rng.choice(cases)
-    ctx = rng.choice(["Which type of chemical bonding holds the particles together in", "Identify the primary chemical bond present in", "Classify the bonding in a sample of"])
+    ctx = rng.choice(["Which type of chemical bonding holds the particles together in", "What is the primary chemical bond present in", "In chemistry, what bonding classifies a sample of"])
     wrongs = [
         x for x in [
             "Ionic bonding", "Covalent bonding", "Metallic bonding",
@@ -86,7 +86,7 @@ def easy_lewis_dot_count(rng):
         "memo": memo(
             f"Given: Neutral atom of {name} ($\\text{{{sym}}}$).",
             "Rule: Lewis dot diagrams show only the valence (outermost-shell) electrons.",
-            f"Count: {name} has ${dots}$ valence electrons.",
+            f"Count: {name} has ${dots}$ valence {'electron' if dots == 1 else 'electrons'}.",
             f"Answer: ${dots}$.",
         ),
     }
@@ -226,20 +226,37 @@ def med_ionic_formula_from_ions(rng):
     g = math.gcd(c_q, a_q)
     c_sub = a_q // g
     a_sub = c_q // g
-    c_part = f"({c_sym})_{{{c_sub}}}" if (c_sym == "NH_4" and c_sub > 1) else (f"{c_sym}_{{{c_sub}}}" if c_sub > 1 else c_sym)
-    a_part = f"({a_sym})_{{{a_sub}}}" if (a_poly and a_sub > 1) else (f"{a_sym}_{{{a_sub}}}" if a_sub > 1 else a_sym)
-    ans = f"$\\text{{{c_part}{a_part}}}$"
-    # Build distinct wrong formulae
+    def _fmt_ion_part(sym: str, sub: int, is_poly: bool) -> str:
+        # Clean KaTeX: move subscripts outside \text{...}
+        base = "\\text{NH}_4" if sym == "NH_4" else (
+            "\\text{NO}_3" if sym == "NO_3" else (
+                "\\text{SO}_4" if sym == "SO_4" else (
+                    "\\text{CO}_3" if sym == "CO_3" else (
+                        "\\text{PO}_4" if sym == "PO_4" else f"\\text{{{sym}}}"
+                    )
+                )
+            )
+        )
+        if sub <= 1:
+            return base
+        if is_poly:
+            return f"({base})_{sub}"
+        return f"{base}_{sub}"
+
+    def _fmt_formula(c_s: int, a_s: int) -> str:
+        return f"${_fmt_ion_part(c_sym, c_s, c_sym == 'NH_4')}{_fmt_ion_part(a_sym, a_s, a_poly)}$"
+
+    ans = _fmt_formula(c_sub, a_sub)
     wrongs = []
     candidates = [
-        f"$\\text{{{c_sym}{a_sym}}}$",
-        f"$\\text{{{c_sym}_{{{c_q}}}{a_sym}_{{{a_q}}}}}$",
-        f"$\\text{{{c_sym}_{{{a_sub}}}{a_sym}_{{{c_sub}}}}}$",
-        f"$\\text{{{c_sym}{a_sym}_{{{c_q + 1}}}}}$",
-        f"$\\text{{{c_sym}_2{a_sym}_3}}$",
-        f"$\\text{{{c_sym}_3{a_sym}_2}}$",
-        f"$\\text{{{c_sym}_2{a_sym}}}$",
-        f"$\\text{{{c_sym}{a_sym}_2}}$",
+        _fmt_formula(1, 1),
+        _fmt_formula(c_q, a_q),
+        _fmt_formula(a_sub, c_sub),
+        _fmt_formula(1, c_q + 1),
+        _fmt_formula(2, 3),
+        _fmt_formula(3, 2),
+        _fmt_formula(2, 1),
+        _fmt_formula(1, 2),
     ]
     seen = {ans}
     for w in candidates:
@@ -248,12 +265,16 @@ def med_ionic_formula_from_ions(rng):
             wrongs.append(w)
     if len(wrongs) < 6:
         return None
+    cq_lbl = "+" if c_q == 1 else f"{c_q}+"
+    aq_lbl = "-" if a_q == 1 else f"{a_q}-"
+    c_ion_tex = f"{_fmt_ion_part(c_sym, 1, False)}^{{{cq_lbl}}}"
+    a_ion_tex = f"{_fmt_ion_part(a_sym, 1, False)}^{{{aq_lbl}}}"
     return {
-        "q": f"Determine the correct chemical formula for {c_name} {a_name} (formed from $\\text{{{c_sym}}}^{{{c_q}+}}$ and $\\text{{{a_sym}}}^{{{a_q}-}}$ ions).",
+        "q": f"Determine the correct chemical formula for {c_name} {a_name} (formed from ${c_ion_tex}$ and ${a_ion_tex}$ ions).",
         "a": ans,
         "wrongs": wrongs[:7],
         "memo": memo(
-            f"Given: Cation $\\text{{{c_sym}}}^{{{c_q}+}}$ and anion $\\text{{{a_sym}}}^{{{a_q}-}}$.",
+            f"Given: Cation ${c_ion_tex}$ and anion ${a_ion_tex}$.",
             "Crisscross / charge-balance rule: Total positive charge must equal total negative charge.",
             f"Balance: ${c_sub} \\times (+{c_q}) + {a_sub} \\times (-{a_q}) = 0$.",
             f"Answer: {ans}.",

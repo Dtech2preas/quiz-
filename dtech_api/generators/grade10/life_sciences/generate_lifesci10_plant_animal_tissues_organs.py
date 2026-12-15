@@ -43,7 +43,7 @@ def easy_plant_tissue_function(rng):
     ]
     ans, desc = rng.choice(tissues)
     wrongs = [t[0] for t in tissues if t[0] != ans]
-    ctx = rng.choice(["Which plant tissue consists of", "Identify the plant tissue described as", "In botany, which tissue is"])
+    ctx = rng.choice(["Which plant tissue", "In botany, which tissue is characterised by the fact that it", "Which plant tissue matches this description:"])
     return {
         "q": f"{ctx} {desc}?",
         "a": ans,
@@ -60,7 +60,7 @@ def easy_plant_tissue_function(rng):
 @bank.archetype("easy", "Animal Tissues", KNOW)
 def easy_animal_tissue_function(rng):
     tissues = [
-        ("Squamous epithelial tissue", "single thin flat layer of cells lining blood capillaries and alveoli for rapid diffusion"),
+        ("Squamous epithelial tissue", "consists of a single thin flat layer of cells lining blood capillaries and alveoli for rapid diffusion"),
         ("Ciliated columnar epithelial tissue", "lines the trachea and sweeps mucus and trapped dust upwards"),
         ("Cardiac muscle tissue", "involuntary, branched, striated muscle found only in the walls of the heart"),
         ("Skeletal (striated) muscle tissue", "voluntary muscle attached to bones by tendons for body movement"),
@@ -391,8 +391,9 @@ def hard_leaf_transpiration_stomata_area(rng):
 @bank.archetype("hard", "Plant Tissues", EVAL)
 def hard_ring_barking_girdling(rng):
     tree = rng.choice(["apple tree", "eucalyptus tree", "oak tree", "jacaranda tree"])
+    art = "an" if tree.startswith(("apple", "oak")) else "a"
     return {
-        "q": f"A gardener accidentally removes a complete ring of bark (down to the outer phloem, leaving the central xylem intact) around the trunk of a {tree}. Why do the leaves remain green for several weeks before the entire tree eventually dies?",
+        "q": f"A gardener accidentally removes a complete ring of bark (down to the outer phloem, leaving the central xylem intact) around the trunk of {art} {tree}. Why do the leaves remain green for several weeks before the entire tree eventually dies?",
         "a": "Xylem still transports water and minerals up to the leaves, but phloem is severed so sugars cannot reach the roots; the roots starve and die, halting water uptake.",
         "wrongs": [
             "Phloem still carries water up to the leaves while xylem carries food down.",
@@ -403,7 +404,7 @@ def hard_ring_barking_girdling(rng):
             "Sclerenchyma cells dissolve and poison the leaves.",
         ],
         "memo": memo(
-            f"Given: Ring-barking removes outer phloem while leaving inner xylem intact on a {tree}.",
+            f"Given: Ring-barking removes outer phloem while leaving inner xylem intact on {art} {tree}.",
             "Vascular layout: Phloem lies near the bark (outside); xylem lies deeper toward the wood.",
             "Consequence: Water continues upward initially, but root starvation eventually kills the tree.",
             "Answer: Xylem still supplies water initially, but severed phloem starves the roots.",

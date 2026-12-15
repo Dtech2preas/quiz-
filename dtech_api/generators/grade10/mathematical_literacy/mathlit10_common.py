@@ -8,6 +8,7 @@ import os
 import random
 import re
 import time
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 # ---------------------------------------------------------------------------
@@ -92,10 +93,28 @@ def latex_problems(text: str) -> List[str]:
     return probs
 
 
+def round_half_up(val: float, dp: int = 2) -> float:
+    q = Decimal(10) ** (-dp) if dp > 0 else Decimal(1)
+    d = Decimal(str(float(val))).quantize(q, rounding=ROUND_HALF_UP)
+    return float(d)
+
+
+def fmt_fixed(val: float, dp: int = 2) -> str:
+    if abs(val) < 10 ** (-(dp + 2)):
+        val = 0.0
+    rounded = round_half_up(float(val), dp)
+    if abs(rounded) < 10 ** (-(dp + 1)):
+        rounded = 0.0
+    out = f"{rounded:.{dp}f}"
+    if out.startswith("-0") and float(out) == 0.0:
+        out = out[1:]
+    return out
+
+
 def fmt_num(val: float, dp: int = 2) -> str:
     if abs(val) < 10 ** (-(dp + 2)):
         val = 0.0
-    rounded = round(float(val), dp)
+    rounded = round_half_up(float(val), dp)
     if abs(rounded) < 10 ** (-(dp + 1)):
         rounded = 0.0
     if rounded.is_integer():
@@ -139,8 +158,8 @@ def _format_unit(unit: str) -> str:
     return f"\\text{{ {unit}}}"
 
 
-def fmt_qty(val: float, unit: str = "", dp: int = 2) -> str:
-    num_s = fmt_num(val, dp=dp)
+def fmt_qty(val: float, unit: str = "", dp: int = 2, fixed: bool = False) -> str:
+    num_s = fmt_fixed(val, dp=dp) if fixed else fmt_num(val, dp=dp)
     if not unit:
         return f"${num_s}$"
     unit_tex = _format_unit(unit)
@@ -191,14 +210,18 @@ def numeric_distractors(
     extras: Iterable[float] = (),
     dp: int = 2,
     allow_negative: bool = False,
+    max_val: Optional[float] = None,
+    fixed: bool = False,
 ) -> List[str]:
-    formatter = lambda v: fmt_qty(v, unit, dp=dp)
+    formatter = lambda v: fmt_qty(v, unit, dp=dp, fixed=fixed)
     ans_str = formatter(ans)
     seen = {canonical_key(ans_str)}
     out: List[str] = []
 
     def try_add(v: float) -> None:
         if not allow_negative and v <= 0 and ans > 0:
+            return
+        if max_val is not None and v > max_val:
             return
         if not math.isfinite(v):
             return

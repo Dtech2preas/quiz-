@@ -120,14 +120,16 @@ def med_export_value_percentage_share(rng):
     citrus_val = rng.randint(30, int(tot_export * 0.45))
     pct = (citrus_val / tot_export) * 100.0
     prod = rng.choice(["citrus fruit", "wine", "wool", "maize", "macadamia nuts"])
+    verb = "account" if prod.endswith("s") else "accounts"
+    poss = f"{prod}'" if prod.endswith("s") else f"{prod}'s"
     return {
-        "q": f"A province's total agricultural exports equal R{tot_export} million, of which {prod} accounts for R{citrus_val} million. Calculate {prod}'s percentage share of total agricultural exports (to 1 decimal place).",
+        "q": f"A province's total agricultural exports equal R{tot_export} million, of which {prod} {verb} for R{citrus_val} million. Calculate {poss} percentage share of total agricultural exports (to 1 decimal place).",
         "a": f"${fmt_fixed(pct, 1)}\\%$",
         "wrongs": [
             f"${fmt_fixed(100.0 - pct, 1)}\\%$",
             f"${fmt_fixed(pct / 2.0, 1)}\\%$",
             f"${fmt_fixed(min(99.0, pct * 2.0), 1)}\\%$",
-            f"${fmt_fixed(citrus_val, 1)}\\%$",
+            f"${fmt_fixed(min(99.5, float(citrus_val)), 1)}\\%$",
             f"${fmt_fixed(max(1.0, pct - 6.5), 1)}\\%$",
             f"${fmt_fixed(min(99.0, pct + 8.0), 1)}\\%$",
         ],

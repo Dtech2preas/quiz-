@@ -11,6 +11,7 @@ from mathlit10_common import (  # noqa: E402
     REAS,
     ROUT,
     MathLit10Bank,
+    fmt_fixed,
     fmt_num,
     memo,
     numeric_distractors,
@@ -280,14 +281,14 @@ def hard_combined_two_groups_mean(rng):
     comb_mean = tot_sum / (n1 + n2)
     return {
         "q": f"Class A (${n1}$ learners) has a mean test score of ${m1}\\%$, and Class B (${n2}$ learners) has a mean of ${m2}\\%$. Calculate the combined mean score for both classes together (to 1 decimal place).",
-        "a": f"${fmt_num(comb_mean, 1)}\\%$",
+        "a": f"${fmt_fixed(comb_mean, 1)}\\%$",
         "wrongs": [
-            f"${fmt_num((m1 + m2) / 2.0, 1)}\\%$",
-            f"${fmt_num(comb_mean + 3.5, 1)}\\%$",
-            f"${fmt_num(max(1.0, comb_mean - 3.5), 1)}\\%$",
-            f"${fmt_num(m1, 1)}\\%$",
-            f"${fmt_num(m2, 1)}\\%$",
-            f"${fmt_num(comb_mean * 2, 1)}\\%$",
+            f"${fmt_fixed((m1 + m2) / 2.0, 1)}\\%$",
+            f"${fmt_fixed(comb_mean + 3.5, 1)}\\%$",
+            f"${fmt_fixed(max(1.0, comb_mean - 3.5), 1)}\\%$",
+            f"${fmt_fixed(m1, 1)}\\%$",
+            f"${fmt_fixed(m2, 1)}\\%$",
+            f"${fmt_fixed(min(99.5, comb_mean * 1.25), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: Class A ($n_1={n1}, \\bar{{x}}_1={m1}$); Class B ($n_2={n2}, \\bar{{x}}_2={m2}$).",

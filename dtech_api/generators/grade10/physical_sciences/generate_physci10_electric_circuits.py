@@ -240,7 +240,7 @@ def med_charge_in_minutes(rng):
     t_sec = mins * 60
     Q = I * t_sec
     return {
-        "q": f"An electric heater draws a steady current of ${fmt_num(I)}\\text{{ A}}$ for ${mins}\\text{{ minutes}}$. Calculate the total charge that flows through the heater.",
+        "q": f"An electric heater draws a steady current of ${fmt_num(I)}\\text{{ A}}$ for ${mins}\\text{{ {'minute' if mins == 1 else 'minutes'}}}$. Calculate the total charge that flows through the heater.",
         "a": fmt_qty(Q, "C"),
         "wrongs": numeric_distractors(Q, "C", rng, extras=[I * mins, I / t_sec, Q / 60.0, Q * 2, Q / 2]),
         "memo": memo(

@@ -301,7 +301,7 @@ def hard_bulk_vs_small_pack_value(rng):
         "memo": memo(
             f"Given: $750\\text{{ g}} = 0.75\\text{{ kg}}$ at {fmt_rand(p_small)}; $2\\text{{ kg}}$ at {fmt_rand(p_large)}.",
             "Unit price per kg: $\\frac{\\text{Price}}{\\text{Mass in kg}}$.",
-            f"Calculate: $750\\text{{ g}} \\to {fmt_rand(rate_small)}/\\text{{kg}}$; $2\\text{{ kg}} \\to {fmt_rand(rate_large)}/\\text{{kg}}$.",
+            f"Calculate: $750\\text{{ g}} \\to {fmt_rand(rate_small, 3).rstrip('0').rstrip('.')}/\\text{{kg}}$ ($\\approx {fmt_rand(rate_small)}/\\text{{kg}}$); $2\\text{{ kg}} \\to {fmt_rand(rate_large, 3).rstrip('0').rstrip('.')}/\\text{{kg}}$ ($\\approx {fmt_rand(rate_large)}/\\text{{kg}}$).",
             f"Answer: {cheaper} is cheaper by {fmt_rand(diff_kg)}/kg.",
         ),
     }

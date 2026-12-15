@@ -11,6 +11,7 @@ from mathlit10_common import (  # noqa: E402
     REAS,
     ROUT,
     MathLit10Bank,
+    fmt_fixed,
     fmt_num,
     memo,
     numeric_distractors,
@@ -137,7 +138,7 @@ def easy_relative_frequency_pct(rng):
             f"${fmt_num(100.0 - pct, 1)}\\%$",
             f"${fmt_num(pct / 2.0, 1)}\\%$",
             f"${fmt_num(min(99.0, pct * 2.0), 1)}\\%$",
-            f"${fmt_num(hits, 1)}\\%$",
+            f"${fmt_num(min(99.0, float(hits)), 1)}\\%$",
             f"${fmt_num(max(1.0, pct - 7.5), 1)}\\%$",
             f"${fmt_num(min(99.0, pct + 9.0), 1)}\\%$",
         ],
@@ -184,30 +185,35 @@ def med_two_way_table_probability(rng):
     g_pass = rng.randint(15, 38)
     g_fail = rng.randint(3, 14)
     tot = b_pass + b_fail + g_pass + g_fail
-    ask = rng.choice(["passed", "girls who passed", "boys"])
-    if ask == "passed":
+    ask_desc = rng.choice([
+        ("passed", "passed"),
+        ("girls_passed", "is a girl who passed"),
+        ("boys", "is a boy"),
+    ])
+    if ask_desc[0] == "passed":
         fav = b_pass + g_pass
-    elif ask == "girls who passed":
+    elif ask_desc[0] == "girls_passed":
         fav = g_pass
     else:
         fav = b_pass + b_fail
     pct = (fav / tot) * 100.0
+    who_clause = "passed" if ask_desc[0] == "passed" else ask_desc[1]
     return {
-        "q": f"A two-way table of ${tot}$ learners shows: Boys (${b_pass}$ passed, ${b_fail}$ failed) and Girls (${g_pass}$ passed, ${g_fail}$ failed). If one learner is chosen at random, what is the percentage probability of selecting a learner who {ask if ask != 'boys' else 'is a boy'} (to 1 decimal place)?",
-        "a": f"${fmt_num(pct, 1)}\\%$",
+        "q": f"A two-way table of ${tot}$ learners shows: Boys (${b_pass}$ passed, ${b_fail}$ failed) and Girls (${g_pass}$ passed, ${g_fail}$ failed). If one learner is chosen at random, what is the percentage probability of selecting a learner who {who_clause} (to 1 decimal place)?",
+        "a": f"${fmt_fixed(pct, 1)}\\%$",
         "wrongs": [
-            f"${fmt_num(100.0 - pct, 1)}\\%$",
-            f"${fmt_num(pct / 2.0, 1)}\\%$",
-            f"${fmt_num(min(99.0, pct * 1.5), 1)}\\%$",
-            f"${fmt_num((b_fail / tot) * 100.0, 1)}\\%$",
-            f"${fmt_num(max(1.0, pct - 9.0), 1)}\\%$",
-            f"${fmt_num(min(99.0, pct + 11.0), 1)}\\%$",
+            f"${fmt_fixed(100.0 - pct, 1)}\\%$",
+            f"${fmt_fixed(pct / 2.0, 1)}\\%$",
+            f"${fmt_fixed(min(99.0, pct * 1.5), 1)}\\%$",
+            f"${fmt_fixed((b_fail / tot) * 100.0, 1)}\\%$",
+            f"${fmt_fixed(max(1.0, pct - 9.0), 1)}\\%$",
+            f"${fmt_fixed(min(99.0, pct + 11.0), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: Total $= {tot}$, Favourable $= {fav}$.",
             "Formula: $P = \\frac{\\text{Favourable}}{\\text{Total}} \\times 100\\%$.",
             f"Substitute: $\\frac{{{fav}}}{{{tot}}} \\times 100\\%$.",
-            f"Answer: ${fmt_num(pct, 1)}\\%$.",
+            f"Answer: ${fmt_fixed(pct, 1)}\\%$.",
         ),
     }
 
@@ -234,7 +240,7 @@ def med_die_and_spinner_outcomes(rng):
         "a": ans,
         "wrongs": wrongs[:6],
         "memo": memo(
-            f"Given: Sample space $= {{1, 2, \\dots, {sides}}}$ (${sides}$ outcomes), favourable $= {fav}$.",
+            f"Given: Sample space $= \\{{1, 2, \\dots, {sides}\\}}$ (${sides}$ outcomes), favourable $= {fav}$.",
             "Formula: $P = \\frac{\\text{Favourable}}{\\text{Total}}$.",
             f"Simplify: $\\frac{{{fav}}}{{{sides}}}$.",
             f"Answer: {ans}.",
@@ -254,20 +260,20 @@ def med_not_selected_after_some_removed(rng):
     pct = (fav / tot) * 100.0
     return {
         "q": f"A drawer contains ${red}$ red, ${white}$ white, and ${black}$ black socks. If one sock is picked at random, calculate the percentage probability that it is NOT {exclude} (to 1 decimal place).",
-        "a": f"${fmt_num(pct, 1)}\\%$",
+        "a": f"${fmt_fixed(pct, 1)}\\%$",
         "wrongs": [
-            f"${fmt_num(100.0 - pct, 1)}\\%$",
-            f"${fmt_num(pct / 2.0, 1)}\\%$",
-            f"${fmt_num((red / tot) * 100.0, 1)}\\%$" if exclude != "red" else f"${fmt_num((white / tot) * 100.0, 1)}\\%$",
-            f"${fmt_num(max(1.0, pct - 8.0), 1)}\\%$",
-            f"${fmt_num(min(99.0, pct + 8.0), 1)}\\%$",
-            f"${fmt_num(fav, 1)}\\%$",
+            f"${fmt_fixed(100.0 - pct, 1)}\\%$",
+            f"${fmt_fixed(pct / 2.0, 1)}\\%$",
+            f"${fmt_fixed((red / tot) * 100.0, 1)}\\%$" if exclude != "red" else f"${fmt_fixed((white / tot) * 100.0, 1)}\\%$",
+            f"${fmt_fixed(max(1.0, pct - 8.0), 1)}\\%$",
+            f"${fmt_fixed(min(99.0, pct + 8.0), 1)}\\%$",
+            f"${fmt_fixed(min(99.0, float(fav)), 1)}\\%$",
         ],
         "memo": memo(
             f"Given: Total $= {tot}$, NOT {exclude} $= {tot} - {exc_n} = {fav}$.",
             "Formula: $P(\\text{not } E) = \\frac{\\text{Total} - n(E)}{\\text{Total}} \\times 100\\%$.",
             f"Substitute: $\\frac{{{fav}}}{{{tot}}} \\times 100\\%$.",
-            f"Answer: ${fmt_num(pct, 1)}\\%$.",
+            f"Answer: ${fmt_fixed(pct, 1)}\\%$.",
         ),
     }
 

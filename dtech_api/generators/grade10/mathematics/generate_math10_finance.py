@@ -284,11 +284,12 @@ def m_population(rng):
         A - P,
     ]
     wrongs = numeric_wrongs(A, lambda v: f"{int(round(v)):,}".replace(",", " "), extra=cands, positive_only=True, integer=True)
+    P_str = f"{P:,}".replace(",", " ")
     return {
         "q": (
-            f"A town has a population of ${P:,}$ people. If the population grows at ${r}\\%$ p.a. compounded annually, "
+            f"A town has a population of ${P_str}$ people. If the population grows at ${r}\\%$ p.a. compounded annually, "
             f"estimate the population after ${n}$ years to the nearest whole number."
-        ).replace(",", " "),
+        ),
         "a": ans,
         "wrongs": wrongs,
         "memo": memo(

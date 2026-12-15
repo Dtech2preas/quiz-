@@ -175,7 +175,7 @@ def med_air_water_balance(rng):
     )
     a = fmt_qty(air, "%", dp=0)
     err_cands = [100 - water, pore_total, mineral - water, water, abs(mineral - om - water)]
-    wrongs = numeric_distractors(air, "%", rng, extras=err_cands, dp=0)
+    wrongs = numeric_distractors(air, "%", rng, extras=err_cands, dp=0, max_val=99.0)
     m = memo(
         f"Mineral = {mineral}%, organic matter = {om}%, water = {water}%",
         "Total soil volume (100%) = mineral + organic matter + water + air.",
@@ -196,7 +196,7 @@ def med_texture_missing_fraction(rng):
     )
     a = fmt_qty(clay, "%", dp=0)
     err_cands = [100 - sand, 100 - silt, abs(sand - silt), sand + silt]
-    wrongs = numeric_distractors(clay, "%", rng, extras=err_cands, dp=0)
+    wrongs = numeric_distractors(clay, "%", rng, extras=err_cands, dp=0, max_val=99.0)
     m = memo(
         f"Sand = {sand}%, Silt = {silt}%",
         "The mineral particle-size fractions (sand + silt + clay) always sum to 100%.",
@@ -295,7 +295,7 @@ def hard_porosity_from_bulk_density(rng):
     )
     a = fmt_qty(porosity, "%", dp=1, fixed=True)
     err_cands = [round_half_up((bd / pd) * 100.0, 1), round_half_up((1.0 - (pd / bd)) * 100.0, 1) if bd > pd else round_half_up(pd - bd, 1) * 10]
-    wrongs = numeric_distractors(porosity, "%", rng, extras=err_cands, dp=1)
+    wrongs = numeric_distractors(porosity, "%", rng, extras=err_cands, dp=1, max_val=99.0, fixed=True)
     m = memo(
         f"Bulk density (Db) = {fmt_num(bd, 2)} g/cm^3, Particle density (Dp) = 2.65 g/cm^3",
         "Total porosity (%) = [1 - (Db / Dp)] x 100.",

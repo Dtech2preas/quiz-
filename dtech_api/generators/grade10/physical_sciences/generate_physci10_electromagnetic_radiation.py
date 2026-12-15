@@ -261,21 +261,23 @@ def med_penetrating_ability(rng):
     ]
     high, low, reason = rng.choice(pairs)
     context = rng.choice(["medical and safety", "biological", "radiation protection"])
+    high_pl = high.lower().endswith("s") or "waves" in high.lower()
+    low_pl = low.lower().endswith("s") or "waves" in low.lower()
     return {
-        "q": f"In {context} applications, why is {high.lower()} more penetrating and potentially more hazardous to living tissue than {low.lower()}?",
+        "q": f"In {context} applications, why {'are' if high_pl else 'is'} {high.lower()} more penetrating and potentially more hazardous to living tissue than {low.lower()}?",
         "a": reason,
         "wrongs": [
-            f"{high} travel much faster in a vacuum than {low.lower()}.",
-            f"{high} have a longer wavelength, allowing them to pass around atoms.",
-            f"{low.capitalize()} carries more energy per photon than {high.lower()}.",
-            f"{high} are longitudinal waves whereas {low.lower()} is transverse.",
-            f"{high} have a smaller amplitude than {low.lower()}.",
+            f"{high} {'travel' if high_pl else 'travels'} much faster in a vacuum than {low.lower()}.",
+            f"{high} {'have' if high_pl else 'has'} a longer wavelength, allowing them to pass around atoms.",
+            f"{low.capitalize()} {'carry' if low_pl else 'carries'} more energy per photon than {high.lower()}.",
+            f"{high} {'are' if high_pl else 'is'} longitudinal waves whereas {low.lower()} {'are' if low_pl else 'is'} transverse.",
+            f"{high} {'have' if high_pl else 'has'} a smaller amplitude than {low.lower()}.",
             f"All electromagnetic waves have the same photon energy regardless of frequency.",
         ],
         "memo": memo(
             f"Given: Comparing {high} and {low}.",
             "Principle: Photon energy $E = hf$; higher frequency means greater energy and penetrating ability.",
-            f"Compare: {high} have higher frequency than {low}.",
+            f"Compare: {high} {'have' if high_pl else 'has'} higher frequency than {low}.",
             f"Answer: {reason}",
         ),
     }

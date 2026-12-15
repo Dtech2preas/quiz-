@@ -237,7 +237,7 @@ def med_enzyme_lock_and_key_denaturation(rng):
 
 @bank.archetype("medium", "Inorganic Compounds and Minerals", UND)
 def med_eutrophication_fertilisers(rng):
-    crop = rng.choice(["maize", "sugarcane", "wheat", "vegetables"])
+    crop = rng.choice(["maize", "sugarcane", "wheat", "vegetable"])
     return {
         "q": f"Excessive nitrogen- and phosphate-rich fertiliser washes off a {crop} farm into a nearby dam. Explain the sequence of events that causes fish deaths (eutrophication).",
         "a": "Algal bloom blocks sunlight -> submerged plants die -> decomposer bacteria multiply and consume dissolved oxygen -> fish suffocate.",

@@ -253,7 +253,7 @@ def hard_germination_adjusted_seeding(rng):
         f"Calculate the total mass of commercial seed (in kg, to 1 decimal place) needed to sow {area} ha."
     )
     a = fmt_qty(total_kg, "kg", dp=1, fixed=True)
-    wrongs = numeric_distractors(total_kg, "kg", rng, dp=1)
+    wrongs = numeric_distractors(total_kg, "kg", rng, dp=1, fixed=True)
     m = memo(
         f"Target PLS = {target_kg_ha} kg/ha, germination = {germ_pct}%, purity = {purity_pct}%, area = {area} ha",
         "PLS fraction = (germination% / 100) x (purity% / 100); Actual seeding rate = Target PLS / PLS fraction.",
@@ -346,7 +346,7 @@ def hard_silage_harvest_tonnage(rng):
         f"yielding {fmt_num(dm_yield, 1)} t DM/ha. Calculate the total fresh (wet) silage mass harvested in tonnes (to 1 decimal place)."
     )
     a = fmt_qty(total_fresh, "t", dp=1, fixed=True)
-    wrongs = numeric_distractors(total_fresh, "t", rng, dp=1)
+    wrongs = numeric_distractors(total_fresh, "t", rng, dp=1, fixed=True)
     m = memo(
         f"Area = {area} ha, DM yield = {fmt_num(dm_yield, 1)} t/ha, DM% = {dm_pct}%",
         "Fresh mass/ha = DM yield / (DM% / 100); Total fresh mass = Fresh mass/ha x Area.",

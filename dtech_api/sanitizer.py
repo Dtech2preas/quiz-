@@ -287,6 +287,62 @@ def _format_sci_and_chem(s: str) -> str:
     return work
 
 
+def _fix_text_subscripts(m: re.Match[str]) -> str:
+    """Move subscripts outside \\text{...} so KaTeX renders chemical formulas cleanly."""
+    body = m.group(1)
+    if "_" not in body:
+        return m.group(0)
+    # Tokenize into letters/parens, _{num} or _digit, and ^{...}
+    out: List[str] = []
+    i = 0
+    n = len(body)
+    while i < n:
+        if body[i].isalpha():
+            j = i
+            while j < n and body[j].isalpha():
+                j += 1
+            out.append("\\text{" + body[i:j] + "}")
+            i = j
+        elif body[i] == "_":
+            if i + 1 < n and body[i + 1] == "{":
+                end = body.find("}", i + 2)
+                if end != -1:
+                    sub = body[i + 2 : end]
+                    out.append("_{" + sub + "}" if len(sub) > 1 else "_" + sub)
+                    i = end + 1
+                    continue
+            if i + 1 < n:
+                out.append("_" + body[i + 1])
+                i += 2
+            else:
+                i += 1
+        elif body[i] == "^":
+            if i + 1 < n and body[i + 1] == "{":
+                end = body.find("}", i + 2)
+                if end != -1:
+                    sup = body[i + 2 : end]
+                    out.append("^{" + sup + "}" if len(sup) > 1 else "^" + sup)
+                    i = end + 1
+                    continue
+            if i + 1 < n:
+                out.append("^" + body[i + 1])
+                i += 2
+            else:
+                i += 1
+        else:
+            out.append(body[i])
+            i += 1
+    return "".join(out)
+
+
+def _norm_math_units(m: re.Match[str]) -> str:
+    u = m.group(1)
+    if "^" in u:
+        base, exp = u.split("^", 1)
+        return "\\text{ " + base + "}^{" + exp + "}"
+    return "\\text{ " + u + "}"
+
+
 def clean_math_and_text(text: str) -> str:
     """Clean double signs, raw e-notation, plain chem subscripts, and redundant whitespace."""
     s = str(text or "")
@@ -302,25 +358,32 @@ def clean_math_and_text(text: str) -> str:
     s = re.sub(r"(?<=\s)\+\s+-\s*(\d)", r"- \1", s)
     s = re.sub(r"(?<=\s)-\s+-\s*(\d)", r"+ \1", s)
 
-    # Strip accidental f-string double braces in LaTeX commands (e.g. \hat{{B}}, t_{{1/2}}, \text{{ mm}})
+    # Strip accidental f-string double braces in LaTeX commands (e.g. \hat{{B}}, t_{{1/2}}, R_{{\text{total}}})
     s = re.sub(r"(\\[A-Za-z]+|[_^])\{\{([^{}]+)\}\}", r"\1{\2}", s)
+    s = re.sub(r"([_^])\{\{(\\[A-Za-z]+\{[^{}]+\})\}\}", r"\1{\2}", s)
 
     s = _format_sci_and_chem(s)
 
-    # Per-span LaTeX normalization: escape % inside $...$, strip trailing spaces before $, wrap bare unit carets outside math
+    # Per-span LaTeX normalization
     if s.count("$") >= 2 and s.count("$") % 2 == 0:
         parts = s.split("$")
         norm_parts: List[str] = []
         for idx, part in enumerate(parts):
             if idx % 2 == 1:
                 part = re.sub(r"(?<!\\)%", r"\\%", part)
+                part = re.sub(r"\\text\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", _fix_text_subscripts, part)
+                part = re.sub(r"(?<![A-Za-z\\])R(?=\d)", r"\\text{R}", part)
+                part = re.sub(r"(?<=\d)\s+(cm\^[23]|m|units)\b", _norm_math_units, part)
+                part = part.replace(" -> ", " \\to ")
                 part = part.strip()
             else:
                 part = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", part)
+                part = part.replace(" -> ", " → ")
             norm_parts.append(part)
         s = "$".join(norm_parts)
     else:
         s = re.sub(r"\b(g/cm|cm|dm|mm|km|m)\^([23])\b", lambda m: f"$\\text{{{m.group(1)}}}^{m.group(2)}$", s)
+        s = s.replace(" -> ", " → ")
 
     # Collapse multi-spaces inside each line (preserve intentional newlines)
     lines = [re.sub(r"[ \t]{2,}", " ", line).strip() for line in s.splitlines()]
@@ -421,6 +484,10 @@ def canonical_choice_key(text: str) -> str:
         return f"sq:({inner})^2"
     if s.strip("$ ").lower() in ("ass", "ssa"):
         return "cong:ssa"
+    if "\\text{" in s and "_" in s:
+        chem = re.sub(r"\\text\{([^}]*)\}", r"\1", s)
+        chem = chem.replace("$", "").replace("{", "").replace("}", "").replace(" ", "")
+        return f"chem:{chem.lower()}"
     s = re.sub(r"^\$?\(([^()]+)\)\^2\$?$", _norm_sq_key, s)
     s = re.sub(r"\s*=\s*", "=", s)
     s = re.sub(r"(?<=\d)[\s,](?=\d{3}\b)", "", s)

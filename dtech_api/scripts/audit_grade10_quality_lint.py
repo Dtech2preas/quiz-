@@ -1,4 +1,4 @@
-"""Cross-subject Grade 10 quality linter (post-audit regression guard)."""
+"""Cross-subject Grade 10 quality linter (all 6 subjects, post-audit regression guard)."""
 from __future__ import annotations
 
 import os
@@ -13,21 +13,33 @@ import engine
 import registry
 from sanitizer import canonical_choice_key
 
-SUBJECTS = ["mathematics", "accounting", "life_sciences", "agricultural_sciences"]
+SUBJECTS = [
+    "mathematics",
+    "physical_sciences",
+    "life_sciences",
+    "mathematical_literacy",
+    "accounting",
+    "agricultural_sciences",
+]
 
 UNRESOLVED_BRACE_RE = re.compile(r"\{(?:ans|val)\}")
-ARTICLE_ERR_RE = re.compile(r"\ba\s+(?:insect|amphibian|indigenous|animal)\b", re.IGNORECASE)
-PLURAL_ONE_RE = re.compile(r"(?<![.\d])(?:\$?1\$?\s+(?:units|hours|camps|bags)\b)")
+ARTICLE_ERR_RE = re.compile(r"\ba\s+(?:apple|oak|insect|amphibian|indigenous|animal)\b", re.IGNORECASE)
+PLURAL_ONE_RE = re.compile(r"(?<![.\d])(?:\$?1\$?\s+(?:units|hours|camps|bags|minutes|tins|valence electrons)\b)")
 PHANTOM_DIAG_RE = re.compile(
     r"(?:shown on the soil texture triangle|see diagram style|(?:Study|Refer to) the [^.]*diagram\b|inspecting the soil profile diagram)",
     re.IGNORECASE,
 )
-DOUBLE_BRACE_TEX_RE = re.compile(r"(?:\\[A-Za-z]+|[_^])\{\{[^{}]+\}\}")
+DOUBLE_BRACE_TEX_RE = re.compile(r"(?:\\[A-Za-z]+|[_^])\{\{[^{}]+\}\}|[_^]\{\{\\[A-Za-z]+\{[^{}]+\}\}\}")
+SUBSCRIPT_IN_TEXT_RE = re.compile(r"\\text\{[^{}]*_[^{}]*\}")
 BARE_UNIT_CARET_RE = re.compile(r"\b(?:cm|dm|mm|km|m|g/cm)\^[23]\b")
 
 
 def check_math_spans(text: str) -> list[str]:
     errs = []
+    if " -> " in text:
+        errs.append("plain_arrow")
+    if SUBSCRIPT_IN_TEXT_RE.search(text):
+        errs.append("subscript_inside_text")
     if text.count("$") % 2 == 1:
         errs.append("odd_dollars")
         return errs
@@ -99,7 +111,7 @@ def main() -> int:
         for f in failures[:30]:
             print("  -", f)
         return 1
-    print("QUALITY_LINT_100%_PASS")
+    print("QUALITY_LINT_6SUBJECTS_100%_PASS")
     return 0
 
 

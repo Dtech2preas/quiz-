@@ -267,6 +267,8 @@ def m_common_power_factor(rng):
     base = rng.choice([2, 3, 5])
     a = rng.randint(1, 3)
     b = rng.randint(1, 3)
+    if a == b:
+        return None
     c = rng.randint(1, 2)
     op = rng.choice(["+", "-"])
     num_val = (base ** a) + (base ** b) if op == "+" else (base ** a) - (base ** b)

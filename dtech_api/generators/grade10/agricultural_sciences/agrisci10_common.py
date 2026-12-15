@@ -213,14 +213,18 @@ def numeric_distractors(
     rng: random.Random,
     extras: Iterable[float] = (),
     dp: int = 2,
+    max_val: Optional[float] = None,
+    fixed: bool = False,
 ) -> List[str]:
-    formatter = lambda v: fmt_qty(v, unit, dp=dp)
+    formatter = lambda v: fmt_qty(v, unit, dp=dp, fixed=fixed)
     ans_str = formatter(ans)
     seen = {canonical_key(ans_str)}
     out: List[str] = []
 
     def try_add(v: float) -> None:
         if v <= 0 and ans > 0:
+            return
+        if max_val is not None and v > max_val:
             return
         if not math.isfinite(v):
             return

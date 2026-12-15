@@ -83,9 +83,12 @@ def easy_artery_vein_capillary(rng):
 
 @bank.archetype("easy", "Cardiac Cycle and Output", KNOW, weight=4.0)
 def easy_cardiac_cycle_duration(rng):
-    hr = rng.randint(45, 165)
-    dur = 60.0 / hr
     state = rng.choice(["at rest", "sleeping", "walking briskly", "jogging", "recovering after exercise", "cycling steadily"])
+    if state in ("at rest", "sleeping"):
+        hr = rng.randint(58, 84)
+    else:
+        hr = rng.randint(102, 155)
+    dur = 60.0 / hr
     return {
         "q": f"A person {state} has a heart rate of ${hr}\\text{{ beats}}\\cdot\\text{{min}}^{{-1}}$. Calculate the duration of one complete cardiac cycle (heartbeat) in seconds.",
         "a": fmt_qty(dur, "s", dp=2),
