@@ -6,9 +6,9 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Secret",
 };
 
-const FIREBASE_PROJECT_ID = "quiz-b03ce";
-const FIREBASE_DB_URL = "https://quiz-b03ce-default-rtdb.firebaseio.com";
-const FIREBASE_API_KEY = "AIzaSyBQ4-OjJxoO7x5Gm5OV-yZarDp93W19UwQ";
+const FIREBASE_PROJECT_ID = "quiz-4bf2e";
+const FIREBASE_DB_URL = "https://quiz-4bf2e-default-rtdb.firebaseio.com";
+const FIREBASE_API_KEY = "AIzaSyAS_CFWVclez3C-gCZdHcESDb6LAlLCESE";
 const FIREBASE_JWK_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 let _fbJwkCache = { keys: null, fetchedAt: 0 };
 

@@ -3,14 +3,13 @@ import { getDatabase, ref, get, set, update, onValue, runTransaction } from "htt
 import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBQ4-OjJxoO7x5Gm5OV-yZarDp93W19UwQ",
-  authDomain: "quiz-b03ce.firebaseapp.com",
-  projectId: "quiz-b03ce",
-  storageBucket: "quiz-b03ce.firebasestorage.app",
-  messagingSenderId: "722098500595",
-  appId: "1:722098500595:web:0e8e84293b0e62d1d1d886",
-  measurementId: "G-CC8J1DLDQC",
-  databaseURL: "https://quiz-b03ce-default-rtdb.firebaseio.com"
+  apiKey: "AIzaSyAS_CFWVclez3C-gCZdHcESDb6LAlLCESE",
+  authDomain: "quiz-4bf2e.firebaseapp.com",
+  databaseURL: "https://quiz-4bf2e-default-rtdb.firebaseio.com",
+  projectId: "quiz-4bf2e",
+  storageBucket: "quiz-4bf2e.firebasestorage.app",
+  messagingSenderId: "1062114120607",
+  appId: "1:1062114120607:web:bb5d7d97c09ff90611e3aa"
 };
 
 const app = initializeApp(firebaseConfig);
