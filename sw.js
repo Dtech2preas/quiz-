@@ -17,7 +17,6 @@ const ASSETS_TO_CACHE = [
   '/ecosystem.html',
   '/public_profile.html',
   '/store.html',
-  '/earn_points.html',
   '/stats.html',
   '/admin.html',
   '/leaderboard.html',

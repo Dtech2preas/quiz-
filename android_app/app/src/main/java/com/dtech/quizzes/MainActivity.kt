@@ -181,20 +181,6 @@ class MainActivity : AppCompatActivity() {
 
         webView.webViewClient = object : WebViewClient() {
             private fun handleUrlLoading(url: String): Boolean {
-                if (BuildConfig.IS_PLAY_BUILD && url.contains("earn_points.html")) {
-                    return true
-                }
-                // If it's the token link for earn_points.html, force it to open in external browser
-                if (url.contains("earn_points.html?token=")) {
-                    try {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        startActivity(intent)
-                        return true
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-
                 // Let all http/https URLs load inside the main WebView.
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     return false
@@ -300,99 +286,13 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
-            @SuppressLint("SetJavaScriptEnabled")
             override fun onCreateWindow(
                 view: WebView?,
                 isDialog: Boolean,
                 isUserGesture: Boolean,
                 resultMsg: Message?
             ): Boolean {
-                if (BuildConfig.IS_PLAY_BUILD) return false
-                if (view == null || resultMsg == null) return false
-
-                val newWebView = WebView(this@MainActivity)
-                val newSettings = newWebView.settings
-                newSettings.javaScriptEnabled = true
-                newSettings.domStorageEnabled = true
-                newSettings.setSupportMultipleWindows(true)
-                newSettings.javaScriptCanOpenWindowsAutomatically = true
-
-                // Notify frontend that an ad overlay has opened
-                this@MainActivity.webView.evaluateJavascript("if(window.onAdOpened) window.onAdOpened();", null)
-
-                // Track first tap on the ad WebView
-                var adClicked = false
-                newWebView.setOnTouchListener { _, event ->
-                    if (event.action == android.view.MotionEvent.ACTION_DOWN && !adClicked) {
-                        adClicked = true
-                        this@MainActivity.webView.evaluateJavascript("if(window.onAdClicked) window.onAdClicked();", null)
-                    }
-                    false
-                }
-
-                newWebView.webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        v: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean {
-                        val url = request?.url.toString()
-                        if (url.startsWith("http://") || url.startsWith("https://")) {
-                            return false // Load in this new WebView
-                        } else {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                startActivity(intent)
-                                return true
-                            } catch (e: Exception) {
-                                e.printStackTrace()
-                                return true
-                            }
-                        }
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(v: WebView?, url: String?): Boolean {
-                        if (url != null) {
-                            if (url.startsWith("http://") || url.startsWith("https://")) {
-                                return false
-                            } else {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                    startActivity(intent)
-                                    return true
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                    return true
-                                }
-                            }
-                        }
-                        return false
-                    }
-                }
-
-                newWebView.webChromeClient = object : WebChromeClient() {
-                    override fun onCloseWindow(window: WebView?) {
-                        super.onCloseWindow(window)
-                        if (window != null) {
-                            (window.parent as? ViewGroup)?.removeView(window)
-                            window.destroy()
-                        }
-                    }
-                }
-
-                newWebView.layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-
-                // Add to the main view hierarchy over the current WebView
-                (webView.parent as? ViewGroup)?.addView(newWebView)
-
-                val transport = resultMsg.obj as WebView.WebViewTransport
-                transport.webView = newWebView
-                resultMsg.sendToTarget()
-
-                return true
+                return false
             }
         }
 
@@ -425,21 +325,6 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val parent = webView.parent as? ViewGroup
-                if (parent != null && parent.childCount > 1) {
-                    val topView = parent.getChildAt(parent.childCount - 1)
-                    if (topView is WebView && topView != webView) {
-                        if (topView.canGoBack()) {
-                            topView.goBack()
-                        } else {
-                            parent.removeView(topView)
-                            topView.destroy()
-                            webView.evaluateJavascript("if(window.onAdClosed) window.onAdClosed();", null)
-                        }
-                        return
-                    }
-                }
-
                 val now = System.currentTimeMillis()
                 if (webView.canGoBack()) {
                     if (isQuizUrl(webView.url) && now - lastBackPressMs > 2000L) {

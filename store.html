@@ -1,10 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-        <meta name="monetag" content="a807b416afdc0d66c4123211a69bb53f">
-        
-        
-        <meta charset="UTF-8">
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enhance Experience - Quiz Platform</title>
     <style>
@@ -339,11 +336,6 @@
     <h2 class="section-title">Earn Points</h2>
     <div class="grid">
         <div class="card">
-            <h3>Watch Ads & Earn</h3>
-            <p>Earn D-TECH points by watching short sponsored ads.</p>
-            <button class="btn btn-ad" id="btn-increase-points" onclick="handleIncreasePoints()">Increase D-TECH points</button>
-        </div>
-        <div class="card">
             <h3>Push Notifications</h3>
             <p>Enable notifications and claim 100 points daily!</p>
             <button class="btn" style="background: #eab308; color: black;" id="btn-push-claim" onclick="handlePushClaim()">Claim Daily 100 Points</button>
@@ -668,18 +660,6 @@
 
 <div id="toast">Message here</div>
 
-<div class="modal-overlay" id="ads-modal">
-    <div class="modal-content">
-        <h3>Earn Points!</h3>
-        <p>You are about to go to the Ads page to earn D-TECH POINTS.</p>
-        <p><strong>Instructions:</strong><br>1. Click on an ad.<br>2. Wait for at least <strong>10 seconds</strong> on the ad page.<br>3. Return to earn your points!</p>
-        <div class="modal-buttons">
-            <button class="btn btn-equipped" onclick="closeModal()">Cancel</button>
-            <button class="btn btn-ad" onclick="proceedToAds()">Let's Go!</button>
-        </div>
-    </div>
-</div>
-
 <footer id="dynamic-footer">
   <p>&copy; <span id="footer-year">2024</span> Dtech &bull; Preasx24</p>
   <p>Empowering the youth through digital innovation</p>
@@ -933,69 +913,6 @@
             }
         } catch (err) {
             showToast("Network error", true);
-        }
-    }
-
-    function handleIncreasePoints() {
-        if (!localStorage.getItem('dtech_ads_modal_shown')) {
-            document.getElementById('ads-modal').classList.add('show');
-            localStorage.setItem('dtech_ads_modal_shown', 'true');
-        } else {
-            proceedToAds();
-        }
-    }
-
-    function closeModal() {
-        document.getElementById('ads-modal').classList.remove('show');
-    }
-
-    function _isPlayBuild() {
-        return Boolean(window.IS_PLAY_BUILD || (window.AppUpdater && window.AppUpdater.isPlayBuild && window.AppUpdater.isPlayBuild()));
-    }
-
-    function _applyPlayBuildPolicy() {
-        if (!_isPlayBuild()) return;
-        const adCard = document.getElementById('btn-increase-points')?.closest('.card');
-        if (adCard) adCard.style.display = 'none';
-        const modal = document.getElementById('ads-modal');
-        if (modal) modal.remove();
-    }
-
-    document.addEventListener('DOMContentLoaded', _applyPlayBuildPolicy);
-    const _prevOnAndroid = window.onAndroidAppDetected;
-    window.onAndroidAppDetected = function() {
-        if (typeof _prevOnAndroid === 'function') _prevOnAndroid();
-        _applyPlayBuildPolicy();
-    };
-
-    async function proceedToAds() {
-        if (_isPlayBuild()) {
-            showToast("Sponsored ad rewards are disabled in the Google Play edition.", true);
-            return;
-        }
-        try {
-            const response = await fetch(`${API_URL}/api/generate-token`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ user_id: userId })
-            });
-            const result = await response.json();
-            if (response.ok && result.token) {
-                const targetUrl = `https://quiz.dtech-services.co.za/earn_points.html?token=${result.token}`;
-                if (window.IS_ANDROID_APP && window.AndroidExternalBrowser) {
-                    window.AndroidExternalBrowser.openUrl(targetUrl);
-                } else {
-                    window.location.href = targetUrl;
-                }
-            } else {
-                showToast("Failed to generate secure token. Try again.", true);
-                console.error("Token error:", result.error);
-                // Fallback to normal behavior just in case
-                window.location.href = 'earn_points.html';
-            }
-        } catch (error) {
-            console.error("Error generating token:", error);
-            window.location.href = 'earn_points.html';
         }
     }
 
