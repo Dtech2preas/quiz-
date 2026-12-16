@@ -998,34 +998,15 @@ async function refreshOfflineStats() {
 }
 
 async function syncOfflineNow() {
-    const btn = document.getElementById("offlineSyncBtn");
-    const msg = document.getElementById("offlineStatusMsg");
     const gradeSelect = document.getElementById("grade");
     const grade = (gradeSelect && gradeSelect.value) || localStorage.getItem("user_grade") || "grade12";
-    btn.disabled = true;
-    btn.innerText = "Syncing...";
-    msg.style.color = "#60a5fa";
-    msg.innerText = "Syncing offline datasets for " + grade + "...";
-    try {
-        const res = window.startOfflineDownload
-            ? await window.startOfflineDownload(grade)
-            : await window.OfflineAPI.syncManifestAndDatasets(grade);
-        if (res && res.success) {
-            msg.style.color = "#34d399";
-            msg.innerText = `Synced ${res.count} datasets successfully.`;
-        } else {
-            msg.style.color = "#f87171";
-            msg.innerText = (res && res.message) ? res.message : "Offline sync failed.";
-        }
-    } catch (e) {
-        msg.style.color = "#f87171";
-        msg.innerText = "Offline sync failed.";
-    } finally {
-        btn.disabled = false;
-        btn.innerText = "Download / Sync Now";
-        refreshOfflineStats();
+    if (window.openOfflineDownloadModal) {
+        await window.openOfflineDownloadModal(grade);
     }
 }
+window.addEventListener("offlineDownloadFinished", () => {
+    refreshOfflineStats();
+});
 
 async function clearOfflineNow() {
     if (!confirm("Clear all downloaded offline quizzes? You will need internet to re-download them.")) return;

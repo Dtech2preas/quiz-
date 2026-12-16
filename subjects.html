@@ -225,6 +225,15 @@
         }
     }
 
+    function _isSubjectDownloaded(subjectKey, downloadedSet) {
+        if (downloadedSet.has(subjectKey)) return true;
+        if (subjectKey === "math" && downloadedSet.has("mathematics")) return true;
+        if (subjectKey === "mathematics" && downloadedSet.has("math")) return true;
+        if (subjectKey === "physics" && downloadedSet.has("physical_sciences")) return true;
+        if (subjectKey === "physical_sciences" && downloadedSet.has("physics")) return true;
+        return false;
+    }
+
     async function renderSubjects() {
         const GRADE_MAP = await fetchGradeMap();
         const container = document.getElementById("subjects-container");
@@ -235,10 +244,29 @@
             return;
         }
 
-        let html = `<h2>Choose a Subject to Practice</h2>`;
+        const downloadedList = (window.OfflineAPI && typeof window.OfflineAPI.getDownloadedSubjects === "function")
+            ? await window.OfflineAPI.getDownloadedSubjects(userGrade)
+            : [];
+        const downloadedSet = new Set(downloadedList);
+        const isOffline = !navigator.onLine;
 
-        for (const [subjectKey, topics] of Object.entries(userMap)) {
-            const subjectLabel = SUBJECT_LABELS[subjectKey] || subjectKey.replace('_', ' ').replace(/\\b\\w/g, l => l.toUpperCase());
+        let html = `<h2>Choose a Subject to Practice</h2>`;
+        if (isOffline) {
+            html += `<div style="background: rgba(234, 179, 8, 0.14); border: 1px solid #eab308; color: #fde047; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem;">Offline Mode — Showing downloaded subjects only.</div>`;
+        } else if (window.openOfflineDownloadModal) {
+            html += `<div style="margin-bottom: 16px; text-align: right;"><button type="button" onclick="window.openOfflineDownloadModal('${userGrade}')" style="background: #1e293b; border: 1px solid #3b82f6; color: #60a5fa; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.88rem;">Manage Offline Downloads</button></div>`;
+        }
+
+        const entries = Object.entries(userMap).filter(([subjectKey]) => !isOffline || _isSubjectDownloaded(subjectKey, downloadedSet));
+        if (isOffline && entries.length === 0) {
+            container.innerHTML = html + `<div style="background: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 10px; color: #cbd5e1;">No subjects are downloaded for offline use yet. Connect to the internet and tap <strong>Manage Offline Downloads</strong> to choose subjects to save.</div>`;
+            return;
+        }
+
+        for (const [subjectKey, topics] of entries) {
+            const subjectLabel = SUBJECT_LABELS[subjectKey] || subjectKey.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+            const isReady = _isSubjectDownloaded(subjectKey, downloadedSet);
+            const readyBadge = isReady ? ` <span style="font-size:0.75rem; background:rgba(16,185,129,0.2); color:#34d399; padding:2px 8px; border-radius:999px; margin-left:8px;">Offline Ready ✓</span>` : "";
 
             let extraStyle = "";
             let extraClass = SUBJECT_COLORS[subjectKey] || "";
@@ -269,7 +297,7 @@
             }
 
             html += `
-                <button class="subject-btn ${extraClass}" ${extraStyle} onclick="showTopics('${subjectKey}')">${subjectLabel}</button>
+                <button class="subject-btn ${extraClass}" ${extraStyle} onclick="showTopics('${subjectKey}')">${subjectLabel}${readyBadge}</button>
                 <div id="topics-${subjectKey}" class="topic-list">
                     <div class="topic-list-grid">
             `;
@@ -305,8 +333,11 @@
         window.location.href = url.toString();
     }
 
-    // Render on load
+    // Render on load and re-render when connectivity or offline cache changes
     renderSubjects();
+    window.addEventListener('online', renderSubjects);
+    window.addEventListener('offline', renderSubjects);
+    window.addEventListener('offlineDownloadFinished', renderSubjects);
 </script>
 <script>
 // Hamburger Menu Logic

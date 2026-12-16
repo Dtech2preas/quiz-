@@ -601,7 +601,12 @@ class AndroidReminders(private val context: Context) {
 class AndroidOfflineBridge(private val context: Context) {
     @JavascriptInterface
     fun startBackgroundSync(grade: String) {
-        OfflineSyncService.startSync(context, grade)
+        OfflineSyncService.startSync(context, grade, "")
+    }
+
+    @JavascriptInterface
+    fun startBackgroundSync(grade: String, subjectsCsv: String) {
+        OfflineSyncService.startSync(context, grade, subjectsCsv)
     }
 
     @JavascriptInterface
@@ -612,6 +617,16 @@ class AndroidOfflineBridge(private val context: Context) {
     @JavascriptInterface
     fun getSyncStatus(): String {
         return OfflineSyncService.getStatusJson(context)
+    }
+
+    @JavascriptInterface
+    fun getDownloadedSubjects(grade: String): String {
+        return OfflineSyncService.getDownloadedSubjectsJson(context, grade)
+    }
+
+    @JavascriptInterface
+    fun getCachedStats(grade: String): String {
+        return OfflineSyncService.getCachedStatsJson(context, grade)
     }
 
     @JavascriptInterface

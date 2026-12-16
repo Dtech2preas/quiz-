@@ -305,7 +305,8 @@ self.addEventListener('message', (event) => {
     );
   } else if (event.data && typeof event.data === 'object' && event.data.type === 'START_OFFLINE_SYNC') {
     const grade = event.data.grade || 'grade12';
-    event.waitUntil(runBackgroundDatasetSync(grade));
+    const subjectsCsv = event.data.subjects || '';
+    event.waitUntil(runBackgroundDatasetSync(grade, subjectsCsv));
   }
 });
 
@@ -352,15 +353,22 @@ function _idbPut(db, storeName, val) {
   });
 }
 
-async function runBackgroundDatasetSync(grade) {
+async function runBackgroundDatasetSync(grade, subjectsCsv = '') {
   if (swSyncInProgress) return;
   swSyncInProgress = true;
   const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dtech-offline-sync') : null;
   try {
+    const subjectSet = subjectsCsv
+      ? new Set(subjectsCsv.split(',').map(s => s.trim()).filter(Boolean))
+      : null;
     const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return;
     const remoteManifest = await res.json();
-    const targets = remoteManifest.datasets.filter(ds => ds.grade === grade || ds.grade === '');
+    const targets = remoteManifest.datasets.filter(ds => {
+      if (ds.grade === '') return true;
+      if (ds.grade !== grade) return false;
+      return !subjectSet || subjectSet.has(ds.subject);
+    });
     const db = await _openSwOfflineDb();
     const existing = await _idbGetAll(db, 'datasets');
     const existingMap = new Map(existing.map(x => [x.path, x.hash]));

@@ -31,12 +31,18 @@ def build_manifest():
                     subject = ""
 
                     # Examples: dataset/grade12/mathematics/paper1_algebra.json
+                    # Or dataset/weekly_quiz/grade12/week1.json
                     # Or dataset/weekly_quiz/weekly_map.json
-                    if len(parts) >= 4 and parts[1].startswith("grade"):
+                    if len(parts) >= 3 and parts[1] == "weekly_quiz":
+                        subject = "weekly_quiz"
+                        if len(parts) >= 4 and parts[2].startswith("grade"):
+                            grade = parts[2]
+                    elif len(parts) >= 4 and parts[1].startswith("grade"):
                         grade = parts[1]
                         subject = parts[2]
-                    elif len(parts) >= 3 and parts[1] == "weekly_quiz":
-                        subject = "weekly_quiz"
+                    elif len(parts) >= 3 and parts[1] == "mathematical_literacy":
+                        grade = "grade12"
+                        subject = "mathematical_literacy"
 
                     size = os.path.getsize(filepath)
                     file_hash = calculate_sha256(filepath)

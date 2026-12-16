@@ -582,7 +582,80 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         showQuestion();
     }
 
-    function initNewQuiz() {
+    function _showExhaustedPoolModal(seenKey, totalCount) {
+        const existing = document.getElementById("exhausted-pool-modal");
+        if (existing) existing.remove();
+
+        const modalHtml = `
+            <div id="exhausted-pool-modal" style="position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:10010; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
+                <div style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:14px; max-width:420px; width:100%; padding:22px; box-shadow:0 16px 40px rgba(0,0,0,0.6); text-align:center;">
+                    <h3 style="margin:0 0 8px 0; color:#eab308;">All Unique Questions Completed!</h3>
+                    <p style="margin:0 0 14px 0; font-size:0.92rem; color:#cbd5e1;">
+                        You have practiced all <strong>${totalCount}</strong> unique questions currently saved for this topic.
+                        Check for a fresh offline batch or reuse previous questions to keep practicing.
+                    </p>
+                    <div id="exhausted-pool-status" style="margin-bottom:12px; font-size:0.86rem; color:#94a3b8;"></div>
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <button id="btn-check-fresh-batch" style="width:100%; padding:11px; background:#3b82f6; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Check for New Batch</button>
+                        <button id="btn-reuse-questions" style="width:100%; padding:11px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Reuse Previous Questions</button>
+                        <button id="btn-back-subjects" style="width:100%; padding:10px; background:#334155; color:#e2e8f0; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Back to Subjects</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML("beforeend", modalHtml);
+        const modal = document.getElementById("exhausted-pool-modal");
+        const statusEl = document.getElementById("exhausted-pool-status");
+
+        document.getElementById("btn-check-fresh-batch").onclick = async () => {
+            if (!navigator.onLine) {
+                statusEl.style.color = "#f87171";
+                statusEl.textContent = "Connect to the internet to download a new batch, or tap Reuse Previous Questions.";
+                return;
+            }
+            const btn = document.getElementById("btn-check-fresh-batch");
+            btn.disabled = true;
+            btn.textContent = "Checking for new batch...";
+            statusEl.style.color = "#60a5fa";
+            statusEl.textContent = "Checking manifest for updated questions...";
+            try {
+                if (window.OfflineAPI && typeof window.OfflineAPI.syncManifestAndDatasets === "function") {
+                    await window.OfflineAPI.syncManifestAndDatasets(userGrade, null, [subject]);
+                    const refreshed = await OfflineAPI.getDataset(`/dataset/${userGrade}/${subject}/${currentTopic}`);
+                    if (Array.isArray(refreshed) && refreshed.length > 0) {
+                        fullDataset = refreshed;
+                    }
+                }
+                const seenIds = new Set(JSON.parse(localStorage.getItem(seenKey) || "[]").map(x => typeof x === "string" ? x : x.id));
+                const freshAvailable = fullDataset.filter(q => q.id && !seenIds.has(q.id));
+                if (freshAvailable.length > 0) {
+                    modal.remove();
+                    initNewQuiz(true);
+                    return;
+                }
+                statusEl.style.color = "#eab308";
+                statusEl.textContent = "No new batch is available yet — tap Reuse Previous Questions below to practice again!";
+            } catch (_) {
+                statusEl.style.color = "#f87171";
+                statusEl.textContent = "Could not check for updates. Tap Reuse Previous Questions to continue.";
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Check for New Batch";
+            }
+        };
+
+        document.getElementById("btn-reuse-questions").onclick = () => {
+            localStorage.setItem(seenKey, JSON.stringify([]));
+            modal.remove();
+            initNewQuiz(true);
+        };
+
+        document.getElementById("btn-back-subjects").onclick = () => {
+            window.location.href = "subjects.html";
+        };
+    }
+
+    function initNewQuiz(allowReuse = false) {
         let numQuestions = document.getElementById("num-questions-select").value;
         if (numQuestions === "custom") {
             numQuestions = document.getElementById("custom-num").value;
@@ -590,22 +663,31 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
         numQuestions = parseInt(numQuestions) || 15;
 
         // Anti-repeat mechanism: prioritize questions the user hasn't seen yet in this topic
-        const seenKey = `dtech_seen_${subject}_${currentTopic}`;
-        let seenIds = [];
+        const seenKey = `dtech_seen_${userGrade}_${subject}_${currentTopic}`;
+        const legacySeenKey = `dtech_seen_${subject}_${currentTopic}`;
+        let seenEntries = [];
         try {
-            seenIds = JSON.parse(localStorage.getItem(seenKey) || "[]");
+            const raw = localStorage.getItem(seenKey) || localStorage.getItem(legacySeenKey) || "[]";
+            seenEntries = JSON.parse(raw);
         } catch(e) {
-            seenIds = [];
+            seenEntries = [];
         }
-        const seenSet = new Set(seenIds);
+        const seenSet = new Set(seenEntries.map(x => typeof x === "string" ? x : x && x.id).filter(Boolean));
 
         let available = fullDataset.filter(q => q.id && !seenSet.has(q.id));
 
-        // If the pool of unseen questions is exhausted or smaller than requested, reset the seen cycle
-        if (available.length < numQuestions) {
-            seenSet.clear();
-            localStorage.setItem(seenKey, JSON.stringify([]));
-            available = fullDataset;
+        // When unseen questions are exhausted, ask learner to check for a new batch or reuse previous questions
+        if (available.length < numQuestions && fullDataset.length > 0) {
+            if (!allowReuse && seenSet.size > 0) {
+                _showExhaustedPoolModal(seenKey, fullDataset.length);
+                return;
+            }
+            if (available.length === 0) {
+                seenSet.clear();
+                seenEntries = [];
+                localStorage.setItem(seenKey, JSON.stringify([]));
+                available = fullDataset;
+            }
         }
 
         if (numQuestions > available.length) {
@@ -652,10 +734,13 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 
         quizQuestions = selected;
 
-        // Record the freshly selected question IDs into the seen queue
-        const newlySeen = quizQuestions.map(q => q.id).filter(Boolean);
-        const updatedSeen = [...seenSet, ...newlySeen];
-        localStorage.setItem(seenKey, JSON.stringify(updatedSeen));
+        // Record the freshly selected question IDs + timestamps into the seen log
+        const nowTs = Date.now();
+        const existingMap = new Map(seenEntries.map(x => typeof x === "string" ? [x, { id: x, ts: nowTs }] : [x.id, x]));
+        for (const q of quizQuestions) {
+            if (q && q.id) existingMap.set(q.id, { id: q.id, ts: nowTs });
+        }
+        localStorage.setItem(seenKey, JSON.stringify(Array.from(existingMap.values())));
 
         currentQuestionIndex = 0;
         correctAnswersCount = 0;

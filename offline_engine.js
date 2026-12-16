@@ -16,7 +16,19 @@ function _getOrCreateCachingBanner() {
     return banner;
 }
 
-window.startOfflineDownload = async function(grade) {
+function _setBannerDone(banner, message) {
+    if (!banner) return;
+    banner.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">${message}</div>`;
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 3000);
+}
+
+function _setBannerPaused(banner, message) {
+    if (!banner) return;
+    banner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download paused: ${message}</div>`;
+    setTimeout(() => { if (banner.parentNode) banner.remove(); }, 5000);
+}
+
+window.startOfflineDownload = async function(grade, subjects = null) {
     if (!grade) grade = localStorage.getItem('user_grade') || 'grade12';
     if (OfflineAPI && OfflineAPI._syncPromise) {
         return OfflineAPI._syncPromise;
@@ -28,28 +40,148 @@ window.startOfflineDownload = async function(grade) {
         const result = await OfflineAPI.syncManifestAndDatasets(grade, (current, total) => {
             const progressText = document.getElementById('caching-progress-text');
             if (progressText) {
-                progressText.innerText = `Downloading offline datasets... (${current}/${total})`;
+                progressText.innerText = total > 0
+                    ? `Downloading offline datasets... (${current}/${total})`
+                    : 'Preparing offline download...';
             }
-        });
+        }, subjects);
         const curBanner = document.getElementById('caching-progress-banner') || banner;
         if (result.success) {
-            curBanner.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">Download Complete! You can now use the app offline.</div>`;
-            setTimeout(() => curBanner.remove(), 3000);
+            _setBannerDone(curBanner, 'Download Complete! You can now use the selected subjects offline.');
         } else {
-            curBanner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download paused: ${result.message}</div>`;
-            setTimeout(() => curBanner.remove(), 5000);
+            _setBannerPaused(curBanner, result.message || 'Please try again.');
         }
+        window.dispatchEvent(new CustomEvent('offlineDownloadFinished', { detail: result }));
         return result;
     } catch (e) {
         console.error(e);
         const curBanner = document.getElementById('caching-progress-banner');
-        if (curBanner) {
-            curBanner.innerHTML = `<div style="text-align:center; color: #ef4444; font-weight: bold;">Download failed.</div>`;
-            setTimeout(() => curBanner.remove(), 5000);
-        }
+        _setBannerPaused(curBanner, e.message || 'Network error');
         return { success: false, message: e.message };
     }
 };
+
+function _formatSubjectTitle(slug) {
+    const map = {
+        mathematics: 'Mathematics',
+        physical_sciences: 'Physical Sciences',
+        life_sciences: 'Life Sciences',
+        mathematical_literacy: 'Mathematical Literacy',
+        agricultural_sciences: 'Agricultural Sciences',
+        accounting: 'Accounting',
+        technical_mathematics: 'Technical Mathematics',
+        technical_sciences: 'Technical Sciences',
+        natural_sciences: 'Natural Sciences',
+        natural_sciences_and_technology: 'Natural Sciences & Tech',
+        weekly_quiz: 'Weekly Exams'
+    };
+    return map[slug] || String(slug || '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+window.openOfflineDownloadModal = async function(grade) {
+    if (!grade) grade = localStorage.getItem('user_grade') || 'grade12';
+    const existing = document.getElementById('dtech-offline-choice-modal');
+    if (existing) existing.remove();
+
+    let manifest;
+    try {
+        const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('Could not load manifest');
+        manifest = await res.json();
+    } catch (e) {
+        alert('Connect to the internet to browse and download offline subjects.');
+        return;
+    }
+
+    const gradeDatasets = (manifest.datasets || []).filter(ds => ds.grade === grade);
+    const bySubj = {};
+    let totalBytes = 0;
+    for (const ds of gradeDatasets) {
+        const s = ds.subject || 'other';
+        if (!bySubj[s]) bySubj[s] = { count: 0, bytes: 0 };
+        bySubj[s].count += 1;
+        bySubj[s].bytes += (ds.size || 0);
+        totalBytes += (ds.size || 0);
+    }
+
+    const downloaded = new Set(await OfflineAPI.getDownloadedSubjects(grade));
+    const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
+    const subjectsList = Object.keys(bySubj).sort();
+
+    const rowsHtml = subjectsList.map(s => {
+        const mb = Math.max(0.1, bySubj[s].bytes / (1024 * 1024)).toFixed(1);
+        const isDone = downloaded.has(s);
+        return `
+            <label style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:#0f172a; border:1px solid #334155; border-radius:8px; cursor:pointer; gap:10px;">
+                <span style="display:flex; align-items:center; gap:10px; text-align:left;">
+                    <input type="checkbox" class="dtech-subj-cb" value="${s}" ${isDone ? 'checked' : ''} style="width:auto; accent-color:#3b82f6;">
+                    <span style="color:#f8fafc; font-weight:600; font-size:0.92rem;">${_formatSubjectTitle(s)}</span>
+                </span>
+                <span style="font-size:0.8rem; color:${isDone ? '#34d399' : '#94a3b8'}; white-space:nowrap;">
+                    ${mb} MB ${isDone ? '✓' : ''}
+                </span>
+            </label>
+        `;
+    }).join('');
+
+    const modalHtml = `
+        <div id="dtech-offline-choice-modal" style="position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:10005; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
+            <div style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:14px; max-width:440px; width:100%; max-height:88vh; overflow-y:auto; padding:22px; box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+                <h2 style="margin:0 0 6px 0; font-size:1.25rem;">Offline Study Downloads</h2>
+                <p style="margin:0 0 14px 0; font-size:0.88rem; color:#94a3b8;">Choose what to save for ${grade.toUpperCase()}. You can download everything, pick only the subjects you need, or skip and use online mode.</p>
+                <button id="dtech-dl-full-btn" style="width:100%; padding:12px; background:#3b82f6; color:#fff; border:none; border-radius:8px; font-weight:700; cursor:pointer; margin-bottom:14px;">
+                    Recommended: Download Full Grade (${totalMB} MB)
+                </button>
+                <div style="font-size:0.82rem; font-weight:700; color:#cbd5e1; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.04em;">Or Download by Subject</div>
+                <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+                    ${rowsHtml || '<p style="color:#94a3b8;">No subject datasets found for this grade.</p>'}
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button id="dtech-dl-selected-btn" style="flex:1; padding:10px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Download Selected</button>
+                    <button id="dtech-dl-skip-btn" style="flex:1; padding:10px; background:#334155; color:#e2e8f0; border:none; border-radius:8px; font-weight:600; cursor:pointer;">Skip (Use Online)</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    const modal = document.getElementById('dtech-offline-choice-modal');
+    document.getElementById('dtech-dl-full-btn').onclick = () => {
+        localStorage.removeItem('offline_download_skipped');
+        modal.remove();
+        window.startOfflineDownload(grade, null);
+    };
+    document.getElementById('dtech-dl-selected-btn').onclick = () => {
+        const picked = Array.from(modal.querySelectorAll('.dtech-subj-cb:checked')).map(el => el.value);
+        if (picked.length === 0) {
+            alert('Select at least one subject or tap Skip (Use Online).');
+            return;
+        }
+        localStorage.removeItem('offline_download_skipped');
+        modal.remove();
+        window.startOfflineDownload(grade, picked);
+    };
+    document.getElementById('dtech-dl-skip-btn').onclick = () => {
+        localStorage.setItem('offline_download_skipped', '1');
+        modal.remove();
+    };
+};
+
+// Re-attach to any ongoing native Android sync when returning to the app or navigating pages
+function _attachToActiveNativeSync() {
+    if (!window.AndroidOfflineBridge || typeof window.AndroidOfflineBridge.getSyncStatus !== 'function') return;
+    try {
+        const st = JSON.parse(window.AndroidOfflineBridge.getSyncStatus());
+        if (st && st.state === 'downloading' && !OfflineAPI._syncPromise) {
+            window.startOfflineDownload(st.grade || localStorage.getItem('user_grade') || 'grade12',
+                st.subjects ? st.subjects.split(',').filter(Boolean) : null);
+        }
+    } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') _attachToActiveNativeSync();
+});
+window.addEventListener('focus', _attachToActiveNativeSync);
 
 // Keep UI banner in sync if Service Worker completes background sync across page navigations
 if (typeof BroadcastChannel !== 'undefined') {
@@ -63,56 +195,30 @@ if (typeof BroadcastChannel !== 'undefined') {
             if (pt) pt.innerText = `Downloading offline datasets... (${msg.current}/${msg.total})`;
         } else if (msg.type === 'complete') {
             const b = document.getElementById('caching-progress-banner');
-            if (b) {
-                b.innerHTML = `<div style="text-align:center; color: #10b981; font-weight: bold;">Download Complete! You can now use the app offline.</div>`;
-                setTimeout(() => b.remove(), 3000);
-            }
+            _setBannerDone(b, 'Download Complete! You can now use the app offline.');
         }
     };
 }
 
-// Check for Android App Flag slightly delayed to let WebView finish loading interface
+// On Android load: re-attach to active sync if running, or offer choice modal on first online visit
 window.addEventListener('load', () => {
     setTimeout(async () => {
         if (window.IS_ANDROID_APP) {
+            _attachToActiveNativeSync();
             const userGrade = localStorage.getItem('user_grade');
-            if (userGrade) {
-                // Auto start caching on load for android app if needed or if there are updates (like weekly exams)
+            const skipped = localStorage.getItem('offline_download_skipped') === '1';
+            if (userGrade && !skipped && navigator.onLine && !OfflineAPI._syncPromise) {
                 try {
-                    let remoteVersion = null;
-                    if (navigator.onLine) {
-                        try {
-                            const res = await fetch('/manifest.json?t=' + Date.now(), { cache: 'no-store' });
-                            if (res.ok) {
-                                const remoteManifest = await res.json();
-                                remoteVersion = remoteManifest.version;
-                            }
-                        } catch (fetchErr) {
-                            console.warn("Failed to fetch remote manifest for update check", fetchErr);
-                        }
+                    const downloaded = await OfflineAPI.getDownloadedSubjects(userGrade);
+                    if (downloaded.length === 0 && window.location.pathname.includes('dashboard.html')) {
+                        window.openOfflineDownloadModal(userGrade);
                     }
-
-                    const db = await OfflineAPI.getDB();
-                    db.transaction('manifest').objectStore('manifest').get('latest').onsuccess = (e) => {
-                        const localManifest = e.target.result;
-                        let needsDownload = false;
-
-                        if (!localManifest || localManifest.downloadedGrade !== userGrade) {
-                            needsDownload = true;
-                        } else if (remoteVersion && localManifest.version !== remoteVersion) {
-                            needsDownload = true;
-                        }
-
-                        if (needsDownload) {
-                            window.startOfflineDownload(userGrade);
-                        }
-                    };
                 } catch (err) {
-                    console.error("Error checking for offline updates", err);
+                    console.error("Error checking offline status", err);
                 }
             }
         }
-    }, 1000);
+    }, 1200);
 });
 // OfflineEngine: A unified IndexedDB-backed data layer for the DTECH platform.
 
@@ -529,8 +635,8 @@ class OfflineEngineClass {
         throw lastErr || new Error(`Failed to download ${ds.path}`);
     }
 
-    // Dataset Downloader Logic (single-fetch raw-byte SHA-256, delta skip, per-file IndexedDB checkpointing)
-    async syncManifestAndDatasets(grade, progressCallback) {
+    // Dataset Downloader Logic (single source of truth: native Foreground Service on Android, IDB/SW on Web)
+    async syncManifestAndDatasets(grade, progressCallback, subjects = null) {
         if (this._syncPromise) {
             return this._syncPromise;
         }
@@ -538,21 +644,60 @@ class OfflineEngineClass {
             return { success: false, message: "Offline. Cannot download datasets." };
         }
 
-        // Kick off native Android Foreground Service so downloads persist if user leaves the app
+        const subjectsCsv = Array.isArray(subjects) ? subjects.filter(Boolean).join(',') : '';
+
+        // On Android, delegate 100% to OfflineSyncService and poll its persisted status so notification & UI never desync
         if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.startBackgroundSync === 'function') {
-            try {
-                window.AndroidOfflineBridge.startBackgroundSync(grade);
-            } catch (e) {
-                console.warn("AndroidOfflineBridge.startBackgroundSync failed", e);
-            }
+            this._syncPromise = new Promise((resolve) => {
+                try {
+                    const existingSt = JSON.parse(window.AndroidOfflineBridge.getSyncStatus() || '{}');
+                    if (existingSt.state !== 'downloading') {
+                        window.AndroidOfflineBridge.startBackgroundSync(grade, subjectsCsv);
+                    }
+                } catch (e) {
+                    console.warn("AndroidOfflineBridge.startBackgroundSync failed", e);
+                }
+
+                let timerId = null;
+                const checkStatus = () => {
+                    try {
+                        const st = JSON.parse(window.AndroidOfflineBridge.getSyncStatus() || '{}');
+                        if (progressCallback && st.total >= 0) {
+                            progressCallback(st.current || 0, st.total || 0);
+                        }
+                        if (st.state === 'complete') {
+                            cleanup();
+                            resolve({ success: true, count: st.total || 0 });
+                        } else if (st.state === 'error') {
+                            cleanup();
+                            resolve({ success: false, message: st.message || 'Sync paused' });
+                        }
+                    } catch (_) {}
+                };
+                const onVisible = () => checkStatus();
+                const cleanup = () => {
+                    if (timerId) clearInterval(timerId);
+                    document.removeEventListener('visibilitychange', onVisible);
+                    window.removeEventListener('focus', onVisible);
+                    this._syncPromise = null;
+                };
+
+                document.addEventListener('visibilitychange', onVisible);
+                window.addEventListener('focus', onVisible);
+                timerId = setInterval(checkStatus, 600);
+                checkStatus();
+            });
+            return this._syncPromise;
         }
 
-        // Also notify Service Worker for web/PWA background persistence across page navigations
+        // Web / PWA: notify Service Worker for background persistence across page navigations
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
             try {
-                navigator.serviceWorker.controller.postMessage({ type: 'START_OFFLINE_SYNC', grade: grade });
+                navigator.serviceWorker.controller.postMessage({ type: 'START_OFFLINE_SYNC', grade: grade, subjects: subjectsCsv });
             } catch (_) {}
         }
+
+        const subjectSet = subjects && subjects.length ? new Set(subjects) : null;
 
         this._syncPromise = (async () => {
             try {
@@ -560,7 +705,11 @@ class OfflineEngineClass {
                 if (!res.ok) throw new Error("Failed to fetch manifest");
                 const remoteManifest = await res.json();
 
-                const datasetsToDownload = remoteManifest.datasets.filter(ds => ds.grade === grade || ds.grade === "");
+                const datasetsToDownload = remoteManifest.datasets.filter(ds => {
+                    if (ds.grade === "") return true;
+                    if (ds.grade !== grade) return false;
+                    return !subjectSet || subjectSet.has(ds.subject);
+                });
                 const totalDatasets = datasetsToDownload.length;
                 let downloadedCount = 0;
 
@@ -568,7 +717,6 @@ class OfflineEngineClass {
                     progressCallback(0, totalDatasets);
                 }
 
-                // Load existing cached hashes for delta/resume skipping
                 const existingAll = await this.getAll('datasets');
                 const existingHashMap = new Map();
                 for (const item of existingAll) {
@@ -618,24 +766,61 @@ class OfflineEngineClass {
         return this._syncPromise;
     }
 
+    async getDownloadedSubjects(grade) {
+        if (!grade) grade = localStorage.getItem('user_grade') || 'grade12';
+        if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.getDownloadedSubjects === 'function') {
+            try {
+                return JSON.parse(window.AndroidOfflineBridge.getDownloadedSubjects(grade) || '[]');
+            } catch (_) {}
+        }
+        try {
+            const all = await this.getAll('datasets');
+            const set = new Set();
+            for (const item of all) {
+                if (item && item.grade === grade && item.subject && item.data) {
+                    set.add(item.subject);
+                }
+            }
+            return Array.from(set).sort();
+        } catch (_) {
+            return [];
+        }
+    }
+
     async getOfflineStats() {
+        const grade = localStorage.getItem('user_grade') || 'grade12';
+        if (window.AndroidOfflineBridge && typeof window.AndroidOfflineBridge.getCachedStats === 'function') {
+            try {
+                const st = JSON.parse(window.AndroidOfflineBridge.getCachedStats(grade) || '{}');
+                return {
+                    count: st.count || 0,
+                    grade: st.grade || grade,
+                    version: st.version || '',
+                    approxMB: st.approxMB || '0.0',
+                    subjects: st.subjects || []
+                };
+            } catch (_) {}
+        }
         try {
             const all = await this.getAll('datasets');
             const manifest = await this.get('manifest', 'latest');
             let totalBytes = 0;
+            const subjs = new Set();
             for (const item of all) {
                 if (item && item.data) {
                     totalBytes += JSON.stringify(item.data).length;
+                    if (item.subject && item.grade) subjs.add(item.subject);
                 }
             }
             return {
                 count: all.length,
-                grade: manifest ? manifest.downloadedGrade : (localStorage.getItem('user_grade') || ''),
+                grade: manifest ? manifest.downloadedGrade : grade,
                 version: manifest ? manifest.version : '',
-                approxMB: (totalBytes / (1024 * 1024)).toFixed(1)
+                approxMB: (totalBytes / (1024 * 1024)).toFixed(1),
+                subjects: Array.from(subjs).sort()
             };
         } catch (e) {
-            return { count: 0, grade: '', version: '', approxMB: '0.0' };
+            return { count: 0, grade: '', version: '', approxMB: '0.0', subjects: [] };
         }
     }
 
