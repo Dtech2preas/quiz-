@@ -551,11 +551,11 @@ async function handleLogin(request, env) {
 async function handleFirebaseAuth(request, env) {
   const authHdr = request.headers.get("Authorization") || "";
   if (!authHdr.startsWith("Bearer ")) {
-    return jsonResponse({ error: "Missing Firebase ID token" }, 401);
+    return jsonResponse({ error: "Missing authentication token" }, 401);
   }
   const fbPayload = await verifyFirebaseIdToken(authHdr.slice(7).trim());
   if (!fbPayload || !fbPayload.sub) {
-    return jsonResponse({ error: "Invalid Firebase ID token" }, 401);
+    return jsonResponse({ error: "Invalid authentication token" }, 401);
   }
 
   const fbUid = fbPayload.sub;
@@ -581,11 +581,11 @@ async function handleFirebaseAuth(request, env) {
 async function handleCompleteProfile(request, env) {
   const authHdr = request.headers.get("Authorization") || "";
   if (!authHdr.startsWith("Bearer ")) {
-    return jsonResponse({ error: "Missing Firebase ID token" }, 401);
+    return jsonResponse({ error: "Missing authentication token" }, 401);
   }
   const fbPayload = await verifyFirebaseIdToken(authHdr.slice(7).trim());
   if (!fbPayload || !fbPayload.sub) {
-    return jsonResponse({ error: "Invalid Firebase ID token" }, 401);
+    return jsonResponse({ error: "Invalid authentication token" }, 401);
   }
 
   const fbUid = fbPayload.sub;
