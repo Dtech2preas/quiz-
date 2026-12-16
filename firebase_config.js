@@ -25,17 +25,17 @@ window.firebaseAuthHelpers = {
         const clean = String(username || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_") || "learner";
         return `${clean}@users.dtech-services.co.za`;
     },
-    async signUpFirebase(username, password) {
+    async signUpFirebase(username, password, realEmail = "") {
         try {
-            const email = this.toSyntheticEmail(username);
+            const email = (realEmail && realEmail.includes("@")) ? realEmail.trim().toLowerCase() : this.toSyntheticEmail(username);
             await createUserWithEmailAndPassword(auth, email, password);
         } catch (err) {
             console.warn("Firebase Auth signup bridge skipped:", err.code || err.message);
         }
     },
-    async signInFirebase(username, password) {
+    async signInFirebase(username, password, realEmail = "") {
         try {
-            const email = this.toSyntheticEmail(username);
+            const email = (realEmail && realEmail.includes("@")) ? realEmail.trim().toLowerCase() : this.toSyntheticEmail(username);
             try {
                 await signInWithEmailAndPassword(auth, email, password);
             } catch (err) {

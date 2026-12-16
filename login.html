@@ -35,6 +35,9 @@
         button { width: 100%; padding: 12px; background: var(--accent-blue); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1rem; font-weight: 500; transition: background-color 0.2s; margin-top: 0.5rem; }
         button:hover { background: var(--accent-hover); }
         .error { color: #ef4444; margin-top: 10px; display: none; font-size: 0.9rem; }
+        .autocomplete-items { position: absolute; border: 1px solid var(--border-color); border-top: none; z-index: 10010; top: 100%; left: 0; right: 0; background-color: var(--bg-card); border-radius: 0 0 6px 6px; max-height: 200px; overflow-y: auto; display: none; text-align: left; }
+        .autocomplete-items div { padding: 10px; cursor: pointer; border-bottom: 1px solid var(--border-color); color: var(--text-main); font-size: 0.95rem; }
+        .autocomplete-items div:hover { background-color: rgba(255,255,255,0.05); }
         p { margin-top: 1.5rem; color: var(--text-muted); font-size: 0.95rem; }
         a { color: var(--accent-blue); text-decoration: none; font-weight: 500; }
         a:hover { text-decoration: underline; }
@@ -62,9 +65,16 @@
 <body>
     <div style="flex: 1; display: flex; justify-content: center; align-items: center;"><div class="container">
         <img src="logo.png" alt="Dtech Logo" style="height: 60px; margin-bottom: 1rem;">
+        <div id="appAuthBanner" style="display:none; background:rgba(59,130,246,0.12); border:1px solid #3b82f6; border-radius:8px; padding:12px; margin-bottom:1rem; text-align:left; font-size:0.88rem; color:#cbd5e1;">
+            <strong style="color:#60a5fa; display:block; margin-bottom:4px;">Signing in to D-TECH Quizzes App</strong>
+            <span id="appAuthBannerText">Tap <b>Continue with Google</b> below. Once finished, you will be redirected back to the app automatically.</span>
+            <div id="appAuthReturnWrap" style="display:none; margin-top:10px;">
+                <a id="appAuthReturnLink" href="#" style="display:inline-block; background:#3b82f6; color:#ffffff; padding:8px 14px; border-radius:6px; text-decoration:none; font-weight:600;">Open D-TECH Quizzes App</a>
+            </div>
+        </div>
         <h1>Login</h1>
         <form id="loginForm">
-            <input type="text" id="username" placeholder="Username" required>
+            <input type="text" id="username" placeholder="Username or Email" required>
             <input type="password" id="password" placeholder="Password" required>
             <button type="submit" id="loginBtn">Login</button>
         </form>
@@ -95,7 +105,10 @@
                         <span>I am a parent or legal guardian approving this account for a learner under 13 (Grades 1–7).</span>
                     </label>
                 </div>
-                <input type="text" id="gpSchool" placeholder="School Name (optional)">
+                <div style="position: relative; width: 100%;">
+                    <input type="text" id="gpSchool" placeholder="School Name (optional — type to search)" autocomplete="off">
+                    <div id="gp-school-autocomplete-list" class="autocomplete-items"></div>
+                </div>
                 <p class="error" id="gpErrorMsg" style="margin:0;"></p>
                 <button type="submit" id="gpSubmitBtn">Finish &amp; Continue</button>
             </form>
@@ -104,9 +117,121 @@
 
     <script>
         var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
+        const urlParams = new URLSearchParams(window.location.search);
+        const isAppGoogleAuth = urlParams.get("app_google_auth") === "1";
+        const appLoginToken = urlParams.get("app_login_token") || "";
 
-        // Redirect if already logged in
-        if (localStorage.getItem("user_id")) {
+        if (isAppGoogleAuth) {
+            document.getElementById("appAuthBanner").style.display = "block";
+        }
+
+        async function consumeAppLoginToken(token) {
+            const errorMsg = document.getElementById("errorMsg");
+            try {
+                const res = await fetch(`${API_URL}/api/consume-token`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ token })
+                });
+                const data = await res.json();
+                if (res.ok && data.user_id) {
+                    localStorage.setItem("user_id", data.user_id);
+                    if (data.token) localStorage.setItem("auth_token", data.token);
+                    window.location.href = "dashboard.html";
+                    return;
+                }
+                errorMsg.textContent = data.error || "Sign-in link expired. Please try again.";
+                errorMsg.style.display = "block";
+            } catch (_) {
+                errorMsg.textContent = "Failed to verify app sign-in token.";
+                errorMsg.style.display = "block";
+            }
+        }
+
+        if (appLoginToken) {
+            consumeAppLoginToken(appLoginToken);
+        } else if (!isAppGoogleAuth && localStorage.getItem("user_id")) {
+            window.location.href = "dashboard.html";
+        }
+
+        let schools = [];
+        async function fetchSchools() {
+            try {
+                const res = await fetch(`${API_URL}/api/schools`);
+                if (res.ok) {
+                    const data = await res.json();
+                    schools = data.schools || [];
+                }
+            } catch (err) {
+                console.error("Failed to fetch schools list", err);
+            }
+        }
+        fetchSchools();
+
+        function attachSchoolAutocomplete(inputEl, listEl) {
+            if (!inputEl || !listEl) return;
+            inputEl.addEventListener("input", function() {
+                const val = this.value;
+                listEl.innerHTML = "";
+                if (!val) {
+                    listEl.style.display = "none";
+                    return;
+                }
+                const matches = schools.filter(s => s.toLowerCase().includes(val.toLowerCase()));
+                if (matches.length > 0) {
+                    listEl.style.display = "block";
+                    matches.forEach(match => {
+                        const div = document.createElement("div");
+                        div.textContent = match;
+                        div.addEventListener("click", function() {
+                            inputEl.value = match;
+                            listEl.style.display = "none";
+                        });
+                        listEl.appendChild(div);
+                    });
+                } else {
+                    listEl.style.display = "none";
+                }
+            });
+            document.addEventListener("click", function(e) {
+                if (e.target !== inputEl) {
+                    listEl.style.display = "none";
+                }
+            });
+        }
+        attachSchoolAutocomplete(document.getElementById("gpSchool"), document.getElementById("gp-school-autocomplete-list"));
+
+        async function finishAuthSuccess(userId, sessionToken, grade) {
+            if (isAppGoogleAuth) {
+                const res = await fetch(`${API_URL}/api/generate-token`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${sessionToken}`
+                    },
+                    body: JSON.stringify({ user_id: userId })
+                });
+                const tokData = await res.json();
+                if (!res.ok || !tokData.token) {
+                    throw new Error(tokData.error || "Could not create app sign-in link.");
+                }
+                const deepLink = `dtechquiz://auth?login_token=${encodeURIComponent(tokData.token)}`;
+                const modal = document.getElementById("googleProfileModal");
+                if (modal) modal.style.display = "none";
+                const banner = document.getElementById("appAuthBanner");
+                const bannerText = document.getElementById("appAuthBannerText");
+                const returnWrap = document.getElementById("appAuthReturnWrap");
+                const returnLink = document.getElementById("appAuthReturnLink");
+                banner.style.display = "block";
+                bannerText.textContent = "Google Sign-In complete! Returning you to D-TECH Quizzes...";
+                returnLink.href = deepLink;
+                returnWrap.style.display = "block";
+                window.location.href = deepLink;
+                return;
+            }
+            localStorage.setItem("user_id", userId);
+            if (sessionToken) localStorage.setItem("auth_token", sessionToken);
+            if (grade) localStorage.setItem("user_grade", grade);
             window.location.href = "dashboard.html";
         }
 
@@ -134,7 +259,8 @@
                     localStorage.setItem("user_id", data.user_id);
                     if (data.token) localStorage.setItem("auth_token", data.token);
                     if (window.firebaseAuthHelpers && window.firebaseAuthHelpers.signInFirebase) {
-                        await window.firebaseAuthHelpers.signInFirebase(username, password);
+                        const fbEmail = data.email || (username.includes("@") ? username : "");
+                        await window.firebaseAuthHelpers.signInFirebase(data.username || username, password, fbEmail);
                     }
                     window.location.href = "dashboard.html";
                 } else {
@@ -160,6 +286,16 @@
         document.getElementById("googleAuthBtn").addEventListener("click", async () => {
             const errorMsg = document.getElementById("errorMsg");
             errorMsg.style.display = "none";
+            errorMsg.style.color = "#ef4444";
+
+            if ((window.IS_ANDROID_APP || typeof window.AndroidExternalBrowser !== "undefined") && !isAppGoogleAuth) {
+                window.AndroidExternalBrowser.openUrl("https://quiz.dtech-services.co.za/login.html?app_google_auth=1");
+                errorMsg.style.color = "#60a5fa";
+                errorMsg.textContent = "Opening Chrome to complete Google Sign-In...";
+                errorMsg.style.display = "block";
+                return;
+            }
+
             if (!window.firebaseAuthHelpers || !window.firebaseAuthHelpers.signInWithGoogle) {
                 errorMsg.textContent = "Google Sign-In is still loading, please try again.";
                 errorMsg.style.display = "block";
@@ -182,9 +318,7 @@
                 if (data.needs_profile) {
                     document.getElementById("googleProfileModal").style.display = "flex";
                 } else {
-                    localStorage.setItem("user_id", data.user_id);
-                    if (data.token) localStorage.setItem("auth_token", data.token);
-                    window.location.href = "dashboard.html";
+                    await finishAuthSuccess(data.user_id, data.token, "");
                 }
             } catch (err) {
                 errorMsg.textContent = err.message || "Google sign-in cancelled.";
@@ -216,16 +350,13 @@
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    localStorage.setItem("user_id", data.user_id);
-                    if (data.token) localStorage.setItem("auth_token", data.token);
-                    localStorage.setItem("user_grade", grade);
-                    window.location.href = "dashboard.html";
+                    await finishAuthSuccess(data.user_id, data.token, grade);
                 } else {
                     gpErr.textContent = data.error || "Could not complete profile.";
                     gpErr.style.display = "block";
                 }
-            } catch (_) {
-                gpErr.textContent = "Network error. Please try again.";
+            } catch (err) {
+                gpErr.textContent = err.message || "Network error. Please try again.";
                 gpErr.style.display = "block";
             } finally {
                 gpBtn.disabled = false;

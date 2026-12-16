@@ -100,6 +100,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveLaunchUrl(launchIntent: Intent?): String? {
+        if (Intent.ACTION_VIEW == launchIntent?.action && launchIntent.data != null) {
+            val uri = launchIntent.data!!
+            if (uri.scheme == "dtechquiz" && uri.host == "auth") {
+                val loginToken = uri.getQueryParameter("login_token")
+                if (!loginToken.isNullOrBlank()) {
+                    return "https://quiz.dtech-services.co.za/login.html?app_login_token=" + URLEncoder.encode(loginToken, "UTF-8")
+                }
+            }
+            if (uri.scheme == "http" || uri.scheme == "https") {
+                return uri.toString()
+            }
+        }
+        return null
+    }
+
     private fun hideSplash() {
         if (splashHidden) return
         splashHidden = true
@@ -313,12 +329,9 @@ class MainActivity : AppCompatActivity() {
             sharedPrefs.edit().putBoolean("isFirstLaunch", false).apply()
         }
 
-        val launchIntent = intent
-        val action = launchIntent?.action
-        val data = launchIntent?.data
-
-        if (Intent.ACTION_VIEW == action && data != null) {
-            webView.loadUrl(data.toString())
+        val initialUrl = resolveLaunchUrl(intent)
+        if (initialUrl != null) {
+            webView.loadUrl(initialUrl)
         } else {
             webView.loadUrl("https://quiz.dtech-services.co.za/login.html")
         }
@@ -346,6 +359,15 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val deepLinkUrl = resolveLaunchUrl(intent)
+        if (deepLinkUrl != null && ::webView.isInitialized) {
+            webView.loadUrl(deepLinkUrl)
+        }
+    }
 
     override fun onPause() {
         super.onPause()

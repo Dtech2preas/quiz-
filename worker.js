@@ -215,7 +215,8 @@ async function handleConsumeToken(request, env) {
   // Token is single use, so delete it immediately
   await env.RANK_KV.delete(`login_token:${token}`);
 
-  return jsonResponse({ user_id: userId }, 200);
+  const sessionToken = await issueSessionToken(userId, env);
+  return jsonResponse({ user_id: userId, token: sessionToken }, 200);
 }
 
 export default {
@@ -404,9 +405,14 @@ async function handleSignup(request, env) {
   const body = await request.json();
   const { password, name, surname, grade, school } = body;
   const username = body.username ? body.username.trim() : "";
+  const email = body.email ? body.email.trim().toLowerCase() : "";
 
   if (!username || !password) {
     return jsonResponse({ error: "Username and password are required" }, 400);
+  }
+
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return jsonResponse({ error: "Please enter a valid email address" }, 400);
   }
 
   // Basic password rules: min 8 chars, 1 capital, 1 number
@@ -420,12 +426,20 @@ async function handleSignup(request, env) {
     return jsonResponse({ error: "Username already taken" }, 400);
   }
 
+  if (email) {
+    const existingEmail = await env.RANK_KV.get(`user_by_email:${email}`);
+    if (existingEmail) {
+      return jsonResponse({ error: "Email already registered" }, 400);
+    }
+  }
+
   const userId = generateUserId();
   const passwordHash = await hashPassword(password);
 
   const newUser = {
     user_id: userId,
     username,
+    email,
     password_hash: passwordHash,
     name: name || "",
     surname: surname || "",
@@ -453,6 +467,9 @@ async function handleSignup(request, env) {
 
   await env.RANK_KV.put(`user:${userId}`, JSON.stringify(newUser));
   await env.RANK_KV.put(`user_by_name:${username}`, userId); // Map username to user_id
+  if (email) {
+    await env.RANK_KV.put(`user_by_email:${email}`, userId);
+  }
 
   // Instantly place user on the leaderboards with 0 XP
   // Note: For handleSignup, we don't need ctx.waitUntil since this block is awaited or we can just await updateLeaderboards
@@ -467,23 +484,26 @@ async function handleSignup(request, env) {
 async function handleLogin(request, env) {
   const body = await request.json();
   const { password } = body;
-  const username = body.username ? body.username.trim() : "";
+  const identifier = (body.username || body.email || body.identifier || "").trim();
 
-  if (!username || !password) {
-    return jsonResponse({ error: "Username and password are required" }, 400);
+  if (!identifier || !password) {
+    return jsonResponse({ error: "Username/Email and password are required" }, 400);
   }
 
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rateKey = `login_fail:${clientIp}:${username.toLowerCase()}`;
+  const rateKey = `login_fail:${clientIp}:${identifier.toLowerCase()}`;
   const failCount = parseInt((await env.RANK_KV.get(rateKey)) || "0", 10);
   if (failCount >= 8) {
     return jsonResponse({ error: "Too many failed login attempts. Please try again in 5 minutes." }, 429);
   }
 
-  const userId = await env.RANK_KV.get(`user_by_name:${username}`);
+  let userId = await env.RANK_KV.get(`user_by_name:${identifier}`);
+  if (!userId && identifier.includes("@")) {
+    userId = await env.RANK_KV.get(`user_by_email:${identifier.toLowerCase()}`);
+  }
   if (!userId) {
     await env.RANK_KV.put(rateKey, String(failCount + 1), { expirationTtl: 300 });
-    return jsonResponse({ error: "Invalid username or password" }, 401);
+    return jsonResponse({ error: "Invalid username/email or password" }, 401);
   }
 
   const userDataString = await env.RANK_KV.get(`user:${userId}`);
@@ -496,7 +516,7 @@ async function handleLogin(request, env) {
 
   if (!pwCheck.ok) {
     await env.RANK_KV.put(rateKey, String(failCount + 1), { expirationTtl: 300 });
-    return jsonResponse({ error: "Invalid username or password" }, 401);
+    return jsonResponse({ error: "Invalid username/email or password" }, 401);
   }
 
   if (failCount > 0) {
@@ -519,7 +539,13 @@ async function handleLogin(request, env) {
   }
 
   const token = await issueSessionToken(userId, env);
-  return jsonResponse({ message: "Login successful", user_id: userId, token });
+  return jsonResponse({
+    message: "Login successful",
+    user_id: userId,
+    token,
+    username: userData.username,
+    email: userData.email || ""
+  });
 }
 
 async function handleFirebaseAuth(request, env) {
@@ -619,6 +645,9 @@ async function handleCompleteProfile(request, env) {
   await env.RANK_KV.put(`user:${userId}`, JSON.stringify(newUser));
   await env.RANK_KV.put(`user_by_name:${username}`, userId);
   await env.RANK_KV.put(`fb_uid:${fbUid}`, userId);
+  if (fbPayload.email) {
+    await env.RANK_KV.put(`user_by_email:${fbPayload.email.toLowerCase()}`, userId);
+  }
 
   const currentWeek = getCurrentWeek();
   await updateLeaderboards(env, newUser, currentWeek, 0, "batch");
@@ -666,6 +695,9 @@ async function handleDeleteAccount(request, env) {
   await env.RANK_KV.delete(`user:${userId}`);
   if (userData.username) {
     await env.RANK_KV.delete(`user_by_name:${userData.username}`);
+  }
+  if (userData.email) {
+    await env.RANK_KV.delete(`user_by_email:${userData.email.toLowerCase()}`);
   }
   if (userData.firebase_uid) {
     await env.RANK_KV.delete(`fb_uid:${userData.firebase_uid}`);
