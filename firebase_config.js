@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
 import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
-import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
+import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBQ4-OjJxoO7x5Gm5OV-yZarDp93W19UwQ",
@@ -59,6 +59,17 @@ window.firebaseAuthHelpers = {
         try {
             await signOut(auth);
         } catch (_) {}
+    },
+    async signInWithGoogle() {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        const idToken = await result.user.getIdToken();
+        return {
+            idToken,
+            uid: result.user.uid,
+            email: result.user.email || "",
+            displayName: result.user.displayName || ""
+        };
     }
 };
 
@@ -128,7 +139,8 @@ window.triggerFinalSync = async function(closeApp = true, isExplicitExit = false
 window.getCombinedUserData = async function(userId, queryParams = "", isPublic = false) {
     try {
         const endpoint = isPublic ? `/api/public-user/${userId}` : `/api/user/${userId}`;
-        const response = await fetch(`${API_URL}${endpoint}${queryParams}`);
+        const headers = (!isPublic && window.getAuthHeaders) ? await window.getAuthHeaders() : {};
+        const response = await fetch(`${API_URL}${endpoint}${queryParams}`, { headers });
         if (!response.ok) return null;
         return await response.json();
     } catch (e) {

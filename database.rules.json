@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "user_commands": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'worker@dtech-services.co.za')",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === 'worker@dtech-services.co.za')"
+      }
+    }
+  }
+}

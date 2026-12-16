@@ -3,11 +3,156 @@ const ALLOWED_ORIGIN = "https://quiz.dtech-services.co.za";
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Admin-Secret",
 };
 
+const FIREBASE_PROJECT_ID = "quiz-b03ce";
 const FIREBASE_DB_URL = "https://quiz-b03ce-default-rtdb.firebaseio.com";
 const FIREBASE_API_KEY = "AIzaSyBQ4-OjJxoO7x5Gm5OV-yZarDp93W19UwQ";
+const FIREBASE_JWK_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+let _fbJwkCache = { keys: null, fetchedAt: 0 };
+
+function _b64UrlEncodeBytes(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function _b64UrlDecodeBytes(str) {
+  const norm = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+  const bin = atob(norm);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function _timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function _getSessionSecret(env) {
+  return env.SESSION_SECRET || env.ADMIN_SECRET || env.FIREBASE_WORKER_PASSWORD || "dtech-quiz-fallback-secret-rotate";
+}
+
+async function issueSessionToken(userId, env, ttlSeconds = 30 * 86400) {
+  const payloadObj = { uid: userId, exp: Math.floor(Date.now() / 1000) + ttlSeconds };
+  const payloadB64 = _b64UrlEncodeBytes(new TextEncoder().encode(JSON.stringify(payloadObj)));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(_getSessionSecret(env)),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payloadB64));
+  return `dt1.${payloadB64}.${_b64UrlEncodeBytes(new Uint8Array(sig))}`;
+}
+
+async function verifySessionToken(token, env) {
+  if (!token || !token.startsWith("dt1.")) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [, payloadB64, sigB64] = parts;
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(_getSessionSecret(env)),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const sigBytes = _b64UrlDecodeBytes(sigB64);
+    const valid = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(payloadB64));
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(_b64UrlDecodeBytes(payloadB64)));
+    if (!payload || !payload.uid || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return payload.uid;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function _getFirebaseJwks() {
+  const now = Date.now();
+  if (_fbJwkCache.keys && now - _fbJwkCache.fetchedAt < 3600 * 1000) {
+    return _fbJwkCache.keys;
+  }
+  const res = await fetch(FIREBASE_JWK_URL);
+  if (!res.ok) throw new Error("Failed to fetch Firebase JWKs");
+  const data = await res.json();
+  _fbJwkCache = { keys: data.keys || [], fetchedAt: now };
+  return _fbJwkCache.keys;
+}
+
+async function verifyFirebaseIdToken(idToken) {
+  if (!idToken || idToken.split(".").length !== 3) return null;
+  try {
+    const [hdrB64, payB64, sigB64] = idToken.split(".");
+    const hdr = JSON.parse(new TextDecoder().decode(_b64UrlDecodeBytes(hdrB64)));
+    const payload = JSON.parse(new TextDecoder().decode(_b64UrlDecodeBytes(payB64)));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (hdr.alg !== "RS256" || !hdr.kid) return null;
+    if (payload.aud !== FIREBASE_PROJECT_ID) return null;
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) return null;
+    if (!payload.sub || !payload.exp || payload.exp <= nowSec) return null;
+
+    const keys = await _getFirebaseJwks();
+    const jwk = keys.find(k => k.kid === hdr.kid);
+    if (!jwk) return null;
+
+    const pubKey = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const sigBytes = _b64UrlDecodeBytes(sigB64);
+    const ok = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      pubKey,
+      sigBytes,
+      new TextEncoder().encode(`${hdrB64}.${payB64}`)
+    );
+    if (!ok) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function resolveAuthenticatedUser(request, env) {
+  const authHdr = request.headers.get("Authorization") || "";
+  if (!authHdr.startsWith("Bearer ")) return null;
+  const rawToken = authHdr.slice(7).trim();
+  if (!rawToken) return null;
+
+  const sessionUid = await verifySessionToken(rawToken, env);
+  if (sessionUid) return { userId: sessionUid, firebaseUid: null };
+
+  const fbPayload = await verifyFirebaseIdToken(rawToken);
+  if (fbPayload && fbPayload.sub) {
+    const mappedUid = await env.RANK_KV.get(`fb_uid:${fbPayload.sub}`);
+    if (mappedUid) return { userId: mappedUid, firebaseUid: fbPayload.sub };
+  }
+  return null;
+}
+
+async function requireOwnerAuth(request, env, targetUserId) {
+  const auth = await resolveAuthenticatedUser(request, env);
+  if (!auth) {
+    return { ok: false, response: jsonResponse({ error: "Authentication required" }, 401) };
+  }
+  if (targetUserId && auth.userId !== targetUserId) {
+    return { ok: false, response: jsonResponse({ error: "Forbidden" }, 403) };
+  }
+  return { ok: true, auth };
+}
 
 async function getFirebaseAuthToken(env) {
     if (!env.FIREBASE_WORKER_EMAIL || !env.FIREBASE_WORKER_PASSWORD) return null;
@@ -37,6 +182,8 @@ async function handleGenerateToken(request, env) {
   if (!user_id) {
     return jsonResponse({ error: "User ID is required" }, 400);
   }
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   // Verify user exists
   const userStr = await env.RANK_KV.get(`user:${user_id}`);
@@ -103,6 +250,12 @@ export default {
       }
       if (request.method === "POST" && path === "/api/login") {
         return await handleLogin(request, env);
+      }
+      if (request.method === "POST" && path === "/api/firebase-auth") {
+        return await handleFirebaseAuth(request, env);
+      }
+      if (request.method === "POST" && path === "/api/complete-profile") {
+        return await handleCompleteProfile(request, env);
       }
       if (request.method === "POST" && path === "/api/delete-account") {
         return await handleDeleteAccount(request, env);
@@ -171,13 +324,56 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
   });
 }
 
-async function hashPassword(password) {
+async function legacySha256(password) {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);
-  const hash = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hash));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  return hashHex;
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashPassword(password) {
+  const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+  const saltHex = Array.from(saltBytes).map(b => b.toString(16).padStart(2, "0")).join("");
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derived = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+    keyMaterial,
+    256
+  );
+  const hashHex = Array.from(new Uint8Array(derived)).map(b => b.toString(16).padStart(2, "0")).join("");
+  return `pbkdf2$${saltHex}$${hashHex}`;
+}
+
+async function verifyPassword(password, storedHash) {
+  if (!storedHash || typeof storedHash !== "string") return { ok: false, needsUpgrade: false };
+  if (storedHash.startsWith("pbkdf2$")) {
+    const parts = storedHash.split("$");
+    if (parts.length !== 3) return { ok: false, needsUpgrade: false };
+    const [, saltHex, expectedHex] = parts;
+    const saltBytes = new Uint8Array(saltHex.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+    const derived = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+      keyMaterial,
+      256
+    );
+    const actualHex = Array.from(new Uint8Array(derived)).map(b => b.toString(16).padStart(2, "0")).join("");
+    return { ok: _timingSafeEqualStr(actualHex, expectedHex), needsUpgrade: false };
+  }
+  const legacy = await legacySha256(password);
+  return { ok: _timingSafeEqualStr(legacy, storedHash), needsUpgrade: true };
 }
 
 
@@ -264,7 +460,8 @@ async function handleSignup(request, env) {
   await updateLeaderboards(env, newUser, currentWeek, 0, "batch");
   await updateLeaderboardUser(env, userId, newUser);
 
-  return jsonResponse({ message: "Signup successful", user_id: userId });
+  const token = await issueSessionToken(userId, env);
+  return jsonResponse({ message: "Signup successful", user_id: userId, token });
 }
 
 async function handleLogin(request, env) {
@@ -276,8 +473,16 @@ async function handleLogin(request, env) {
     return jsonResponse({ error: "Username and password are required" }, 400);
   }
 
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const rateKey = `login_fail:${clientIp}:${username.toLowerCase()}`;
+  const failCount = parseInt((await env.RANK_KV.get(rateKey)) || "0", 10);
+  if (failCount >= 8) {
+    return jsonResponse({ error: "Too many failed login attempts. Please try again in 5 minutes." }, 429);
+  }
+
   const userId = await env.RANK_KV.get(`user_by_name:${username}`);
   if (!userId) {
+    await env.RANK_KV.put(rateKey, String(failCount + 1), { expirationTtl: 300 });
     return jsonResponse({ error: "Invalid username or password" }, 401);
   }
 
@@ -287,19 +492,140 @@ async function handleLogin(request, env) {
   }
 
   const userData = JSON.parse(userDataString);
-  const passwordHash = await hashPassword(password);
+  const pwCheck = await verifyPassword(password, userData.password_hash);
 
-  if (userData.password_hash !== passwordHash) {
+  if (!pwCheck.ok) {
+    await env.RANK_KV.put(rateKey, String(failCount + 1), { expirationTtl: 300 });
     return jsonResponse({ error: "Invalid username or password" }, 401);
+  }
+
+  if (failCount > 0) {
+    await env.RANK_KV.delete(rateKey);
+  }
+
+  let changed = false;
+  if (pwCheck.needsUpgrade) {
+    userData.password_hash = await hashPassword(password);
+    changed = true;
   }
 
   const today = new Date().toISOString().split('T')[0];
   if (userData.last_active_date !== today) {
     userData.last_active_date = today;
+    changed = true;
+  }
+  if (changed) {
     await env.RANK_KV.put(`user:${userId}`, JSON.stringify(userData));
   }
 
-  return jsonResponse({ message: "Login successful", user_id: userId });
+  const token = await issueSessionToken(userId, env);
+  return jsonResponse({ message: "Login successful", user_id: userId, token });
+}
+
+async function handleFirebaseAuth(request, env) {
+  const authHdr = request.headers.get("Authorization") || "";
+  if (!authHdr.startsWith("Bearer ")) {
+    return jsonResponse({ error: "Missing Firebase ID token" }, 401);
+  }
+  const fbPayload = await verifyFirebaseIdToken(authHdr.slice(7).trim());
+  if (!fbPayload || !fbPayload.sub) {
+    return jsonResponse({ error: "Invalid Firebase ID token" }, 401);
+  }
+
+  const fbUid = fbPayload.sub;
+  const userId = await env.RANK_KV.get(`fb_uid:${fbUid}`);
+  if (!userId) {
+    return jsonResponse({
+      needs_profile: true,
+      firebase_uid: fbUid,
+      email: fbPayload.email || "",
+      name: fbPayload.name || ""
+    });
+  }
+
+  const userDataString = await env.RANK_KV.get(`user:${userId}`);
+  if (!userDataString) {
+    return jsonResponse({ needs_profile: true, firebase_uid: fbUid, email: fbPayload.email || "", name: fbPayload.name || "" });
+  }
+
+  const token = await issueSessionToken(userId, env);
+  return jsonResponse({ needs_profile: false, user_id: userId, token });
+}
+
+async function handleCompleteProfile(request, env) {
+  const authHdr = request.headers.get("Authorization") || "";
+  if (!authHdr.startsWith("Bearer ")) {
+    return jsonResponse({ error: "Missing Firebase ID token" }, 401);
+  }
+  const fbPayload = await verifyFirebaseIdToken(authHdr.slice(7).trim());
+  if (!fbPayload || !fbPayload.sub) {
+    return jsonResponse({ error: "Invalid Firebase ID token" }, 401);
+  }
+
+  const fbUid = fbPayload.sub;
+  const alreadyLinked = await env.RANK_KV.get(`fb_uid:${fbUid}`);
+  if (alreadyLinked) {
+    const token = await issueSessionToken(alreadyLinked, env);
+    return jsonResponse({ user_id: alreadyLinked, token });
+  }
+
+  const body = await request.json();
+  const username = body.username ? body.username.trim() : "";
+  const grade = body.grade || "grade12";
+  const school = body.school ? body.school.trim() : "";
+  const name = body.name ? body.name.trim() : "";
+  const surname = body.surname ? body.surname.trim() : "";
+
+  if (!username || username.length < 3) {
+    return jsonResponse({ error: "Username must be at least 3 characters" }, 400);
+  }
+
+  const existingUser = await env.RANK_KV.get(`user_by_name:${username}`);
+  if (existingUser) {
+    return jsonResponse({ error: "Username already taken" }, 400);
+  }
+
+  const userId = generateUserId();
+  const newUser = {
+    user_id: userId,
+    firebase_uid: fbUid,
+    email: fbPayload.email || "",
+    username,
+    password_hash: "",
+    name,
+    surname,
+    grade,
+    school,
+    avatar_url: fbPayload.picture || "",
+    math_xp: 0,
+    physics_xp: 0,
+    subjects_xp: {},
+    total_xp: 0,
+    personal_math_xp: 0,
+    personal_physics_xp: 0,
+    personal_subjects_xp: {},
+    personal_total_xp: 0,
+    weekly_xp: 0,
+    questions_answered: 0,
+    correct_answers: 0,
+    accuracy_percentage: 0,
+    study_streak_days: 0,
+    quizzes_completed: 0,
+    last_quiz_date: null,
+    topic_accuracy: {},
+    completed_weekly_exams: {}
+  };
+
+  await env.RANK_KV.put(`user:${userId}`, JSON.stringify(newUser));
+  await env.RANK_KV.put(`user_by_name:${username}`, userId);
+  await env.RANK_KV.put(`fb_uid:${fbUid}`, userId);
+
+  const currentWeek = getCurrentWeek();
+  await updateLeaderboards(env, newUser, currentWeek, 0, "batch");
+  await updateLeaderboardUser(env, userId, newUser);
+
+  const token = await issueSessionToken(userId, env);
+  return jsonResponse({ message: "Profile completed", user_id: userId, token });
 }
 
 async function handleDeleteAccount(request, env) {
@@ -314,10 +640,6 @@ async function handleDeleteAccount(request, env) {
   let userId = body.user_id ? String(body.user_id).trim() : "";
   const username = body.username ? String(body.username).trim() : "";
 
-  if (!password || (!userId && !username)) {
-    return jsonResponse({ error: "Username (or user_id) and password are required" }, 400);
-  }
-
   if (!userId && username) {
     userId = await env.RANK_KV.get(`user_by_name:${username}`);
   }
@@ -331,14 +653,22 @@ async function handleDeleteAccount(request, env) {
   }
 
   const userData = JSON.parse(userDataString);
-  const passwordHash = await hashPassword(password);
-  if (userData.password_hash !== passwordHash) {
-    return jsonResponse({ error: "Invalid password" }, 401);
+  const ownerCheck = await requireOwnerAuth(request, env, userId);
+  let authorized = ownerCheck.ok;
+  if (!authorized && password && userData.password_hash) {
+    const pwRes = await verifyPassword(password, userData.password_hash);
+    authorized = pwRes.ok;
+  }
+  if (!authorized) {
+    return jsonResponse({ error: "Invalid credentials" }, 401);
   }
 
   await env.RANK_KV.delete(`user:${userId}`);
   if (userData.username) {
     await env.RANK_KV.delete(`user_by_name:${userData.username}`);
+  }
+  if (userData.firebase_uid) {
+    await env.RANK_KV.delete(`fb_uid:${userData.firebase_uid}`);
   }
 
   // Best-effort cleanup of pending Firebase RTDB command queue for this user
@@ -359,6 +689,8 @@ async function handleGetUser(request, env, path) {
   const url = new URL(request.url);
   const userId = path.split("/").pop();
   if (!userId) return jsonResponse({ error: "User ID required" }, 400);
+  const authCheck = await requireOwnerAuth(request, env, userId);
+  if (!authCheck.ok) return authCheck.response;
 
   const requestedSubjectsStr = url.searchParams.get("subjects");
   const requestedSubjects = requestedSubjectsStr ? requestedSubjectsStr.split(",") : ["math", "physics"];
@@ -438,6 +770,7 @@ async function handleGetUser(request, env, path) {
     userData.ranks[k.key] = findRank(JSON.parse(rankResults[index]));
   });
 
+  delete userData.password_hash;
   return jsonResponse(userData);
 }
 
@@ -445,6 +778,8 @@ async function handleUpdateAvatar(request, env, path) {
   const match = path.match(/^\/api\/user\/([^/]+)\/avatar$/);
   if (!match) return jsonResponse({ error: "Invalid path" }, 400);
   const userId = match[1];
+  const authCheck = await requireOwnerAuth(request, env, userId);
+  if (!authCheck.ok) return authCheck.response;
 
   const body = await request.json();
   const { avatar_url } = body;
@@ -471,9 +806,11 @@ async function handleUpdateProfile(request, env, path) {
   const match = path.match(/^\/api\/user\/([^/]+)\/profile$/);
   if (!match) return jsonResponse({ error: "Invalid path" }, 400);
   const userId = match[1];
+  const authCheck = await requireOwnerAuth(request, env, userId);
+  if (!authCheck.ok) return authCheck.response;
 
   const body = await request.json();
-  const { name, surname, password, grade, school } = body;
+  const { name, surname, password, current_password, grade, school } = body;
   const username = body.username ? body.username.trim() : undefined;
 
   const userDataString = await env.RANK_KV.get(`user:${userId}`);
@@ -501,6 +838,15 @@ async function handleUpdateProfile(request, env, path) {
   if (school !== undefined) userData.school = school;
 
   if (password) {
+    if (userData.password_hash) {
+      if (!current_password) {
+        return jsonResponse({ error: "Current password is required to set a new password" }, 400);
+      }
+      const curCheck = await verifyPassword(current_password, userData.password_hash);
+      if (!curCheck.ok) {
+        return jsonResponse({ error: "Current password is incorrect" }, 401);
+      }
+    }
     if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
       return jsonResponse({ error: "Password must be at least 8 characters long, contain at least one capital letter and one number" }, 400);
     }
@@ -645,11 +991,15 @@ async function handleGetPublicUser(request, env, path) {
 
 async function handleSubmitQuiz(request, env, ctx) {
   const body = await request.json();
-  const { user_id, subject, topic, total_questions, correct_answers } = body;
+  const { user_id, subject, topic } = body;
+  const total_questions = Math.max(1, Math.min(100, parseInt(body.total_questions, 10) || 0));
+  const correct_answers = Math.max(0, Math.min(total_questions, parseInt(body.correct_answers, 10) || 0));
 
-  if (!user_id || !subject || !topic || total_questions === undefined || correct_answers === undefined) {
+  if (!user_id || !subject || !topic || body.total_questions === undefined || body.correct_answers === undefined) {
     return jsonResponse({ error: "Missing required fields" }, 400);
   }
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   const userDataString = await env.RANK_KV.get(`user:${user_id}`);
   if (!userDataString) return jsonResponse({ error: "User not found" }, 404);
@@ -666,8 +1016,9 @@ async function handleSubmitQuiz(request, env, ctx) {
   // Map legacy mathematics to math
   const normalizedSubject = subject === "mathematics" ? "math" : subject;
 
-  // Personal XP: +5 per correct answer (always added)
-  const personalXpEarned = body.personalXp !== undefined ? body.personalXp : correct_answers * 5;
+  // Personal XP: +5 per correct answer (clamped anti-farming cap)
+  const rawPersonalXp = body.personalXp !== undefined ? Number(body.personalXp) : correct_answers * 5;
+  const personalXpEarned = Math.max(0, Math.min(total_questions * 25, Number.isFinite(rawPersonalXp) ? rawPersonalXp : 0));
   userData.personal_total_xp += personalXpEarned;
   if (normalizedSubject === "math") {
     userData.personal_math_xp += personalXpEarned;
@@ -776,11 +1127,15 @@ async function handleSubmitQuiz(request, env, ctx) {
 
 async function handleSubmitWeeklyExam(request, env, ctx) {
   const body = await request.json();
-  const { user_id, subject, exam_week, total_questions, correct_answers } = body;
+  const { user_id, subject, exam_week } = body;
+  const total_questions = Math.max(1, Math.min(100, parseInt(body.total_questions, 10) || 0));
+  const correct_answers = Math.max(0, Math.min(total_questions, parseInt(body.correct_answers, 10) || 0));
 
-  if (!user_id || !subject || !exam_week || total_questions === undefined || correct_answers === undefined) {
+  if (!user_id || !subject || !exam_week || body.total_questions === undefined || body.correct_answers === undefined) {
     return jsonResponse({ error: "Missing required fields" }, 400);
   }
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   const userDataString = await env.RANK_KV.get(`user:${user_id}`);
   if (!userDataString) return jsonResponse({ error: "User not found" }, 404);
@@ -810,8 +1165,8 @@ async function handleSubmitWeeklyExam(request, env, ctx) {
   const scorePercentage = total_questions > 0 ? (correct_answers / total_questions) * 100 : 0;
 
   let bonusXp = 0;
-  let examXpEarned = body.totalXp !== undefined ? body.totalXp : 0;
-  let pointsEarned = body.points !== undefined ? body.points : 0;
+  let examXpEarned = body.totalXp !== undefined ? Math.max(0, Math.min(total_questions * 30, Number(body.totalXp) || 0)) : 0;
+  let pointsEarned = body.points !== undefined ? Math.max(0, Math.min(500, Number(body.points) || 0)) : 0;
 
   if (body.totalXp === undefined && scorePercentage >= 40) {
     let base_xp = correct_answers * 8;
@@ -1434,8 +1789,8 @@ async function handleGetSchools(request, env) {
 
 async function handleAdminData(request, env) {
   const url = new URL(request.url);
-  const secret = url.searchParams.get("secret");
-  if (!env.ADMIN_SECRET || secret !== env.ADMIN_SECRET) {
+  const secret = request.headers.get("X-Admin-Secret") || url.searchParams.get("secret") || "";
+  if (!env.ADMIN_SECRET || !_timingSafeEqualStr(secret, env.ADMIN_SECRET)) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
@@ -1559,8 +1914,8 @@ async function handleAdminData(request, env) {
 
 async function handleAdminDeleteUser(request, env, path) {
   const url = new URL(request.url);
-  const secret = url.searchParams.get("secret");
-  if (!env.ADMIN_SECRET || secret !== env.ADMIN_SECRET) {
+  const secret = request.headers.get("X-Admin-Secret") || url.searchParams.get("secret") || "";
+  if (!env.ADMIN_SECRET || !_timingSafeEqualStr(secret, env.ADMIN_SECRET)) {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
@@ -1661,6 +2016,8 @@ async function handleAdClick(request, env) {
 async function handleSyncPoints(request, env) {
   const { user_id, added_points, ads_clicked, push_claim } = await request.json();
   if (!user_id) return jsonResponse({ error: "user_id required" }, 400);
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   const userDataString = await env.RANK_KV.get(`user:${user_id}`);
   if (!userDataString) return jsonResponse({ error: "User not found" }, 404);
@@ -1770,6 +2127,8 @@ const STORE_CATALOG = {
 async function handleStorePurchase(request, env) {
   const { user_id, item_id } = await request.json();
   if (!user_id || !item_id) return jsonResponse({ error: "Missing parameters" }, 400);
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   if (!STORE_CATALOG[item_id]) {
     return jsonResponse({ error: "Invalid item" }, 400);
@@ -1860,6 +2219,8 @@ async function handleStorePurchase(request, env) {
 async function handleStoreEquip(request, env) {
   const { user_id, type, item_id } = await request.json();
   if (!user_id || !type || item_id === undefined) return jsonResponse({ error: "Missing parameters" }, 400);
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
 
   if (item_id !== null && !STORE_CATALOG[item_id]) {
     return jsonResponse({ error: "Invalid item" }, 400);

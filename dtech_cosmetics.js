@@ -506,8 +506,11 @@
 
     // Re-fetch equipped items occasionally to sync localStorage
     const userId = localStorage.getItem("user_id");
-    if (userId) {
-        fetch(`https://billowing-hall-4748.nakiaklocko57.workers.dev/api/user/${userId}`)
+    const authToken = localStorage.getItem("auth_token");
+    if (userId && authToken) {
+        fetch(`https://billowing-hall-4748.nakiaklocko57.workers.dev/api/user/${userId}`, {
+            headers: { "Authorization": `Bearer ${authToken}` }
+        })
             .then(res => res.json())
             .then(data => {
                 if (data.equipped_cosmetics) {

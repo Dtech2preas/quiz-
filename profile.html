@@ -857,9 +857,12 @@ document.getElementById("avatarInput").addEventListener("change", async (e) => {
         msg.style.color = "var(--text-muted)";
 
         try {
+            const hdrs = window.getAuthHeaders
+                ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+                : { "Content-Type": "application/json" };
             const updateRes = await fetch(`${API_URL}/api/user/${userId}/avatar`, {
                 method: "PUT",
-                headers: { "Content-Type": "application/json" },
+                headers: hdrs,
                 body: JSON.stringify({ avatar_url: imageURL })
             });
 
@@ -916,13 +919,23 @@ document.getElementById("profileForm").addEventListener("submit", async (e) => {
     };
 
     if (document.getElementById("password").value) {
+        const curPwd = prompt("Enter your current password to confirm the password change:");
+        if (!curPwd) {
+            btn.disabled = false;
+            btn.innerText = "Save Changes";
+            return;
+        }
+        payload.current_password = curPwd;
         payload.password = document.getElementById("password").value;
     }
 
     try {
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
         const res = await fetch(`${API_URL}/api/user/${userId}/profile`, {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            headers: hdrs,
             body: JSON.stringify(payload)
         });
 
@@ -1035,9 +1048,12 @@ async function deleteMyAccount() {
     msg.innerText = "Deleting your account and data...";
 
     try {
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
         const res = await fetch(`${API_URL}/api/delete-account`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: hdrs,
             body: JSON.stringify({ user_id: userId, password: pwd })
         });
         const data = await res.json();

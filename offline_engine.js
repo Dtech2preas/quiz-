@@ -1,4 +1,18 @@
 var API_URL = 'https://billowing-hall-4748.nakiaklocko57.workers.dev';
+
+window.getAuthHeaders = async function(extra = {}) {
+    const headers = { ...extra };
+    let token = localStorage.getItem('auth_token');
+    if (!token && window.firebaseAuthHelpers && typeof window.firebaseAuthHelpers.getIdToken === 'function') {
+        try {
+            token = await window.firebaseAuthHelpers.getIdToken();
+        } catch (_) {}
+    }
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+};
 // Utility snippet to trigger dataset caching manually (e.g. from dashboard)
 function _getOrCreateCachingBanner() {
     let banner = document.getElementById('caching-progress-banner');
@@ -341,7 +355,8 @@ class OfflineEngineClass {
         if (navigator.onLine) { // Force online fetch if possible
             try {
                 const queryParams = localStorage.getItem('last_query_params') || '';
-                const response = await fetch(`${API_URL}/api/user/${userId}${queryParams}`);
+                const headers = await window.getAuthHeaders();
+                const response = await fetch(`${API_URL}/api/user/${userId}${queryParams}`, { headers });
                 if (response.ok) {
                     const data = await response.json();
                     data.id = userId;
@@ -577,9 +592,10 @@ class OfflineEngineClass {
                     syncUrl = API_URL + syncUrl;
                 }
 
+                const headers = await window.getAuthHeaders({ 'Content-Type': 'application/json' });
                 const response = await fetch(syncUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: headers,
                     body: JSON.stringify(item.payload)
                 });
 

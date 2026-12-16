@@ -107,9 +107,39 @@
 
             <button type="submit" id="signupBtn">Create Account</button>
         </form>
+        <div style="margin: 1rem 0; display: flex; align-items: center; gap: 10px; color: #64748b; font-size: 0.85rem;">
+            <span style="flex:1; height:1px; background:#334155;"></span>OR<span style="flex:1; height:1px; background:#334155;"></span>
+        </div>
+        <button type="button" id="googleSignupBtn" style="background: #f8fafc; color: #0f172a; font-weight: 600; margin-top: 0;">Continue with Google</button>
         <p class="error" id="errorMsg"></p>
         <p>Already have an account? <a href="login.html">Login</a></p>
     </div></div>
+
+    <div id="googleProfileModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:10005; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">
+        <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:24px; max-width:400px; width:100%; text-align:left;">
+            <h2 style="margin-top:0; font-size:1.3rem;">Complete Your Profile</h2>
+            <p style="color:#94a3b8; font-size:0.88rem; margin-top:0;">Choose your leaderboard username, grade, and school to finish Google sign-up.</p>
+            <form id="googleProfileForm" style="display:flex; flex-direction:column; gap:10px;">
+                <input type="text" id="gpUsername" placeholder="Username (min 3 chars, required)" required>
+                <select id="gpGrade" required style="width:100%; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:6px; color:#f8fafc; font-size:1rem;">
+                    <option value="" disabled selected>Select your Grade</option>
+                    <option value="grade12">Grade 12</option><option value="grade11">Grade 11</option><option value="grade10">Grade 10</option>
+                    <option value="grade9">Grade 9</option><option value="grade8">Grade 8</option><option value="grade7">Grade 7</option>
+                    <option value="grade6">Grade 6</option><option value="grade5">Grade 5</option><option value="grade4">Grade 4</option>
+                    <option value="grade3">Grade 3</option><option value="grade2">Grade 2</option><option value="grade1">Grade 1</option>
+                </select>
+                <div id="gpConsentBox" style="display:none; background:rgba(59,130,246,0.1); border:1px solid #3b82f6; border-radius:8px; padding:10px; font-size:0.84rem; color:#cbd5e1;">
+                    <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+                        <input type="checkbox" id="gpConsentCheck" style="width:auto; margin-top:3px;">
+                        <span>I am a parent or legal guardian approving this account for a learner under 13 (Grades 1–7).</span>
+                    </label>
+                </div>
+                <input type="text" id="gpSchool" placeholder="School Name (optional)">
+                <p class="error" id="gpErrorMsg" style="margin:0;"></p>
+                <button type="submit" id="gpSubmitBtn">Finish &amp; Continue</button>
+            </form>
+        </div>
+    </div>
 
     <script>
         var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
@@ -239,6 +269,7 @@
 
                 if (response.ok) {
                     localStorage.setItem("user_id", data.user_id);
+                    if (data.token) localStorage.setItem("auth_token", data.token);
                     if (window.firebaseAuthHelpers && window.firebaseAuthHelpers.signUpFirebase) {
                         await window.firebaseAuthHelpers.signUpFirebase(username, password);
                     }
@@ -253,6 +284,89 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = "Create Account";
+            }
+        });
+
+        let pendingGoogleIdToken = "";
+        document.getElementById("gpGrade").addEventListener("change", (e) => {
+            const under13 = /^grade[1-7]$/.test(e.target.value || "");
+            document.getElementById("gpConsentBox").style.display = under13 ? "block" : "none";
+            document.getElementById("gpConsentCheck").required = under13;
+        });
+
+        document.getElementById("googleSignupBtn").addEventListener("click", async () => {
+            const errorMsg = document.getElementById("errorMsg");
+            errorMsg.style.display = "none";
+            if (!window.firebaseAuthHelpers || !window.firebaseAuthHelpers.signInWithGoogle) {
+                errorMsg.textContent = "Google Sign-In is still loading, please try again.";
+                errorMsg.style.display = "block";
+                return;
+            }
+            try {
+                const fbUser = await window.firebaseAuthHelpers.signInWithGoogle();
+                pendingGoogleIdToken = fbUser.idToken;
+                const res = await fetch(`${API_URL}/api/firebase-auth`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${pendingGoogleIdToken}` },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errorMsg.textContent = data.error || "Google sign-in failed.";
+                    errorMsg.style.display = "block";
+                    return;
+                }
+                if (data.needs_profile) {
+                    document.getElementById("googleProfileModal").style.display = "flex";
+                } else {
+                    localStorage.setItem("user_id", data.user_id);
+                    if (data.token) localStorage.setItem("auth_token", data.token);
+                    window.location.href = "dashboard.html";
+                }
+            } catch (err) {
+                errorMsg.textContent = err.message || "Google sign-in cancelled.";
+                errorMsg.style.display = "block";
+            }
+        });
+
+        document.getElementById("googleProfileForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const gpErr = document.getElementById("gpErrorMsg");
+            const gpBtn = document.getElementById("gpSubmitBtn");
+            const username = document.getElementById("gpUsername").value.trim();
+            const grade = document.getElementById("gpGrade").value;
+            const school = document.getElementById("gpSchool").value.trim();
+            const under13 = /^grade[1-7]$/.test(grade || "");
+            if (under13 && !document.getElementById("gpConsentCheck").checked) {
+                gpErr.textContent = "Parent or guardian approval is required for Grades 1–7.";
+                gpErr.style.display = "block";
+                return;
+            }
+            gpErr.style.display = "none";
+            gpBtn.disabled = true;
+            gpBtn.textContent = "Saving...";
+            try {
+                const res = await fetch(`${API_URL}/api/complete-profile`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${pendingGoogleIdToken}` },
+                    body: JSON.stringify({ username, grade, school, parent_consent: under13 })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    localStorage.setItem("user_id", data.user_id);
+                    if (data.token) localStorage.setItem("auth_token", data.token);
+                    localStorage.setItem("user_grade", grade);
+                    window.location.href = "dashboard.html";
+                } else {
+                    gpErr.textContent = data.error || "Could not complete profile.";
+                    gpErr.style.display = "block";
+                }
+            } catch (_) {
+                gpErr.textContent = "Network error. Please try again.";
+                gpErr.style.display = "block";
+            } finally {
+                gpBtn.disabled = false;
+                gpBtn.textContent = "Finish & Continue";
             }
         });
     </script>
