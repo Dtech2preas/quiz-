@@ -28,6 +28,7 @@ const ASSETS_TO_CACHE = [
   '/delete_account.html',
   '/app.webmanifest',
   '/dtech_cosmetics.js',
+  '/shared_nav.js',
   '/dtech_diagrams.js',
   '/security.js',
   '/offline_engine.js',
