@@ -1203,6 +1203,10 @@ function initNotificationSettings() {
             if (enabled && window.AndroidReminders.enableNewQuizAlerts) window.AndroidReminders.enableNewQuizAlerts();
             else if (!enabled && window.AndroidReminders.disableNewQuizAlerts) window.AndroidReminders.disableNewQuizAlerts();
         }
+        if (window.AndroidPush && window.AndroidPush.syncNewQuizTopic) {
+            const grade = localStorage.getItem("user_grade") || "grade12";
+            try { window.AndroidPush.syncNewQuizTopic(grade, enabled); } catch (_) {}
+        }
         setNotifStatus(enabled ? "New quiz & weekly exam alerts enabled." : "New quiz alerts muted.");
     });
 

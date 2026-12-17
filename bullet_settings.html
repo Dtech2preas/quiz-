@@ -459,6 +459,11 @@ async function saveBulletSettings() {
 
     localStorage.setItem("dtech_bullet_prefs", JSON.stringify(payload));
     localStorage.setItem("dtech_bullet_challenges", String(enabled));
+    if (window.AndroidPush && window.AndroidPush.syncBulletTopics) {
+        try {
+            window.AndroidPush.syncBulletTopics(userId, userGrade, enabled, payload.subjects.join(","));
+        } catch (_) {}
+    }
 
     btn.disabled = true;
     btn.textContent = "Saving...";
@@ -491,6 +496,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         const res = await fetch("map.json");
         const mapData = await res.json();
         renderSubjectGrid(mapData[userGrade] || {});
+        if (window.AndroidPush && window.AndroidPush.syncBulletTopics) {
+            try {
+                window.AndroidPush.syncBulletTopics(
+                    userId,
+                    userGrade,
+                    prefs.enabled !== false,
+                    Array.from(selectedSubjects).join(",")
+                );
+            } catch (_) {}
+        }
     } catch (_) {
         document.getElementById("subjectGrid").innerHTML = `<div style="color:#f87171;">Could not load subjects. Check your connection.</div>`;
     }

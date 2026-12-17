@@ -201,8 +201,18 @@ object NotificationHelper {
                 enableVibration(true)
                 enableLights(true)
             }
+            val bulletChannel = NotificationChannel(
+                "BULLET_CHALLENGES_V1",
+                "1v1 Bullet Challenges",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Live 1v1 Bullet Quiz challenge invitations"
+                enableVibration(true)
+                enableLights(true)
+            }
             notificationManager.createNotificationChannel(dailyChannel)
             notificationManager.createNotificationChannel(weeklyChannel)
+            notificationManager.createNotificationChannel(bulletChannel)
         }
     }
 
@@ -229,6 +239,42 @@ object NotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, "DAILY_REMINDERS_V2")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+
+        notificationManager.notify(notificationId, builder.build())
+    }
+
+    fun showPushNotification(
+        context: Context,
+        title: String,
+        message: String,
+        targetUrl: String,
+        channelId: String = "BULLET_CHALLENGES_V1",
+        notificationId: Int = (System.currentTimeMillis() % 100000).toInt()
+    ) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        ensureChannels(notificationManager)
+
+        val notifyIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(targetUrl)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            notifyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(message)

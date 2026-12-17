@@ -593,6 +593,7 @@ if (!userId) {
     window.location.href = "login.html";
 }
 
+var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 const userGrade = (localStorage.getItem("user_grade") || "grade12").toLowerCase();
 let myUsername = "Learner";
 let mapData = {};
@@ -838,6 +839,28 @@ async function sendChallenge(overrideSubject, overrideMode) {
     const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${lobbyId}`);
     await window.firebaseSet(lobbyRef, lobbyData);
     activeLobbyId = lobbyId;
+
+    // Trigger closed-app FCM topic push (non-blocking)
+    (async () => {
+        try {
+            const hdrs = window.getAuthHeaders
+                ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+                : { "Content-Type": "application/json" };
+            await fetch(`${API_URL}/api/bullet/notify`, {
+                method: "POST",
+                headers: hdrs,
+                body: JSON.stringify({
+                    user_id: userId,
+                    username: myUsername,
+                    grade: userGrade,
+                    subject,
+                    topic_label: topic.label || "",
+                    mode,
+                    lobby_id: lobbyId
+                })
+            });
+        } catch (_) {}
+    })();
 
     const mCfg = MODE_CONFIG[mode] || MODE_CONFIG.bullet60;
     document.getElementById("waitingMeta").textContent = `${formatSubjectName(subject)} (${topic.label}) · ${mCfg.label}`;
@@ -1193,7 +1216,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             opt.textContent = formatSubjectName(sub);
             sel.appendChild(opt);
         });
+        if (window.AndroidPush && window.AndroidPush.syncBulletTopics) {
+            const syncSubs = Array.isArray(prefs.subjects) ? prefs.subjects : gradeSubs;
+            try {
+                window.AndroidPush.syncBulletTopics(userId, userGrade, prefs.enabled !== false, syncSubs.join(","));
+            } catch (_) {}
+        }
     } catch (_) {}
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let pendingAcceptLobby = urlParams.get("accept_lobby") || "";
+    if (pendingAcceptLobby && window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, "bullet.html");
+    }
 
     const fbReady = await waitForFirebase();
     if (fbReady) {
@@ -1201,6 +1236,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         window.firebaseOnValue(lobbiesRef, (snap) => {
             latestLobbies = snap.val() || {};
             renderIncomingFeed();
+            if (pendingAcceptLobby && latestLobbies[pendingAcceptLobby]) {
+                const targetId = pendingAcceptLobby;
+                pendingAcceptLobby = "";
+                acceptChallenge(targetId);
+            }
         });
     } else {
         document.getElementById("incomingFeed").innerHTML = `<div style="color:#f87171; font-size:0.9rem;">Could not connect to live matchmaking. Check your internet connection.</div>`;

@@ -176,6 +176,101 @@ async function getFirebaseAuthToken(env) {
     return null;
 }
 
+let _fcmTokenCache = { token: null, exp: 0 };
+
+function _pemToArrayBuffer(pem) {
+  const normalized = String(pem || "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(normalized);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function getFcmAccessToken(env) {
+  if (!env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (_fcmTokenCache.token && _fcmTokenCache.exp - 120 > now) {
+    return _fcmTokenCache.token;
+  }
+
+  const headerB64 = _b64UrlEncodeBytes(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claimB64 = _b64UrlEncodeBytes(new TextEncoder().encode(JSON.stringify({
+    iss: env.FCM_CLIENT_EMAIL,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  })));
+  const signingInput = `${headerB64}.${claimB64}`;
+
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    _pemToArrayBuffer(env.FCM_PRIVATE_KEY),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(signingInput));
+  const jwt = `${signingInput}.${_b64UrlEncodeBytes(new Uint8Array(sig))}`;
+
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(jwt)}`
+  });
+  if (!tokenRes.ok) {
+    const errText = await tokenRes.text();
+    throw new Error(`FCM OAuth error (${tokenRes.status}): ${errText}`);
+  }
+  const tokenData = await tokenRes.json();
+  _fcmTokenCache = {
+    token: tokenData.access_token,
+    exp: now + (tokenData.expires_in || 3600)
+  };
+  return _fcmTokenCache.token;
+}
+
+async function sendFcmTopicPush(env, topic, dataPayload) {
+  const accessToken = await getFcmAccessToken(env);
+  if (!accessToken) {
+    return { sent: false, reason: "FCM not configured" };
+  }
+
+  const stringData = {};
+  for (const [k, v] of Object.entries(dataPayload || {})) {
+    stringData[k] = v === undefined || v === null ? "" : String(v);
+  }
+
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/messages:send`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      message: {
+        topic,
+        data: stringData,
+        android: {
+          priority: "HIGH",
+          ttl: "180s"
+        }
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`FCM send failed (${res.status}): ${errText}`);
+  }
+  const resJson = await res.json();
+  return { sent: true, message_id: resJson.name || "" };
+}
+
 async function handleGenerateToken(request, env) {
   const body = await request.json();
   const { user_id } = body;
@@ -293,6 +388,12 @@ export default {
       }
       if (request.method === "POST" && path === "/api/store/equip") {
         return await handleStoreEquip(request, env);
+      }
+      if (request.method === "POST" && path === "/api/bullet/notify") {
+        return await handleBulletNotify(request, env);
+      }
+      if (request.method === "POST" && path === "/api/admin/push-new-quiz") {
+        return await handleAdminPushNewQuiz(request, env);
       }
       if (request.method === "POST" && path === "/api/batch-sync") {
         return await handleBatchSync(request, env, ctx);
@@ -2298,4 +2399,86 @@ async function handleStoreEquip(request, env) {
     success: true,
     equipped_cosmetics: userData.equipped_cosmetics
   });
+}
+
+function _sanitizeTopicPart(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+async function handleBulletNotify(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  const user_id = body.user_id ? String(body.user_id).trim() : "";
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
+
+  const cleanGrade = _sanitizeTopicPart(body.grade);
+  const cleanSubject = _sanitizeTopicPart(body.subject);
+  const lobbyId = body.lobby_id ? String(body.lobby_id).trim() : "";
+  if (!cleanGrade || !cleanSubject || !lobbyId) {
+    return jsonResponse({ error: "grade, subject, and lobby_id are required" }, 400);
+  }
+
+  const challenger = (body.username ? String(body.username).trim() : "A learner") || "A learner";
+  const niceSubject = cleanSubject.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const topicLabel = body.topic_label ? ` (${String(body.topic_label).trim()})` : "";
+  const topic = `bullet_${cleanGrade}_${cleanSubject}`;
+
+  try {
+    const pushRes = await sendFcmTopicPush(env, topic, {
+      type: "BULLET_CHALLENGE",
+      title: "⚡ 1v1 Bullet Challenge!",
+      body: `${challenger} challenged ${cleanGrade.replace("grade", "Grade ")} in ${niceSubject}${topicLabel}. Tap to accept!`,
+      target_url: `https://quiz.dtech-services.co.za/bullet.html?accept_lobby=${encodeURIComponent(lobbyId)}`,
+      sender_id: user_id,
+      lobby_id: lobbyId,
+      grade: cleanGrade,
+      subject: cleanSubject
+    });
+    return jsonResponse({ success: true, topic, ...pushRes });
+  } catch (err) {
+    return jsonResponse({ success: false, topic, error: err.message }, 502);
+  }
+}
+
+async function handleAdminPushNewQuiz(request, env) {
+  if (!isValidAdminSecret(request, null, env)) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  const cleanGrade = _sanitizeTopicPart(body.grade);
+  if (!cleanGrade) {
+    return jsonResponse({ error: "grade is required" }, 400);
+  }
+  const title = body.title ? String(body.title).trim() : "📝 New Quizzes Available!";
+  const message = body.body ? String(body.body).trim() : `New practice quizzes have been published for ${cleanGrade.replace("grade", "Grade ")}.`;
+  const targetUrl = body.target_url ? String(body.target_url).trim() : "https://quiz.dtech-services.co.za/subjects.html";
+  const topic = `new_quizzes_${cleanGrade}`;
+
+  try {
+    const pushRes = await sendFcmTopicPush(env, topic, {
+      type: "NEW_QUIZ",
+      title,
+      body: message,
+      target_url: targetUrl,
+      grade: cleanGrade
+    });
+    return jsonResponse({ success: true, topic, ...pushRes });
+  } catch (err) {
+    return jsonResponse({ success: false, topic, error: err.message }, 502);
+  }
 }

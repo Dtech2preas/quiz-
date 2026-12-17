@@ -41,6 +41,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.firebase.messaging.FirebaseMessaging
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -174,6 +175,7 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AndroidTheme(this), "AndroidTheme")
         webView.addJavascriptInterface(AndroidReminders(this), "AndroidReminders")
+        webView.addJavascriptInterface(AndroidPush(this), "AndroidPush")
         val notifPrefs = getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
         if (notifPrefs.getBoolean("is_new_quiz_alerts_enabled", true)) {
             NotificationHelper.scheduleWeeklyExamNotification(this)
@@ -637,5 +639,56 @@ class AndroidScreen(private val activity: AppCompatActivity) {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
         }
+    }
+}
+
+class AndroidPush(private val context: Context) {
+    private fun sanitizeToken(raw: String): String {
+        return raw.trim().lowercase().replace(Regex("[^a-z0-9_]"), "_").replace(Regex("_+"), "_").trim('_')
+    }
+
+    @JavascriptInterface
+    fun syncBulletTopics(userId: String, grade: String, enabled: Boolean, subjectsCsv: String) {
+        val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        if (userId.isNotBlank()) {
+            prefs.edit().putString("current_user_id", userId.trim()).apply()
+        }
+
+        val cleanGrade = sanitizeToken(grade)
+        val desired = mutableSetOf<String>()
+        if (enabled && cleanGrade.isNotBlank() && subjectsCsv.isNotBlank()) {
+            subjectsCsv.split(",").forEach { rawSub ->
+                val cleanSub = sanitizeToken(rawSub)
+                if (cleanSub.isNotBlank()) {
+                    desired.add("bullet_${cleanGrade}_${cleanSub}")
+                }
+            }
+        }
+
+        val previous = prefs.getStringSet("subscribed_bullet_topics", emptySet())?.toSet() ?: emptySet()
+        val fcm = FirebaseMessaging.getInstance()
+        previous.filter { it !in desired }.forEach { topic ->
+            try { fcm.unsubscribeFromTopic(topic) } catch (_: Exception) {}
+        }
+        desired.forEach { topic ->
+            try { fcm.subscribeToTopic(topic) } catch (_: Exception) {}
+        }
+        prefs.edit().putStringSet("subscribed_bullet_topics", desired).apply()
+    }
+
+    @JavascriptInterface
+    fun syncNewQuizTopic(grade: String, enabled: Boolean) {
+        val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        val cleanGrade = sanitizeToken(grade)
+        val desired = if (enabled && cleanGrade.isNotBlank()) "new_quizzes_${cleanGrade}" else ""
+        val prev = prefs.getString("subscribed_new_quiz_topic", "") ?: ""
+        val fcm = FirebaseMessaging.getInstance()
+        if (prev.isNotBlank() && prev != desired) {
+            try { fcm.unsubscribeFromTopic(prev) } catch (_: Exception) {}
+        }
+        if (desired.isNotBlank()) {
+            try { fcm.subscribeToTopic(desired) } catch (_: Exception) {}
+        }
+        prefs.edit().putString("subscribed_new_quiz_topic", desired).apply()
     }
 }
