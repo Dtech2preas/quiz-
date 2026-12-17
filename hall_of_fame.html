@@ -9,6 +9,10 @@
 <link rel="manifest" href="app.webmanifest">
 <title>Monthly Hall of Fame - D-TECH Quizzes</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Montserrat:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="dtech_cosmetics.js"></script>
@@ -23,8 +27,7 @@
     --text-main:#f8fafc;
     --text-muted:#94a3b8;
     --accent-blue:#3b82f6;
-    --accent-gold:#f59e0b;
-    --accent-green:#10b981;
+    --accent-gold:#d4af37;
     --border-color:#334155;
 }
 
@@ -35,7 +38,7 @@ body{
     font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
     margin:0;
     padding:0;
-    background:radial-gradient(circle at top center, rgba(245,158,11,0.12), transparent 45%), var(--bg-dark);
+    background:radial-gradient(circle at top center, rgba(212,175,55,0.12), transparent 45%), var(--bg-dark);
     color:var(--text-main);
     display:flex;
     flex-direction:column;
@@ -61,33 +64,201 @@ nav a{ color:var(--text-muted); text-decoration:none; font-weight:500; white-spa
 nav a:hover{ color:var(--accent-blue); }
 
 .hof-shell{
-    width:min(1000px, calc(100% - 1.5rem));
+    width:min(1020px, calc(100% - 1.5rem));
     margin:1.5rem auto 2.5rem;
 }
 
-.hof-hero{
-    background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-    border:1px solid rgba(245,158,11,0.45);
-    border-radius:14px;
-    padding:1.5rem;
-    margin-bottom:1.25rem;
+/* =====================================
+   ROYAL SOTM SHOWCASE & CERTIFICATE
+   ===================================== */
+.sotm-showcase{
+    background:radial-gradient(circle at top, #2b1f0c 0%, #0a0a0a 100%);
+    color:#fff;
+    padding:36px 28px;
+    border:10px solid transparent;
+    border-image:linear-gradient(45deg, #d4af37, #fff2cd, #d4af37, #8a6d3b, #d4af37) 1;
+    text-align:center;
+    position:relative;
+    margin-bottom:1.5rem;
+    box-shadow:0 18px 45px rgba(0,0,0,0.6);
+    overflow:hidden;
+}
+
+.sotm-effects{
+    position:absolute;
+    inset:0;
+    background:
+        radial-gradient(circle at 50% 20%, rgba(212,175,55,0.16) 0%, transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);
+    pointer-events:none;
+    z-index:1;
+}
+
+.sotm-corner{
+    position:absolute;
+    width:46px;
+    height:46px;
+    border:3px solid #d4af37;
+    z-index:2;
+    pointer-events:none;
+}
+.sotm-tl{ top:14px; left:14px; border-right:none; border-bottom:none; }
+.sotm-tr{ top:14px; right:14px; border-left:none; border-bottom:none; }
+.sotm-bl{ bottom:14px; left:14px; border-right:none; border-top:none; }
+.sotm-br{ bottom:14px; right:14px; border-left:none; border-top:none; }
+
+.sotm-header{
+    position:relative;
+    z-index:2;
+    margin-bottom:16px;
+}
+.sotm-crown{
+    font-size:40px;
+    line-height:1;
+    filter:drop-shadow(0 0 10px rgba(212,175,55,0.8));
+}
+.sotm-title{
+    font-family:'Cinzel', serif;
+    font-size:clamp(1.35rem, 3.2vw, 2.2rem);
+    color:#d4af37;
+    margin:6px 0 4px 0;
+    text-transform:uppercase;
+    letter-spacing:3px;
+    text-shadow:2px 2px 4px rgba(0,0,0,0.85);
+}
+.dtech-blue-line{
+    height:2px;
+    width:140px;
+    margin:6px auto;
+    background:linear-gradient(90deg, transparent, #4da6ff, transparent);
+}
+.sotm-month{
+    font-size:0.88rem;
+    color:#e6c27a;
+    letter-spacing:4px;
+    text-transform:uppercase;
+    font-family:'Montserrat', sans-serif;
+}
+
+.sotm-body{
+    position:relative;
+    z-index:2;
+    background:url('data:image/svg+xml;utf8,<svg width="80" height="80" xmlns="http://www.w3.org/2000/svg"><path d="M40 0L80 40L40 80L0 40Z" fill="none" stroke="rgba(212,175,55,0.08)" stroke-width="1"/></svg>');
+    padding:18px 14px;
+    border-radius:10px;
+    margin:10px 0 16px 0;
+}
+
+.sotm-name-wrapper{
+    position:relative;
+    display:inline-block;
+    padding:0 42px;
+}
+.sotm-laurel-l, .sotm-laurel-r{
+    font-size:36px;
+    position:absolute;
+    top:50%;
+    transform:translateY(-50%);
+    color:rgba(212,175,55,0.55);
+}
+.sotm-laurel-l{ left:0; }
+.sotm-laurel-r{ right:0; transform:translateY(-50%) scaleX(-1); }
+
+.sotm-name{
+    font-family:'Playfair Display', serif;
+    font-size:clamp(1.6rem, 4vw, 2.55rem);
+    color:#ffffff;
+    margin:0;
+    line-height:1.15;
+    text-shadow:0 4px 12px rgba(0,0,0,0.6);
+}
+.sotm-username{
+    font-size:0.95rem;
+    color:#d4af37;
+    margin-top:4px;
+    font-family:'Montserrat', sans-serif;
+    font-weight:700;
+}
+.sotm-school{
+    font-size:0.86rem;
+    color:#cbd5e1;
+    margin-top:4px;
+}
+.sotm-message{
+    font-size:0.92rem;
+    color:#d1d5db;
+    max-width:640px;
+    margin:12px auto 0;
+    line-height:1.55;
+    font-style:italic;
+    font-family:'Playfair Display', serif;
+}
+
+.sotm-stats-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:12px;
+    margin:16px auto 18px;
+    max-width:740px;
+    position:relative;
+    z-index:2;
+}
+.sotm-stat-box{
+    background:rgba(0,0,0,0.38);
+    border:1px solid rgba(212,175,55,0.4);
+    padding:12px 8px;
+    border-radius:10px;
+}
+.sotm-stat-value{
+    font-size:1.25rem;
+    font-weight:800;
+    color:#fff2cd;
+}
+.sotm-stat-label{
+    font-size:0.68rem;
+    color:#a3a3a3;
+    text-transform:uppercase;
+    letter-spacing:1.2px;
+    margin-top:3px;
+}
+
+.sotm-footer{
+    position:relative;
+    z-index:2;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:12px;
+    padding-top:12px;
+    border-top:1px solid rgba(212,175,55,0.28);
+    text-align:left;
+}
+.sotm-brand{
+    font-family:'Cinzel', serif;
+    font-size:1.05rem;
+    color:#4da6ff;
+    letter-spacing:2px;
+    text-shadow:0 0 10px rgba(77,166,255,0.35);
+}
+.sotm-qr-wrap{
+    background:#fff;
+    padding:5px;
+    border-radius:6px;
+    display:inline-block;
+}
+
+/* Filter Bar & Category Cards */
+.hof-controls{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:12px;
+    padding:1.15rem 1.25rem;
+    margin-bottom:1.1rem;
     display:flex;
     justify-content:space-between;
     align-items:center;
     gap:1rem;
     flex-wrap:wrap;
-    box-shadow:0 10px 30px rgba(0,0,0,0.4);
-}
-
-.hof-hero h1{
-    margin:0 0 0.35rem 0;
-    font-size:1.75rem;
-    color:#fbbf24;
-}
-.hof-hero p{
-    margin:0;
-    color:var(--text-muted);
-    font-size:0.93rem;
 }
 
 .controls-bar{
@@ -115,7 +286,7 @@ select{
     border-radius:999px;
     font-size:0.84rem;
     font-weight:700;
-    margin-bottom:1.25rem;
+    margin-bottom:1.1rem;
 }
 .status-live{
     background:rgba(59,130,246,0.14);
@@ -135,8 +306,8 @@ select{
 }
 
 .winner-card{
-    background:var(--bg-card);
-    border:1px solid var(--border-color);
+    background:linear-gradient(155deg, rgba(212,175,55,0.08), var(--bg-card) 45%);
+    border:1px solid rgba(212,175,55,0.35);
     border-radius:14px;
     padding:1.3rem;
     display:flex;
@@ -146,36 +317,19 @@ select{
     transition:transform 0.15s;
 }
 .winner-card:hover{ transform:translateY(-2px); }
-
-.winner-card.dux{
-    border-color:rgba(245,158,11,0.7);
-    background:linear-gradient(145deg, rgba(245,158,11,0.12), #1e293b 55%);
-}
-.winner-card.bullet{
-    border-color:rgba(59,130,246,0.6);
-}
-.winner-card.highlighted{
-    box-shadow:0 0 0 2px #fbbf24, 0 10px 25px rgba(245,158,11,0.25);
-}
+.winner-card.dux{ border-color:rgba(212,175,55,0.75); }
+.winner-card.bullet{ border-color:rgba(59,130,246,0.65); }
+.winner-card.highlighted{ box-shadow:0 0 0 2px #d4af37, 0 10px 25px rgba(212,175,55,0.3); }
 
 .cat-badge{
-    font-size:0.82rem;
+    font-size:0.8rem;
     font-weight:800;
-    color:#fbbf24;
+    color:#d4af37;
     text-transform:uppercase;
     letter-spacing:0.4px;
 }
-
-.winner-name{
-    font-size:1.25rem;
-    font-weight:800;
-    color:#f8fafc;
-    margin:0.25rem 0 0.15rem 0;
-}
-.winner-school{
-    font-size:0.86rem;
-    color:var(--text-muted);
-}
+.winner-name{ font-size:1.22rem; font-weight:800; color:#f8fafc; margin:0.25rem 0 0.15rem 0; }
+.winner-school{ font-size:0.86rem; color:var(--text-muted); }
 .winner-metric{
     display:inline-block;
     margin-top:0.55rem;
@@ -191,60 +345,36 @@ select{
 .btn-cert{
     width:100%;
     padding:10px 14px;
-    background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    color:#0f172a;
+    background:linear-gradient(135deg, #d4af37 0%, #b48a1e 100%);
+    color:#0a0a0a;
     border:none;
     border-radius:8px;
     font-weight:800;
     font-size:0.9rem;
     cursor:pointer;
 }
-.btn-cert:hover{ filter:brightness(1.06); }
+.btn-cert:hover{ filter:brightness(1.07); }
 
 /* Certificate Modal */
 #certModal{
     display:none;
     position:fixed;
     inset:0;
-    background:rgba(0,0,0,0.85);
+    background:rgba(0,0,0,0.88);
     z-index:10005;
     align-items:center;
     justify-content:center;
     padding:16px;
     overflow-y:auto;
 }
-
 .cert-modal-box{
     background:var(--bg-card);
     border:1px solid var(--border-color);
     border-radius:14px;
     padding:1.25rem;
-    max-width:680px;
+    max-width:760px;
     width:100%;
     text-align:center;
-}
-
-.official-cert{
-    background:linear-gradient(135deg, #fffdf7 0%, #fef9e7 100%);
-    color:#0f172a;
-    border:10px solid #1e293b;
-    outline:3px solid #d97706;
-    outline-offset:-7px;
-    border-radius:4px;
-    padding:28px 24px;
-    text-align:center;
-    position:relative;
-}
-
-.official-cert-footer{
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-end;
-    margin-top:22px;
-    padding-top:14px;
-    border-top:1px solid #cbd5e1;
-    text-align:left;
-    gap:12px;
 }
 
 .hamburger{ display:none; flex-direction:column; cursor:pointer; gap:5px; z-index:101; flex-shrink:0; padding:0.25rem; }
@@ -273,6 +403,8 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
     nav.active{ display:flex; }
     nav a{ width:calc(100% - 1rem); margin:0.25rem 0.5rem; padding:0.75rem 0.9rem; border-radius:6px; }
     .hof-shell{ width:calc(100% - 1rem); margin:1rem auto 2rem; }
+    .sotm-showcase{ padding:24px 14px; }
+    .sotm-stats-grid{ grid-template-columns:repeat(2, 1fr); gap:8px; }
 }
 </style>
 </head>
@@ -303,10 +435,82 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
 </header>
 
 <main class="hof-shell">
-    <section class="hof-hero">
+    <!-- PERMANENT ALL-GRADES OVERALL CHAMPION SHOWCASE -->
+    <section id="overallChampSection" style="display:none; margin-bottom:1.5rem;">
+        <div id="overallSotmCard" class="sotm-showcase">
+            <div class="sotm-effects"></div>
+            <div class="sotm-corner sotm-tl"></div>
+            <div class="sotm-corner sotm-tr"></div>
+            <div class="sotm-corner sotm-bl"></div>
+            <div class="sotm-corner sotm-br"></div>
+
+            <div class="sotm-header">
+                <div class="sotm-crown">👑</div>
+                <h1 class="sotm-title">Top Learner · All Grades</h1>
+                <div class="dtech-blue-line"></div>
+                <div class="sotm-month" id="topSotmMonth">December 2026</div>
+            </div>
+
+            <div class="sotm-body">
+                <div class="sotm-name-wrapper">
+                    <div class="sotm-laurel-l">🌿</div>
+                    <div class="sotm-name" id="topSotmName">Learner</div>
+                    <div class="sotm-username" id="topSotmUser">@learner</div>
+                    <div class="sotm-laurel-r">🌿</div>
+                </div>
+                <div class="sotm-school" id="topSotmSchool"></div>
+                <div class="sotm-message">
+                    Awarded in recognition of exceptional academic performance, perseverance, consistency, and unparalleled commitment to learning across all grades.
+                </div>
+            </div>
+
+            <div class="sotm-stats-grid">
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value" id="topSotmXp">0</div>
+                    <div class="sotm-stat-label">Total XP</div>
+                </div>
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value" id="topSotmAcc">0%</div>
+                    <div class="sotm-stat-label">Accuracy</div>
+                </div>
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value" id="topSotmQuizzes">0</div>
+                    <div class="sotm-stat-label">Quizzes</div>
+                </div>
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value">#1</div>
+                    <div class="sotm-stat-label">National Rank</div>
+                </div>
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value" id="topSotmGrade">12</div>
+                    <div class="sotm-stat-label">Grade</div>
+                </div>
+                <div class="sotm-stat-box">
+                    <div class="sotm-stat-value">⭐</div>
+                    <div class="sotm-stat-label">Overall Champion</div>
+                </div>
+            </div>
+
+            <div class="sotm-footer">
+                <div>
+                    <div class="sotm-brand">THE D-TECH ECOSYSTEM</div>
+                    <div style="font-size:0.75rem; color:#94a3b8; margin-top:2px;" id="topSotmCertId">D-TECH SERVICES · OFFICIAL RECORD</div>
+                </div>
+                <div class="sotm-qr-wrap">
+                    <div id="topSotmQr"></div>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:center;">
+            <button type="button" class="btn-cert" style="width:auto; padding:11px 24px;" onclick="downloadCardPng('overallSotmCard', 'DTECH_Overall_Champion')">⬇ Download Official Champion Certificate (PNG)</button>
+        </div>
+    </section>
+
+    <!-- MONTH & GRADE FILTER -->
+    <section class="hof-controls">
         <div>
-            <h1>🏆 Monthly Hall of Fame</h1>
-            <p>Permanent public archive of top South African learners by grade, subject, and Bullet Arena mastery.</p>
+            <h2 style="margin:0; font-size:1.25rem;">Grade &amp; Subject Champions</h2>
+            <p style="margin:2px 0 0 0; color:var(--text-muted); font-size:0.86rem;">Browse permanent monthly archives or live standings by grade.</p>
         </div>
         <div class="controls-bar">
             <select id="hofMonthSelect"></select>
@@ -331,34 +535,50 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
     <div id="hofGrid" class="hof-grid"></div>
 </main>
 
-<!-- OFFICIAL CERTIFICATE MODAL -->
+<!-- OFFICIAL CERTIFICATE MODAL (ROYAL GOLD/OBSIDIAN) -->
 <div id="certModal">
     <div class="cert-modal-box">
-        <div id="officialCertElement" class="official-cert">
-            <div style="font-size:12px; font-weight:700; letter-spacing:2px; color:#b45309; text-transform:uppercase;">The D-TECH Ecosystem · South Africa</div>
-            <h2 style="margin:6px 0 4px 0; font-size:22px; color:#0f172a; letter-spacing:1px;">OFFICIAL CERTIFICATE OF EXCELLENCE</h2>
-            <img src="logo.png" alt="D-TECH Logo" style="height:54px; margin:8px auto; display:block;">
-            <p style="margin:8px 0 4px 0; font-size:14px; color:#475569; font-style:italic;">Proudly awarded to</p>
-            <div id="certWinnerName" style="font-size:26px; font-weight:800; color:#1e3a8a; margin:4px 0;">Learner Name</div>
-            <div id="certWinnerSchool" style="font-size:13px; color:#475569; margin-bottom:10px;"></div>
-            <p style="margin:6px 0; font-size:14px; color:#1e293b;">For achieving <strong id="certCategoryTitle" style="color:#b45309;">Grade Dux</strong> in <strong id="certGradeMonth">Grade 12</strong></p>
-            <div id="certMetric" style="display:inline-block; background:#fef3c7; border:1px solid #f59e0b; color:#92400e; font-weight:700; font-size:13px; padding:4px 12px; border-radius:999px; margin-top:4px;"></div>
+        <div id="officialCertElement" class="sotm-showcase" style="margin-bottom:0;">
+            <div class="sotm-effects"></div>
+            <div class="sotm-corner sotm-tl"></div>
+            <div class="sotm-corner sotm-tr"></div>
+            <div class="sotm-corner sotm-bl"></div>
+            <div class="sotm-corner sotm-br"></div>
 
-            <div class="official-cert-footer">
-                <div>
-                    <div style="font-family:Georgia, serif; font-style:italic; font-size:16px; font-weight:700; color:#0f172a;">Jonas Mochebane</div>
-                    <div style="font-size:11px; color:#475569;">Founder &amp; CEO · The D-TECH Ecosystem</div>
-                    <div id="certIdDisplay" style="font-size:10px; color:#64748b; margin-top:4px;"></div>
+            <div class="sotm-header">
+                <div class="sotm-crown">👑</div>
+                <h2 class="sotm-title" style="font-size:1.55rem;">Official Certificate of Excellence</h2>
+                <div class="dtech-blue-line"></div>
+                <div class="sotm-month" id="certGradeMonth">GRADE 12 · DECEMBER 2026</div>
+            </div>
+
+            <div class="sotm-body">
+                <div class="sotm-name-wrapper">
+                    <div class="sotm-laurel-l">🌿</div>
+                    <div class="sotm-name" id="certWinnerName" style="font-size:1.95rem;">Learner Name</div>
+                    <div class="sotm-username" id="certWinnerSchool">@learner</div>
+                    <div class="sotm-laurel-r">🌿</div>
                 </div>
-                <div style="text-align:center;">
-                    <div id="certQrBox" style="background:#fff; padding:4px; border:1px solid #cbd5e1; display:inline-block;"></div>
-                    <div style="font-size:9px; color:#64748b; margin-top:2px;">Scan to verify</div>
+                <div class="sotm-message" style="margin-top:10px;">
+                    Proudly awarded <strong id="certCategoryTitle" style="color:#d4af37;">Grade Dux</strong> in recognition of outstanding academic excellence and dedication.
+                </div>
+                <div id="certMetric" style="display:inline-block; margin-top:10px; padding:5px 14px; border-radius:999px; background:rgba(0,0,0,0.45); border:1px solid rgba(212,175,55,0.5); color:#fff2cd; font-weight:700; font-size:0.85rem;"></div>
+            </div>
+
+            <div class="sotm-footer">
+                <div>
+                    <div class="sotm-brand">THE D-TECH ECOSYSTEM</div>
+                    <div style="font-size:0.75rem; color:#cbd5e1;">D-TECH SERVICES · South Africa</div>
+                    <div id="certIdDisplay" style="font-size:0.7rem; color:#94a3b8; margin-top:3px;"></div>
+                </div>
+                <div class="sotm-qr-wrap">
+                    <div id="certQrBox"></div>
                 </div>
             </div>
         </div>
 
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
-            <button type="button" class="btn-cert" style="width:auto; padding:10px 22px;" onclick="downloadOfficialCertificate()">Download Certificate (PNG)</button>
+            <button type="button" class="btn-cert" style="width:auto; padding:10px 22px;" onclick="downloadOfficialCertificate()">⬇ Download Certificate (PNG)</button>
             <button type="button" onclick="closeCertModal()" style="padding:10px 18px; background:#334155; color:#f8fafc; border:none; border-radius:8px; cursor:pointer; font-weight:600;">Close</button>
         </div>
     </div>
@@ -381,6 +601,32 @@ function formatMonthLabel(ym) {
     const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
     const idx = parseInt(m, 10) - 1;
     return `${names[idx] || m} ${y}`;
+}
+
+function renderOverallChampion(champ, monthKey) {
+    const section = document.getElementById("overallChampSection");
+    if (!champ || !section) {
+        if (section) section.style.display = "none";
+        return;
+    }
+    section.style.display = "block";
+    const fullName = [champ.name, champ.surname].filter(Boolean).join(" ").trim();
+    document.getElementById("topSotmMonth").textContent = formatMonthLabel(monthKey);
+    document.getElementById("topSotmName").textContent = fullName || `@${champ.username}`;
+    document.getElementById("topSotmUser").textContent = `@${champ.username}`;
+    document.getElementById("topSotmSchool").textContent = champ.school || "South Africa";
+    document.getElementById("topSotmXp").textContent = Number(champ.xp || 0).toLocaleString();
+    document.getElementById("topSotmAcc").textContent = `${champ.accuracy || 0}%`;
+    document.getElementById("topSotmQuizzes").textContent = champ.quizzes_completed || 0;
+    document.getElementById("topSotmGrade").textContent = String(champ.grade || "grade12").replace("grade", "");
+    document.getElementById("topSotmCertId").textContent = `D-TECH SERVICES · ${champ.cert_id || ""}`;
+
+    const qrBox = document.getElementById("topSotmQr");
+    qrBox.innerHTML = "";
+    const verifyUrl = `https://quiz.dtech-services.co.za/hall_of_fame.html?month=${encodeURIComponent(monthKey)}&grade=${encodeURIComponent(champ.grade || "grade12")}`;
+    if (window.QRCode) {
+        new QRCode(qrBox, { text: verifyUrl, width: 64, height: 64 });
+    }
 }
 
 async function loadHallOfFame(monthOverride) {
@@ -408,6 +654,8 @@ async function loadHallOfFame(monthOverride) {
             monthSel.appendChild(opt);
         });
         monthSel.value = data.active_month;
+
+        renderOverallChampion(data.overall_champion, data.active_month);
 
         const pill = document.getElementById("archiveStatusPill");
         if (data.is_live_preview) {
@@ -498,21 +746,23 @@ function closeCertModal() {
     document.getElementById("certModal").style.display = "none";
 }
 
-async function downloadOfficialCertificate() {
-    const el = document.getElementById("officialCertElement");
+async function downloadCardPng(elementId, baseFilename) {
+    const el = document.getElementById(elementId);
     if (!el || !window.html2canvas) return;
     const canvas = await html2canvas(el, { scale: 2, useCORS: true });
     const dataUrl = canvas.toDataURL("image/png");
-    const fname = `Official_Certificate_${(activeCertItem?.cert_id || "DTECH")}.png`;
-
     if (window.AndroidDownloader && window.AndroidDownloader.saveBase64Image) {
-        window.AndroidDownloader.saveBase64Image(dataUrl, fname.replace(".png", ""));
+        window.AndroidDownloader.saveBase64Image(dataUrl, baseFilename);
         return;
     }
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = fname;
+    a.download = `${baseFilename}.png`;
     a.click();
+}
+
+function downloadOfficialCertificate() {
+    return downloadCardPng("officialCertElement", `Official_Certificate_${activeCertItem?.cert_id || "DTECH"}`);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

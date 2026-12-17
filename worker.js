@@ -2948,7 +2948,8 @@ async function snapshotMonthHallOfFame(env, monthKey) {
     if (cats.length > 0) byGrade[g] = cats;
   }
 
-  const snapshot = { month: monthKey, finalized_at: Date.now(), grades: byGrade };
+  const overallChamp = await hydrateOverallChampion(env, monthKey);
+  const snapshot = { month: monthKey, finalized_at: Date.now(), overall_champion: overallChamp, grades: byGrade };
   await env.RANK_KV.put(`hof:${monthKey}`, JSON.stringify(snapshot));
 
   let idx = [];
@@ -2987,6 +2988,7 @@ async function handleGetHallOfFame(request, env) {
         active_month: reqMonth,
         grade,
         is_live_preview: false,
+        overall_champion: snap.overall_champion || null,
         categories: (snap.grades && snap.grades[grade]) || []
       });
     }
@@ -3006,14 +3008,52 @@ async function handleGetHallOfFame(request, env) {
     if (bRaw) bulletBoard = JSON.parse(bRaw);
   } catch (_) {}
 
+  const overallChamp = await hydrateOverallChampion(env, reqMonth);
+
   return jsonResponse({
     months,
     current_month: currentMonth,
     active_month: reqMonth,
     grade,
     is_live_preview: true,
+    overall_champion: overallChamp,
     categories: _buildGradeHofFromBoards(reqMonth, grade, monthlyBoard, bulletBoard)
   });
+}
+
+async function hydrateOverallChampion(env, monthKey) {
+  try {
+    const currentWeek = getCurrentWeek();
+    let raw = await env.RANK_KV.get(`leaderboard:allgrades:weekly:${currentWeek}`);
+    let list = raw ? JSON.parse(raw) : [];
+    list = (Array.isArray(list) ? list : []).filter(e => e && (e.xp || 0) > 0);
+    if (list.length === 0) {
+      const ovRaw = await env.RANK_KV.get("leaderboard:allgrades:overall");
+      const ovList = ovRaw ? JSON.parse(ovRaw) : [];
+      list = (Array.isArray(ovList) ? ovList : []).filter(e => e && (e.xp || 0) > 0);
+    }
+    if (list.length === 0) return null;
+
+    const top = list[0];
+    const uRaw = await env.RANK_KV.get(`user:${top.user_id}`);
+    if (!uRaw) return null;
+    const u = JSON.parse(uRaw);
+    const xpVal = top.xp || u.total_xp || 0;
+    return {
+      user_id: u.user_id,
+      username: u.username,
+      name: u.name || "",
+      surname: u.surname || "",
+      school: u.school || "",
+      grade: u.grade || "grade12",
+      xp: xpVal,
+      accuracy: u.accuracy_percentage || 0,
+      quizzes_completed: u.quizzes_completed || 0,
+      cert_id: `DTECH-${String(monthKey || "").replace("-", "")}-ALL-CHAMP-${String(u.user_id || "").slice(0, 6).toUpperCase()}`
+    };
+  } catch (_) {
+    return null;
+  }
 }
 
 async function hydrateHofBoardFromExisting(env, grade) {
