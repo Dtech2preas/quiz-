@@ -7,6 +7,26 @@
         ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'worker@dtech-services.co.za')",
         ".write": "auth != null && (auth.uid === $uid || auth.token.email === 'worker@dtech-services.co.za')"
       }
+    },
+    "bullet_lobbies": {
+      "$grade": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "bullet_matches": {
+      "$matchId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "bullet_prefs": {
+      "$grade": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        }
+      }
     }
   }
 }

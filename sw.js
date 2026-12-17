@@ -9,6 +9,8 @@ const ASSETS_TO_CACHE = [
   '/offline.html',
   '/quiz.html',
   '/subjects.html',
+  '/bullet.html',
+  '/bullet_settings.html',
   '/test_run_grades.html',
   '/test_run_subjects.html',
   '/test_run_quiz.html',

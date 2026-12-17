@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="app.webmanifest">
+<title>1v1 Bullet Quiz Arena - D-TECH Quizzes</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" async></script>
+<script src="dtech_diagrams.js"></script>
+<script src="dtech_cosmetics.js"></script>
+<script type="module" src="firebase_config.js"></script>
+<script src="offline_engine.js"></script>
+<script src="register_sw.js"></script>
+
+<style>
+:root{
+    --bg-dark:#0b1120;
+    --bg-card:#1e293b;
+    --bg-panel:#0f172a;
+    --text-main:#f8fafc;
+    --text-muted:#94a3b8;
+    --accent-blue:#3b82f6;
+    --accent-amber:#f59e0b;
+    --accent-green:#10b981;
+    --accent-red:#ef4444;
+    --border-color:#334155;
+}
+
+*{ box-sizing:border-box; }
+html, body{ width:100%; max-width:100%; overflow-x:hidden; }
+
+body{
+    font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    margin:0;
+    padding:0;
+    background:radial-gradient(circle at top right, rgba(245,158,11,0.08), transparent 45%), var(--bg-dark);
+    color:var(--text-main);
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+}
+
+header{
+    background:var(--bg-dark);
+    padding:1rem 2rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid var(--border-color);
+    position:sticky;
+    top:0;
+    z-index:100;
+}
+
+header > div{ display:flex; align-items:center; gap:1rem; min-width:0; }
+header h2{ margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+nav{ display:flex; gap:1.25rem; align-items:center; flex-wrap:wrap; }
+nav a{ color:var(--text-muted); text-decoration:none; font-weight:500; white-space:nowrap; }
+nav a:hover{ color:var(--accent-blue); }
+
+.arena-shell{
+    width:min(960px, calc(100% - 1.5rem));
+    margin:1.5rem auto 2.5rem;
+}
+
+.hero-banner{
+    background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border:1px solid rgba(245,158,11,0.38);
+    border-radius:14px;
+    padding:1.4rem 1.5rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+    flex-wrap:wrap;
+    margin-bottom:1.25rem;
+    box-shadow:0 10px 28px rgba(0,0,0,0.35);
+}
+
+.hero-title{
+    margin:0 0 0.35rem 0;
+    font-size:1.55rem;
+    display:flex;
+    align-items:center;
+    gap:0.5rem;
+}
+
+.hero-pills{
+    display:flex;
+    gap:0.5rem;
+    flex-wrap:wrap;
+    align-items:center;
+}
+
+.pill{
+    font-size:0.78rem;
+    font-weight:700;
+    padding:4px 10px;
+    border-radius:999px;
+    border:1px solid var(--border-color);
+    background:rgba(15,23,42,0.8);
+    color:var(--text-muted);
+}
+.pill-amber{ border-color:rgba(245,158,11,0.45); color:#fbbf24; background:rgba(245,158,11,0.12); }
+.pill-green{ border-color:rgba(16,185,129,0.45); color:#34d399; background:rgba(16,185,129,0.12); }
+.pill-red{ border-color:rgba(239,68,68,0.45); color:#f87171; background:rgba(239,68,68,0.12); }
+
+.hero-right{
+    display:flex;
+    align-items:center;
+    gap:1rem;
+    flex-wrap:wrap;
+}
+
+.mini-stats{
+    display:flex;
+    gap:0.85rem;
+    background:rgba(11,17,32,0.75);
+    border:1px solid var(--border-color);
+    padding:8px 14px;
+    border-radius:10px;
+    font-size:0.85rem;
+}
+.mini-stats span strong{ color:#fbbf24; }
+
+.settings-btn{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:var(--bg-panel);
+    border:1px solid var(--accent-blue);
+    color:#60a5fa;
+    text-decoration:none;
+    padding:9px 14px;
+    border-radius:8px;
+    font-weight:600;
+    font-size:0.9rem;
+    transition:all 0.2s;
+}
+.settings-btn:hover{ background:rgba(59,130,246,0.15); }
+
+.lobby-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1.25rem;
+}
+
+.card{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:12px;
+    padding:1.35rem;
+}
+
+.card h2{
+    margin:0 0 0.3rem 0;
+    font-size:1.15rem;
+}
+.card-sub{
+    margin:0 0 1rem 0;
+    color:var(--text-muted);
+    font-size:0.86rem;
+}
+
+label.field-label{
+    display:block;
+    font-size:0.84rem;
+    font-weight:600;
+    color:var(--text-muted);
+    margin-bottom:0.4rem;
+}
+
+select{
+    width:100%;
+    padding:11px 12px;
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:8px;
+    color:var(--text-main);
+    font-size:0.95rem;
+    margin-bottom:1rem;
+}
+
+.mode-pills{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:0.5rem;
+    margin-bottom:1.1rem;
+}
+
+.mode-pill{
+    padding:9px 6px;
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:8px;
+    color:var(--text-muted);
+    cursor:pointer;
+    text-align:center;
+    font-size:0.8rem;
+    font-weight:600;
+    transition:all 0.2s;
+}
+.mode-pill.active{
+    border-color:var(--accent-amber);
+    background:rgba(245,158,11,0.14);
+    color:#fbbf24;
+}
+
+.btn-launch{
+    width:100%;
+    padding:13px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color:#0f172a;
+    font-size:1rem;
+    font-weight:800;
+    cursor:pointer;
+    transition:transform 0.15s, box-shadow 0.2s;
+    box-shadow:0 6px 18px rgba(245,158,11,0.28);
+}
+.btn-launch:hover:not(:disabled){ transform:translateY(-1px); box-shadow:0 8px 22px rgba(245,158,11,0.38); }
+.btn-launch:disabled{ opacity:0.6; cursor:not-allowed; }
+
+.waiting-box{
+    display:none;
+    margin-top:1rem;
+    background:rgba(59,130,246,0.1);
+    border:1px solid var(--accent-blue);
+    border-radius:10px;
+    padding:1rem;
+    text-align:center;
+}
+
+.pulse-dot{
+    display:inline-block;
+    width:10px; height:10px;
+    border-radius:50%;
+    background:#fbbf24;
+    margin-right:6px;
+    animation:pulse 1.2s infinite;
+}
+@keyframes pulse{
+    0%{ transform:scale(0.9); opacity:1; }
+    50%{ transform:scale(1.3); opacity:0.45; }
+    100%{ transform:scale(0.9); opacity:1; }
+}
+
+.btn-cancel{
+    margin-top:0.75rem;
+    background:transparent;
+    border:1px solid var(--accent-red);
+    color:#f87171;
+    padding:7px 14px;
+    border-radius:6px;
+    cursor:pointer;
+    font-weight:600;
+    font-size:0.86rem;
+}
+
+.feed-list{
+    display:flex;
+    flex-direction:column;
+    gap:0.75rem;
+    max-height:380px;
+    overflow-y:auto;
+}
+
+.challenge-item{
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:10px;
+    padding:0.9rem 1rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:0.75rem;
+    animation:fadeIn 0.25s ease;
+}
+@keyframes fadeIn{ from{ opacity:0; transform:translateY(4px); } to{ opacity:1; transform:none; } }
+
+.challenge-meta{ min-width:0; }
+.challenge-user{ font-weight:700; font-size:0.95rem; color:#f8fafc; }
+.challenge-sub{ font-size:0.82rem; color:#60a5fa; margin-top:2px; }
+.challenge-topic{ font-size:0.78rem; color:var(--text-muted); margin-top:2px; }
+
+.btn-accept{
+    background:var(--accent-green);
+    color:#0f172a;
+    border:none;
+    padding:9px 14px;
+    border-radius:8px;
+    font-weight:800;
+    font-size:0.86rem;
+    cursor:pointer;
+    flex-shrink:0;
+}
+.btn-accept:hover{ background:#34d399; }
+
+.chain-banner{
+    display:none;
+    margin-bottom:0.85rem;
+    padding:10px 12px;
+    border-radius:8px;
+    background:rgba(245,158,11,0.12);
+    border:1px solid rgba(245,158,11,0.45);
+    color:#fde68a;
+    font-size:0.86rem;
+}
+
+/* Match View */
+#matchView, #resultView{ display:none; }
+
+.vs-hud{
+    display:grid;
+    grid-template-columns:1fr auto 1fr;
+    align-items:center;
+    gap:1rem;
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:12px;
+    padding:1rem 1.25rem;
+    margin-bottom:1.25rem;
+}
+
+.player-box{ min-width:0; }
+.player-box.right{ text-align:right; }
+.player-name{ font-weight:700; font-size:0.95rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.player-score{ font-size:1.35rem; font-weight:800; color:#34d399; margin:2px 0; }
+.player-box.right .player-score{ color:#fbbf24; }
+.progress-track{
+    width:100%; height:7px; background:var(--bg-panel); border-radius:999px; overflow:hidden;
+}
+.progress-fill{ height:100%; width:0%; background:var(--accent-blue); transition:width 0.25s; }
+.player-box.right .progress-fill{ background:var(--accent-amber); margin-left:auto; }
+
+.timer-badge{
+    background:var(--bg-panel);
+    border:2px solid var(--accent-amber);
+    border-radius:12px;
+    padding:0.55rem 1rem;
+    text-align:center;
+    min-width:86px;
+}
+.timer-val{ font-size:1.5rem; font-weight:800; color:#fbbf24; line-height:1.1; }
+.timer-lbl{ font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; }
+
+.question-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:12px;
+    padding:1.5rem;
+}
+.q-header{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:0.84rem; color:var(--text-muted); margin-bottom:0.85rem;
+}
+.q-text{ font-size:1.1rem; line-height:1.55; margin-bottom:1rem; }
+.q-diagram{ margin:1rem 0; text-align:center; overflow-x:auto; }
+
+.options-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0.75rem;
+}
+.opt-btn{
+    text-align:left;
+    padding:13px 14px;
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:10px;
+    color:var(--text-main);
+    font-size:0.96rem;
+    cursor:pointer;
+    transition:all 0.15s;
+}
+.opt-btn:hover:not(:disabled){ border-color:var(--accent-blue); background:rgba(59,130,246,0.1); }
+.opt-btn.correct{ border-color:#10b981; background:rgba(16,185,129,0.2); }
+.opt-btn.wrong{ border-color:#ef4444; background:rgba(239,68,68,0.2); }
+
+/* Result View */
+.result-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:14px;
+    padding:2rem 1.5rem;
+    text-align:center;
+}
+.result-title{ font-size:2rem; margin:0 0 0.4rem 0; }
+.result-scores{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1rem;
+    max-width:460px;
+    margin:1.25rem auto;
+}
+.score-tile{
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:10px;
+    padding:1rem;
+}
+.score-tile-num{ font-size:1.8rem; font-weight:800; }
+
+.hamburger{ display:none; flex-direction:column; cursor:pointer; gap:5px; z-index:101; flex-shrink:0; padding:0.25rem; }
+.hamburger div{ width:25px; height:3px; background-color:var(--text-main); border-radius:999px; }
+
+footer{
+    background-color:var(--bg-dark);
+    color:var(--text-muted);
+    text-align:center;
+    padding:1.5rem 1rem;
+    margin-top:auto;
+    border-top:1px solid var(--border-color);
+    font-size:0.9rem;
+}
+footer p{ margin:0.3rem 0; }
+footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
+
+@media (max-width: 768px){
+    header{ padding:0.85rem 1rem; gap:0.75rem; }
+    .hamburger{ display:flex; }
+    header h2{ font-size:1.05rem; }
+    nav{
+        display:none; flex-direction:column; position:absolute; top:100%; left:0; width:100%;
+        background-color:var(--bg-card); border-bottom:1px solid var(--border-color); padding:0.75rem 0; z-index:1000; gap:0.25rem;
+    }
+    nav.active{ display:flex; }
+    nav a{ width:calc(100% - 1rem); margin:0.25rem 0.5rem; padding:0.75rem 0.9rem; border-radius:6px; }
+    .arena-shell{ width:calc(100% - 1rem); margin:1rem auto 2rem; }
+    .lobby-grid, .options-grid{ grid-template-columns:1fr; }
+    .vs-hud{ padding:0.85rem; gap:0.5rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <div class="hamburger" id="hamburger-menu" aria-label="Menu" role="button" tabindex="0">
+            <div></div><div></div><div></div>
+        </div>
+        <img src="logo.png" alt="Dtech Logo" style="height: 30px; cursor: pointer;" onclick="window.location.href='dashboard.html'">
+        <h2>⚡ Bullet Arena</h2>
+    </div>
+    <nav id="nav-menu">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="subjects.html">Take a Quiz</a>
+        <a href="bullet.html">⚡ Bullet Arena</a>
+        <a href="weekly_quiz.html">Weekly Exam</a>
+        <a href="leaderboard.html">Grade Leaderboards</a>
+        <a href="global_leaderboard.html">Global Leaderboard</a>
+        <a href="stats.html">Detailed Stats</a>
+        <a href="store.html">Store</a>
+        <a href="profile.html">Profile</a>
+        <a href="ecosystem.html">🌐 D-TECH Ecosystem</a>
+        <a href="login.html" onclick="localStorage.clear()">Logout</a>
+    </nav>
+</header>
+
+<main class="arena-shell">
+    <section class="hero-banner">
+        <div>
+            <h1 class="hero-title">⚡ 1v1 Bullet Quiz Arena</h1>
+            <div class="hero-pills">
+                <span class="pill pill-amber" id="heroGradePill">GRADE 12</span>
+                <span class="pill pill-green" id="heroOptInPill">Receiving Challenges</span>
+                <span class="pill" id="heroSubjectsPill">All Subjects</span>
+            </div>
+        </div>
+        <div class="hero-right">
+            <div class="mini-stats">
+                <span>Wins: <strong id="statWins">0</strong></span>
+                <span>Matches: <strong id="statMatches">0</strong></span>
+                <span>Streak: <strong id="statStreak">0</strong></span>
+            </div>
+            <a href="bullet_settings.html" class="settings-btn">⚙ Challenge Settings</a>
+        </div>
+    </section>
+
+    <!-- LOBBY VIEW -->
+    <div id="lobbyView" class="lobby-grid">
+        <section class="card">
+            <h2>🚀 Launch a Grade Challenge</h2>
+            <p class="card-sub">Broadcast a live 1v1 match to learners in your grade. First one to accept locks in!</p>
+
+            <label class="field-label" for="challengeSubject">Subject</label>
+            <select id="challengeSubject"></select>
+
+            <label class="field-label">Match Format</label>
+            <div class="mode-pills" id="modePills">
+                <div class="mode-pill active" data-mode="bullet60">⚡ 60s Bullet<br><small>8 Questions</small></div>
+                <div class="mode-pill" data-mode="blitz120">🔥 2m Blitz<br><small>10 Questions</small></div>
+                <div class="mode-pill" data-mode="sprint5">🎯 5-Q Sprint<br><small>90 Seconds</small></div>
+            </div>
+
+            <button type="button" id="sendChallengeBtn" class="btn-launch" onclick="sendChallenge()">⚡ Send Grade Challenge</button>
+
+            <div id="waitingCard" class="waiting-box">
+                <div><span class="pulse-dot"></span><strong id="waitingTitle">Waiting for an opponent in your grade...</strong></div>
+                <div id="waitingMeta" style="font-size:0.84rem; color:#94a3b8; margin-top:4px;"></div>
+                <button type="button" class="btn-cancel" onclick="cancelActiveLobby()">Cancel Challenge</button>
+            </div>
+        </section>
+
+        <section class="card" id="incomingCard">
+            <h2>📡 Live Incoming Challenges</h2>
+            <p class="card-sub">Filtered by your grade and your selected subjects in <a href="bullet_settings.html" style="color:#60a5fa;">Challenge Settings</a>.</p>
+            <div id="chainBanner" class="chain-banner"></div>
+            <div id="incomingFeed" class="feed-list">
+                <div style="color:var(--text-muted); font-size:0.9rem;">Listening for challenges in your grade...</div>
+            </div>
+        </section>
+    </div>
+
+    <!-- LIVE MATCH VIEW -->
+    <div id="matchView">
+        <div class="vs-hud">
+            <div class="player-box">
+                <div class="player-name" id="p1Name">You</div>
+                <div class="player-score" id="p1Score">0</div>
+                <div class="progress-track"><div class="progress-fill" id="p1Bar"></div></div>
+            </div>
+            <div class="timer-badge">
+                <div class="timer-val" id="matchTimer">60</div>
+                <div class="timer-lbl">SEC</div>
+            </div>
+            <div class="player-box right">
+                <div class="player-name" id="p2Name">Opponent</div>
+                <div class="player-score" id="p2Score">0</div>
+                <div class="progress-track"><div class="progress-fill" id="p2Bar"></div></div>
+            </div>
+        </div>
+
+        <section class="question-card">
+            <div class="q-header">
+                <span id="qCounter">Question 1 / 8</span>
+                <span id="qTopicLabel" style="color:#60a5fa;"></span>
+            </div>
+            <div class="q-text" id="qText">Loading question...</div>
+            <div class="q-diagram" id="qDiagram"></div>
+            <div class="options-grid" id="optionsGrid"></div>
+        </section>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="resultView">
+        <section class="result-card">
+            <h2 class="result-title" id="resultTitle">⚡ Match Complete</h2>
+            <p id="resultSubtitle" style="color:var(--text-muted); margin-top:0;"></p>
+
+            <div class="result-scores">
+                <div class="score-tile">
+                    <div style="font-size:0.85rem; color:var(--text-muted);" id="resYourName">You</div>
+                    <div class="score-tile-num" style="color:#34d399;" id="resYourScore">0</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted);" id="resYourDetail"></div>
+                </div>
+                <div class="score-tile">
+                    <div style="font-size:0.85rem; color:var(--text-muted);" id="resOppName">Opponent</div>
+                    <div class="score-tile-num" style="color:#fbbf24;" id="resOppScore">0</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted);" id="resOppDetail"></div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin-top:1.25rem;">
+                <button type="button" class="btn-launch" style="width:auto; padding:12px 24px;" onclick="resetToLobby()">⚡ Play Again</button>
+                <a href="bullet_settings.html" class="settings-btn" style="padding:12px 20px;">⚙ Challenge Settings</a>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer id="dynamic-footer">
+  <p>&copy; <span id="footer-year">2024</span> Dtech &bull; Preasx24</p>
+  <p>Empowering the youth through digital innovation</p>
+  <a href="terms.html">Terms of Service</a> | <a href="privacy.html">Privacy Policy</a>
+</footer>
+
+<script>
+const userId = localStorage.getItem("user_id");
+if (!userId) {
+    window.location.href = "login.html";
+}
+
+const userGrade = (localStorage.getItem("user_grade") || "grade12").toLowerCase();
+let myUsername = "Learner";
+let mapData = {};
+let selectedMode = "bullet60";
+let activeLobbyId = null;
+let activeLobbyUnsub = null;
+let matchUnsub = null;
+let latestLobbies = {};
+let seenLobbyIds = new Set();
+let matchTimerInterval = null;
+let matchQuestions = [];
+let currentQIdx = 0;
+let myScore = 0;
+let myAnswered = 0;
+let currentMatchId = null;
+let currentMatchOpponentName = "Opponent";
+let resultRecorded = false;
+
+const MODE_CONFIG = {
+    bullet60: { label: "60s Bullet", seconds: 60, count: 8 },
+    blitz120: { label: "2m Blitz", seconds: 120, count: 10 },
+    sprint5: { label: "5-Q Sprint", seconds: 90, count: 5 }
+};
+
+function formatSubjectName(key) {
+    return String(key || "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function loadBulletPrefs() {
+    try {
+        const raw = localStorage.getItem("dtech_bullet_prefs");
+        if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    const legacyEnabled = localStorage.getItem("dtech_bullet_challenges");
+    return {
+        enabled: legacyEnabled === null ? true : legacyEnabled === "true",
+        sound: true,
+        mode: "bullet60",
+        subjects: null
+    };
+}
+
+function loadStats() {
+    try {
+        return JSON.parse(localStorage.getItem("dtech_bullet_stats") || '{"wins":0,"matches":0,"streak":0}');
+    } catch (_) {
+        return { wins: 0, matches: 0, streak: 0 };
+    }
+}
+
+function renderStats() {
+    const st = loadStats();
+    document.getElementById("statWins").textContent = st.wins || 0;
+    document.getElementById("statMatches").textContent = st.matches || 0;
+    document.getElementById("statStreak").textContent = st.streak || 0;
+}
+
+function playChime() {
+    const prefs = loadBulletPrefs();
+    if (prefs.sound === false) return;
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.23);
+    } catch (_) {}
+}
+
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function seededShuffle(arr, rng) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+function applyHeroBadges() {
+    const prefs = loadBulletPrefs();
+    document.getElementById("heroGradePill").textContent = userGrade.replace("grade", "GRADE ").toUpperCase();
+    const optEl = document.getElementById("heroOptInPill");
+    if (prefs.enabled === false) {
+        optEl.textContent = "Challenges Muted";
+        optEl.className = "pill pill-red";
+    } else {
+        optEl.textContent = "Receiving Challenges";
+        optEl.className = "pill pill-green";
+    }
+    const subEl = document.getElementById("heroSubjectsPill");
+    if (Array.isArray(prefs.subjects)) {
+        subEl.textContent = `${prefs.subjects.length} Subject${prefs.subjects.length === 1 ? "" : "s"} Active`;
+    } else {
+        subEl.textContent = "All Subjects Active";
+    }
+}
+
+function waitForFirebase(maxMs = 6000) {
+    return new Promise((resolve) => {
+        const start = Date.now();
+        const tick = () => {
+            if (window.firebaseDatabase && window.firebaseRef && window.firebaseSet && window.firebaseOnValue && window.firebaseRunTransaction) {
+                resolve(true);
+                return;
+            }
+            if (Date.now() - start >= maxMs) {
+                resolve(false);
+                return;
+            }
+            setTimeout(tick, 120);
+        };
+        tick();
+    });
+}
+
+function showChainBanner(msg) {
+    const el = document.getElementById("chainBanner");
+    el.textContent = msg;
+    el.style.display = "block";
+    setTimeout(() => { el.style.display = "none"; }, 6500);
+}
+
+function renderIncomingFeed() {
+    const feed = document.getElementById("incomingFeed");
+    const prefs = loadBulletPrefs();
+    if (prefs.enabled === false) {
+        feed.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem;">Challenge alerts are turned off. Enable them in <a href="bullet_settings.html" style="color:#60a5fa;">Challenge Settings</a>.</div>`;
+        return;
+    }
+
+    const now = Date.now();
+    const allowedSet = Array.isArray(prefs.subjects) ? new Set(prefs.subjects) : null;
+    const openItems = Object.values(latestLobbies)
+        .filter(item =>
+            item &&
+            item.status === "open" &&
+            item.player1 &&
+            item.player1.id !== userId &&
+            (now - (item.created_at || 0)) < 180000 &&
+            (!allowedSet || allowedSet.has(item.subject))
+        )
+        .sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+
+    if (openItems.length === 0) {
+        feed.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem;">No open challenges right now in your selected subjects. Launch one on the left!</div>`;
+        return;
+    }
+
+    let hasNew = false;
+    feed.innerHTML = "";
+    openItems.forEach(item => {
+        if (!seenLobbyIds.has(item.id)) {
+            seenLobbyIds.add(item.id);
+            hasNew = true;
+        }
+        const row = document.createElement("div");
+        row.className = "challenge-item";
+
+        const meta = document.createElement("div");
+        meta.className = "challenge-meta";
+        const u = document.createElement("div");
+        u.className = "challenge-user";
+        u.textContent = `${item.player1.username || "Learner"} challenges you!`;
+        const s = document.createElement("div");
+        s.className = "challenge-sub";
+        const mCfg = MODE_CONFIG[item.mode] || MODE_CONFIG.bullet60;
+        s.textContent = `${formatSubjectName(item.subject)} · ${mCfg.label}`;
+        const t = document.createElement("div");
+        t.className = "challenge-topic";
+        t.textContent = item.topic_label || "Mixed Topic";
+        meta.appendChild(u);
+        meta.appendChild(s);
+        meta.appendChild(t);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-accept";
+        btn.textContent = "⚡ Accept";
+        btn.addEventListener("click", () => acceptChallenge(item.id));
+
+        row.appendChild(meta);
+        row.appendChild(btn);
+        feed.appendChild(row);
+    });
+
+    if (hasNew) playChime();
+}
+
+async function sendChallenge(overrideSubject, overrideMode) {
+    const subjectSelect = document.getElementById("challengeSubject");
+    const subject = overrideSubject || (subjectSelect && subjectSelect.value);
+    const mode = overrideMode || selectedMode;
+    const gradeSubjects = mapData[userGrade] || {};
+    const topics = gradeSubjects[subject] || [];
+
+    if (!subject || topics.length === 0) {
+        alert("No topics available for this subject yet.");
+        return;
+    }
+
+    const ok = await waitForFirebase();
+    if (!ok) {
+        alert("Matchmaking service is still connecting. Please try again.");
+        return;
+    }
+
+    await cancelActiveLobby();
+
+    const topic = topics[Math.floor(Math.random() * topics.length)];
+    const lobbyId = "blt_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+    const seed = Math.floor(Math.random() * 2147483647) + 1;
+
+    const lobbyData = {
+        id: lobbyId,
+        grade: userGrade,
+        subject,
+        topic_file: topic.file,
+        topic_label: topic.label || "Practice",
+        mode,
+        seed,
+        status: "open",
+        created_at: Date.now(),
+        player1: { id: userId, username: myUsername }
+    };
+
+    const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${lobbyId}`);
+    await window.firebaseSet(lobbyRef, lobbyData);
+    activeLobbyId = lobbyId;
+
+    const mCfg = MODE_CONFIG[mode] || MODE_CONFIG.bullet60;
+    document.getElementById("waitingMeta").textContent = `${formatSubjectName(subject)} (${topic.label}) · ${mCfg.label}`;
+    document.getElementById("waitingCard").style.display = "block";
+    document.getElementById("sendChallengeBtn").disabled = true;
+
+    activeLobbyUnsub = window.firebaseOnValue(lobbyRef, (snap) => {
+        const val = snap.val();
+        if (!val) return;
+        if (val.status === "active" && val.match_id && val.player2) {
+            if (activeLobbyUnsub) { activeLobbyUnsub(); activeLobbyUnsub = null; }
+            activeLobbyId = null;
+            document.getElementById("waitingCard").style.display = "none";
+            document.getElementById("sendChallengeBtn").disabled = false;
+            startMatch(val);
+        }
+    });
+}
+
+async function cancelActiveLobby() {
+    if (activeLobbyUnsub) { activeLobbyUnsub(); activeLobbyUnsub = null; }
+    if (activeLobbyId && window.firebaseDatabase && window.firebaseRef && window.firebaseSet) {
+        try {
+            const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${activeLobbyId}`);
+            await window.firebaseSet(lobbyRef, null);
+        } catch (_) {}
+    }
+    activeLobbyId = null;
+    document.getElementById("waitingCard").style.display = "none";
+    document.getElementById("sendChallengeBtn").disabled = false;
+}
+
+async function acceptChallenge(lobbyId) {
+    const target = latestLobbies[lobbyId];
+    if (!target) return;
+    const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${lobbyId}`);
+
+    try {
+        const txResult = await window.firebaseRunTransaction(lobbyRef, (curr) => {
+            if (!curr || curr.status !== "open" || !curr.player1 || curr.player1.id === userId) {
+                return;
+            }
+            curr.status = "active";
+            curr.match_id = curr.id;
+            curr.started_at = Date.now();
+            curr.player2 = { id: userId, username: myUsername };
+            return curr;
+        });
+
+        const finalVal = txResult && txResult.snapshot ? txResult.snapshot.val() : null;
+        if (txResult && txResult.committed && finalVal && finalVal.player2 && finalVal.player2.id === userId) {
+            await cancelActiveLobby();
+            startMatch(finalVal);
+            return;
+        }
+    } catch (e) {
+        console.warn("Accept transaction missed:", e);
+    }
+
+    // Chain-Reaction Rerouting: someone else accepted first
+    const backup = Object.values(latestLobbies).find(item =>
+        item && item.id !== lobbyId && item.status === "open" &&
+        item.subject === target.subject && item.player1 && item.player1.id !== userId
+    );
+    if (backup) {
+        showChainBanner("That challenge was just claimed — connecting you to the next open match!");
+        acceptChallenge(backup.id);
+    } else {
+        showChainBanner("That challenge was just claimed — you're now live in the chain for the next challenger!");
+        sendChallenge(target.subject, target.mode || selectedMode);
+    }
+}
+
+async function startMatch(lobby) {
+    currentMatchId = lobby.match_id || lobby.id;
+    resultRecorded = false;
+    const mCfg = MODE_CONFIG[lobby.mode] || MODE_CONFIG.bullet60;
+    const isP1 = lobby.player1 && lobby.player1.id === userId;
+    currentMatchOpponentName = isP1
+        ? (lobby.player2?.username || "Opponent")
+        : (lobby.player1?.username || "Opponent");
+
+    document.getElementById("lobbyView").style.display = "none";
+    document.getElementById("resultView").style.display = "none";
+    document.getElementById("matchView").style.display = "block";
+    document.getElementById("p1Name").textContent = `${myUsername} (You)`;
+    document.getElementById("p2Name").textContent = currentMatchOpponentName;
+    document.getElementById("p1Score").textContent = "0";
+    document.getElementById("p2Score").textContent = "0";
+    document.getElementById("p1Bar").style.width = "0%";
+    document.getElementById("p2Bar").style.width = "0%";
+    document.getElementById("qTopicLabel").textContent = `${formatSubjectName(lobby.subject)} · ${lobby.topic_label || ""}`;
+
+    // Load deterministic dataset
+    const datasetPath = `/dataset/${lobby.grade}/${lobby.subject}/${lobby.topic_file}`;
+    let rawQuestions = [];
+    try {
+        if (window.OfflineAPI && typeof window.OfflineAPI.getDataset === "function") {
+            rawQuestions = await window.OfflineAPI.getDataset(datasetPath);
+        }
+        if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) {
+            const res = await fetch(datasetPath);
+            rawQuestions = await res.json();
+        }
+    } catch (_) {
+        rawQuestions = [];
+    }
+
+    const rng = mulberry32(lobby.seed || 12345);
+    const pool = seededShuffle(Array.isArray(rawQuestions) ? rawQuestions : [], rng);
+    matchQuestions = pool.slice(0, Math.min(mCfg.count, pool.length)).map(q => {
+        const wrongs = seededShuffle(Array.isArray(q.wrong_answers_pool) ? q.wrong_answers_pool : [], rng).slice(0, 3);
+        const options = seededShuffle([q.correct_answer, ...wrongs], rng);
+        return { ...q, _options: options };
+    });
+
+    if (matchQuestions.length === 0) {
+        alert("Could not load questions for this topic.");
+        resetToLobby();
+        return;
+    }
+
+    currentQIdx = 0;
+    myScore = 0;
+    myAnswered = 0;
+
+    await syncMyMatchState(false);
+    subscribeMatchState();
+    renderCurrentQuestion();
+    startMatchTimer(mCfg.seconds);
+}
+
+async function syncMyMatchState(finished) {
+    if (!currentMatchId || !window.firebaseDatabase) return;
+    const pRef = window.firebaseRef(window.firebaseDatabase, `bullet_matches/${currentMatchId}/players/${userId}`);
+    try {
+        await window.firebaseSet(pRef, {
+            username: myUsername,
+            score: myScore,
+            answered: myAnswered,
+            total: matchQuestions.length,
+            finished: Boolean(finished),
+            updated_at: Date.now()
+        });
+    } catch (_) {}
+}
+
+function subscribeMatchState() {
+    if (matchUnsub) { matchUnsub(); matchUnsub = null; }
+    const playersRef = window.firebaseRef(window.firebaseDatabase, `bullet_matches/${currentMatchId}/players`);
+    matchUnsub = window.firebaseOnValue(playersRef, (snap) => {
+        const players = snap.val() || {};
+        const oppEntry = Object.entries(players).find(([pid]) => pid !== userId);
+        if (!oppEntry) return;
+        const opp = oppEntry[1] || {};
+        const oppTotal = opp.total || matchQuestions.length || 1;
+        document.getElementById("p2Score").textContent = opp.score || 0;
+        document.getElementById("p2Bar").style.width = `${Math.min(100, Math.round(((opp.answered || 0) / oppTotal) * 100))}%`;
+
+        if (document.getElementById("resultView").style.display === "block") {
+            updateResultBoard(opp);
+        }
+    });
+}
+
+function startMatchTimer(seconds) {
+    if (matchTimerInterval) clearInterval(matchTimerInterval);
+    let left = seconds;
+    document.getElementById("matchTimer").textContent = left;
+    matchTimerInterval = setInterval(() => {
+        left -= 1;
+        document.getElementById("matchTimer").textContent = Math.max(0, left);
+        if (left <= 0) {
+            clearInterval(matchTimerInterval);
+            finishMatch();
+        }
+    }, 1000);
+}
+
+function renderCurrentQuestion() {
+    if (currentQIdx >= matchQuestions.length) {
+        finishMatch();
+        return;
+    }
+    const q = matchQuestions[currentQIdx];
+    document.getElementById("qCounter").textContent = `Question ${currentQIdx + 1} / ${matchQuestions.length}`;
+    document.getElementById("qText").innerHTML = q.question || "";
+
+    const diagEl = document.getElementById("qDiagram");
+    diagEl.innerHTML = "";
+    if (q.diagram && q.diagram !== "none" && window.DTechDiagrams && typeof window.DTechDiagrams.render === "function") {
+        try {
+            diagEl.innerHTML = window.DTechDiagrams.render(q.diagram) || "";
+        } catch (_) {}
+    }
+
+    const grid = document.getElementById("optionsGrid");
+    grid.innerHTML = "";
+    (q._options || []).forEach(opt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.innerHTML = opt;
+        btn.addEventListener("click", () => handleAnswer(btn, opt, q.correct_answer));
+        grid.appendChild(btn);
+    });
+
+    if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([document.querySelector(".question-card")]).catch(() => {});
+    }
+}
+
+async function handleAnswer(clickedBtn, chosen, correct) {
+    const buttons = document.querySelectorAll("#optionsGrid .opt-btn");
+    buttons.forEach(b => { b.disabled = true; });
+
+    const isCorrect = chosen === correct;
+    if (isCorrect) {
+        myScore += 10;
+        clickedBtn.classList.add("correct");
+    } else {
+        clickedBtn.classList.add("wrong");
+    }
+    myAnswered += 1;
+
+    document.getElementById("p1Score").textContent = myScore;
+    document.getElementById("p1Bar").style.width = `${Math.round((myAnswered / matchQuestions.length) * 100)}%`;
+    syncMyMatchState(myAnswered >= matchQuestions.length);
+
+    setTimeout(() => {
+        currentQIdx += 1;
+        renderCurrentQuestion();
+    }, 380);
+}
+
+async function finishMatch() {
+    if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
+    await syncMyMatchState(true);
+
+    document.getElementById("matchView").style.display = "none";
+    document.getElementById("resultView").style.display = "block";
+    document.getElementById("resYourName").textContent = `${myUsername} (You)`;
+    document.getElementById("resYourScore").textContent = myScore;
+    document.getElementById("resYourDetail").textContent = `${myAnswered}/${matchQuestions.length} answered`;
+    document.getElementById("resOppName").textContent = currentMatchOpponentName;
+    document.getElementById("resOppScore").textContent = document.getElementById("p2Score").textContent;
+    document.getElementById("resOppDetail").textContent = "Waiting for opponent...";
+    document.getElementById("resultTitle").textContent = "⏳ Finishing Match...";
+    document.getElementById("resultSubtitle").textContent = "Checking your opponent's final score...";
+}
+
+function updateResultBoard(opp) {
+    const oppScore = opp.score || 0;
+    const oppDone = Boolean(opp.finished);
+    document.getElementById("resOppScore").textContent = oppScore;
+    document.getElementById("resOppDetail").textContent = oppDone
+        ? `${opp.answered || 0}/${opp.total || matchQuestions.length} answered`
+        : "Still playing...";
+
+    if (!oppDone) return;
+
+    const titleEl = document.getElementById("resultTitle");
+    const subEl = document.getElementById("resultSubtitle");
+    const stats = loadStats();
+
+    if (myScore > oppScore) {
+        titleEl.textContent = "🏆 VICTORY!";
+        titleEl.style.color = "#34d399";
+        subEl.textContent = `You defeated ${currentMatchOpponentName}!`;
+        if (!resultRecorded) {
+            stats.wins += 1;
+            stats.matches += 1;
+            stats.streak += 1;
+            if (window.confetti) window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+        }
+    } else if (myScore < oppScore) {
+        titleEl.textContent = "⚡ DEFEAT";
+        titleEl.style.color = "#f87171";
+        subEl.textContent = `${currentMatchOpponentName} edged ahead this round.`;
+        if (!resultRecorded) {
+            stats.matches += 1;
+            stats.streak = 0;
+        }
+    } else {
+        titleEl.textContent = "🤝 DRAW!";
+        titleEl.style.color = "#fbbf24";
+        subEl.textContent = "Dead even! Run it back for the tiebreaker.";
+        if (!resultRecorded) {
+            stats.matches += 1;
+        }
+    }
+
+    if (!resultRecorded) {
+        resultRecorded = true;
+        localStorage.setItem("dtech_bullet_stats", JSON.stringify(stats));
+        renderStats();
+    }
+}
+
+function resetToLobby() {
+    if (matchUnsub) { matchUnsub(); matchUnsub = null; }
+    document.getElementById("resultView").style.display = "none";
+    document.getElementById("matchView").style.display = "none";
+    document.getElementById("lobbyView").style.display = "grid";
+}
+
+window.addEventListener("beforeunload", () => {
+    if (activeLobbyId && window.firebaseDatabase && window.firebaseRef && window.firebaseSet) {
+        try {
+            const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${activeLobbyId}`);
+            window.firebaseSet(lobbyRef, null);
+        } catch (_) {}
+    }
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+    document.getElementById("footer-year").textContent = `2020–${new Date().getFullYear()}`;
+    applyHeroBadges();
+    renderStats();
+
+    const prefs = loadBulletPrefs();
+    if (prefs.mode && MODE_CONFIG[prefs.mode]) {
+        selectedMode = prefs.mode;
+        document.querySelectorAll("#modePills .mode-pill").forEach(p => {
+            p.classList.toggle("active", p.dataset.mode === selectedMode);
+        });
+    }
+
+    document.querySelectorAll("#modePills .mode-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+            selectedMode = pill.dataset.mode;
+            document.querySelectorAll("#modePills .mode-pill").forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
+        });
+    });
+
+    if (window.OfflineAPI && typeof window.OfflineAPI.getProfile === "function") {
+        try {
+            const prof = await window.OfflineAPI.getProfile(userId);
+            if (prof && prof.username) myUsername = prof.username;
+        } catch (_) {}
+    }
+
+    try {
+        const res = await fetch("map.json");
+        mapData = await res.json();
+        const gradeSubs = Object.keys(mapData[userGrade] || {}).sort();
+        const sel = document.getElementById("challengeSubject");
+        sel.innerHTML = "";
+        gradeSubs.forEach(sub => {
+            const opt = document.createElement("option");
+            opt.value = sub;
+            opt.textContent = formatSubjectName(sub);
+            sel.appendChild(opt);
+        });
+    } catch (_) {}
+
+    const fbReady = await waitForFirebase();
+    if (fbReady) {
+        const lobbiesRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}`);
+        window.firebaseOnValue(lobbiesRef, (snap) => {
+            latestLobbies = snap.val() || {};
+            renderIncomingFeed();
+        });
+    } else {
+        document.getElementById("incomingFeed").innerHTML = `<div style="color:#f87171; font-size:0.9rem;">Could not connect to live matchmaking. Check your internet connection.</div>`;
+    }
+
+    const hamburger = document.getElementById("hamburger-menu");
+    const navMenu = document.getElementById("nav-menu");
+    if (hamburger && navMenu) {
+        const toggleMenu = () => navMenu.classList.toggle("active");
+        hamburger.addEventListener("click", toggleMenu);
+        hamburger.addEventListener("keypress", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMenu(); }
+        });
+        document.addEventListener("click", (e) => {
+            if (!hamburger.contains(e.target) && !navMenu.contains(e.target) && navMenu.classList.contains("active")) {
+                navMenu.classList.remove("active");
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>
