@@ -122,6 +122,13 @@ nav a:hover{ color:var(--accent-blue); }
     }
 }
 
+.btn-overall-cert:disabled,
+.btn-cert:disabled{
+    opacity:0.55;
+    cursor:not-allowed;
+    filter:grayscale(0.4);
+}
+
 .overall-pill{
     font-size:0.76rem;
     font-weight:700;
@@ -515,7 +522,7 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
                     <span class="overall-pill" id="topChampAccPill">0% Accuracy</span>
                 </div>
             </div>
-            <button type="button" class="btn-overall-cert" onclick="openOverallCertModal()">👑 Official Certificate</button>
+            <button type="button" id="overallCertBtn" class="btn-overall-cert" onclick="openOverallCertModal()">👑 Official Certificate</button>
         </div>
     </section>
 
@@ -644,7 +651,11 @@ function formatMonthLabel(ym) {
     return `${names[idx] || m} ${y}`;
 }
 
-function renderOverallBanner(champ, monthKey) {
+function isLiveMonth(data) {
+    return Boolean(data?.is_live_preview || (data?.active_month && data?.current_month && data.active_month === data.current_month));
+}
+
+function renderOverallBanner(champ, monthKey, isLive) {
     const section = document.getElementById("overallChampSection");
     if (!champ || !section) {
         if (section) section.style.display = "none";
@@ -658,6 +669,19 @@ function renderOverallBanner(champ, monthKey) {
     document.getElementById("topChampGradePill").textContent = String(champ.grade || "grade12").replace("grade", "Grade ").toUpperCase();
     document.getElementById("topChampXpPill").textContent = `${Number(champ.xp || 0).toLocaleString()} XP`;
     document.getElementById("topChampAccPill").textContent = `${champ.accuracy || 0}% Accuracy`;
+
+    const btn = document.getElementById("overallCertBtn");
+    if (btn) {
+        if (isLive) {
+            btn.disabled = true;
+            btn.textContent = "🔒 Unlocks at Month-End";
+            btn.title = "Official certificates unlock once the month freezes on the 1st";
+        } else {
+            btn.disabled = false;
+            btn.textContent = "👑 Official Certificate";
+            btn.title = "";
+        }
+    }
 }
 
 async function loadHallOfFame(monthOverride) {
@@ -686,10 +710,11 @@ async function loadHallOfFame(monthOverride) {
         });
         monthSel.value = data.active_month;
 
-        renderOverallBanner(data.overall_champion, data.active_month);
+        const live = isLiveMonth(data);
+        renderOverallBanner(data.overall_champion, data.active_month, live);
 
         const pill = document.getElementById("archiveStatusPill");
-        if (data.is_live_preview) {
+        if (live) {
             pill.className = "archive-status status-live";
             pill.textContent = `Live ${formatMonthLabel(data.active_month)} Standings — Official certificates freeze on the 1st of next month`;
         } else {
@@ -698,7 +723,7 @@ async function loadHallOfFame(monthOverride) {
         }
 
         const highlightCert = new URLSearchParams(window.location.search).get("cert") || "";
-        if (highlightCert && data.overall_champion && data.overall_champion.cert_id === highlightCert) {
+        if (!live && highlightCert && data.overall_champion && data.overall_champion.cert_id === highlightCert) {
             openOverallCertModal();
         }
 
@@ -739,14 +764,21 @@ async function loadHallOfFame(monthOverride) {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "btn-cert";
-            btn.textContent = "🏅 Official Certificate";
-            btn.addEventListener("click", () => openCategoryCertModal(cat));
+            if (live) {
+                btn.disabled = true;
+                btn.textContent = "🔒 Unlocks at Month-End";
+                btn.title = "Official certificates unlock once the month freezes on the 1st";
+            } else {
+                btn.disabled = false;
+                btn.textContent = "🏅 Official Certificate";
+                btn.addEventListener("click", () => openCategoryCertModal(cat));
+            }
 
             card.appendChild(top);
             card.appendChild(btn);
             grid.appendChild(card);
 
-            if (highlightCert && highlightCert === cat.cert_id) {
+            if (!live && highlightCert && highlightCert === cat.cert_id) {
                 openCategoryCertModal(cat);
             }
         });
@@ -769,6 +801,7 @@ function renderCertQr(verifyUrl) {
 }
 
 function openOverallCertModal() {
+    if (isLiveMonth(activeData)) return;
     const champ = activeData?.overall_champion;
     if (!champ) return;
     activeCertId = champ.cert_id || "DTECH_OVERALL";
@@ -797,6 +830,7 @@ function openOverallCertModal() {
 }
 
 function openCategoryCertModal(cat) {
+    if (isLiveMonth(activeData)) return;
     activeCertId = cat.cert_id || "DTECH";
     const monthStr = formatMonthLabel(activeData?.active_month || "");
     const gradeStr = (activeData?.grade || "grade12").replace("grade", "Grade ").toUpperCase();
@@ -832,6 +866,7 @@ function closeCertModal() {
 }
 
 async function downloadOfficialCertificate() {
+    if (isLiveMonth(activeData)) return;
     const el = document.getElementById("officialCertElement");
     if (!el || !window.html2canvas) return;
     const canvas = await html2canvas(el, { scale: 2, useCORS: true });
