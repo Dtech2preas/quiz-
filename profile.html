@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Profile Settings - Quiz Platform</title>
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="app.webmanifest">
+<title>Profile &amp; Settings - D-TECH Quizzes</title>
 
 <style>
 :root{
@@ -18,17 +22,10 @@
     --header-bg:#0b1120;
 }
 
-*{
-    box-sizing:border-box;
-}
+*{ box-sizing:border-box; }
+html, body{ width:100%; max-width:100%; overflow-x:hidden; scroll-behavior:smooth; }
 
-html, body{
-    width:100%;
-    max-width:100%;
-    overflow-x:hidden;
-}
-
-body{ overflow-x: hidden;
+body{
     font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
     margin:0;
     padding:0;
@@ -81,45 +78,103 @@ nav a{
     font-weight:500;
     white-space:nowrap;
 }
-nav a:hover{
-    color:var(--accent-blue);
+nav a:hover{ color:var(--accent-blue); }
+
+.settings-shell{
+    width:min(720px, calc(100% - 1.5rem));
+    margin:1.5rem auto 2.5rem;
+    display:none;
 }
 
-.container{
-    width:min(600px, calc(100% - 1rem));
-    margin:1.5rem auto;
-    padding:1.5rem;
+.settings-top{
+    margin-bottom:1.25rem;
+}
+
+.settings-top h1{
+    margin:0 0 0.35rem 0;
+    font-size:1.7rem;
+}
+
+.settings-top p{
+    margin:0;
+    color:var(--text-muted);
+    font-size:0.95rem;
+}
+
+.section-pills{
+    display:flex;
+    gap:0.5rem;
+    flex-wrap:wrap;
+    margin-top:1rem;
+}
+
+.section-pill{
+    display:inline-block;
+    padding:6px 13px;
+    border-radius:999px;
     background:var(--bg-card);
-    border-radius:12px;
     border:1px solid var(--border-color);
-    overflow:hidden;
+    color:var(--text-muted);
+    text-decoration:none;
+    font-size:0.85rem;
+    font-weight:500;
+    transition:all 0.2s;
 }
 
-h1{
-    text-align:center;
-    margin-top:0;
+.section-pill:hover{
+    border-color:var(--accent-blue);
+    color:var(--text-main);
+}
+
+.settings-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:12px;
+    padding:1.5rem;
+    margin-bottom:1.25rem;
+}
+
+.settings-card.danger-card{
+    border-color:rgba(239, 68, 68, 0.4);
+}
+
+.card-header{
+    margin-bottom:1.15rem;
+    padding-bottom:0.75rem;
+    border-bottom:1px solid var(--border-color);
+}
+
+.card-header h2{
+    margin:0 0 0.25rem 0;
+    font-size:1.15rem;
+}
+
+.card-header p{
+    margin:0;
+    color:var(--text-muted);
+    font-size:0.88rem;
 }
 
 .avatar-section{
     display:flex;
     flex-direction:column;
     align-items:center;
-    margin-bottom:2rem;
+    margin-bottom:1.5rem;
 }
 
 .avatar-preview{
-    width:120px;
-    height:120px;
+    width:110px;
+    height:110px;
     border-radius:50%;
     object-fit:cover;
     border:2px solid var(--border-color);
-    margin-bottom:1rem;
+    margin-bottom:0.75rem;
     background:var(--input-bg);
     display:flex;
     align-items:center;
     justify-content:center;
     color:var(--text-main);
-    font-size:2.5rem;
+    font-size:2.3rem;
     font-weight:bold;
     flex-shrink:0;
 }
@@ -131,73 +186,175 @@ h1{
     cursor:pointer;
     transition:background 0.2s;
     user-select:none;
+    font-size:0.9rem;
 }
 
-.avatar-upload-btn:hover{
-    background:var(--text-muted);
-}
-
-.avatar-upload-btn.uploading{
-    opacity:0.6;
-    pointer-events:none;
-    cursor:wait;
-}
+.avatar-upload-btn:hover{ background:#475569; }
+.avatar-upload-btn.uploading{ opacity:0.6; pointer-events:none; cursor:wait; }
 
 #avatar-msg{
     margin-top:0.5rem;
-    font-size:0.9rem;
-    min-height:1.5rem;
+    font-size:0.88rem;
+    min-height:1.2rem;
     color:var(--text-muted);
     text-align:center;
 }
 
-input[type=file]{
-    display:none;
-}
+input[type=file]{ display:none; }
 
 form{
     display:flex;
     flex-direction:column;
-    gap:1rem;
+    gap:0.9rem;
 }
 
-input{
-    width:100%;
-    padding:12px;
-    background:var(--input-bg);
-    border:1px solid var(--border-color);
-    border-radius:6px;
-    color:white;
-    font-size:1rem;
+.field-group{
+    display:flex;
+    flex-direction:column;
+    gap:0.35rem;
 }
 
-input::placeholder{
+.field-label{
+    font-size:0.84rem;
+    font-weight:600;
     color:var(--text-muted);
 }
 
-input:focus{
-    outline:none;
-    border-color:var(--accent-blue);
+.field-row-2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0.9rem;
 }
 
+input, select{
+    width:100%;
+    padding:11px 12px;
+    background:var(--input-bg);
+    border:1px solid var(--border-color);
+    border-radius:6px;
+    color:var(--text-main);
+    font-size:0.98rem;
+}
+
+input::placeholder{ color:#64748b; }
+input:focus, select:focus{ outline:none; border-color:var(--accent-blue); }
+
 button{
-    padding:12px;
+    padding:11px 16px;
     background:var(--accent-blue);
     border:none;
     border-radius:6px;
     cursor:pointer;
     color:white;
-    font-size:1rem;
+    font-size:0.98rem;
+    font-weight:600;
     transition:background 0.2s;
 }
 
-button:hover:not(:disabled){
-    background:var(--accent-hover);
+button:hover:not(:disabled){ background:var(--accent-hover); }
+button:disabled{ opacity:0.6; cursor:not-allowed; }
+
+.btn-outline{
+    background:transparent;
+    border:1px solid var(--accent-blue);
+    color:var(--accent-blue);
+}
+.btn-outline:hover:not(:disabled){
+    background:rgba(59,130,246,0.12);
 }
 
-button:disabled{
-    opacity:0.6;
-    cursor:not-allowed;
+.btn-danger-outline{
+    background:rgba(239, 68, 68, 0.14);
+    border:1px solid #ef4444;
+    color:#f87171;
+}
+.btn-danger-outline:hover:not(:disabled){
+    background:rgba(239, 68, 68, 0.26);
+}
+
+.setting-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+    padding:0.9rem 0;
+    border-bottom:1px solid rgba(51,65,85,0.6);
+}
+.setting-row:last-of-type{ border-bottom:none; }
+
+.setting-info{
+    flex:1;
+    min-width:0;
+}
+.setting-title{
+    font-weight:600;
+    font-size:0.96rem;
+    display:flex;
+    align-items:center;
+    gap:0.5rem;
+    flex-wrap:wrap;
+}
+.setting-desc{
+    color:var(--text-muted);
+    font-size:0.84rem;
+    margin-top:0.2rem;
+    line-height:1.4;
+}
+
+.badge-soon{
+    font-size:0.72rem;
+    padding:2px 8px;
+    border-radius:999px;
+    background:rgba(59,130,246,0.16);
+    color:#60a5fa;
+    border:1px solid rgba(59,130,246,0.35);
+    font-weight:600;
+}
+
+/* Toggle Switch */
+.toggle-switch{
+    position:relative;
+    display:inline-block;
+    width:48px;
+    height:26px;
+    flex-shrink:0;
+}
+.toggle-switch input{
+    opacity:0;
+    width:0;
+    height:0;
+    position:absolute;
+}
+.toggle-slider{
+    position:absolute;
+    cursor:pointer;
+    inset:0;
+    background-color:#334155;
+    transition:0.25s;
+    border-radius:999px;
+}
+.toggle-slider:before{
+    position:absolute;
+    content:"";
+    height:20px;
+    width:20px;
+    left:3px;
+    bottom:3px;
+    background-color:#f8fafc;
+    transition:0.25s;
+    border-radius:50%;
+}
+.toggle-switch input:checked + .toggle-slider{
+    background-color:#10b981;
+}
+.toggle-switch input:checked + .toggle-slider:before{
+    transform:translateX(22px);
+}
+
+.inline-status{
+    margin-top:0.75rem;
+    font-size:0.88rem;
+    min-height:1.1rem;
 }
 
 .message{
@@ -207,19 +364,10 @@ button:disabled{
     display:none;
     text-align:center;
     word-break:break-word;
+    font-size:0.9rem;
 }
-
-.message.success{
-    background:#064e3b;
-    color:#34d399;
-    border:1px solid #34d399;
-}
-
-.message.error{
-    background:#450a0a;
-    color:#f87171;
-    border:1px solid #f87171;
-}
+.message.success{ background:#064e3b; color:#34d399; border:1px solid #34d399; }
+.message.error{ background:#450a0a; color:#f87171; border:1px solid #f87171; }
 
 #loading{
     text-align:center;
@@ -227,15 +375,7 @@ button:disabled{
     color:var(--text-muted);
 }
 
-#profile-content{
-    display:none;
-}
-
-.autocomplete-wrapper{
-    position:relative;
-    width:100%;
-}
-
+.autocomplete-wrapper{ position:relative; width:100%; }
 .autocomplete-items{
     position:absolute;
     border:1px solid var(--border-color);
@@ -251,7 +391,6 @@ button:disabled{
     display:none;
     text-align:left;
 }
-
 .autocomplete-items div{
     padding:10px;
     cursor:pointer;
@@ -259,14 +398,8 @@ button:disabled{
     color:var(--text-main);
     font-size:0.95rem;
 }
-
-.autocomplete-items div:hover{
-    background-color:rgba(255,255,255,0.05);
-}
-
-.autocomplete-items div:last-child{
-    border-bottom:none;
-}
+.autocomplete-items div:hover{ background-color:rgba(255,255,255,0.05); }
+.autocomplete-items div:last-child{ border-bottom:none; }
 
 /* Hamburger Menu */
 .hamburger{
@@ -279,7 +412,6 @@ button:disabled{
     padding:0.25rem;
     margin-left:-0.25rem;
 }
-
 .hamburger div{
     width:25px;
     height:3px;
@@ -288,7 +420,6 @@ button:disabled{
     border-radius:999px;
 }
 
-/* Footer Styles */
 footer{
     background-color:var(--header-bg, #0b1120);
     color:var(--text-muted, #94a3b8);
@@ -299,27 +430,24 @@ footer{
     font-size:0.9rem;
 }
 footer p{ margin:0.3rem 0; }
-footer a{
-    color:var(--accent-blue, #3b82f6);
-    text-decoration:none;
-    font-weight:500;
-}
+footer a{ color:var(--accent-blue, #3b82f6); text-decoration:none; font-weight:500; }
 footer a:hover{ text-decoration:underline; }
 
+.loader{
+    border:4px solid rgba(255,255,255,0.1);
+    border-left-color:var(--accent-blue, #3b82f6);
+    border-radius:50%;
+    width:40px;
+    height:40px;
+    animation:spin 1s linear infinite;
+    margin:0 auto 1rem auto;
+}
+@keyframes spin { 0% { transform:rotate(0deg); } 100% { transform:rotate(360deg); } }
+
 @media (max-width: 768px){
-    header{
-        padding:0.85rem 1rem;
-        gap:0.75rem;
-    }
-
-    .hamburger{
-        display:flex;
-    }
-
-    header h2{
-        font-size:1.05rem;
-    }
-
+    header{ padding:0.85rem 1rem; gap:0.75rem; }
+    .hamburger{ display:flex; }
+    header h2{ font-size:1.05rem; }
     nav{
         display:none;
         flex-direction:column;
@@ -334,107 +462,15 @@ footer a:hover{ text-decoration:underline; }
         box-shadow:0 4px 6px rgba(0,0,0,0.1);
         gap:0.25rem;
     }
-
-    nav.active{
-        display:flex;
-    }
-
-    nav a,
-    nav button{
-        width:calc(100% - 1rem);
-        margin:0.25rem 0.5rem;
-        text-align:left;
-        border-radius:6px;
-    }
-
-    nav a{
-        padding:0.75rem 0.9rem;
-    }
-
-    .btn-logout{
-        margin:0.25rem 0.5rem !important;
-        width:calc(100% - 1rem);
-    }
-
-    .container{
-        width:calc(100% - 0.75rem);
-        margin:1rem auto;
-        padding:1rem 0.85rem;
-        border-radius:10px;
-    }
-
-    .avatar-preview{
-        width:96px;
-        height:96px;
-        font-size:2rem;
-    }
-
-    .avatar-upload-btn{
-        padding:8px 12px;
-        font-size:0.95rem;
-    }
-
-    input{
-        padding:11px;
-        font-size:0.95rem;
-    }
-
-    button{
-        padding:11px;
-        font-size:0.95rem;
-    }
-
-    .autocomplete-items div{
-        font-size:0.9rem;
-        padding:9px;
-    }
+    nav.active{ display:flex; }
+    nav a{ width:calc(100% - 1rem); margin:0.25rem 0.5rem; padding:0.75rem 0.9rem; border-radius:6px; }
+    .settings-shell{ width:calc(100% - 1rem); margin:1rem auto 2rem; }
+    .settings-card{ padding:1.15rem; }
+    .field-row-2{ grid-template-columns:1fr; }
 }
-
-@media (max-width: 480px){
-    header{
-        padding:0.75rem 0.75rem;
-    }
-
-    header h2{
-        font-size:0.98rem;
-    }
-
-    .container{
-        width:calc(100% - 0.5rem);
-        padding:0.9rem 0.7rem;
-        margin:0.75rem auto;
-    }
-
-    .avatar-preview{
-        width:88px;
-        height:88px;
-        font-size:1.8rem;
-    }
-
-    .avatar-section{
-        margin-bottom:1.5rem;
-    }
-
-    #loading{
-        margin-top:2rem;
-        font-size:0.95rem;
-    }
-}
-
-        /* Loading Spinner */
-        .loader {
-            border: 4px solid rgba(255,255,255,0.1);
-            border-left-color: var(--accent-blue, #3b82f6);
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 1rem auto;
-        }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    </style>
+</style>
 <script src="dtech_cosmetics.js"></script>
-    <script type="module" src="firebase_config.js"></script>
+<script type="module" src="firebase_config.js"></script>
 <script src="offline_engine.js"></script>
 <script src="register_sw.js"></script>
 </head>
@@ -451,7 +487,7 @@ footer a:hover{ text-decoration:underline; }
         <img src="logo.png" alt="Dtech Logo" style="height: 30px; cursor: pointer; object-fit: contain; flex-shrink: 0;" onclick="window.location.href='dashboard.html'">
         <h2 id="page-title-grade">Settings</h2>
     </div>
-        <nav id="nav-menu">
+    <nav id="nav-menu">
         <a href="dashboard.html">Dashboard</a>
         <a href="subjects.html">Take a Quiz</a>
         <a href="weekly_quiz.html">Weekly Exam</a>
@@ -464,77 +500,206 @@ footer a:hover{ text-decoration:underline; }
     </nav>
 </header>
 
-<div id="loading" style="text-align: center; margin-top: 3rem; color: var(--text-muted);"><div class="loader"></div><p>Loading data...</p></div>
+<div id="loading"><div class="loader"></div><p>Loading settings...</p></div>
 
-<div class="container" id="profile-content">
-    <h1>Edit Profile</h1>
+<div class="settings-shell" id="profile-content">
+    <div class="settings-top">
+        <h1>Profile &amp; Settings</h1>
+        <p>Manage your identity, study reminders, offline downloads, and account security.</p>
+        <div class="section-pills">
+            <a href="#section-profile" class="section-pill">Profile</a>
+            <a href="#section-notifications" class="section-pill">Notifications</a>
+            <a href="#section-offline" class="section-pill">Offline Sync</a>
+            <a href="#section-security" class="section-pill">Security</a>
+            <a href="#section-danger" class="section-pill">Danger Zone</a>
+        </div>
+    </div>
 
-    <div class="profile-header" style="text-align: center; border: none; background: transparent; padding: 0;">
+    <!-- 1. PROFILE & IDENTITY -->
+    <section class="settings-card" id="section-profile">
+        <div class="card-header">
+            <h2>Profile &amp; Identity</h2>
+            <p>Update your avatar, leaderboard username, grade, and school.</p>
+        </div>
+
         <div class="avatar-section">
-            <div id="avatar-wrapper" class="avatar-border-wrapper" style="display: inline-block; margin-bottom: 1rem;">
+            <div id="avatar-wrapper" class="avatar-border-wrapper" style="display: inline-block; margin-bottom: 0.75rem;">
                 <img id="avatar-preview" class="avatar-preview" alt="Profile avatar" style="margin-bottom: 0;">
             </div>
             <label for="avatarInput" class="avatar-upload-btn" id="uploadBtnLabel">Change Avatar</label>
             <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp,image/gif">
             <div id="avatar-msg"></div>
         </div>
-    </div>
 
-    <form id="profileForm">
-        <input type="text" id="username" placeholder="Username" required>
-        <input type="text" id="name" placeholder="First Name">
-        <input type="text" id="surname" placeholder="Surname">
+        <form id="profileForm">
+            <div class="field-group">
+                <label class="field-label" for="username">Username</label>
+                <input type="text" id="username" placeholder="Username" required>
+            </div>
+            <div class="field-row-2">
+                <div class="field-group">
+                    <label class="field-label" for="name">First Name</label>
+                    <input type="text" id="name" placeholder="First Name">
+                </div>
+                <div class="field-group">
+                    <label class="field-label" for="surname">Surname</label>
+                    <input type="text" id="surname" placeholder="Surname">
+                </div>
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="grade">Grade</label>
+                <select id="grade">
+                    <option value="grade12">Grade 12</option>
+                    <option value="grade11">Grade 11</option>
+                    <option value="grade10">Grade 10</option>
+                    <option value="grade9">Grade 9</option>
+                    <option value="grade8">Grade 8</option>
+                    <option value="grade7">Grade 7</option>
+                    <option value="grade6">Grade 6</option>
+                    <option value="grade5">Grade 5</option>
+                    <option value="grade4">Grade 4</option>
+                    <option value="grade3">Grade 3</option>
+                    <option value="grade2">Grade 2</option>
+                    <option value="grade1">Grade 1</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="school">School</label>
+                <div class="autocomplete-wrapper">
+                    <input type="text" id="school" placeholder="School Name (e.g. Pretoria Boys High School)" autocomplete="off">
+                    <div id="school-autocomplete-list" class="autocomplete-items"></div>
+                </div>
+            </div>
+            <button type="submit" id="saveBtn">Save Profile Changes</button>
+        </form>
+        <div id="statusMessage" class="message"></div>
+    </section>
 
-        <select id="grade" style="width: 100%; padding: 12px; background: var(--input-bg); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-main); font-size: 1rem; margin-bottom: 1.5rem;">
-            <option value="grade12">Grade 12</option>
-            <option value="grade11">Grade 11</option>
-            <option value="grade10">Grade 10</option>
-            <option value="grade9">Grade 9</option>
-            <option value="grade8">Grade 8</option>
-            <option value="grade7">Grade 7</option>
-            <option value="grade6">Grade 6</option>
-            <option value="grade5">Grade 5</option>
-            <option value="grade4">Grade 4</option>
-            <option value="grade3">Grade 3</option>
-            <option value="grade2">Grade 2</option>
-            <option value="grade1">Grade 1</option>
-        </select>
-
-
-        <div class="autocomplete-wrapper">
-            <input type="text" id="school" placeholder="School Name (e.g. Pretoria Boys High School)" autocomplete="off">
-            <div id="school-autocomplete-list" class="autocomplete-items"></div>
+    <!-- 2. NOTIFICATIONS & REMINDERS -->
+    <section class="settings-card" id="section-notifications">
+        <div class="card-header">
+            <h2>Notifications &amp; Reminders</h2>
+            <p>Control your daily study reminders, new quiz alerts, and live challenge invites.</p>
         </div>
 
-        <input type="password" id="password" placeholder="New Password (optional)">
-        <button type="submit" id="saveBtn">Save Changes</button>
-    </form>
-
-    <div id="offlineStorageSection" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); text-align: center;">
-        <h3>Offline Storage</h3>
-        <p id="offlineStatsDisplay" style="color: var(--text-muted); margin-bottom: 1rem;">Checking offline storage...</p>
-        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-            <button type="button" id="offlineSyncBtn" onclick="syncOfflineNow()" style="background: var(--bg-card); border: 1px solid var(--accent-blue); color: var(--accent-blue); width: auto; padding: 8px 16px;">Download / Sync Now</button>
-            <button type="button" id="offlineClearBtn" onclick="clearOfflineNow()" style="background: var(--bg-card); border: 1px solid #ef4444; color: #ef4444; width: auto; padding: 8px 16px;">Clear Offline Cache</button>
+        <div class="setting-row">
+            <div class="setting-info">
+                <div class="setting-title">Daily Study Reminder</div>
+                <div class="setting-desc">Get a daily nudge to complete a quick quiz and keep your streak alive.</div>
+                <div id="dailyReminderTimeWrap" style="margin-top:0.55rem; display:none; align-items:center; gap:0.5rem;">
+                    <label for="dailyReminderTime" style="font-size:0.82rem; color:var(--text-muted);">Reminder time:</label>
+                    <input type="time" id="dailyReminderTime" value="18:00" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+                </div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle Daily Study Reminder">
+                <input type="checkbox" id="toggleDailyReminder">
+                <span class="toggle-slider"></span>
+            </label>
         </div>
-        <div id="offlineStatusMsg" style="margin-top: 0.75rem; font-size: 0.9rem;"></div>
-    </div>
 
-    <div id="appUpdateSection" style="display: none; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); text-align: center;">
-        <h3>App Updates</h3>
-        <p style="color: var(--text-muted); margin-bottom: 1rem;">Current Version: <span id="appVersionDisplay">Unknown</span></p>
-        <button type="button" id="checkUpdateBtn" onclick="checkAppUpdate()" style="background: var(--bg-card); border: 1px solid var(--accent-blue); color: var(--accent-blue); width: auto; padding: 8px 16px;">Check for Updates</button>
-        <div id="updateStatusMsg" style="margin-top: 1rem; font-size: 0.9rem;"></div>
-    </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <div class="setting-title">New Quizzes &amp; Weekly Exam Alerts</div>
+                <div class="setting-desc">Be notified automatically when new quizzes or weekly exams are published.</div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle New Quizzes & Weekly Exam Alerts">
+                <input type="checkbox" id="toggleNewQuizAlerts" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
 
-    <div id="deleteAccountSection" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid rgba(239, 68, 68, 0.35); text-align: center;">
-        <h3 style="color: #f87171;">Danger Zone</h3>
-        <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1rem;">Permanently delete your account, profile, XP, streaks, and local offline data.</p>
-        <button type="button" id="deleteAccountBtn" onclick="deleteMyAccount()" style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #f87171; width: auto; padding: 8px 16px;">Delete My Account</button>
-        <div id="deleteAccountMsg" style="margin-top: 0.75rem; font-size: 0.9rem;"></div>
-    </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <div class="setting-title">1v1 Bullet Quiz Challenges <span class="badge-soon">Coming Soon</span></div>
+                <div class="setting-desc">Allow other learners to send you live 1v1 Bullet Quiz challenge notifications.</div>
+            </div>
+            <label class="toggle-switch" aria-label="Toggle 1v1 Bullet Quiz Challenges">
+                <input type="checkbox" id="toggleBulletChallenges">
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
 
-    <div id="statusMessage" class="message"></div>
+        <div id="notifStatusMsg" class="inline-status"></div>
+    </section>
+
+    <!-- 3. OFFLINE DOWNLOADS & STORAGE -->
+    <section class="settings-card" id="section-offline">
+        <div class="card-header">
+            <h2>Offline Downloads &amp; Storage</h2>
+            <p>Download only the subjects you need to study without mobile data.</p>
+        </div>
+        <p id="offlineStatsDisplay" style="color: var(--text-muted); margin-top: 0; margin-bottom: 1rem;">Checking offline storage...</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" id="offlineSyncBtn" class="btn-outline" onclick="syncOfflineNow()">Manage / Download Subjects</button>
+            <button type="button" id="offlineClearBtn" class="btn-danger-outline" onclick="clearOfflineNow()">Clear Offline Cache</button>
+        </div>
+        <div id="offlineStatusMsg" class="inline-status"></div>
+    </section>
+
+    <!-- 4. SECURITY & PASSWORD -->
+    <section class="settings-card" id="section-security">
+        <div class="card-header">
+            <h2>Security &amp; Password</h2>
+            <p>Update your account password. (Not required if you sign in only with Google.)</p>
+        </div>
+        <form id="passwordForm">
+            <div class="field-group">
+                <label class="field-label" for="currentPassword">Current Password</label>
+                <input type="password" id="currentPassword" placeholder="Enter current password" required>
+            </div>
+            <div class="field-row-2">
+                <div class="field-group">
+                    <label class="field-label" for="newPassword">New Password</label>
+                    <input type="password" id="newPassword" placeholder="Min 8 chars, 1 uppercase, 1 number" required>
+                </div>
+                <div class="field-group">
+                    <label class="field-label" for="confirmNewPassword">Confirm New Password</label>
+                    <input type="password" id="confirmNewPassword" placeholder="Re-enter new password" required>
+                </div>
+            </div>
+            <button type="submit" id="updatePasswordBtn">Update Password</button>
+        </form>
+        <div id="passwordStatusMsg" class="inline-status"></div>
+    </section>
+
+    <!-- 5. APP UPDATES (ANDROID ONLY) -->
+    <section class="settings-card" id="appUpdateSection" style="display: none;">
+        <div class="card-header">
+            <h2>App Updates</h2>
+            <p>Current Version: <span id="appVersionDisplay">Unknown</span></p>
+        </div>
+        <button type="button" id="checkUpdateBtn" class="btn-outline" onclick="checkAppUpdate()">Check for Updates</button>
+        <div id="updateStatusMsg" class="inline-status"></div>
+    </section>
+
+    <!-- 6. DANGER ZONE -->
+    <section class="settings-card danger-card" id="section-danger">
+        <div class="card-header">
+            <h2 style="color:#f87171;">Danger Zone</h2>
+            <p>Permanently delete your account, profile, XP, streaks, and local offline data. This cannot be undone.</p>
+        </div>
+        <button type="button" id="deleteAccountBtn" class="btn-danger-outline" onclick="openDeleteModal()">Delete My Account</button>
+        <div id="deleteAccountMsg" class="inline-status"></div>
+    </section>
+</div>
+
+<!-- DELETE ACCOUNT MODAL -->
+<div id="deleteAccountModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:10006; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#1e293b; border:1px solid #ef4444; border-radius:12px; padding:24px; max-width:420px; width:100%; text-align:left;">
+        <h2 style="margin-top:0; color:#f87171; font-size:1.25rem;">Permanently Delete Account?</h2>
+        <p style="color:#cbd5e1; font-size:0.9rem; line-height:1.5; margin-top:0;">This will permanently erase your profile, XP, streaks, and offline cache.</p>
+        <form id="deleteModalForm" style="gap:0.85rem;">
+            <div class="field-group" id="deletePwdGroup">
+                <label class="field-label" for="deleteConfirmPassword">Confirm with your password (leave blank if you signed in with Google)</label>
+                <input type="password" id="deleteConfirmPassword" placeholder="Password">
+            </div>
+            <div id="deleteModalErr" style="color:#f87171; font-size:0.88rem; display:none;"></div>
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button type="button" onclick="closeDeleteModal()" style="background:#334155; color:#f8fafc;">Cancel</button>
+                <button type="submit" id="confirmDeleteBtn" style="background:#ef4444; color:#ffffff;">Delete Permanently</button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script>
@@ -586,7 +751,6 @@ async function loadProfile() {
 
 // Autocomplete Logic
 let schools = [];
-
 async function fetchSchools() {
     try {
         const res = await fetch(`${API_URL}/api/schools`);
@@ -598,7 +762,6 @@ async function fetchSchools() {
         console.error("Failed to fetch schools list", err);
     }
 }
-
 fetchSchools();
 
 const schoolInput = document.getElementById("school");
@@ -607,14 +770,11 @@ const autocompleteList = document.getElementById("school-autocomplete-list");
 schoolInput.addEventListener("input", function() {
     const val = this.value.trim();
     autocompleteList.innerHTML = '';
-
     if (!val) {
         autocompleteList.style.display = 'none';
         return;
     }
-
     const matches = schools.filter(s => s.toLowerCase().includes(val.toLowerCase())).slice(0, 8);
-
     if (matches.length > 0) {
         autocompleteList.style.display = 'block';
         matches.forEach(match => {
@@ -631,7 +791,6 @@ schoolInput.addEventListener("input", function() {
     }
 });
 
-// Close autocomplete when clicking outside
 document.addEventListener("click", function(e) {
     if (!schoolInput.contains(e.target) && !autocompleteList.contains(e.target)) {
         autocompleteList.style.display = 'none';
@@ -640,7 +799,6 @@ document.addEventListener("click", function(e) {
 
 function updateAvatarDisplay(userData) {
     const avatarPreview = document.getElementById("avatar-preview");
-
     if (userData.avatar_url && userData.avatar_url.trim() !== "" && userData.avatar_url !== 'null') {
         avatarPreview.src = userData.avatar_url;
         avatarPreview.style.display = "block";
@@ -653,116 +811,67 @@ function updateAvatarDisplay(userData) {
         avatarPreview.style.alignItems = "center";
         avatarPreview.style.justifyContent = "center";
         avatarPreview.style.backgroundColor = "var(--accent-blue)";
-        avatarPreview.style.fontSize = "2.5rem";
-
+        avatarPreview.style.fontSize = "2.3rem";
         const firstName = userData.name || "";
         const lastName = userData.surname || "";
         const initials = (firstName.charAt(0) + lastName.charAt(0)).toUpperCase();
         avatarPreview.innerText = initials || "?";
     }
 
-    if (userData.equipped_cosmetics) {
-        if (userData.equipped_cosmetics.avatar_border) {
-            const allowedBorders = ['border_gold', 'border_diamond', 'border_neon', 'border_fire', 'border_cosmic', 'border_rainbow', 'border_glitch'];
-            if (allowedBorders.includes(userData.equipped_cosmetics.avatar_border)) {
-                document.getElementById("avatar-wrapper").classList.add(userData.equipped_cosmetics.avatar_border);
-            }
+    if (userData.equipped_cosmetics && userData.equipped_cosmetics.avatar_border) {
+        const allowedBorders = ['border_gold', 'border_diamond', 'border_neon', 'border_fire', 'border_cosmic', 'border_rainbow', 'border_glitch'];
+        if (allowedBorders.includes(userData.equipped_cosmetics.avatar_border)) {
+            document.getElementById("avatar-wrapper").classList.add(userData.equipped_cosmetics.avatar_border);
         }
     }
 }
 
-// =============================================
-// METHOD 1: Upload using FormData with file object
-// =============================================
 async function uploadToImgbbMethod1(file) {
     const formData = new FormData();
     formData.append('image', file);
-
-    const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, {
-        method: 'POST',
-        body: formData
-    });
-
+    const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: 'POST', body: formData });
     const data = await response.json();
-
-    if (data.success && data.data && data.data.url) {
-        return data.data.url;
-    } else {
-        throw new Error(data.error?.message || 'Upload failed');
-    }
+    if (data.success && data.data && data.data.url) return data.data.url;
+    throw new Error(data.error?.message || 'Upload failed');
 }
 
-// =============================================
-// METHOD 2: Upload using base64 string
-// =============================================
 async function uploadToImgbbMethod2(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
-
         reader.onload = async function() {
             try {
-                const base64String = reader.result;
-
                 const formData = new FormData();
-                formData.append('image', base64String);
-
-                const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, {
-                    method: 'POST',
-                    body: formData
-                });
-
+                formData.append('image', reader.result);
+                const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_KEY}`, { method: 'POST', body: formData });
                 const data = await response.json();
-
-                if (data.success && data.data && data.data.url) {
-                    resolve(data.data.url);
-                } else {
-                    reject(new Error(data.error?.message || 'Upload failed'));
-                }
-            } catch (error) {
-                reject(error);
-            }
+                if (data.success && data.data && data.data.url) resolve(data.data.url);
+                else reject(new Error(data.error?.message || 'Upload failed'));
+            } catch (error) { reject(error); }
         };
-
         reader.onerror = () => reject(new Error('Failed to read file'));
         reader.readAsDataURL(file);
     });
 }
 
-// =============================================
-// METHOD 3: Upload using URLSearchParams
-// =============================================
 async function uploadToImgbbMethod3(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
-
         reader.onload = async function() {
             try {
                 const base64String = reader.result.split(',')[1];
-
                 const formData = new URLSearchParams();
                 formData.append('key', IMGBB_KEY);
                 formData.append('image', base64String);
-
                 const response = await fetch('https://api.imgbb.com/1/upload', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: formData.toString()
                 });
-
                 const data = await response.json();
-
-                if (data.success && data.data && data.data.url) {
-                    resolve(data.data.url);
-                } else {
-                    reject(new Error(data.error?.message || 'Upload failed'));
-                }
-            } catch (error) {
-                reject(error);
-            }
+                if (data.success && data.data && data.data.url) resolve(data.data.url);
+                else reject(new Error(data.error?.message || 'Upload failed'));
+            } catch (error) { reject(error); }
         };
-
         reader.onerror = () => reject(new Error('Failed to read file'));
         reader.readAsDataURL(file);
     });
@@ -771,7 +880,6 @@ async function uploadToImgbbMethod3(file) {
 document.getElementById("avatarInput").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
     const msg = document.getElementById("avatar-msg");
     const uploadBtn = document.getElementById("uploadBtnLabel");
     const avatarPreview = document.getElementById("avatar-preview");
@@ -783,7 +891,6 @@ document.getElementById("avatarInput").addEventListener("change", async (e) => {
         e.target.value = '';
         return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
         msg.innerText = "File too large (max 5MB)";
         msg.style.color = "#f87171";
@@ -792,108 +899,64 @@ document.getElementById("avatarInput").addEventListener("change", async (e) => {
     }
 
     const localPreviewUrl = URL.createObjectURL(file);
-
     avatarPreview.src = localPreviewUrl;
     avatarPreview.style.display = "block";
     avatarPreview.style.backgroundColor = "transparent";
     avatarPreview.innerText = "";
-
     msg.innerText = "Uploading...";
     msg.style.color = "var(--text-muted)";
     uploadBtn.classList.add("uploading");
 
     try {
-        let imageURL = null;
-        let lastError = null;
-
         msg.innerText = "Converting image to PNG...";
-        msg.style.color = "var(--text-muted)";
-
         const pngBlob = await new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => {
                 const canvas = document.createElement("canvas");
                 canvas.width = img.width;
                 canvas.height = img.height;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0);
-                canvas.toBlob((blob) => {
-                    if (blob) resolve(blob);
-                    else reject(new Error("Canvas toBlob failed"));
-                }, "image/png");
+                canvas.getContext("2d").drawImage(img, 0, 0);
+                canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Canvas toBlob failed")), "image/png");
             };
             img.onerror = () => reject(new Error("Failed to load image for conversion"));
             img.src = localPreviewUrl;
         });
 
         const pngFile = new File([pngBlob], "avatar.png", { type: "image/png" });
-
-        msg.innerText = "Uploading to ImgBB...";
-
-        try {
-            imageURL = await uploadToImgbbMethod1(pngFile);
-        } catch (error1) {
-            lastError = error1;
-            try {
-                imageURL = await uploadToImgbbMethod2(pngFile);
-            } catch (error2) {
-                lastError = error2;
-                try {
-                    imageURL = await uploadToImgbbMethod3(pngFile);
-                } catch (error3) {
-                    lastError = error3;
-                    throw new Error("All upload methods failed. Last error: " + (lastError?.message || "Unknown error"));
-                }
-            }
+        msg.innerText = "Uploading...";
+        let imageURL = null;
+        try { imageURL = await uploadToImgbbMethod1(pngFile); }
+        catch {
+            try { imageURL = await uploadToImgbbMethod2(pngFile); }
+            catch { imageURL = await uploadToImgbbMethod3(pngFile); }
         }
-
-        if (!imageURL) {
-            throw new Error("No image URL received from server");
-        }
+        if (!imageURL) throw new Error("No image URL received from server");
 
         avatarPreview.src = imageURL;
-
-        msg.innerText = "Saving to database...";
-        msg.style.color = "var(--text-muted)";
-
-        try {
-            const hdrs = window.getAuthHeaders
-                ? await window.getAuthHeaders({ "Content-Type": "application/json" })
-                : { "Content-Type": "application/json" };
-            const updateRes = await fetch(`${API_URL}/api/user/${userId}/avatar`, {
-                method: "PUT",
-                headers: hdrs,
-                body: JSON.stringify({ avatar_url: imageURL })
-            });
-
-            if (updateRes.ok) {
-                msg.innerText = "✓ Avatar updated successfully!";
-                msg.style.color = "#34d399";
-                showMessage("Profile picture updated!", false);
-            } else {
-                msg.innerText = "✓ Avatar uploaded (saved locally only)";
-                msg.style.color = "#f59e0b";
-            }
-        } catch (dbError) {
-            console.warn("Database save failed:", dbError);
+        msg.innerText = "Saving to profile...";
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        const updateRes = await fetch(`${API_URL}/api/user/${userId}/avatar`, {
+            method: "PUT",
+            headers: hdrs,
+            body: JSON.stringify({ avatar_url: imageURL })
+        });
+        if (updateRes.ok) {
+            msg.innerText = "✓ Avatar updated successfully!";
+            msg.style.color = "#34d399";
+            showMessage("Profile picture updated!", false);
+        } else {
             msg.innerText = "✓ Avatar uploaded (saved locally only)";
             msg.style.color = "#f59e0b";
         }
-
         e.target.value = '';
-
     } catch (err) {
-        console.error("All upload methods failed:", err);
         msg.innerText = "✗ Upload failed - " + (err.message || "please try again");
         msg.style.color = "#f87171";
-
         try {
             let userData = await OfflineAPI.getProfile(userId);
-            if (userData) {
-                updateAvatarDisplay(userData);
-            } else {
-                updateAvatarDisplay({ name: "", surname: "" });
-            }
+            updateAvatarDisplay(userData || { name: "", surname: "" });
         } catch {
             updateAvatarDisplay({ name: "", surname: "" });
         }
@@ -905,7 +968,6 @@ document.getElementById("avatarInput").addEventListener("change", async (e) => {
 
 document.getElementById("profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-
     const btn = document.getElementById("saveBtn");
     btn.disabled = true;
     btn.innerText = "Saving...";
@@ -918,17 +980,6 @@ document.getElementById("profileForm").addEventListener("submit", async (e) => {
         school: document.getElementById("school").value.trim()
     };
 
-    if (document.getElementById("password").value) {
-        const curPwd = prompt("Enter your current password to confirm the password change:");
-        if (!curPwd) {
-            btn.disabled = false;
-            btn.innerText = "Save Changes";
-            return;
-        }
-        payload.current_password = curPwd;
-        payload.password = document.getElementById("password").value;
-    }
-
     try {
         const hdrs = window.getAuthHeaders
             ? await window.getAuthHeaders({ "Content-Type": "application/json" })
@@ -938,67 +989,139 @@ document.getElementById("profileForm").addEventListener("submit", async (e) => {
             headers: hdrs,
             body: JSON.stringify(payload)
         });
-
         const data = await res.json();
-
         if (res.ok) {
             showMessage("Profile updated successfully");
             localStorage.setItem("user_grade", payload.grade);
-            document.getElementById("password").value = "";
         } else {
             showMessage(data.error || "Update failed", true);
         }
     } catch (error) {
-        console.error("Update error:", error);
         showMessage("Update failed", true);
     } finally {
         btn.disabled = false;
-        btn.innerText = "Save Changes";
+        btn.innerText = "Save Profile Changes";
     }
 });
 
-loadProfile();
-</script>
+// Dedicated Security & Password Form
+document.getElementById("passwordForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const currentPassword = document.getElementById("currentPassword").value;
+    const newPassword = document.getElementById("newPassword").value;
+    const confirmNewPassword = document.getElementById("confirmNewPassword").value;
+    const statusEl = document.getElementById("passwordStatusMsg");
+    const btn = document.getElementById("updatePasswordBtn");
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const hamburger = document.getElementById('hamburger-menu');
-    const navMenu = document.getElementById('nav-menu');
+    if (newPassword !== confirmNewPassword) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = "New passwords do not match.";
+        return;
+    }
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = "Password must be at least 8 characters with 1 uppercase letter and 1 number.";
+        return;
+    }
 
-    if (hamburger && navMenu) {
-        const toggleMenu = () => navMenu.classList.toggle('active');
+    btn.disabled = true;
+    btn.textContent = "Updating...";
+    statusEl.style.color = "var(--text-muted)";
+    statusEl.textContent = "Updating password...";
 
-        hamburger.addEventListener('click', toggleMenu);
-        hamburger.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                toggleMenu();
-            }
+    try {
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        const res = await fetch(`${API_URL}/api/user/${userId}/profile`, {
+            method: "PUT",
+            headers: hdrs,
+            body: JSON.stringify({ current_password: currentPassword, password: newPassword })
         });
-
-        document.addEventListener('click', (e) => {
-            if (!hamburger.contains(e.target) && !navMenu.contains(e.target) && navMenu.classList.contains('active')) {
-                navMenu.classList.remove('active');
-            }
-        });
+        const data = await res.json();
+        if (res.ok) {
+            statusEl.style.color = "#34d399";
+            statusEl.textContent = "Password updated successfully.";
+            document.getElementById("passwordForm").reset();
+        } else {
+            statusEl.style.color = "#f87171";
+            statusEl.textContent = data.error || "Failed to update password.";
+        }
+    } catch (_) {
+        statusEl.style.color = "#f87171";
+        statusEl.textContent = "Network error updating password.";
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Update Password";
     }
 });
-</script>
 
-<footer id="dynamic-footer">
-  <p>&copy; <span id="footer-year">2024</span> Dtech &bull; Preasx24</p>
-  <p>Empowering the youth through digital innovation</p>
-  <a href="terms.html">Terms of Service</a> | <a href="privacy.html">Privacy Policy</a>
-</footer>
+// Notification & Reminder Toggles
+function setNotifStatus(text, color = "#34d399") {
+    const el = document.getElementById("notifStatusMsg");
+    if (!el) return;
+    el.style.color = color;
+    el.textContent = text;
+}
 
-<script>
-    const currentYear = new Date().getFullYear();
-    document.getElementById('footer-year').textContent = `2020–${currentYear}`;
-</script>
+function initNotificationSettings() {
+    const dailyToggle = document.getElementById("toggleDailyReminder");
+    const timeWrap = document.getElementById("dailyReminderTimeWrap");
+    const timeInput = document.getElementById("dailyReminderTime");
+    const newQuizToggle = document.getElementById("toggleNewQuizAlerts");
+    const bulletToggle = document.getElementById("toggleBulletChallenges");
 
+    const dailyEnabled = localStorage.getItem("dtech_daily_reminder_enabled") === "true";
+    const savedTime = localStorage.getItem("dtech_daily_reminder_time") || "18:00";
+    const newQuizEnabled = localStorage.getItem("dtech_new_quiz_alerts") !== "false";
+    const bulletEnabled = localStorage.getItem("dtech_bullet_challenges") === "true";
 
+    dailyToggle.checked = dailyEnabled;
+    timeInput.value = savedTime;
+    timeWrap.style.display = dailyEnabled ? "flex" : "none";
+    newQuizToggle.checked = newQuizEnabled;
+    bulletToggle.checked = bulletEnabled;
 
-<script>
+    async function applyDailyReminder(enabled, timeStr) {
+        const [hStr, mStr] = (timeStr || "18:00").split(":");
+        const hour = parseInt(hStr, 10) || 18;
+        const minute = parseInt(mStr, 10) || 0;
+        localStorage.setItem("dtech_daily_reminder_enabled", String(enabled));
+        localStorage.setItem("dtech_daily_reminder_time", timeStr || "18:00");
+        timeWrap.style.display = enabled ? "flex" : "none";
+
+        if (window.AndroidReminders) {
+            if (enabled) window.AndroidReminders.enableReminder(hour, minute);
+            else window.AndroidReminders.disableReminder();
+        } else if (enabled && "Notification" in window && Notification.permission === "default") {
+            try { await Notification.requestPermission(); } catch (_) {}
+        }
+        setNotifStatus(enabled ? `Daily reminder set for ${timeStr || "18:00"}.` : "Daily reminder turned off.");
+    }
+
+    dailyToggle.addEventListener("change", () => applyDailyReminder(dailyToggle.checked, timeInput.value));
+    timeInput.addEventListener("change", () => {
+        if (dailyToggle.checked) applyDailyReminder(true, timeInput.value);
+    });
+
+    newQuizToggle.addEventListener("change", () => {
+        const enabled = newQuizToggle.checked;
+        localStorage.setItem("dtech_new_quiz_alerts", String(enabled));
+        if (window.AndroidReminders) {
+            if (enabled && window.AndroidReminders.enableNewQuizAlerts) window.AndroidReminders.enableNewQuizAlerts();
+            else if (!enabled && window.AndroidReminders.disableNewQuizAlerts) window.AndroidReminders.disableNewQuizAlerts();
+        }
+        setNotifStatus(enabled ? "New quiz & weekly exam alerts enabled." : "New quiz alerts muted.");
+    });
+
+    bulletToggle.addEventListener("change", () => {
+        const enabled = bulletToggle.checked;
+        localStorage.setItem("dtech_bullet_challenges", String(enabled));
+        setNotifStatus(enabled ? "Opted in for 1v1 Bullet Quiz challenges." : "1v1 Bullet Quiz challenge invites turned off.");
+    });
+}
+
+// Offline Storage
 async function refreshOfflineStats() {
     const el = document.getElementById("offlineStatsDisplay");
     if (!el || !window.OfflineAPI || typeof window.OfflineAPI.getOfflineStats !== "function") return;
@@ -1006,7 +1129,7 @@ async function refreshOfflineStats() {
     if (stats.count > 0) {
         el.innerText = `Offline Ready: ${stats.count} datasets (~${stats.approxMB} MB)${stats.grade ? " · " + stats.grade.toUpperCase() : ""}`;
     } else {
-        el.innerText = "Offline cache is empty. Tap Download / Sync Now while online.";
+        el.innerText = "Offline cache is empty. Tap Manage / Download Subjects while online.";
     }
 }
 
@@ -1017,9 +1140,7 @@ async function syncOfflineNow() {
         await window.openOfflineDownloadModal(grade);
     }
 }
-window.addEventListener("offlineDownloadFinished", () => {
-    refreshOfflineStats();
-});
+window.addEventListener("offlineDownloadFinished", () => { refreshOfflineStats(); });
 
 async function clearOfflineNow() {
     if (!confirm("Clear all downloaded offline quizzes? You will need internet to re-download them.")) return;
@@ -1035,17 +1156,25 @@ async function clearOfflineNow() {
     }
 }
 
-async function deleteMyAccount() {
-    if (!confirm("Are you sure you want to permanently delete your account? This cannot be undone.")) return;
-    const pwd = prompt("Enter your password to confirm account deletion:");
-    if (!pwd) return;
+// Delete Account Modal
+function openDeleteModal() {
+    document.getElementById("deleteModalErr").style.display = "none";
+    document.getElementById("deleteConfirmPassword").value = "";
+    document.getElementById("deleteAccountModal").style.display = "flex";
+}
 
-    const btn = document.getElementById("deleteAccountBtn");
-    const msg = document.getElementById("deleteAccountMsg");
+function closeDeleteModal() {
+    document.getElementById("deleteAccountModal").style.display = "none";
+}
+
+document.getElementById("deleteModalForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pwd = document.getElementById("deleteConfirmPassword").value;
+    const errEl = document.getElementById("deleteModalErr");
+    const btn = document.getElementById("confirmDeleteBtn");
+    errEl.style.display = "none";
     btn.disabled = true;
-    btn.innerText = "Deleting...";
-    msg.style.color = "#94a3b8";
-    msg.innerText = "Deleting your account and data...";
+    btn.textContent = "Deleting...";
 
     try {
         const hdrs = window.getAuthHeaders
@@ -1058,13 +1187,12 @@ async function deleteMyAccount() {
         });
         const data = await res.json();
         if (!res.ok) {
-            msg.style.color = "#f87171";
-            msg.innerText = data.error || "Failed to delete account.";
+            errEl.textContent = data.error || "Failed to delete account.";
+            errEl.style.display = "block";
             btn.disabled = false;
-            btn.innerText = "Delete My Account";
+            btn.textContent = "Delete Permanently";
             return;
         }
-
         if (window.OfflineAPI && typeof window.OfflineAPI.clearOfflineCache === "function") {
             try { await window.OfflineAPI.clearOfflineCache(); } catch (_) {}
         }
@@ -1073,32 +1201,19 @@ async function deleteMyAccount() {
         }
         localStorage.clear();
         window.location.href = "login.html";
-    } catch (e) {
-        msg.style.color = "#f87171";
-        msg.innerText = "Network error deleting account.";
+    } catch (_) {
+        errEl.textContent = "Network error deleting account.";
+        errEl.style.display = "block";
         btn.disabled = false;
-        btn.innerText = "Delete My Account";
-    }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-    refreshOfflineStats();
-    if (window.IS_ANDROID_APP) {
-        const updateSection = document.getElementById("appUpdateSection");
-        if (updateSection) updateSection.style.display = "block";
-
-        if (window.AppUpdater) {
-            const version = window.AppUpdater.getAppVersion();
-            document.getElementById("appVersionDisplay").innerText = version;
-        }
+        btn.textContent = "Delete Permanently";
     }
 });
 
+// App Updates
 function checkAppUpdate() {
     if (window.AppUpdater) {
         const btn = document.getElementById("checkUpdateBtn");
         const msg = document.getElementById("updateStatusMsg");
-
         btn.disabled = true;
         btn.innerText = "Checking...";
         msg.innerText = "";
@@ -1106,39 +1221,64 @@ function checkAppUpdate() {
         window.onUpdateCheckResult = function(status, message) {
             btn.disabled = false;
             btn.innerText = "Check for Updates";
-
-            if (status === 'error') {
-                msg.style.color = "#f87171";
-                msg.innerText = message;
-            } else if (status === 'no_update') {
-                msg.style.color = "var(--text-muted)";
-                msg.innerText = message;
-            } else if (status === 'downloading') {
+            if (status === 'error') { msg.style.color = "#f87171"; msg.innerText = message; }
+            else if (status === 'no_update') { msg.style.color = "var(--text-muted)"; msg.innerText = message; }
+            else if (status === 'downloading') {
                 msg.style.color = "#60a5fa";
                 btn.disabled = true;
                 btn.innerText = "Downloading...";
                 msg.innerText = message;
-            } else {
-                msg.style.color = "#34d399";
-                msg.innerText = message;
-            }
+            } else { msg.style.color = "#34d399"; msg.innerText = message; }
         };
-
         window.AppUpdater.checkForUpdates("onUpdateCheckResult");
     }
 }
 
-// Intercept standard window.IS_ANDROID_APP inject as well just in case
 window.onAndroidAppDetected = function() {
     const updateSection = document.getElementById("appUpdateSection");
     if (updateSection) updateSection.style.display = "block";
-
     if (window.AppUpdater) {
-        const version = window.AppUpdater.getAppVersion();
         const display = document.getElementById("appVersionDisplay");
-        if (display) display.innerText = version;
+        if (display) display.innerText = window.AppUpdater.getAppVersion();
     }
-}
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadProfile();
+    initNotificationSettings();
+    refreshOfflineStats();
+
+    if (window.IS_ANDROID_APP) {
+        window.onAndroidAppDetected();
+    }
+
+    const hamburger = document.getElementById('hamburger-menu');
+    const navMenu = document.getElementById('nav-menu');
+    if (hamburger && navMenu) {
+        const toggleMenu = () => navMenu.classList.toggle('active');
+        hamburger.addEventListener('click', toggleMenu);
+        hamburger.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMenu(); }
+        });
+        document.addEventListener('click', (e) => {
+            if (!hamburger.contains(e.target) && !navMenu.contains(e.target) && navMenu.classList.contains('active')) {
+                navMenu.classList.remove('active');
+            }
+        });
+    }
+});
 </script>
+
+<footer id="dynamic-footer">
+  <p>&copy; <span id="footer-year">2024</span> Dtech &bull; Preasx24</p>
+  <p>Empowering the youth through digital innovation</p>
+  <a href="terms.html">Terms of Service</a> | <a href="privacy.html">Privacy Policy</a> | <a href="delete_account.html">Delete Account</a>
+</footer>
+
+<script>
+    const currentYear = new Date().getFullYear();
+    document.getElementById('footer-year').textContent = `2020–${currentYear}`;
+</script>
+
 </body>
 </html>

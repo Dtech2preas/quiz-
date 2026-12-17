@@ -172,7 +172,10 @@ class MainActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AndroidTheme(this), "AndroidTheme")
         webView.addJavascriptInterface(AndroidReminders(this), "AndroidReminders")
-        NotificationHelper.scheduleWeeklyExamNotification(this)
+        val notifPrefs = getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        if (notifPrefs.getBoolean("is_new_quiz_alerts_enabled", true)) {
+            NotificationHelper.scheduleWeeklyExamNotification(this)
+        }
 
         val webSettings: WebSettings = webView.settings
         webSettings.javaScriptEnabled = true
@@ -502,6 +505,26 @@ class AndroidReminders(private val context: Context) {
             .apply()
 
         NotificationHelper.cancelDailyReminder(context)
+    }
+
+    @JavascriptInterface
+    fun enableNewQuizAlerts() {
+        val sharedPrefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        sharedPrefs.edit()
+            .putBoolean("is_new_quiz_alerts_enabled", true)
+            .apply()
+
+        NotificationHelper.scheduleWeeklyExamNotification(context)
+    }
+
+    @JavascriptInterface
+    fun disableNewQuizAlerts() {
+        val sharedPrefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        sharedPrefs.edit()
+            .putBoolean("is_new_quiz_alerts_enabled", false)
+            .apply()
+
+        NotificationHelper.cancelWeeklyExamNotification(context)
     }
 }
 

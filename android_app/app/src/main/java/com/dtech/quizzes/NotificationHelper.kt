@@ -82,4 +82,18 @@ object NotificationHelper {
             pendingIntent
         )
     }
+
+    fun cancelWeeklyExamNotification(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, NotificationReceiver::class.java).apply {
+            putExtra("NOTIFICATION_TYPE", "WEEKLY_EXAM")
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            2,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
+    }
 }
