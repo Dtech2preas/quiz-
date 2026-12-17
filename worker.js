@@ -3021,11 +3021,13 @@ async function hydrateHofBoardFromExisting(env, grade) {
     const currentWeek = getCurrentWeek();
     let raw = await env.RANK_KV.get(`leaderboard:${grade}:weekly:${currentWeek}`);
     let list = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list) || list.length === 0) {
+    list = (Array.isArray(list) ? list : []).filter(e => e && (e.xp || 0) > 0);
+    if (list.length === 0) {
       const ovRaw = await env.RANK_KV.get(`leaderboard:${grade}:overall`);
-      list = ovRaw ? JSON.parse(ovRaw) : [];
+      const ovList = ovRaw ? JSON.parse(ovRaw) : [];
+      list = (Array.isArray(ovList) ? ovList : []).filter(e => e && (e.xp || 0) > 0);
     }
-    if (!Array.isArray(list) || list.length === 0) return [];
+    if (list.length === 0) return [];
 
     const topEntries = list.slice(0, 15);
     const hydrated = await Promise.all(topEntries.map(async (entry) => {
