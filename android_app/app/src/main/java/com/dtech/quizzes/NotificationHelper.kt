@@ -13,7 +13,13 @@ import java.util.Calendar
 
 object NotificationHelper {
 
-    fun scheduleDailyReminder(context: Context, hour: Int, minute: Int) {
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return alarmManager.canScheduleExactAlarms()
+    }
+
+    fun scheduleDailyReminder(context: Context, hour: Int, minute: Int): Boolean {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, NotificationReceiver::class.java).apply {
             putExtra("NOTIFICATION_TYPE", "DAILY_REMINDER")
@@ -30,13 +36,14 @@ object NotificationHelper {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
 
         if (calendar.timeInMillis <= System.currentTimeMillis()) {
             calendar.add(Calendar.DAY_OF_YEAR, 1)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        if (canScheduleExactAlarms(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             try {
                 val showIntent = PendingIntent.getActivity(
                     context,
@@ -48,7 +55,8 @@ object NotificationHelper {
                     AlarmManager.AlarmClockInfo(calendar.timeInMillis, showIntent),
                     pendingIntent
                 )
-                return
+                return true
+            } catch (_: SecurityException) {
             } catch (_: Exception) {}
         }
 
@@ -57,6 +65,45 @@ object NotificationHelper {
             calendar.timeInMillis,
             pendingIntent
         )
+        return false
+    }
+
+    fun scheduleDelayedTestNotification(context: Context, delaySeconds: Int): Boolean {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, NotificationReceiver::class.java).apply {
+            putExtra("NOTIFICATION_TYPE", "TEST_DELAYED")
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            3,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val triggerAtMillis = System.currentTimeMillis() + (delaySeconds.coerceAtLeast(3) * 1000L)
+
+        if (canScheduleExactAlarms(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            try {
+                val showIntent = PendingIntent.getActivity(
+                    context,
+                    11,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                    pendingIntent
+                )
+                return true
+            } catch (_: SecurityException) {
+            } catch (_: Exception) {}
+        }
+
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            triggerAtMillis,
+            pendingIntent
+        )
+        return false
     }
 
     fun cancelDailyReminder(context: Context) {

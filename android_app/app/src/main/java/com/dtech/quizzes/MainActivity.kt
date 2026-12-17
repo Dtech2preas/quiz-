@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Message
 import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -486,7 +488,8 @@ class AndroidTheme(private val activity: AppCompatActivity) {
 
 class AndroidReminders(private val context: Context) {
     @JavascriptInterface
-    fun enableReminder(hour: Int, minute: Int) {
+    @JavascriptInterface
+    fun enableReminder(hour: Int, minute: Int): String {
         val sharedPrefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
         sharedPrefs.edit()
             .putBoolean("is_daily_reminder_enabled", true)
@@ -494,7 +497,8 @@ class AndroidReminders(private val context: Context) {
             .putInt("reminder_minute", minute)
             .apply()
 
-        NotificationHelper.scheduleDailyReminder(context, hour, minute)
+        val exact = NotificationHelper.scheduleDailyReminder(context, hour, minute)
+        return if (exact) "EXACT_OK" else "NEEDS_EXACT_PERMISSION"
     }
 
     @JavascriptInterface
@@ -528,12 +532,62 @@ class AndroidReminders(private val context: Context) {
     }
 
     @JavascriptInterface
+    fun canScheduleExactAlarms(): Boolean {
+        return NotificationHelper.canScheduleExactAlarms(context)
+    }
+
+    @JavascriptInterface
+    fun openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:" + context.packageName)
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                return
+            } catch (_: Exception) {}
+        }
+        openNotificationSettings()
+    }
+
+    @JavascriptInterface
+    fun areNotificationsEnabled(): Boolean {
+        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    @JavascriptInterface
+    fun openNotificationSettings() {
+        try {
+            val intent = Intent().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                } else {
+                    action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                    data = Uri.parse("package:" + context.packageName)
+                }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
     fun sendTestNotification() {
         NotificationHelper.showNotificationNow(
             context,
             "D-TECH Quizzes",
             "Notifications are working! You'll get reminders even when the app is closed."
         )
+    }
+
+    @JavascriptInterface
+    fun scheduleTestNotificationIn(seconds: Int): String {
+        val exact = NotificationHelper.scheduleDelayedTestNotification(context, seconds)
+        return if (exact) "EXACT_OK" else "NEEDS_EXACT_PERMISSION"
     }
 }
 

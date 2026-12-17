@@ -620,8 +620,16 @@ footer a:hover{ text-decoration:underline; }
             </label>
         </div>
 
+        <div id="notifPermissionBanner" style="display:none; background:rgba(245,158,11,0.12); border:1px solid #f59e0b; border-radius:8px; padding:12px; margin-bottom:0.75rem; font-size:0.86rem; color:#fde68a;">
+            <div id="notifPermissionText" style="margin-bottom:8px; line-height:1.45;"></div>
+            <button type="button" id="notifPermissionBtn" style="background:#f59e0b; color:#0f172a; padding:7px 14px; font-size:0.86rem;"></button>
+        </div>
+
         <div id="notifStatusMsg" class="inline-status"></div>
-        <button type="button" class="btn-outline" style="margin-top:0.75rem;" onclick="sendTestNotification()">Send Test Notification</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:0.75rem;">
+            <button type="button" class="btn-outline" onclick="sendTestNotification()">Send Test Notification</button>
+            <button type="button" id="delayedTestBtn" class="btn-outline" onclick="scheduleDelayedTest()">Test in 10s (Close App)</button>
+        </div>
     </section>
 
     <!-- 3. OFFLINE DOWNLOADS & STORAGE -->
@@ -1066,8 +1074,61 @@ function setNotifStatus(text, color = "#34d399") {
     el.textContent = text;
 }
 
+function checkAndroidNotifPermissions() {
+    const banner = document.getElementById("notifPermissionBanner");
+    const textEl = document.getElementById("notifPermissionText");
+    const btnEl = document.getElementById("notifPermissionBtn");
+    if (!banner || !window.AndroidReminders) return;
+
+    const notifOk = window.AndroidReminders.areNotificationsEnabled
+        ? window.AndroidReminders.areNotificationsEnabled()
+        : true;
+    const exactOk = window.AndroidReminders.canScheduleExactAlarms
+        ? window.AndroidReminders.canScheduleExactAlarms()
+        : true;
+
+    if (!notifOk) {
+        banner.style.display = "block";
+        banner.style.borderColor = "#ef4444";
+        banner.style.background = "rgba(239,68,68,0.12)";
+        banner.style.color = "#fecaca";
+        textEl.textContent = "Notifications are blocked for D-TECH Quizzes in Android Settings. Enable them to receive reminders.";
+        btnEl.textContent = "Open Notification Settings";
+        btnEl.onclick = () => window.AndroidReminders.openNotificationSettings && window.AndroidReminders.openNotificationSettings();
+        return;
+    }
+
+    if (!exactOk) {
+        banner.style.display = "block";
+        banner.style.borderColor = "#f59e0b";
+        banner.style.background = "rgba(245,158,11,0.12)";
+        banner.style.color = "#fde68a";
+        textEl.textContent = "Android requires the 'Alarms & reminders' permission for reminders to fire on time when the app is closed.";
+        btnEl.textContent = "Allow Exact Reminders";
+        btnEl.onclick = () => window.AndroidReminders.openExactAlarmSettings && window.AndroidReminders.openExactAlarmSettings();
+        return;
+    }
+
+    banner.style.display = "none";
+}
+
+function scheduleDelayedTest() {
+    if (!window.AndroidReminders || !window.AndroidReminders.scheduleTestNotificationIn) {
+        setNotifStatus("Closed-app alarm test is available in the Android app.", "#94a3b8");
+        return;
+    }
+    checkAndroidNotifPermissions();
+    const res = window.AndroidReminders.scheduleTestNotificationIn(10);
+    if (res === "EXACT_OK") {
+        setNotifStatus("Scheduled! Close the app now — you'll get a notification in 10 seconds.");
+    } else {
+        setNotifStatus("Tap 'Allow Exact Reminders' above first so Android doesn't delay closed-app alerts.", "#f59e0b");
+    }
+}
+
 async function sendTestNotification() {
     if (window.AndroidReminders && window.AndroidReminders.sendTestNotification) {
+        checkAndroidNotifPermissions();
         window.AndroidReminders.sendTestNotification();
         setNotifStatus("Test notification sent!");
         return;
@@ -1114,13 +1175,19 @@ function initNotificationSettings() {
         localStorage.setItem("dtech_daily_reminder_time", timeStr || "18:00");
         timeWrap.style.display = enabled ? "flex" : "none";
 
+        let exactStatus = "EXACT_OK";
         if (window.AndroidReminders) {
-            if (enabled) window.AndroidReminders.enableReminder(hour, minute);
+            if (enabled) exactStatus = window.AndroidReminders.enableReminder(hour, minute) || "EXACT_OK";
             else window.AndroidReminders.disableReminder();
+            checkAndroidNotifPermissions();
         } else if (enabled && "Notification" in window && Notification.permission === "default") {
             try { await Notification.requestPermission(); } catch (_) {}
         }
-        setNotifStatus(enabled ? `Daily reminder set for ${timeStr || "18:00"}.` : "Daily reminder turned off.");
+        if (enabled && exactStatus === "NEEDS_EXACT_PERMISSION") {
+            setNotifStatus(`Reminder saved for ${timeStr || "18:00"} — tap 'Allow Exact Reminders' above so it fires when closed.`, "#f59e0b");
+        } else {
+            setNotifStatus(enabled ? `Daily reminder set for ${timeStr || "18:00"}.` : "Daily reminder turned off.");
+        }
     }
 
     dailyToggle.addEventListener("change", () => applyDailyReminder(dailyToggle.checked, timeInput.value));
@@ -1274,7 +1341,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (window.IS_ANDROID_APP) {
         window.onAndroidAppDetected();
+        checkAndroidNotifPermissions();
     }
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && window.AndroidReminders) {
+            checkAndroidNotifPermissions();
+        }
+    });
 
     const hamburger = document.getElementById('hamburger-menu');
     const navMenu = document.getElementById('nav-menu');

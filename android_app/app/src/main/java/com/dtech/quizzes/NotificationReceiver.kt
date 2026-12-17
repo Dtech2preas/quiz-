@@ -71,6 +71,14 @@ class NotificationReceiver : BroadcastReceiver() {
             val hour = sharedPrefs.getInt("reminder_hour", 18)
             val minute = sharedPrefs.getInt("reminder_minute", 0)
             NotificationHelper.scheduleDailyReminder(context, hour, minute)
+        } else if (type == "TEST_DELAYED") {
+            NotificationHelper.showNotificationNow(
+                context,
+                "D-TECH Quizzes (Background Test)",
+                "Success! Closed-app notifications are working reliably.",
+                "https://quiz.dtech-services.co.za/profile.html",
+                1004
+            )
         }
     }
 }
