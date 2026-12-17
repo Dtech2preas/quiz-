@@ -436,7 +436,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <p id="personal-xp-message" style="font-size: 1rem; color: var(--text-muted);"></p>
             </div>
             <button onclick="window.location.href='dashboard.html'" style="margin-top: 1rem;">Back to Dashboard</button>
-            <button onclick="downloadCertificate(event)" style="background:var(--accent-blue); color:white; border:none; margin-left:1rem; margin-top: 1rem;">Download Certificate</button>
+            <button onclick="downloadCertificate(event)" style="background:var(--accent-blue); color:white; border:none; margin-left:1rem; margin-top: 1rem;">Download Result Card</button>
             <button onclick="goBackToList()" style="background:var(--option-bg); color:var(--text-main); border:1px solid var(--border-color); margin-left:1rem; margin-top: 1rem;">Back to Exams</button>
         </div>
 
@@ -1304,7 +1304,7 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
             });
 
             const dataUrl = canvas.toDataURL('image/png');
-            const filename = `Certificate_${subjectLabel.replace(/\s+/g, '_')}_Exam`;
+            const filename = `ResultCard_${subjectLabel.replace(/\s+/g, '_')}_Exam`;
 
             // Check if running inside Android App
             if (typeof AndroidDownloader !== 'undefined' && AndroidDownloader.saveBase64Image) {
@@ -1348,11 +1348,11 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 
         <div style="display: flex; justify-content: center; align-items: center; flex-direction: column;">
             <img src="logo.png" alt="D-TECH" style="height: 100px; margin-bottom: 20px;">
-            <h1 id="cert-title-header" style="font-size: 24px; color: #3b82f6; margin: 0; text-transform: uppercase; font-weight: bold; text-decoration: underline; letter-spacing: 1px;">D-TECH CERTIFICATE OF ACHIEVEMENT</h1>
+            <h1 id="cert-title-header" style="font-size: 24px; color: #3b82f6; margin: 0; text-transform: uppercase; font-weight: bold; text-decoration: underline; letter-spacing: 1px;">D-TECH WEEKLY EXAM RESULT CARD</h1>
         </div>
 
         <div style="margin-top: 30px;">
-            <p style="font-size: 18px; color: #333; margin-bottom: 20px; font-style: italic;">This certificate is proudly presented to</p>
+            <p style="font-size: 18px; color: #333; margin-bottom: 20px; font-style: italic;">Practice Performance Summary for</p>
             <h2 id="cert-name" style="font-size: 32px; color: #000; margin: 0 0 20px 0; font-weight: bold;">Student Name</h2>
 
             <p style="font-size: 16px; color: #333; margin-bottom: 15px;">In recognition of outstanding performance in:</p>

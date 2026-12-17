@@ -399,6 +399,18 @@ export default {
       if (request.method === "POST" && path === "/api/push/test") {
         return await handlePushTest(request, env, ctx);
       }
+      if (request.method === "POST" && path === "/api/bullet/submit-match") {
+        return await handleBulletSubmitMatch(request, env);
+      }
+      if (request.method === "GET" && path === "/api/bullet/leaderboard") {
+        return await handleGetBulletLeaderboard(request, env);
+      }
+      if (request.method === "GET" && path === "/api/hall-of-fame") {
+        return await handleGetHallOfFame(request, env);
+      }
+      if (request.method === "POST" && path === "/api/admin/snapshot-hof") {
+        return await handleAdminSnapshotHof(request, env);
+      }
       if (request.method === "POST" && path === "/api/batch-sync") {
         return await handleBatchSync(request, env, ctx);
       }
@@ -1246,11 +1258,26 @@ async function handleSubmitQuiz(request, env, ctx) {
   userData.topic_accuracy[topic].correct += correct_answers;
   userData.topic_accuracy[topic].total += total_questions;
 
+  const currentMonth = getCurrentMonthSAST();
+  if (userData.monthly_xp_month !== currentMonth) {
+    userData.monthly_xp_month = currentMonth;
+    userData.monthly_xp = 0;
+    userData.monthly_subjects_xp = {};
+  }
+  if (publicXpEarned > 0) {
+    userData.monthly_xp = (userData.monthly_xp || 0) + publicXpEarned;
+    if (!userData.monthly_subjects_xp) userData.monthly_subjects_xp = {};
+    if (normalizedSubject && normalizedSubject !== "batch") {
+      userData.monthly_subjects_xp[normalizedSubject] = (userData.monthly_subjects_xp[normalizedSubject] || 0) + publicXpEarned;
+    }
+  }
+
   await env.RANK_KV.put(`user:${user_id}`, JSON.stringify(userData));
 
   // Update leaderboards sequentially to prevent race conditions during high load
   if (publicXpEarned > 0) {
     await updateLeaderboards(env, userData, currentWeek, publicXpEarned, normalizedSubject);
+    await updateMonthlyLeaderboard(env, userData, currentMonth, normalizedSubject);
   }
 
   return jsonResponse({
@@ -2521,6 +2548,10 @@ async function handleScheduledPushReminders(env) {
         target_url: "https://quiz.dtech-services.co.za/weekly_quiz.html"
       });
     }
+
+    if (sast.getUTCDate() === 1 && sastHour === 0) {
+      await snapshotMonthHallOfFame(env, getPreviousMonthSAST());
+    }
   } catch (err) {
     console.error("Scheduled FCM reminder error:", err);
   }
@@ -2568,4 +2599,412 @@ async function handlePushTest(request, env, ctx) {
   } catch (err) {
     return jsonResponse({ success: false, topic, error: err.message }, 502);
   }
+}
+
+function getCurrentMonthSAST() {
+  const sast = new Date(Date.now() + 2 * 3600 * 1000);
+  const y = sast.getUTCFullYear();
+  const m = String(sast.getUTCMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+function getPreviousMonthSAST() {
+  const sast = new Date(Date.now() + 2 * 3600 * 1000);
+  let y = sast.getUTCFullYear();
+  let m = sast.getUTCMonth(); // 0-indexed -> previous month in 1-indexed
+  if (m === 0) {
+    y -= 1;
+    m = 12;
+  }
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+
+async function updateMonthlyLeaderboard(env, user, monthKey, subject) {
+  if (!user || !user.grade || !monthKey) return;
+  const key = `leaderboard_monthly_${user.grade}_${monthKey}`;
+  let board = [];
+  try {
+    const raw = await env.RANK_KV.get(key);
+    if (raw) board = JSON.parse(raw);
+  } catch (_) { board = []; }
+
+  const entry = {
+    user_id: user.user_id,
+    username: user.username,
+    name: user.name || "",
+    surname: user.surname || "",
+    school: user.school || "",
+    grade: user.grade,
+    monthly_xp: user.monthly_xp || 0,
+    accuracy: user.accuracy_percentage || 0,
+    quizzes_completed: user.quizzes_completed || 0,
+    monthly_subjects_xp: user.monthly_subjects_xp || {},
+    bullet_elo: user.bullet_elo || 1000,
+    bullet_wins: user.bullet_wins || 0,
+    study_streak_days: user.study_streak_days || 0
+  };
+
+  const idx = board.findIndex(x => x.user_id === user.user_id);
+  if (idx !== -1) board[idx] = entry;
+  else board.push(entry);
+
+  board.sort((a, b) => (b.monthly_xp || 0) - (a.monthly_xp || 0));
+  if (board.length > 50) board = board.slice(0, 50);
+  await env.RANK_KV.put(key, JSON.stringify(board));
+}
+
+async function updateBulletLeaderboard(env, user) {
+  if (!user || !user.user_id) return;
+  const makeEntry = () => ({
+    user_id: user.user_id,
+    username: user.username,
+    name: user.name || "",
+    surname: user.surname || "",
+    school: user.school || "",
+    grade: user.grade || "grade12",
+    bullet_elo: user.bullet_elo || 1000,
+    bullet_wins: user.bullet_wins || 0,
+    bullet_matches: user.bullet_matches || 0,
+    bullet_best_streak: user.bullet_best_streak || 0
+  });
+
+  const updateOne = async (key) => {
+    let board = [];
+    try {
+      const raw = await env.RANK_KV.get(key);
+      if (raw) board = JSON.parse(raw);
+    } catch (_) { board = []; }
+
+    const idx = board.findIndex(x => x.user_id === user.user_id);
+    if (idx !== -1) board[idx] = makeEntry();
+    else board.push(makeEntry());
+
+    board.sort((a, b) => (b.bullet_elo || 1000) - (a.bullet_elo || 1000) || (b.bullet_wins || 0) - (a.bullet_wins || 0));
+    if (board.length > 50) board = board.slice(0, 50);
+    await env.RANK_KV.put(key, JSON.stringify(board));
+  };
+
+  if (user.grade) await updateOne(`leaderboard_bullet_${user.grade}`);
+  await updateOne("leaderboard_bullet_global");
+}
+
+async function handleBulletSubmitMatch(request, env) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+
+  const user_id = body.user_id ? String(body.user_id).trim() : "";
+  const match_id = body.match_id ? String(body.match_id).trim() : "";
+  const subject = _sanitizeTopicPart(body.subject || "general");
+  const outcome = String(body.outcome || "").toLowerCase(); // "win" | "loss" | "draw" | "forfeit"
+  if (!user_id || !match_id || !["win", "loss", "draw", "forfeit"].includes(outcome)) {
+    return jsonResponse({ error: "user_id, match_id, and valid outcome are required" }, 400);
+  }
+
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
+
+  const userStr = await env.RANK_KV.get(`user:${user_id}`);
+  if (!userStr) return jsonResponse({ error: "User not found" }, 404);
+  const userData = JSON.parse(userStr);
+
+  if (!Array.isArray(userData.bullet_matches_recorded)) userData.bullet_matches_recorded = [];
+  if (userData.bullet_matches_recorded.includes(match_id)) {
+    return jsonResponse({
+      success: true,
+      already_recorded: true,
+      new_elo: userData.bullet_elo || 1000,
+      elo_delta: 0,
+      xp_awarded: 0,
+      points_awarded: 0,
+      bullet_wins: userData.bullet_wins || 0,
+      bullet_matches: userData.bullet_matches || 0,
+      bullet_streak: userData.bullet_streak || 0,
+      bullet_best_streak: userData.bullet_best_streak || 0
+    });
+  }
+
+  const oldElo = userData.bullet_elo || 1000;
+  const oppElo = Math.max(800, Math.min(2500, parseInt(body.opponent_elo || 1000, 10) || 1000));
+  const expected = 1 / (1 + Math.pow(10, (oppElo - oldElo) / 400));
+  const actual = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
+  let delta = Math.round(32 * (actual - expected));
+  if (outcome === "win") delta = Math.max(12, delta);
+  else if (outcome === "loss" || outcome === "forfeit") delta = Math.min(-12, Math.max(-25, delta));
+
+  const newElo = Math.max(800, oldElo + delta);
+  const actualDelta = newElo - oldElo;
+
+  userData.bullet_elo = newElo;
+  userData.bullet_matches = (userData.bullet_matches || 0) + 1;
+  if (outcome === "win") {
+    userData.bullet_wins = (userData.bullet_wins || 0) + 1;
+    userData.bullet_streak = (userData.bullet_streak || 0) + 1;
+    userData.bullet_best_streak = Math.max(userData.bullet_best_streak || 0, userData.bullet_streak);
+  } else if (outcome !== "draw") {
+    userData.bullet_streak = 0;
+  }
+
+  userData.bullet_matches_recorded.push(match_id);
+  if (userData.bullet_matches_recorded.length > 50) {
+    userData.bullet_matches_recorded = userData.bullet_matches_recorded.slice(-50);
+  }
+
+  const today = new Date().toISOString().split("T")[0];
+  if (userData.bullet_daily_date !== today) {
+    userData.bullet_daily_date = today;
+    userData.bullet_daily_count = 0;
+  }
+
+  let xpAwarded = 0;
+  let pointsAwarded = 0;
+  if (outcome !== "forfeit" && (userData.bullet_daily_count || 0) < 8) {
+    userData.bullet_daily_count = (userData.bullet_daily_count || 0) + 1;
+    xpAwarded = outcome === "win" ? 25 : (outcome === "draw" ? 15 : 10);
+    pointsAwarded = outcome === "win" ? 10 : (outcome === "draw" ? 5 : 0);
+  }
+
+  const currentWeek = getCurrentWeek();
+  const currentMonth = getCurrentMonthSAST();
+  if (xpAwarded > 0) {
+    userData.total_xp = (userData.total_xp || 0) + xpAwarded;
+    userData.personal_total_xp = (userData.personal_total_xp || 0) + xpAwarded;
+    if (!userData.subjects_xp) userData.subjects_xp = {};
+    if (subject && subject !== "general") {
+      userData.subjects_xp[subject] = (userData.subjects_xp[subject] || 0) + xpAwarded;
+    }
+    if (userData.last_week !== currentWeek) {
+      userData.weekly_xp = 0;
+      userData.last_week = currentWeek;
+    }
+    userData.weekly_xp = (userData.weekly_xp || 0) + xpAwarded;
+
+    if (userData.monthly_xp_month !== currentMonth) {
+      userData.monthly_xp_month = currentMonth;
+      userData.monthly_xp = 0;
+      userData.monthly_subjects_xp = {};
+    }
+    userData.monthly_xp = (userData.monthly_xp || 0) + xpAwarded;
+    if (subject && subject !== "general") {
+      if (!userData.monthly_subjects_xp) userData.monthly_subjects_xp = {};
+      userData.monthly_subjects_xp[subject] = (userData.monthly_subjects_xp[subject] || 0) + xpAwarded;
+    }
+  }
+  if (pointsAwarded > 0) {
+    userData.dtech_points = (userData.dtech_points || 0) + pointsAwarded;
+  }
+
+  await env.RANK_KV.put(`user:${user_id}`, JSON.stringify(userData));
+  await updateBulletLeaderboard(env, userData);
+  if (xpAwarded > 0) {
+    await updateLeaderboards(env, userData, currentWeek, xpAwarded, subject);
+    await updateMonthlyLeaderboard(env, userData, currentMonth, subject);
+  }
+
+  return jsonResponse({
+    success: true,
+    new_elo: newElo,
+    elo_delta: actualDelta,
+    xp_awarded: xpAwarded,
+    points_awarded: pointsAwarded,
+    bullet_wins: userData.bullet_wins || 0,
+    bullet_matches: userData.bullet_matches || 0,
+    bullet_streak: userData.bullet_streak || 0,
+    bullet_best_streak: userData.bullet_best_streak || 0
+  });
+}
+
+async function handleGetBulletLeaderboard(request, env) {
+  const url = new URL(request.url);
+  const grade = url.searchParams.get("grade") || "grade12";
+  const key = grade === "all" ? "leaderboard_bullet_global" : `leaderboard_bullet_${grade}`;
+  let board = [];
+  try {
+    const raw = await env.RANK_KV.get(key);
+    if (raw) board = JSON.parse(raw);
+  } catch (_) { board = []; }
+  return jsonResponse({ grade, leaderboard: board });
+}
+
+function _buildGradeHofFromBoards(monthKey, grade, monthlyBoard, bulletBoard) {
+  const categories = [];
+  const makeCertId = (catKey, uid) => `DTECH-${monthKey.replace("-", "")}-${grade.toUpperCase()}-${catKey.toUpperCase()}-${String(uid || "").slice(0, 6).toUpperCase()}`;
+
+  if (Array.isArray(monthlyBoard) && monthlyBoard.length > 0) {
+    const dux = monthlyBoard[0];
+    categories.push({
+      key: "dux",
+      badge: "🏆 Top Overall Learner (Grade Dux)",
+      title: "Grade Dux",
+      user_id: dux.user_id,
+      username: dux.username,
+      name: dux.name || "",
+      surname: dux.surname || "",
+      school: dux.school || "",
+      metric: `${dux.monthly_xp || 0} Monthly XP`,
+      cert_id: makeCertId("dux", dux.user_id)
+    });
+
+    const accCandidates = monthlyBoard.filter(u => (u.quizzes_completed || 0) >= 3);
+    if (accCandidates.length > 0) {
+      const star = accCandidates.slice().sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0) || (b.monthly_xp || 0) - (a.monthly_xp || 0))[0];
+      categories.push({
+        key: "accuracy_star",
+        badge: "🔥 Consistency & Accuracy Star",
+        title: "Accuracy Star",
+        user_id: star.user_id,
+        username: star.username,
+        name: star.name || "",
+        surname: star.surname || "",
+        school: star.school || "",
+        metric: `${star.accuracy || 0}% Accuracy`,
+        cert_id: makeCertId("acc", star.user_id)
+      });
+    }
+
+    const subjectBest = {};
+    for (const u of monthlyBoard) {
+      const subs = u.monthly_subjects_xp || {};
+      for (const [subKey, subXp] of Object.entries(subs)) {
+        if (subXp > 0 && (!subjectBest[subKey] || subXp > subjectBest[subKey].xp)) {
+          subjectBest[subKey] = { xp: subXp, user: u };
+        }
+      }
+    }
+    Object.keys(subjectBest).sort().forEach(subKey => {
+      const { xp, user } = subjectBest[subKey];
+      const niceSub = subKey.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      categories.push({
+        key: `subject_${subKey}`,
+        badge: `📚 Top ${niceSub} Scholar`,
+        title: `${niceSub} Scholar`,
+        user_id: user.user_id,
+        username: user.username,
+        name: user.name || "",
+        surname: user.surname || "",
+        school: user.school || "",
+        metric: `${xp} ${niceSub} XP`,
+        cert_id: makeCertId(subKey.slice(0, 6), user.user_id)
+      });
+    });
+  }
+
+  if (Array.isArray(bulletBoard) && bulletBoard.length > 0) {
+    const champ = bulletBoard[0];
+    categories.push({
+      key: "bullet_champ",
+      badge: "⚡ Bullet Arena Champion",
+      title: "Bullet Arena Champion",
+      user_id: champ.user_id,
+      username: champ.username,
+      name: champ.name || "",
+      surname: champ.surname || "",
+      school: champ.school || "",
+      metric: `${champ.bullet_elo || 1000} ELO (${champ.bullet_wins || 0} Wins)`,
+      cert_id: makeCertId("blt", champ.user_id)
+    });
+  }
+
+  return categories;
+}
+
+async function snapshotMonthHallOfFame(env, monthKey) {
+  if (!monthKey) return null;
+  const existing = await env.RANK_KV.get(`hof:${monthKey}`);
+  if (existing) return JSON.parse(existing);
+
+  const grades = ["grade12","grade11","grade10","grade9","grade8","grade7","grade6","grade5","grade4","grade3","grade2","grade1"];
+  const byGrade = {};
+  for (const g of grades) {
+    let monthlyBoard = [];
+    let bulletBoard = [];
+    try {
+      const mRaw = await env.RANK_KV.get(`leaderboard_monthly_${g}_${monthKey}`);
+      if (mRaw) monthlyBoard = JSON.parse(mRaw);
+    } catch (_) {}
+    try {
+      const bRaw = await env.RANK_KV.get(`leaderboard_bullet_${g}`);
+      if (bRaw) bulletBoard = JSON.parse(bRaw);
+    } catch (_) {}
+    const cats = _buildGradeHofFromBoards(monthKey, g, monthlyBoard, bulletBoard);
+    if (cats.length > 0) byGrade[g] = cats;
+  }
+
+  const snapshot = { month: monthKey, finalized_at: Date.now(), grades: byGrade };
+  await env.RANK_KV.put(`hof:${monthKey}`, JSON.stringify(snapshot));
+
+  let idx = [];
+  try {
+    const rawIdx = await env.RANK_KV.get("hof:months_index");
+    if (rawIdx) idx = JSON.parse(rawIdx);
+  } catch (_) {}
+  if (!idx.includes(monthKey)) {
+    idx.unshift(monthKey);
+    await env.RANK_KV.put("hof:months_index", JSON.stringify(idx));
+  }
+  return snapshot;
+}
+
+async function handleGetHallOfFame(request, env) {
+  const url = new URL(request.url);
+  const currentMonth = getCurrentMonthSAST();
+  const reqMonth = url.searchParams.get("month") || currentMonth;
+  const grade = url.searchParams.get("grade") || "grade12";
+
+  let archivedMonths = [];
+  try {
+    const rawIdx = await env.RANK_KV.get("hof:months_index");
+    if (rawIdx) archivedMonths = JSON.parse(rawIdx);
+  } catch (_) {}
+
+  const months = [currentMonth, ...archivedMonths.filter(m => m !== currentMonth)];
+
+  if (reqMonth !== currentMonth) {
+    const snapRaw = await env.RANK_KV.get(`hof:${reqMonth}`);
+    if (snapRaw) {
+      const snap = JSON.parse(snapRaw);
+      return jsonResponse({
+        months,
+        current_month: currentMonth,
+        active_month: reqMonth,
+        grade,
+        is_live_preview: false,
+        categories: (snap.grades && snap.grades[grade]) || []
+      });
+    }
+  }
+
+  let monthlyBoard = [];
+  let bulletBoard = [];
+  try {
+    const mRaw = await env.RANK_KV.get(`leaderboard_monthly_${grade}_${reqMonth}`);
+    if (mRaw) monthlyBoard = JSON.parse(mRaw);
+  } catch (_) {}
+  try {
+    const bRaw = await env.RANK_KV.get(`leaderboard_bullet_${grade}`);
+    if (bRaw) bulletBoard = JSON.parse(bRaw);
+  } catch (_) {}
+
+  return jsonResponse({
+    months,
+    current_month: currentMonth,
+    active_month: reqMonth,
+    grade,
+    is_live_preview: true,
+    categories: _buildGradeHofFromBoards(reqMonth, grade, monthlyBoard, bulletBoard)
+  });
+}
+
+async function handleAdminSnapshotHof(request, env) {
+  if (!isValidAdminSecret(request, null, env)) {
+    return jsonResponse({ error: "Unauthorized" }, 401);
+  }
+  let body = {};
+  try { body = await request.json(); } catch (_) {}
+  const monthKey = body.month || getPreviousMonthSAST();
+  const snap = await snapshotMonthHallOfFame(env, monthKey);
+  return jsonResponse({ success: true, snapshot: snap });
 }

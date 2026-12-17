@@ -481,6 +481,7 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
         </div>
         <div class="hero-right">
             <div class="mini-stats">
+                <span>ELO: <strong id="statElo">1000</strong></span>
                 <span>Wins: <strong id="statWins">0</strong></span>
                 <span>Matches: <strong id="statMatches">0</strong></span>
                 <span>Streak: <strong id="statStreak">0</strong></span>
@@ -523,6 +524,20 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
             </div>
         </section>
     </div>
+
+    <!-- GRADE BULLET RANKINGS -->
+    <section class="card" id="bulletRankingsCard" style="margin-top: 1.25rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.75rem;">
+            <div>
+                <h2 style="margin:0;">⚡ Grade Bullet Rankings</h2>
+                <p class="card-sub" style="margin:2px 0 0 0;">Top ELO competitors in your grade. Win matches to climb without risking your Study XP!</p>
+            </div>
+            <a href="hall_of_fame.html" class="settings-btn" style="border-color:#f59e0b; color:#fbbf24;">🏆 Monthly Hall of Fame</a>
+        </div>
+        <div id="bulletRankingsList" class="feed-list" style="max-height:280px;">
+            <div style="color:var(--text-muted); font-size:0.9rem;">Loading Bullet rankings...</div>
+        </div>
+    </section>
 
     <!-- LIVE MATCH VIEW -->
     <div id="matchView">
@@ -573,6 +588,8 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
                 </div>
             </div>
 
+            <div id="resultRewardBanner" style="display:none; max-width:460px; margin:0.75rem auto 0; padding:10px 14px; border-radius:10px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); font-size:0.92rem;"></div>
+
             <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin-top:1.25rem;">
                 <button type="button" class="btn-launch" style="width:auto; padding:12px 24px;" onclick="resetToLobby()">⚡ Play Again</button>
                 <a href="bullet_settings.html" class="settings-btn" style="padding:12px 20px;">⚙ Challenge Settings</a>
@@ -609,6 +626,7 @@ let currentQIdx = 0;
 let myScore = 0;
 let myAnswered = 0;
 let currentMatchId = null;
+let currentMatchSubject = "general";
 let currentMatchOpponentName = "Opponent";
 let resultRecorded = false;
 
@@ -638,17 +656,58 @@ function loadBulletPrefs() {
 
 function loadStats() {
     try {
-        return JSON.parse(localStorage.getItem("dtech_bullet_stats") || '{"wins":0,"matches":0,"streak":0}');
+        return JSON.parse(localStorage.getItem("dtech_bullet_stats") || '{"elo":1000,"wins":0,"matches":0,"streak":0}');
     } catch (_) {
-        return { wins: 0, matches: 0, streak: 0 };
+        return { elo: 1000, wins: 0, matches: 0, streak: 0 };
     }
 }
 
 function renderStats() {
     const st = loadStats();
+    const eloEl = document.getElementById("statElo");
+    if (eloEl) eloEl.textContent = st.elo || 1000;
     document.getElementById("statWins").textContent = st.wins || 0;
     document.getElementById("statMatches").textContent = st.matches || 0;
     document.getElementById("statStreak").textContent = st.streak || 0;
+}
+
+async function fetchBulletRankings() {
+    const listEl = document.getElementById("bulletRankingsList");
+    if (!listEl) return;
+    try {
+        const res = await fetch(`${API_URL}/api/bullet/leaderboard?grade=${encodeURIComponent(userGrade)}`);
+        const data = await res.json();
+        const board = Array.isArray(data.leaderboard) ? data.leaderboard : [];
+        if (board.length === 0) {
+            listEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem;">No ranked Bullet matches played in this grade yet — be the first!</div>`;
+            return;
+        }
+        listEl.innerHTML = "";
+        board.slice(0, 15).forEach((row, idx) => {
+            const item = document.createElement("div");
+            item.className = "challenge-item";
+            const left = document.createElement("div");
+            left.className = "challenge-meta";
+            const nameEl = document.createElement("div");
+            nameEl.className = "challenge-user";
+            nameEl.textContent = `#${idx + 1} ${row.username || "Learner"}${row.user_id === userId ? " (You)" : ""}`;
+            const subEl = document.createElement("div");
+            subEl.className = "challenge-topic";
+            subEl.textContent = `${row.bullet_wins || 0} Wins · ${row.bullet_matches || 0} Matches · Best Streak ${row.bullet_best_streak || 0}`;
+            left.appendChild(nameEl);
+            left.appendChild(subEl);
+
+            const eloBadge = document.createElement("span");
+            eloBadge.className = "pill pill-amber";
+            eloBadge.textContent = `⚡ ${row.bullet_elo || 1000} ELO`;
+
+            item.appendChild(left);
+            item.appendChild(eloBadge);
+            listEl.appendChild(item);
+        });
+    } catch (_) {
+        listEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem;">Could not load rankings right now.</div>`;
+    }
 }
 
 function playChime() {
@@ -936,7 +995,10 @@ async function acceptChallenge(lobbyId) {
 
 async function startMatch(lobby) {
     currentMatchId = lobby.match_id || lobby.id;
+    currentMatchSubject = lobby.subject || "general";
     resultRecorded = false;
+    const rankCard = document.getElementById("bulletRankingsCard");
+    if (rankCard) rankCard.style.display = "none";
     const mCfg = MODE_CONFIG[lobby.mode] || MODE_CONFIG.bullet60;
     const isP1 = lobby.player1 && lobby.player1.id === userId;
     currentMatchOpponentName = isP1
@@ -1112,6 +1174,44 @@ async function finishMatch() {
     document.getElementById("resultSubtitle").textContent = "Checking your opponent's final score...";
 }
 
+async function submitBulletOutcome(outcome) {
+    const banner = document.getElementById("resultRewardBanner");
+    try {
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        const res = await fetch(`${API_URL}/api/bullet/submit-match`, {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify({
+                user_id: userId,
+                match_id: currentMatchId,
+                subject: currentMatchSubject,
+                outcome
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            const st = {
+                elo: data.new_elo,
+                wins: data.bullet_wins,
+                matches: data.bullet_matches,
+                streak: data.bullet_streak
+            };
+            localStorage.setItem("dtech_bullet_stats", JSON.stringify(st));
+            renderStats();
+            fetchBulletRankings();
+            if (banner) {
+                const sign = data.elo_delta >= 0 ? "+" : "";
+                const xpPart = data.xp_awarded > 0 ? ` · +${data.xp_awarded} Study XP` : "";
+                const ptPart = data.points_awarded > 0 ? ` · +${data.points_awarded} D-TECH Points` : "";
+                banner.style.display = "block";
+                banner.innerHTML = `<strong style="color:${data.elo_delta >= 0 ? "#34d399" : "#fbbf24"};">⚡ ${sign}${data.elo_delta} ELO (${data.new_elo})</strong>${xpPart}${ptPart}`;
+            }
+        }
+    } catch (_) {}
+}
+
 function updateResultBoard(opp) {
     const oppScore = opp.score || 0;
     const oppDone = Boolean(opp.finished);
@@ -1125,8 +1225,10 @@ function updateResultBoard(opp) {
     const titleEl = document.getElementById("resultTitle");
     const subEl = document.getElementById("resultSubtitle");
     const stats = loadStats();
+    let outcome = "draw";
 
     if (myScore > oppScore) {
+        outcome = "win";
         titleEl.textContent = "🏆 VICTORY!";
         titleEl.style.color = "#34d399";
         subEl.textContent = `You defeated ${currentMatchOpponentName}!`;
@@ -1137,6 +1239,7 @@ function updateResultBoard(opp) {
             if (window.confetti) window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
         }
     } else if (myScore < oppScore) {
+        outcome = "loss";
         titleEl.textContent = "⚡ DEFEAT";
         titleEl.style.color = "#f87171";
         subEl.textContent = `${currentMatchOpponentName} edged ahead this round.`;
@@ -1145,6 +1248,7 @@ function updateResultBoard(opp) {
             stats.streak = 0;
         }
     } else {
+        outcome = "draw";
         titleEl.textContent = "🤝 DRAW!";
         titleEl.style.color = "#fbbf24";
         subEl.textContent = "Dead even! Run it back for the tiebreaker.";
@@ -1157,6 +1261,7 @@ function updateResultBoard(opp) {
         resultRecorded = true;
         localStorage.setItem("dtech_bullet_stats", JSON.stringify(stats));
         renderStats();
+        submitBulletOutcome(outcome);
     }
 }
 
@@ -1165,6 +1270,11 @@ function resetToLobby() {
     document.getElementById("resultView").style.display = "none";
     document.getElementById("matchView").style.display = "none";
     document.getElementById("lobbyView").style.display = "grid";
+    const rankCard = document.getElementById("bulletRankingsCard");
+    if (rankCard) rankCard.style.display = "block";
+    const banner = document.getElementById("resultRewardBanner");
+    if (banner) banner.style.display = "none";
+    fetchBulletRankings();
 }
 
 window.addEventListener("beforeunload", () => {
@@ -1200,9 +1310,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (window.OfflineAPI && typeof window.OfflineAPI.getProfile === "function") {
         try {
             const prof = await window.OfflineAPI.getProfile(userId);
-            if (prof && prof.username) myUsername = prof.username;
+            if (prof) {
+                if (prof.username) myUsername = prof.username;
+                const st = {
+                    elo: prof.bullet_elo || 1000,
+                    wins: prof.bullet_wins || 0,
+                    matches: prof.bullet_matches || 0,
+                    streak: prof.bullet_streak || 0
+                };
+                localStorage.setItem("dtech_bullet_stats", JSON.stringify(st));
+                renderStats();
+            }
         } catch (_) {}
     }
+    fetchBulletRankings();
 
     try {
         const res = await fetch("map.json");

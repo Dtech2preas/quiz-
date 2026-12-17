@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1120">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="app.webmanifest">
+<title>Monthly Hall of Fame - D-TECH Quizzes</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="dtech_cosmetics.js"></script>
+<script src="offline_engine.js"></script>
+<script src="register_sw.js"></script>
+
+<style>
+:root{
+    --bg-dark:#0b1120;
+    --bg-card:#1e293b;
+    --bg-panel:#0f172a;
+    --text-main:#f8fafc;
+    --text-muted:#94a3b8;
+    --accent-blue:#3b82f6;
+    --accent-gold:#f59e0b;
+    --accent-green:#10b981;
+    --border-color:#334155;
+}
+
+*{ box-sizing:border-box; }
+html, body{ width:100%; max-width:100%; overflow-x:hidden; }
+
+body{
+    font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    margin:0;
+    padding:0;
+    background:radial-gradient(circle at top center, rgba(245,158,11,0.12), transparent 45%), var(--bg-dark);
+    color:var(--text-main);
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+}
+
+header{
+    background:var(--bg-dark);
+    padding:1rem 2rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid var(--border-color);
+    position:sticky;
+    top:0;
+    z-index:100;
+}
+
+header > div{ display:flex; align-items:center; gap:1rem; min-width:0; }
+header h2{ margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+nav{ display:flex; gap:1.25rem; align-items:center; flex-wrap:wrap; }
+nav a{ color:var(--text-muted); text-decoration:none; font-weight:500; white-space:nowrap; }
+nav a:hover{ color:var(--accent-blue); }
+
+.hof-shell{
+    width:min(1000px, calc(100% - 1.5rem));
+    margin:1.5rem auto 2.5rem;
+}
+
+.hof-hero{
+    background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border:1px solid rgba(245,158,11,0.45);
+    border-radius:14px;
+    padding:1.5rem;
+    margin-bottom:1.25rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:1rem;
+    flex-wrap:wrap;
+    box-shadow:0 10px 30px rgba(0,0,0,0.4);
+}
+
+.hof-hero h1{
+    margin:0 0 0.35rem 0;
+    font-size:1.75rem;
+    color:#fbbf24;
+}
+.hof-hero p{
+    margin:0;
+    color:var(--text-muted);
+    font-size:0.93rem;
+}
+
+.controls-bar{
+    display:flex;
+    gap:0.75rem;
+    align-items:center;
+    flex-wrap:wrap;
+}
+
+select{
+    padding:10px 14px;
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    border-radius:8px;
+    color:var(--text-main);
+    font-size:0.95rem;
+    font-weight:600;
+}
+
+.archive-status{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:7px 14px;
+    border-radius:999px;
+    font-size:0.84rem;
+    font-weight:700;
+    margin-bottom:1.25rem;
+}
+.status-live{
+    background:rgba(59,130,246,0.14);
+    border:1px solid rgba(59,130,246,0.4);
+    color:#60a5fa;
+}
+.status-official{
+    background:rgba(16,185,129,0.14);
+    border:1px solid rgba(16,185,129,0.45);
+    color:#34d399;
+}
+
+.hof-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(290px, 1fr));
+    gap:1.1rem;
+}
+
+.winner-card{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:14px;
+    padding:1.3rem;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:0.9rem;
+    transition:transform 0.15s;
+}
+.winner-card:hover{ transform:translateY(-2px); }
+
+.winner-card.dux{
+    border-color:rgba(245,158,11,0.7);
+    background:linear-gradient(145deg, rgba(245,158,11,0.12), #1e293b 55%);
+}
+.winner-card.bullet{
+    border-color:rgba(59,130,246,0.6);
+}
+.winner-card.highlighted{
+    box-shadow:0 0 0 2px #fbbf24, 0 10px 25px rgba(245,158,11,0.25);
+}
+
+.cat-badge{
+    font-size:0.82rem;
+    font-weight:800;
+    color:#fbbf24;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+}
+
+.winner-name{
+    font-size:1.25rem;
+    font-weight:800;
+    color:#f8fafc;
+    margin:0.25rem 0 0.15rem 0;
+}
+.winner-school{
+    font-size:0.86rem;
+    color:var(--text-muted);
+}
+.winner-metric{
+    display:inline-block;
+    margin-top:0.55rem;
+    padding:4px 10px;
+    border-radius:999px;
+    background:var(--bg-panel);
+    border:1px solid var(--border-color);
+    color:#34d399;
+    font-size:0.82rem;
+    font-weight:700;
+}
+
+.btn-cert{
+    width:100%;
+    padding:10px 14px;
+    background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color:#0f172a;
+    border:none;
+    border-radius:8px;
+    font-weight:800;
+    font-size:0.9rem;
+    cursor:pointer;
+}
+.btn-cert:hover{ filter:brightness(1.06); }
+
+/* Certificate Modal */
+#certModal{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    z-index:10005;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+    overflow-y:auto;
+}
+
+.cert-modal-box{
+    background:var(--bg-card);
+    border:1px solid var(--border-color);
+    border-radius:14px;
+    padding:1.25rem;
+    max-width:680px;
+    width:100%;
+    text-align:center;
+}
+
+.official-cert{
+    background:linear-gradient(135deg, #fffdf7 0%, #fef9e7 100%);
+    color:#0f172a;
+    border:10px solid #1e293b;
+    outline:3px solid #d97706;
+    outline-offset:-7px;
+    border-radius:4px;
+    padding:28px 24px;
+    text-align:center;
+    position:relative;
+}
+
+.official-cert-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    margin-top:22px;
+    padding-top:14px;
+    border-top:1px solid #cbd5e1;
+    text-align:left;
+    gap:12px;
+}
+
+.hamburger{ display:none; flex-direction:column; cursor:pointer; gap:5px; z-index:101; flex-shrink:0; padding:0.25rem; }
+.hamburger div{ width:25px; height:3px; background-color:var(--text-main); border-radius:999px; }
+
+footer{
+    background-color:var(--bg-dark);
+    color:var(--text-muted);
+    text-align:center;
+    padding:1.5rem 1rem;
+    margin-top:auto;
+    border-top:1px solid var(--border-color);
+    font-size:0.9rem;
+}
+footer p{ margin:0.3rem 0; }
+footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
+
+@media (max-width: 768px){
+    header{ padding:0.85rem 1rem; gap:0.75rem; }
+    .hamburger{ display:flex; }
+    header h2{ font-size:1.05rem; }
+    nav{
+        display:none; flex-direction:column; position:absolute; top:100%; left:0; width:100%;
+        background-color:var(--bg-card); border-bottom:1px solid var(--border-color); padding:0.75rem 0; z-index:1000; gap:0.25rem;
+    }
+    nav.active{ display:flex; }
+    nav a{ width:calc(100% - 1rem); margin:0.25rem 0.5rem; padding:0.75rem 0.9rem; border-radius:6px; }
+    .hof-shell{ width:calc(100% - 1rem); margin:1rem auto 2rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div>
+        <div class="hamburger" id="hamburger-menu" aria-label="Menu" role="button" tabindex="0">
+            <div></div><div></div><div></div>
+        </div>
+        <img src="logo.png" alt="Dtech Logo" style="height: 30px; cursor: pointer;" onclick="window.location.href='dashboard.html'">
+        <h2>🏆 Hall of Fame</h2>
+    </div>
+    <nav id="nav-menu">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="subjects.html">Take a Quiz</a>
+        <a href="bullet.html">⚡ Bullet Arena</a>
+        <a href="hall_of_fame.html">🏆 Hall of Fame</a>
+        <a href="weekly_quiz.html">Weekly Exam</a>
+        <a href="leaderboard.html">Grade Leaderboards</a>
+        <a href="global_leaderboard.html">Global Leaderboard</a>
+        <a href="stats.html">Detailed Stats</a>
+        <a href="store.html">Store</a>
+        <a href="profile.html">Profile</a>
+        <a href="ecosystem.html">🌐 D-TECH Ecosystem</a>
+        <a href="login.html" onclick="localStorage.clear()">Logout</a>
+    </nav>
+</header>
+
+<main class="hof-shell">
+    <section class="hof-hero">
+        <div>
+            <h1>🏆 Monthly Hall of Fame</h1>
+            <p>Permanent public archive of top South African learners by grade, subject, and Bullet Arena mastery.</p>
+        </div>
+        <div class="controls-bar">
+            <select id="hofMonthSelect"></select>
+            <select id="hofGradeSelect">
+                <option value="grade12">Grade 12</option>
+                <option value="grade11">Grade 11</option>
+                <option value="grade10">Grade 10</option>
+                <option value="grade9">Grade 9</option>
+                <option value="grade8">Grade 8</option>
+                <option value="grade7">Grade 7</option>
+                <option value="grade6">Grade 6</option>
+                <option value="grade5">Grade 5</option>
+                <option value="grade4">Grade 4</option>
+                <option value="grade3">Grade 3</option>
+                <option value="grade2">Grade 2</option>
+                <option value="grade1">Grade 1</option>
+            </select>
+        </div>
+    </section>
+
+    <div id="archiveStatusPill" class="archive-status status-live">Loading Hall of Fame...</div>
+    <div id="hofGrid" class="hof-grid"></div>
+</main>
+
+<!-- OFFICIAL CERTIFICATE MODAL -->
+<div id="certModal">
+    <div class="cert-modal-box">
+        <div id="officialCertElement" class="official-cert">
+            <div style="font-size:12px; font-weight:700; letter-spacing:2px; color:#b45309; text-transform:uppercase;">The D-TECH Ecosystem · South Africa</div>
+            <h2 style="margin:6px 0 4px 0; font-size:22px; color:#0f172a; letter-spacing:1px;">OFFICIAL CERTIFICATE OF EXCELLENCE</h2>
+            <img src="logo.png" alt="D-TECH Logo" style="height:54px; margin:8px auto; display:block;">
+            <p style="margin:8px 0 4px 0; font-size:14px; color:#475569; font-style:italic;">Proudly awarded to</p>
+            <div id="certWinnerName" style="font-size:26px; font-weight:800; color:#1e3a8a; margin:4px 0;">Learner Name</div>
+            <div id="certWinnerSchool" style="font-size:13px; color:#475569; margin-bottom:10px;"></div>
+            <p style="margin:6px 0; font-size:14px; color:#1e293b;">For achieving <strong id="certCategoryTitle" style="color:#b45309;">Grade Dux</strong> in <strong id="certGradeMonth">Grade 12</strong></p>
+            <div id="certMetric" style="display:inline-block; background:#fef3c7; border:1px solid #f59e0b; color:#92400e; font-weight:700; font-size:13px; padding:4px 12px; border-radius:999px; margin-top:4px;"></div>
+
+            <div class="official-cert-footer">
+                <div>
+                    <div style="font-family:Georgia, serif; font-style:italic; font-size:16px; font-weight:700; color:#0f172a;">Jonas Mochebane</div>
+                    <div style="font-size:11px; color:#475569;">Founder &amp; CEO · The D-TECH Ecosystem</div>
+                    <div id="certIdDisplay" style="font-size:10px; color:#64748b; margin-top:4px;"></div>
+                </div>
+                <div style="text-align:center;">
+                    <div id="certQrBox" style="background:#fff; padding:4px; border:1px solid #cbd5e1; display:inline-block;"></div>
+                    <div style="font-size:9px; color:#64748b; margin-top:2px;">Scan to verify</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
+            <button type="button" class="btn-cert" style="width:auto; padding:10px 22px;" onclick="downloadOfficialCertificate()">Download Certificate (PNG)</button>
+            <button type="button" onclick="closeCertModal()" style="padding:10px 18px; background:#334155; color:#f8fafc; border:none; border-radius:8px; cursor:pointer; font-weight:600;">Close</button>
+        </div>
+    </div>
+</div>
+
+<footer id="dynamic-footer">
+  <p>&copy; <span id="footer-year">2024</span> Dtech &bull; Preasx24</p>
+  <p>Empowering the youth through digital innovation</p>
+  <a href="terms.html">Terms of Service</a> | <a href="privacy.html">Privacy Policy</a>
+</footer>
+
+<script>
+var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
+let activeData = null;
+let activeCertItem = null;
+
+function formatMonthLabel(ym) {
+    if (!ym || !ym.includes("-")) return ym;
+    const [y, m] = ym.split("-");
+    const names = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const idx = parseInt(m, 10) - 1;
+    return `${names[idx] || m} ${y}`;
+}
+
+async function loadHallOfFame(monthOverride) {
+    const monthSel = document.getElementById("hofMonthSelect");
+    const gradeSel = document.getElementById("hofGradeSelect");
+    const grade = gradeSel.value || "grade12";
+    const month = monthOverride !== undefined ? monthOverride : (monthSel.value || "");
+
+    const grid = document.getElementById("hofGrid");
+    grid.innerHTML = `<div style="color:var(--text-muted);">Loading achievements...</div>`;
+
+    try {
+        const qs = new URLSearchParams({ grade });
+        if (month) qs.set("month", month);
+        const res = await fetch(`${API_URL}/api/hall-of-fame?${qs.toString()}`);
+        const data = await res.json();
+        activeData = data;
+
+        const months = Array.isArray(data.months) ? data.months : [data.active_month];
+        monthSel.innerHTML = "";
+        months.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m;
+            opt.textContent = formatMonthLabel(m) + (m === data.current_month ? " (Live)" : "");
+            monthSel.appendChild(opt);
+        });
+        monthSel.value = data.active_month;
+
+        const pill = document.getElementById("archiveStatusPill");
+        if (data.is_live_preview) {
+            pill.className = "archive-status status-live";
+            pill.textContent = `Live ${formatMonthLabel(data.active_month)} Standings — Official certificates freeze on the 1st of next month`;
+        } else {
+            pill.className = "archive-status status-official";
+            pill.textContent = `Official Permanent Archive · ${formatMonthLabel(data.active_month)}`;
+        }
+
+        const categories = Array.isArray(data.categories) ? data.categories : [];
+        if (categories.length === 0) {
+            grid.innerHTML = `<div style="color:var(--text-muted);">No qualifying scores recorded yet for ${grade.toUpperCase()} in ${formatMonthLabel(data.active_month)}. Take a quiz or Bullet match to claim #1!</div>`;
+            return;
+        }
+
+        const highlightCert = new URLSearchParams(window.location.search).get("cert") || "";
+        grid.innerHTML = "";
+        categories.forEach(cat => {
+            const card = document.createElement("div");
+            card.className = "winner-card" + (cat.key === "dux" ? " dux" : (cat.key === "bullet_champ" ? " bullet" : "")) + (highlightCert && highlightCert === cat.cert_id ? " highlighted" : "");
+
+            const top = document.createElement("div");
+            const badge = document.createElement("div");
+            badge.className = "cat-badge";
+            badge.textContent = cat.badge;
+
+            const name = document.createElement("div");
+            name.className = "winner-name";
+            const fullName = [cat.name, cat.surname].filter(Boolean).join(" ").trim();
+            name.textContent = fullName ? `${fullName} (@${cat.username})` : `@${cat.username}`;
+
+            const school = document.createElement("div");
+            school.className = "winner-school";
+            school.textContent = cat.school || "Independent South African Learner";
+
+            const metric = document.createElement("div");
+            metric.className = "winner-metric";
+            metric.textContent = cat.metric;
+
+            top.appendChild(badge);
+            top.appendChild(name);
+            top.appendChild(school);
+            top.appendChild(metric);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn-cert";
+            btn.textContent = "🏅 View Official Certificate";
+            btn.addEventListener("click", () => openCertModal(cat));
+
+            card.appendChild(top);
+            card.appendChild(btn);
+            grid.appendChild(card);
+
+            if (highlightCert && highlightCert === cat.cert_id) {
+                openCertModal(cat);
+            }
+        });
+    } catch (_) {
+        grid.innerHTML = `<div style="color:#f87171;">Could not load Hall of Fame right now. Please try again.</div>`;
+    }
+}
+
+function openCertModal(cat) {
+    activeCertItem = cat;
+    const monthStr = formatMonthLabel(activeData?.active_month || "");
+    const gradeStr = (activeData?.grade || "grade12").replace("grade", "Grade ").toUpperCase();
+    const fullName = [cat.name, cat.surname].filter(Boolean).join(" ").trim();
+
+    document.getElementById("certWinnerName").textContent = fullName || `@${cat.username}`;
+    document.getElementById("certWinnerSchool").textContent = cat.school ? `${cat.school} · @${cat.username}` : `@${cat.username}`;
+    document.getElementById("certCategoryTitle").textContent = cat.title;
+    document.getElementById("certGradeMonth").textContent = `${gradeStr} · ${monthStr}`;
+    document.getElementById("certMetric").textContent = cat.metric;
+    document.getElementById("certIdDisplay").textContent = `Verification ID: ${cat.cert_id}`;
+
+    const qrBox = document.getElementById("certQrBox");
+    qrBox.innerHTML = "";
+    const verifyUrl = `https://quiz.dtech-services.co.za/hall_of_fame.html?month=${encodeURIComponent(activeData?.active_month || "")}&grade=${encodeURIComponent(activeData?.grade || "grade12")}&cert=${encodeURIComponent(cat.cert_id)}`;
+    if (window.QRCode) {
+        new QRCode(qrBox, { text: verifyUrl, width: 64, height: 64 });
+    }
+    document.getElementById("certModal").style.display = "flex";
+}
+
+function closeCertModal() {
+    document.getElementById("certModal").style.display = "none";
+}
+
+async function downloadOfficialCertificate() {
+    const el = document.getElementById("officialCertElement");
+    if (!el || !window.html2canvas) return;
+    const canvas = await html2canvas(el, { scale: 2, useCORS: true });
+    const dataUrl = canvas.toDataURL("image/png");
+    const fname = `Official_Certificate_${(activeCertItem?.cert_id || "DTECH")}.png`;
+
+    if (window.AndroidDownloader && window.AndroidDownloader.saveBase64Image) {
+        window.AndroidDownloader.saveBase64Image(dataUrl, fname.replace(".png", ""));
+        return;
+    }
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = fname;
+    a.click();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("footer-year").textContent = `2020–${new Date().getFullYear()}`;
+    const qs = new URLSearchParams(window.location.search);
+    const savedGrade = qs.get("grade") || localStorage.getItem("user_grade") || "grade12";
+    const gradeSel = document.getElementById("hofGradeSelect");
+    gradeSel.value = savedGrade;
+
+    loadHallOfFame(qs.get("month") || "");
+    document.getElementById("hofMonthSelect").addEventListener("change", () => loadHallOfFame());
+    gradeSel.addEventListener("change", () => loadHallOfFame());
+
+    const hamburger = document.getElementById("hamburger-menu");
+    const navMenu = document.getElementById("nav-menu");
+    if (hamburger && navMenu) {
+        const toggleMenu = () => navMenu.classList.toggle("active");
+        hamburger.addEventListener("click", toggleMenu);
+        hamburger.addEventListener("keypress", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMenu(); }
+        });
+        document.addEventListener("click", (e) => {
+            if (!hamburger.contains(e.target) && !navMenu.contains(e.target) && navMenu.classList.contains("active")) {
+                navMenu.classList.remove("active");
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>

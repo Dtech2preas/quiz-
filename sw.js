@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   '/subjects.html',
   '/bullet.html',
   '/bullet_settings.html',
+  '/hall_of_fame.html',
   '/test_run_grades.html',
   '/test_run_subjects.html',
   '/test_run_quiz.html',
