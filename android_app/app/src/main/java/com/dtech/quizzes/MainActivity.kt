@@ -488,7 +488,6 @@ class AndroidTheme(private val activity: AppCompatActivity) {
 
 class AndroidReminders(private val context: Context) {
     @JavascriptInterface
-    @JavascriptInterface
     fun enableReminder(hour: Int, minute: Int): String {
         val sharedPrefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
         sharedPrefs.edit()
