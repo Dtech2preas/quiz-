@@ -621,6 +621,7 @@ footer a:hover{ text-decoration:underline; }
         </div>
 
         <div id="notifStatusMsg" class="inline-status"></div>
+        <button type="button" class="btn-outline" style="margin-top:0.75rem;" onclick="sendTestNotification()">Send Test Notification</button>
     </section>
 
     <!-- 3. OFFLINE DOWNLOADS & STORAGE -->
@@ -1063,6 +1064,28 @@ function setNotifStatus(text, color = "#34d399") {
     if (!el) return;
     el.style.color = color;
     el.textContent = text;
+}
+
+async function sendTestNotification() {
+    if (window.AndroidReminders && window.AndroidReminders.sendTestNotification) {
+        window.AndroidReminders.sendTestNotification();
+        setNotifStatus("Test notification sent!");
+        return;
+    }
+    if ("Notification" in window) {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+            new Notification("D-TECH Quizzes", {
+                body: "Notifications are working!",
+                icon: "logo.png"
+            });
+            setNotifStatus("Browser test notification sent!");
+        } else {
+            setNotifStatus("Please allow notifications in your browser settings.", "#f87171");
+        }
+    } else {
+        setNotifStatus("Notifications are not supported on this browser.", "#f87171");
+    }
 }
 
 function initNotificationSettings() {

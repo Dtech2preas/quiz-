@@ -526,6 +526,15 @@ class AndroidReminders(private val context: Context) {
 
         NotificationHelper.cancelWeeklyExamNotification(context)
     }
+
+    @JavascriptInterface
+    fun sendTestNotification() {
+        NotificationHelper.showNotificationNow(
+            context,
+            "D-TECH Quizzes",
+            "Notifications are working! You'll get reminders even when the app is closed."
+        )
+    }
 }
 
 class AndroidOfflineBridge(private val context: Context) {

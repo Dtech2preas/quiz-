@@ -16,17 +16,7 @@ class NotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val type = intent.getStringExtra("NOTIFICATION_TYPE")
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        // Create Notification Channels
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val dailyChannel = NotificationChannel("DAILY_REMINDERS", "Daily Study Reminders", NotificationManager.IMPORTANCE_DEFAULT)
-            val weeklyChannel = NotificationChannel("WEEKLY_EXAMS", "Weekly Exams", NotificationManager.IMPORTANCE_HIGH)
-            val dtechChannel = NotificationChannel("DTECH_NOTIFICATIONS", "Future D-TECH Notifications", NotificationManager.IMPORTANCE_DEFAULT)
-
-            notificationManager.createNotificationChannel(dailyChannel)
-            notificationManager.createNotificationChannel(weeklyChannel)
-            notificationManager.createNotificationChannel(dtechChannel)
-        }
+        NotificationHelper.ensureChannels(notificationManager)
 
         if (type == "WEEKLY_EXAM") {
             val notifyIntent = Intent(context, MainActivity::class.java).apply {
@@ -36,11 +26,12 @@ class NotificationReceiver : BroadcastReceiver() {
             }
             val pendingIntent = PendingIntent.getActivity(context, 0, notifyIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-            val builder = NotificationCompat.Builder(context, "WEEKLY_EXAMS")
+            val builder = NotificationCompat.Builder(context, "WEEKLY_EXAMS_V2")
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("\uD83D\uDCDD New Weekly Exam Available!")
                 .setContentText("Test your knowledge before its rewards begin decreasing.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 
@@ -64,11 +55,12 @@ class NotificationReceiver : BroadcastReceiver() {
             )
             val randomMessage = messages[Random().nextInt(messages.size)]
 
-            val builder = NotificationCompat.Builder(context, "DAILY_REMINDERS")
+            val builder = NotificationCompat.Builder(context, "DAILY_REMINDERS_V2")
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("D-TECH Quizzes")
                 .setContentText(randomMessage)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
 

@@ -16,8 +16,9 @@ class BootReceiver : BroadcastReceiver() {
                 NotificationHelper.scheduleDailyReminder(context, hour, minute)
             }
 
-            // Always schedule weekly exams
-            NotificationHelper.scheduleWeeklyExamNotification(context)
+            if (sharedPrefs.getBoolean("is_new_quiz_alerts_enabled", true)) {
+                NotificationHelper.scheduleWeeklyExamNotification(context)
+            }
         }
     }
 }
