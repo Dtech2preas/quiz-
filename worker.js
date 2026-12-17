@@ -317,6 +317,7 @@ async function handleConsumeToken(request, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(handleScheduledSync(env));
+    ctx.waitUntil(handleScheduledPushReminders(env));
   },
 
   async fetch(request, env, ctx) {
@@ -394,6 +395,9 @@ export default {
       }
       if (request.method === "POST" && path === "/api/admin/push-new-quiz") {
         return await handleAdminPushNewQuiz(request, env);
+      }
+      if (request.method === "POST" && path === "/api/push/test") {
+        return await handlePushTest(request, env, ctx);
       }
       if (request.method === "POST" && path === "/api/batch-sync") {
         return await handleBatchSync(request, env, ctx);
@@ -2477,6 +2481,89 @@ async function handleAdminPushNewQuiz(request, env) {
       target_url: targetUrl,
       grade: cleanGrade
     });
+    return jsonResponse({ success: true, topic, ...pushRes });
+  } catch (err) {
+    return jsonResponse({ success: false, topic, error: err.message }, 502);
+  }
+}
+
+async function handleScheduledPushReminders(env) {
+  try {
+    if (!env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return;
+    const sast = new Date(Date.now() + 2 * 3600 * 1000);
+    const sastHour = sast.getUTCHours();
+    const sastMin = sast.getUTCMinutes();
+    const sastDay = sast.getUTCDay();
+    if (sastMin >= 5) return;
+
+    const hourStr = String(sastHour).padStart(2, "0");
+    const messages = [
+      "📚 Time to sharpen your knowledge!",
+      "🎯 Your next CAPS quiz is waiting!",
+      "🔥 Keep your learning streak alive!",
+      "📖 Complete today's quiz and climb the leaderboard!",
+      "🧠 Every quiz makes you stronger."
+    ];
+    const bodyText = messages[(sast.getUTCDate() + sastHour) % messages.length];
+
+    await sendFcmTopicPush(env, `daily_reminder_${hourStr}`, {
+      type: "DAILY_REMINDER",
+      title: "D-TECH Quizzes",
+      body: bodyText,
+      target_url: "https://quiz.dtech-services.co.za/subjects.html"
+    });
+
+    if (sastDay === 6 && sastHour === 10) {
+      await sendFcmTopicPush(env, "weekly_exams_all", {
+        type: "WEEKLY_EXAM",
+        title: "📝 New Weekly Exam Available!",
+        body: "Test your knowledge before its rewards begin decreasing.",
+        target_url: "https://quiz.dtech-services.co.za/weekly_quiz.html"
+      });
+    }
+  } catch (err) {
+    console.error("Scheduled FCM reminder error:", err);
+  }
+}
+
+async function handlePushTest(request, env, ctx) {
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ error: "Invalid JSON" }, 400);
+  }
+  const user_id = body.user_id ? String(body.user_id).trim() : "";
+  const authCheck = await requireOwnerAuth(request, env, user_id);
+  if (!authCheck.ok) return authCheck.response;
+
+  const cleanId = _sanitizeTopicPart(user_id);
+  if (!cleanId) {
+    return jsonResponse({ error: "Invalid user_id" }, 400);
+  }
+  const topic = `user_test_${cleanId}`;
+  const delaySec = Math.min(Math.max(parseInt(body.delay_seconds || 0, 10) || 0, 0), 12);
+  const payload = {
+    type: "TEST_PUSH",
+    title: "D-TECH Quizzes (FCM Push)",
+    body: "Success! Server FCM push woke your phone even with the app closed.",
+    target_url: "https://quiz.dtech-services.co.za/profile.html"
+  };
+
+  if (delaySec > 0) {
+    ctx.waitUntil((async () => {
+      try {
+        await new Promise(r => setTimeout(r, delaySec * 1000));
+        await sendFcmTopicPush(env, topic, payload);
+      } catch (err) {
+        console.error("Delayed test FCM error:", err);
+      }
+    })());
+    return jsonResponse({ success: true, scheduled_in_seconds: delaySec, topic });
+  }
+
+  try {
+    const pushRes = await sendFcmTopicPush(env, topic, payload);
     return jsonResponse({ success: true, topic, ...pushRes });
   } catch (err) {
     return jsonResponse({ success: false, topic, error: err.message }, 502);

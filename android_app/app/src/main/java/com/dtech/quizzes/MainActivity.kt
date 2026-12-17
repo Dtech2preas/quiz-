@@ -688,7 +688,40 @@ class AndroidPush(private val context: Context) {
         }
         if (desired.isNotBlank()) {
             try { fcm.subscribeToTopic(desired) } catch (_: Exception) {}
+            try { fcm.subscribeToTopic("weekly_exams_all") } catch (_: Exception) {}
+        } else {
+            try { fcm.unsubscribeFromTopic("weekly_exams_all") } catch (_: Exception) {}
         }
         prefs.edit().putString("subscribed_new_quiz_topic", desired).apply()
+    }
+
+    @JavascriptInterface
+    fun syncDailyReminderTopic(enabled: Boolean, hour: Int) {
+        val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        val desired = if (enabled && hour in 0..23) {
+            "daily_reminder_" + hour.toString().padStart(2, '0')
+        } else {
+            ""
+        }
+        val prev = prefs.getString("subscribed_daily_topic", "") ?: ""
+        val fcm = FirebaseMessaging.getInstance()
+        if (prev.isNotBlank() && prev != desired) {
+            try { fcm.unsubscribeFromTopic(prev) } catch (_: Exception) {}
+        }
+        if (desired.isNotBlank()) {
+            try { fcm.subscribeToTopic(desired) } catch (_: Exception) {}
+        }
+        prefs.edit().putString("subscribed_daily_topic", desired).apply()
+    }
+
+    @JavascriptInterface
+    fun syncSelfTestTopic(userId: String) {
+        val cleanId = sanitizeToken(userId)
+        if (cleanId.isBlank()) return
+        val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        prefs.edit().putString("current_user_id", userId.trim()).apply()
+        try {
+            FirebaseMessaging.getInstance().subscribeToTopic("user_test_${cleanId}")
+        } catch (_: Exception) {}
     }
 }

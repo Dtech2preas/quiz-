@@ -21,7 +21,11 @@ class DTechMessagingService : FirebaseMessagingService() {
             return
         }
 
-        val channelId = if (type == "NEW_QUIZ") "WEEKLY_EXAMS_V2" else "BULLET_CHALLENGES_V1"
+        val channelId = when (type) {
+            "DAILY_REMINDER", "TEST_PUSH" -> "DAILY_REMINDERS_V2"
+            "NEW_QUIZ", "WEEKLY_EXAM" -> "WEEKLY_EXAMS_V2"
+            else -> "BULLET_CHALLENGES_V1"
+        }
         NotificationHelper.showPushNotification(
             context = this,
             title = title,

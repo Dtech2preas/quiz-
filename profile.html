@@ -589,8 +589,26 @@ footer a:hover{ text-decoration:underline; }
                 <div class="setting-title">Daily Study Reminder</div>
                 <div class="setting-desc">Get a daily nudge to complete a quick quiz and keep your streak alive.</div>
                 <div id="dailyReminderTimeWrap" style="margin-top:0.55rem; display:none; align-items:center; gap:0.5rem;">
-                    <label for="dailyReminderTime" style="font-size:0.82rem; color:var(--text-muted);">Reminder time:</label>
-                    <input type="time" id="dailyReminderTime" value="18:00" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+                    <label for="dailyReminderTime" style="font-size:0.82rem; color:var(--text-muted);">Reminder time (SAST):</label>
+                    <select id="dailyReminderTime" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+                        <option value="06:00">06:00</option>
+                        <option value="07:00">07:00</option>
+                        <option value="08:00">08:00</option>
+                        <option value="09:00">09:00</option>
+                        <option value="10:00">10:00</option>
+                        <option value="11:00">11:00</option>
+                        <option value="12:00">12:00</option>
+                        <option value="13:00">13:00</option>
+                        <option value="14:00">14:00</option>
+                        <option value="15:00">15:00</option>
+                        <option value="16:00">16:00</option>
+                        <option value="17:00">17:00</option>
+                        <option value="18:00" selected>18:00</option>
+                        <option value="19:00">19:00</option>
+                        <option value="20:00">20:00</option>
+                        <option value="21:00">21:00</option>
+                        <option value="22:00">22:00</option>
+                    </select>
                 </div>
             </div>
             <label class="toggle-switch" aria-label="Toggle Daily Study Reminder">
@@ -1084,9 +1102,6 @@ function checkAndroidNotifPermissions() {
     const notifOk = window.AndroidReminders.areNotificationsEnabled
         ? window.AndroidReminders.areNotificationsEnabled()
         : true;
-    const exactOk = window.AndroidReminders.canScheduleExactAlarms
-        ? window.AndroidReminders.canScheduleExactAlarms()
-        : true;
 
     if (!notifOk) {
         banner.style.display = "block";
@@ -1099,31 +1114,36 @@ function checkAndroidNotifPermissions() {
         return;
     }
 
-    if (!exactOk) {
-        banner.style.display = "block";
-        banner.style.borderColor = "#f59e0b";
-        banner.style.background = "rgba(245,158,11,0.12)";
-        banner.style.color = "#fde68a";
-        textEl.textContent = "Android requires the 'Alarms & reminders' permission for reminders to fire on time when the app is closed.";
-        btnEl.textContent = "Allow Exact Reminders";
-        btnEl.onclick = () => window.AndroidReminders.openExactAlarmSettings && window.AndroidReminders.openExactAlarmSettings();
-        return;
-    }
-
     banner.style.display = "none";
 }
 
-function scheduleDelayedTest() {
-    if (!window.AndroidReminders || !window.AndroidReminders.scheduleTestNotificationIn) {
-        setNotifStatus("Closed-app alarm test is available in the Android app.", "#94a3b8");
+async function scheduleDelayedTest() {
+    if (!window.AndroidPush) {
+        setNotifStatus("Closed-app FCM push test is available in the updated Android app.", "#94a3b8");
         return;
     }
     checkAndroidNotifPermissions();
-    const res = window.AndroidReminders.scheduleTestNotificationIn(10);
-    if (res === "EXACT_OK") {
-        setNotifStatus("Scheduled! Close the app now — you'll get a notification in 10 seconds.");
-    } else {
-        setNotifStatus("Tap 'Allow Exact Reminders' above first so Android doesn't delay closed-app alerts.", "#f59e0b");
+    try {
+        if (window.AndroidPush.syncSelfTestTopic) {
+            window.AndroidPush.syncSelfTestTopic(userId);
+        }
+        setNotifStatus("Scheduling server FCM push in 10 seconds...");
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        const res = await fetch(`${API_URL}/api/push/test`, {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify({ user_id: userId, delay_seconds: 10 })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            setNotifStatus("Scheduled! Close the app now — a Google FCM push will wake your phone in 10s.");
+        } else {
+            setNotifStatus(data.error || "Could not schedule FCM test push.", "#f87171");
+        }
+    } catch (_) {
+        setNotifStatus("Network error scheduling FCM test push.", "#f87171");
     }
 }
 
@@ -1158,37 +1178,46 @@ function initNotificationSettings() {
     const bulletToggle = document.getElementById("toggleBulletChallenges");
 
     const dailyEnabled = localStorage.getItem("dtech_daily_reminder_enabled") === "true";
-    const savedTime = localStorage.getItem("dtech_daily_reminder_time") || "18:00";
+    const rawSavedTime = localStorage.getItem("dtech_daily_reminder_time") || "18:00";
+    const savedHour = String(rawSavedTime.split(":")[0] || "18").padStart(2, "0");
+    const savedTime = `${savedHour}:00`;
     const newQuizEnabled = localStorage.getItem("dtech_new_quiz_alerts") !== "false";
     const bulletEnabled = localStorage.getItem("dtech_bullet_challenges") === "true";
 
     dailyToggle.checked = dailyEnabled;
-    timeInput.value = savedTime;
+    timeInput.value = Array.from(timeInput.options).some(o => o.value === savedTime) ? savedTime : "18:00";
     timeWrap.style.display = dailyEnabled ? "flex" : "none";
     newQuizToggle.checked = newQuizEnabled;
     bulletToggle.checked = bulletEnabled;
 
+    if (window.AndroidPush) {
+        const grade = localStorage.getItem("user_grade") || "grade12";
+        try {
+            if (window.AndroidPush.syncSelfTestTopic) window.AndroidPush.syncSelfTestTopic(userId);
+            if (window.AndroidPush.syncDailyReminderTopic) window.AndroidPush.syncDailyReminderTopic(dailyEnabled, parseInt(savedHour, 10) || 18);
+            if (window.AndroidPush.syncNewQuizTopic) window.AndroidPush.syncNewQuizTopic(grade, newQuizEnabled);
+        } catch (_) {}
+    }
+
     async function applyDailyReminder(enabled, timeStr) {
-        const [hStr, mStr] = (timeStr || "18:00").split(":");
+        const [hStr] = (timeStr || "18:00").split(":");
         const hour = parseInt(hStr, 10) || 18;
-        const minute = parseInt(mStr, 10) || 0;
+        const normTime = `${String(hour).padStart(2, "0")}:00`;
         localStorage.setItem("dtech_daily_reminder_enabled", String(enabled));
-        localStorage.setItem("dtech_daily_reminder_time", timeStr || "18:00");
+        localStorage.setItem("dtech_daily_reminder_time", normTime);
         timeWrap.style.display = enabled ? "flex" : "none";
 
-        let exactStatus = "EXACT_OK";
+        if (window.AndroidPush && window.AndroidPush.syncDailyReminderTopic) {
+            try { window.AndroidPush.syncDailyReminderTopic(enabled, hour); } catch (_) {}
+        }
         if (window.AndroidReminders) {
-            if (enabled) exactStatus = window.AndroidReminders.enableReminder(hour, minute) || "EXACT_OK";
+            if (enabled) window.AndroidReminders.enableReminder(hour, 0);
             else window.AndroidReminders.disableReminder();
             checkAndroidNotifPermissions();
         } else if (enabled && "Notification" in window && Notification.permission === "default") {
             try { await Notification.requestPermission(); } catch (_) {}
         }
-        if (enabled && exactStatus === "NEEDS_EXACT_PERMISSION") {
-            setNotifStatus(`Reminder saved for ${timeStr || "18:00"} — tap 'Allow Exact Reminders' above so it fires when closed.`, "#f59e0b");
-        } else {
-            setNotifStatus(enabled ? `Daily reminder set for ${timeStr || "18:00"}.` : "Daily reminder turned off.");
-        }
+        setNotifStatus(enabled ? `Daily reminder set for ${normTime} SAST (via push).` : "Daily reminder turned off.");
     }
 
     dailyToggle.addEventListener("change", () => applyDailyReminder(dailyToggle.checked, timeInput.value));
