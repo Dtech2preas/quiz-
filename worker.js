@@ -1397,10 +1397,25 @@ async function handleSubmitWeeklyExam(request, env, ctx) {
   const today = new Date().toISOString().split('T')[0];
   userData.last_active_date = today;
 
+  const currentMonth = getCurrentMonthSAST();
+  if (userData.monthly_xp_month !== currentMonth) {
+    userData.monthly_xp_month = currentMonth;
+    userData.monthly_xp = 0;
+    userData.monthly_subjects_xp = {};
+  }
+  if (examXpEarned > 0) {
+    userData.monthly_xp = (userData.monthly_xp || 0) + examXpEarned;
+    if (!userData.monthly_subjects_xp) userData.monthly_subjects_xp = {};
+    if (normalizedSubject && normalizedSubject !== "batch") {
+      userData.monthly_subjects_xp[normalizedSubject] = (userData.monthly_subjects_xp[normalizedSubject] || 0) + examXpEarned;
+    }
+  }
+
   await env.RANK_KV.put(`user:${user_id}`, JSON.stringify(userData));
 
   if (examXpEarned > 0) {
     await updateLeaderboards(env, userData, currentWeek, examXpEarned, normalizedSubject);
+    await updateMonthlyLeaderboard(env, userData, currentMonth, normalizedSubject);
   }
 
   return jsonResponse({
@@ -2983,6 +2998,9 @@ async function handleGetHallOfFame(request, env) {
     const mRaw = await env.RANK_KV.get(`leaderboard_monthly_${grade}_${reqMonth}`);
     if (mRaw) monthlyBoard = JSON.parse(mRaw);
   } catch (_) {}
+  if (monthlyBoard.length === 0) {
+    monthlyBoard = await hydrateHofBoardFromExisting(env, grade);
+  }
   try {
     const bRaw = await env.RANK_KV.get(`leaderboard_bullet_${grade}`);
     if (bRaw) bulletBoard = JSON.parse(bRaw);
@@ -2996,6 +3014,54 @@ async function handleGetHallOfFame(request, env) {
     is_live_preview: true,
     categories: _buildGradeHofFromBoards(reqMonth, grade, monthlyBoard, bulletBoard)
   });
+}
+
+async function hydrateHofBoardFromExisting(env, grade) {
+  try {
+    const currentWeek = getCurrentWeek();
+    let raw = await env.RANK_KV.get(`leaderboard:${grade}:weekly:${currentWeek}`);
+    let list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list) || list.length === 0) {
+      const ovRaw = await env.RANK_KV.get(`leaderboard:${grade}:overall`);
+      list = ovRaw ? JSON.parse(ovRaw) : [];
+    }
+    if (!Array.isArray(list) || list.length === 0) return [];
+
+    const topEntries = list.slice(0, 15);
+    const hydrated = await Promise.all(topEntries.map(async (entry) => {
+      if (!entry || !entry.user_id) return null;
+      try {
+        const uRaw = await env.RANK_KV.get(`user:${entry.user_id}`);
+        if (!uRaw) return null;
+        const u = JSON.parse(uRaw);
+        const xpVal = entry.xp || u.total_xp || 0;
+        if (xpVal <= 0) return null;
+        return {
+          user_id: u.user_id,
+          username: u.username,
+          name: u.name || "",
+          surname: u.surname || "",
+          school: u.school || "",
+          grade: u.grade || grade,
+          monthly_xp: xpVal,
+          accuracy: u.accuracy_percentage || 0,
+          quizzes_completed: u.quizzes_completed || 0,
+          monthly_subjects_xp: u.subjects_xp || {},
+          bullet_elo: u.bullet_elo || 1000,
+          bullet_wins: u.bullet_wins || 0,
+          study_streak_days: u.study_streak_days || 0
+        };
+      } catch (_) {
+        return null;
+      }
+    }));
+
+    return hydrated
+      .filter(Boolean)
+      .sort((a, b) => (b.monthly_xp || 0) - (a.monthly_xp || 0));
+  } catch (_) {
+    return [];
+  }
 }
 
 async function handleAdminSnapshotHof(request, env) {
