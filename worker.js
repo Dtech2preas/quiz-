@@ -1098,6 +1098,11 @@ async function handleGetPublicUser(request, env, path) {
     correct_answers: userData.correct_answers || 0,
     accuracy_percentage: userData.accuracy_percentage || 0,
     study_streak_days: userData.study_streak_days || 0,
+    bullet_elo: userData.bullet_elo || 1000,
+    bullet_wins: userData.bullet_wins || 0,
+    bullet_matches: userData.bullet_matches || 0,
+    bullet_streak: userData.bullet_streak || 0,
+    bullet_best_streak: userData.bullet_best_streak || 0,
     topic_accuracy: userData.topic_accuracy || {},
     completed_weekly_exams: userData.completed_weekly_exams || {},
     equipped_cosmetics: userData.equipped_cosmetics || {}
