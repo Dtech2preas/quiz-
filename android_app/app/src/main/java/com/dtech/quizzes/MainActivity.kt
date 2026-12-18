@@ -648,6 +648,13 @@ class AndroidPush(private val context: Context) {
     }
 
     @JavascriptInterface
+    fun setBulletBusy(busy: Boolean) {
+        val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
+        // Auto-expires after 4 minutes so a crashed match can never silence challenges forever
+        prefs.edit().putLong("bullet_busy_until", if (busy) System.currentTimeMillis() + 4 * 60 * 1000L else 0L).apply()
+    }
+
+    @JavascriptInterface
     fun syncBulletTopics(userId: String, grade: String, enabled: Boolean, subjectsCsv: String) {
         val prefs = context.getSharedPreferences("AppPrefs", Context.MODE_PRIVATE)
         if (userId.isNotBlank()) {

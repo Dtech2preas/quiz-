@@ -1145,6 +1145,7 @@ async function acceptChallenge(lobbyId) {
 
 async function startMatch(lobby) {
     hideBulletLoading();
+    setBulletBusy(true);
     currentMatchId = lobby.match_id || lobby.id;
     currentMatchSubject = lobby.subject || "general";
     currentMatchMode = lobby.mode || selectedMode;
@@ -1316,6 +1317,7 @@ async function handleAnswer(clickedBtn, chosen, correct) {
 }
 
 async function finishMatch() {
+    setBulletBusy(false);
     if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
     await syncMyMatchState(true);
 
@@ -1429,6 +1431,14 @@ function updateResultBoard(opp) {
     finalizeBulletMatch(oppScore);
 }
 
+function setBulletBusy(busy) {
+    try {
+        if (window.AndroidPush && window.AndroidPush.setBulletBusy) {
+            window.AndroidPush.setBulletBusy(Boolean(busy));
+        }
+    } catch (_) {}
+}
+
 function playAgainChallenge() {
     const sub = currentMatchSubject;
     const mode = currentMatchMode || selectedMode;
@@ -1437,6 +1447,7 @@ function playAgainChallenge() {
 }
 
 function resetToLobby() {
+    setBulletBusy(false);
     if (!resultRecorded && currentMatchId) {
         finalizeBulletMatch(lastOppScore);
     }
@@ -1531,13 +1542,34 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fbReady = await waitForFirebase();
     if (fbReady) {
         const lobbiesRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}`);
+        let pendingAcceptTimer = null;
+        if (pendingAcceptLobby) {
+            showBulletLoading("⚡ Opening challenge...");
+            pendingAcceptTimer = setTimeout(() => {
+                if (pendingAcceptLobby) {
+                    pendingAcceptLobby = "";
+                    hideBulletLoading();
+                    showChainBanner("That challenge was already accepted or has expired. Send your own challenge below!");
+                }
+            }, 9000);
+        }
         window.firebaseOnValue(lobbiesRef, (snap) => {
             latestLobbies = snap.val() || {};
             renderIncomingFeed();
-            if (pendingAcceptLobby && latestLobbies[pendingAcceptLobby]) {
-                const targetId = pendingAcceptLobby;
-                pendingAcceptLobby = "";
-                acceptChallenge(targetId);
+            if (pendingAcceptLobby) {
+                const lobby = latestLobbies[pendingAcceptLobby];
+                if (lobby && lobby.status === "open") {
+                    const targetId = pendingAcceptLobby;
+                    pendingAcceptLobby = "";
+                    if (pendingAcceptTimer) { clearTimeout(pendingAcceptTimer); pendingAcceptTimer = null; }
+                    if (currentMatchId && !resultRecorded) { hideBulletLoading(); return; }
+                    acceptChallenge(targetId);
+                } else if (lobby && lobby.status !== "open") {
+                    pendingAcceptLobby = "";
+                    if (pendingAcceptTimer) { clearTimeout(pendingAcceptTimer); pendingAcceptTimer = null; }
+                    hideBulletLoading();
+                    showChainBanner("That challenge was already accepted. Send your own challenge below!");
+                }
             }
         });
     } else {

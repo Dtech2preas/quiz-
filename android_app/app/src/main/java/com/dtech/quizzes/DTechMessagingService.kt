@@ -20,6 +20,10 @@ class DTechMessagingService : FirebaseMessagingService() {
         if (senderId.isNotBlank() && senderId == currentUserId) {
             return
         }
+        // Only default suppression: don't interrupt a player who is mid-challenge
+        if (type == "BULLET_CHALLENGE" && sharedPrefs.getLong("bullet_busy_until", 0L) > System.currentTimeMillis()) {
+            return
+        }
 
         val channelId = when (type) {
             "DAILY_REMINDER", "TEST_PUSH" -> "DAILY_REMINDERS_V2"
