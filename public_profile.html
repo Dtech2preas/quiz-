@@ -635,6 +635,28 @@
         </div>
     </div>
 
+    <div style="margin-top: 1.5rem; margin-bottom: 1.5rem;">
+        <h3 style="margin-bottom: 0.75rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border-color); color: #fbbf24;">⚡ Bullet Arena Stats</h3>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>Bullet ELO</h3>
+                <p class="highlight" style="color: #fbbf24;" id="stat-bullet-elo">1000</p>
+            </div>
+            <div class="stat-card">
+                <h3>Bullet Wins</h3>
+                <p class="highlight" style="color: var(--accent-green);" id="stat-bullet-wins">0</p>
+            </div>
+            <div class="stat-card">
+                <h3>Bullet Matches</h3>
+                <p id="stat-bullet-matches">0</p>
+            </div>
+            <div class="stat-card">
+                <h3>Best Streak</h3>
+                <p id="stat-bullet-streak">0</p>
+            </div>
+        </div>
+    </div>
+
     <div id="mastery-section">
         <h3 style="margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-color);">Top Mastery Topics</h3>
         <div id="mastery-container"></div>
@@ -774,6 +796,10 @@
             document.getElementById("stat-personal-xp").textContent = data.personal_total_xp || 0;
             document.getElementById("stat-accuracy").textContent = `${data.accuracy_percentage || 0}%`;
             document.getElementById("stat-questions").textContent = data.questions_answered || 0;
+            document.getElementById("stat-bullet-elo").textContent = data.bullet_elo || 1000;
+            document.getElementById("stat-bullet-wins").textContent = data.bullet_wins || 0;
+            document.getElementById("stat-bullet-matches").textContent = data.bullet_matches || 0;
+            document.getElementById("stat-bullet-streak").textContent = data.bullet_best_streak || data.bullet_streak || 0;
 
             const masteryContainer = document.getElementById("mastery-container");
             masteryContainer.innerHTML = "";
