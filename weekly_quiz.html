@@ -562,21 +562,26 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 
             const currentWeekStr = getWeekNumber(new Date());
 
-            // Helper to get beautiful month/week text
+            // Helper to get exact calendar month/week from ISO week ("YYYY-Www")
             function getMonthAndWeek(weekStr) {
                 const parts = weekStr.split('-W');
                 if (parts.length !== 2) return { month: "Unknown", week: weekStr };
-                const year = parts[0];
+                const isoYear = parseInt(parts[0], 10);
                 const weekNum = parseInt(parts[1], 10);
 
-                const monthIndex = Math.floor((weekNum - 1) / 4);
-                const weekInMonth = ((weekNum - 1) % 4) + 1;
+                // ISO week 1 always contains Jan 4; compute the Thursday of the target ISO week
+                const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+                const jan4Day = jan4.getUTCDay() || 7; // Mon=1..Sun=7
+                const week1Monday = new Date(jan4.getTime() - (jan4Day - 1) * 86400000);
+                const targetThursday = new Date(week1Monday.getTime() + ((weekNum - 1) * 7 + 3) * 86400000);
 
                 const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-                const safeMonthIndex = monthIndex % 12;
+                const actualYear = targetThursday.getUTCFullYear();
+                const actualMonth = targetThursday.getUTCMonth();
+                const weekInMonth = Math.ceil(targetThursday.getUTCDate() / 7);
 
                 return {
-                    month: `${months[safeMonthIndex]} ${year}`,
+                    month: `${months[actualMonth]} ${actualYear}`,
                     week: `Week ${weekInMonth}`
                 };
             }
