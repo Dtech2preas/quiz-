@@ -932,7 +932,23 @@ async function sendChallenge(overrideSubject, overrideMode) {
         };
 
         const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${lobbyId}`);
-        await window.firebaseSet(lobbyRef, lobbyData);
+        try {
+            await window.firebaseSet(lobbyRef, lobbyData);
+        } catch (fbErr) {
+            console.warn("Direct firebaseSet failed, falling back to Worker REST:", fbErr);
+            const hdrs = window.getAuthHeaders
+                ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+                : { "Content-Type": "application/json" };
+            const restRes = await fetch(`${API_URL}/api/bullet/lobby`, {
+                method: "POST",
+                headers: hdrs,
+                body: JSON.stringify({ grade: userGrade, lobby_id: lobbyId, lobby_data: lobbyData })
+            });
+            if (!restRes.ok) {
+                const errJson = await restRes.json().catch(() => ({}));
+                throw new Error(errJson.error || `Lobby creation failed (${restRes.status})`);
+            }
+        }
         activeLobbyId = lobbyId;
 
         // Trigger closed-app FCM topic push (non-blocking)
@@ -978,7 +994,8 @@ async function sendChallenge(overrideSubject, overrideMode) {
         });
     } catch (e) {
         console.error("sendChallenge failed:", e);
-        alert("Could not send challenge right now. Please check your connection and try again.");
+        const detail = (e && (e.message || e.code)) ? ` (${e.message || e.code})` : "";
+        alert(`Could not send challenge right now${detail}. Please try again.`);
         if (btn) { btn.disabled = false; btn.textContent = "⚡ Send Grade Challenge"; }
     }
 }

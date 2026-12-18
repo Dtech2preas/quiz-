@@ -390,6 +390,9 @@ export default {
       if (request.method === "POST" && path === "/api/store/equip") {
         return await handleStoreEquip(request, env);
       }
+      if (request.method === "POST" && path === "/api/bullet/lobby") {
+        return await handleBulletCreateLobby(request, env);
+      }
       if (request.method === "POST" && path === "/api/bullet/notify") {
         return await handleBulletNotify(request, env);
       }
@@ -2459,6 +2462,31 @@ function _sanitizeTopicPart(raw) {
     .replace(/[^a-z0-9_]/g, "_")
     .replace(/_+/g, "_")
     .replace(/^_+|_+$/g, "");
+}
+
+async function handleBulletCreateLobby(request, env) {
+  let body = {};
+  try { body = await request.json(); } catch (_) {}
+  const { grade, lobby_id, lobby_data } = body || {};
+  if (!grade || !lobby_id || !lobby_data) {
+    return jsonResponse({ error: "Missing grade, lobby_id, or lobby_data" }, 400);
+  }
+  const token = await getFirebaseAuthToken(env);
+  const fbAuth = token
+    ? `?auth=${encodeURIComponent(token)}`
+    : (env.FIREBASE_SECRET ? `?auth=${env.FIREBASE_SECRET}` : "");
+  const res = await fetch(
+    `${FIREBASE_DB_URL}/bullet_lobbies/${encodeURIComponent(grade)}/${encodeURIComponent(lobby_id)}.json${fbAuth}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lobby_data)
+    }
+  );
+  if (!res.ok) {
+    return jsonResponse({ error: "Failed to create lobby" }, 502);
+  }
+  return jsonResponse({ success: true });
 }
 
 async function handleBulletNotify(request, env) {
