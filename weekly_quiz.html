@@ -141,9 +141,9 @@ document.addEventListener('DOMContentLoaded', () => {
             nav { width: 100%; justify-content: center; flex-wrap: wrap; gap: 1rem; }
         }
 
-        .container { width: 100%; max-width: 800px; margin: 2rem auto; padding: 0 1rem; box-sizing: border-box; overflow-wrap: break-word; word-wrap: break-word; }
+        .container { width: 100%; max-width: 1120px; margin: 1.5rem auto; padding: 0 1.25rem; box-sizing: border-box; overflow-wrap: break-word; word-wrap: break-word; }
 
-        .setup-section, .quiz-section, .result-section { width: 100%; max-width: 100%; box-sizing: border-box; background: var(--bg-card); padding: 2rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 2rem; border: 1px solid var(--border-color); overflow-wrap: break-word; word-wrap: break-word; }
+        .setup-section, .quiz-section, .result-section { width: 100%; max-width: 100%; box-sizing: border-box; background: var(--bg-card); padding: 1.5rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 1.5rem; border: 1px solid var(--border-color); overflow-wrap: break-word; word-wrap: break-word; }
 
         select, input[type="number"] { padding: 0.8rem; font-size: 1rem; margin-right: 1rem; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-dark); color: var(--text-main); outline: none; transition: border-color 0.2s; max-width: 100%; box-sizing: border-box; }
         select:focus, input[type="number"]:focus { border-color: var(--accent-blue); }
@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .month-header::after { content: '▼'; font-size: 0.8rem; transition: transform 0.3s; }
         .month-group.active .month-header::after { transform: rotate(180deg); }
         .month-content { display: none; padding: 1rem; background: var(--bg-dark); border-top: 1px solid var(--border-color); }
-        .month-group.active .month-content { display: block; }
+        .month-group.active .month-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.9rem; align-items: start; }
 
         .week-group { margin-bottom: 1rem; }
         .week-group:last-child { margin-bottom: 0; }
@@ -1297,6 +1297,7 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
             pTags.forEach(p => p.style.color = mutedColor);
 
             // Generate canvas
+            certElement.style.opacity = '1';
             const canvas = await html2canvas(certElement, {
                 scale: 2, // Higher quality
                 useCORS: true,
@@ -1339,7 +1340,7 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 </script>
 
     <!-- Certificate Template (Hidden) -->
-    <div id="certificate-template" style="position: fixed; top: 0; left: -99999px; width: 600px; height: 800px; background: linear-gradient(135deg, #f0f8ff, #ffffff); color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #111; outline: 4px solid #fff; outline-offset: -10px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; opacity: 0; pointer-events: none; box-shadow: inset 0 0 20px rgba(59, 130, 246, 0.1);">
+    <div id="certificate-template" style="position: fixed; top: 0; left: -99999px; width: 600px; height: 800px; background: linear-gradient(135deg, #f0f8ff, #ffffff); color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #111; outline: 4px solid #fff; outline-offset: -10px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; pointer-events: none; box-shadow: inset 0 0 20px rgba(59, 130, 246, 0.1);">
 
         <!-- Watermark -->
         <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; display: flex; justify-content: center; align-items: center; pointer-events: none; overflow: hidden;">

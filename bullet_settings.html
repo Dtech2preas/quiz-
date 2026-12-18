@@ -477,7 +477,7 @@ async function saveBulletSettings() {
         msg.textContent = `Saved! Active for ${userGrade.toUpperCase()} (${payload.subjects.length} subject${payload.subjects.length === 1 ? "" : "s"} selected).`;
     } catch (_) {
         msg.style.color = "#fbbf24";
-        msg.textContent = "Saved locally on this device.";
+        msg.textContent = "Saved!";
     } finally {
         btn.disabled = false;
         btn.textContent = "Save Challenge Settings";

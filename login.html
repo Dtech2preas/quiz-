@@ -301,15 +301,22 @@
         });
 
         document.getElementById("googleAuthBtn").addEventListener("click", async () => {
+            const googleBtn = document.getElementById("googleAuthBtn");
             const errorMsg = document.getElementById("errorMsg");
             errorMsg.style.display = "none";
             errorMsg.style.color = "#ef4444";
 
             if ((window.IS_ANDROID_APP || typeof window.AndroidExternalBrowser !== "undefined") && !isAppGoogleAuth) {
+                googleBtn.disabled = true;
+                googleBtn.textContent = "⏳ Opening Chrome for Google Sign-In...";
                 window.AndroidExternalBrowser.openUrl("https://quiz.dtech-services.co.za/login.html?app_google_auth=1");
                 errorMsg.style.color = "#60a5fa";
                 errorMsg.textContent = "Opening Chrome to complete Google Sign-In...";
                 errorMsg.style.display = "block";
+                setTimeout(() => {
+                    googleBtn.disabled = false;
+                    googleBtn.textContent = "Continue with Google";
+                }, 4000);
                 return;
             }
 
@@ -319,7 +326,10 @@
                 return;
             }
             try {
+                googleBtn.disabled = true;
+                googleBtn.textContent = "⏳ Connecting to Google Sign-In...";
                 const fbUser = await window.firebaseAuthHelpers.signInWithGoogle();
+                googleBtn.textContent = "⏳ Preparing your account...";
                 pendingGoogleIdToken = fbUser.idToken;
                 const res = await fetch(`${API_URL}/api/firebase-auth`, {
                     method: "POST",
@@ -328,6 +338,8 @@
                 });
                 const data = await res.json();
                 if (!res.ok) {
+                    googleBtn.disabled = false;
+                    googleBtn.textContent = "Continue with Google";
                     errorMsg.textContent = data.error || "Google sign-in failed.";
                     errorMsg.style.display = "block";
                     return;

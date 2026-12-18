@@ -259,14 +259,14 @@
             Try out a Quiz 📝
         </button>
         <div style="display: flex; gap: 1rem;">
-            <button onclick="window.location.href='store.html'"
+            <button onclick="window.location.href='bullet.html'"
                 style="flex: 1; background: linear-gradient(135deg, #8b5cf6, #6d28d9);
                        color: white; border: none; padding: 12px 10px; border-radius: 8px;
                        font-size: 1rem; font-weight: bold; cursor: pointer;
                        box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4); text-align: center;
                        transition: transform 0.2s, box-shadow 0.2s; display: flex; flex-direction: column; align-items: center; justify-content: center;">
-                <span>D-TECH POINTS 💎</span>
-                <span id="stat-dtech-points" style="font-size: 0.8rem; font-weight: normal; margin-top: 2px;">0 pts</span>
+                <span>Bullet Arena ⚡</span>
+                <span style="font-size: 0.8rem; font-weight: normal; margin-top: 2px;">1v1 Live Matches</span>
             </button>
             <button onclick="window.location.href='weekly_quiz.html'"
                 style="flex: 1; background: linear-gradient(135deg, #FF9800, #F44336);
@@ -684,6 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const rcElement = document.getElementById('report-card-template');
+            rcElement.style.opacity = '1';
 
             const canvas = await html2canvas(rcElement, {
                 scale: 2,
@@ -727,7 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     <!-- Report Card Template (Hidden) -->
-    <div id="report-card-template" style="position: fixed; top: 0; left: -99999px; width: 800px; min-height: 600px; background: white; color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #3b82f6; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; opacity: 0; pointer-events: none;">
+    <div id="report-card-template" style="position: fixed; top: 0; left: -99999px; width: 800px; min-height: 600px; background: white; color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #3b82f6; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; pointer-events: none;">
 
         <!-- Watermark -->
         <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; display: flex; justify-content: center; align-items: center; pointer-events: none; overflow: hidden;">

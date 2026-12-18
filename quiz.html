@@ -1361,6 +1361,7 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
             pTags.forEach(p => p.style.color = mutedColor);
 
             // Generate canvas
+            certElement.style.opacity = '1';
             const canvas = await html2canvas(certElement, {
                 scale: 2, // Higher quality
                 useCORS: true,
@@ -1404,7 +1405,7 @@ var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 
 
     <!-- Certificate Template (Hidden) -->
-    <div id="certificate-template" style="position: fixed; top: 0; left: -99999px; width: 600px; height: 800px; background: linear-gradient(135deg, #f0f8ff, #ffffff); color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #111; outline: 4px solid #fff; outline-offset: -10px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; opacity: 0; pointer-events: none; box-shadow: inset 0 0 20px rgba(59, 130, 246, 0.1);">
+    <div id="certificate-template" style="position: fixed; top: 0; left: -99999px; width: 600px; height: 800px; background: linear-gradient(135deg, #f0f8ff, #ffffff); color: black; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; box-sizing: border-box; text-align: center; border: 15px solid #111; outline: 4px solid #fff; outline-offset: -10px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; z-index: -9999; pointer-events: none; box-shadow: inset 0 0 20px rgba(59, 130, 246, 0.1);">
 
         <!-- Watermark -->
         <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; display: flex; justify-content: center; align-items: center; pointer-events: none; overflow: hidden;">
