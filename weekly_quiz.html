@@ -159,23 +159,25 @@ document.addEventListener('DOMContentLoaded', () => {
         .month-header::after { content: '▼'; font-size: 0.8rem; transition: transform 0.3s; }
         .month-group.active .month-header::after { transform: rotate(180deg); }
         .month-content { display: none; padding: 1rem; background: var(--bg-dark); border-top: 1px solid var(--border-color); }
-        .month-group.active .month-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.9rem; align-items: start; }
+        .month-group.active .month-content { display: flex; flex-direction: column; gap: 1rem; }
 
         .week-group { margin-bottom: 1rem; }
         .week-group:last-child { margin-bottom: 0; }
         .week-header { font-weight: 600; color: var(--text-muted); margin-bottom: 0.5rem; border-bottom: 1px dashed var(--border-color); padding-bottom: 0.2rem; }
 
-        .current-week-section { background: linear-gradient(145deg, rgba(16, 185, 129, 0.1), rgba(37, 99, 235, 0.1)); border: 2px solid var(--accent-green); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; position: relative; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.15); }
+        .current-week-section { background: linear-gradient(145deg, rgba(16, 185, 129, 0.1), rgba(37, 99, 235, 0.1)); border: 2px solid var(--accent-green); border-radius: 12px; padding: 1.15rem 1.25rem; margin-bottom: 1.5rem; position: relative; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.15); }
         .current-week-section::before { content: '🌟 THIS WEEK'; position: absolute; top: -12px; left: 20px; background: var(--accent-green); color: white; padding: 2px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; letter-spacing: 0.05em; }
 
         .previous-exams-title { font-size: 1.2rem; margin-bottom: 1rem; color: var(--text-main); border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; }
 
         /* Exam List specific styles */
-        .exam-list { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
-        .exam-item { background: var(--option-bg); padding: 1.5rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid var(--accent-blue); transition: transform 0.2s; border: 1px solid var(--border-color); border-left-width: 4px; }
+        .exam-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.85rem; margin-top: 0.75rem; }
+        @media (max-width: 640px) { .exam-list { grid-template-columns: 1fr; } }
+        .exam-item { background: var(--option-bg); padding: 0.95rem 1.1rem; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; border-left: 4px solid var(--accent-blue); transition: transform 0.2s; border: 1px solid var(--border-color); border-left-width: 4px; }
         .exam-item:hover { transform: translateX(5px); border-color: #64748b; }
-        .exam-info h4 { margin: 0 0 0.5rem 0; color: var(--text-main); font-size: 1.1rem; }
+        .exam-info h4 { margin: 0 0 0.25rem 0; color: var(--text-main); font-size: 1rem; }
         .exam-info p { margin: 0; font-size: 0.9em; color: var(--text-muted); }
+        .exam-item button { padding: 0.55rem 1rem; font-size: 0.88rem; white-space: nowrap; flex-shrink: 0; }
 
         /* Animations */
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
