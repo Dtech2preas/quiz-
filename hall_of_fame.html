@@ -736,7 +736,7 @@ async function loadHallOfFame(monthOverride) {
         grid.innerHTML = "";
         categories.forEach(cat => {
             const card = document.createElement("div");
-            card.className = "winner-card" + (cat.key === "dux" ? " dux" : (cat.key === "bullet_champ" ? " bullet" : "")) + (highlightCert && highlightCert === cat.cert_id ? " highlighted" : "");
+            card.className = "winner-card" + (cat.key === "dux" ? " dux" : ((cat.key === "bullet_champ" || cat.key === "bullet_overall") ? " bullet" : "")) + (highlightCert && highlightCert === cat.cert_id ? " highlighted" : "");
 
             const top = document.createElement("div");
             const badge = document.createElement("div");
@@ -839,7 +839,7 @@ function openCategoryCertModal(cat) {
     let tierClass = "tier-subject";
     let icon = "📚";
     if (cat.key === "dux") { tierClass = "tier-dux"; icon = "🏆"; }
-    else if (cat.key === "bullet_champ") { tierClass = "tier-bullet"; icon = "⚡"; }
+    else if (cat.key === "bullet_champ" || cat.key === "bullet_overall") { tierClass = "tier-bullet"; icon = "⚡"; }
     else if (cat.key === "accuracy_star") { tierClass = "tier-accuracy"; icon = "🔥"; }
 
     setCertTierClass(tierClass);

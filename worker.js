@@ -1267,11 +1267,13 @@ async function handleSubmitQuiz(request, env, ctx) {
   userData.topic_accuracy[topic].total += total_questions;
 
   const currentMonth = getCurrentMonthSAST();
-  if (userData.monthly_xp_month !== currentMonth) {
-    userData.monthly_xp_month = currentMonth;
-    userData.monthly_xp = 0;
-    userData.monthly_subjects_xp = {};
-  }
+  ensureMonthlyBucket(userData, currentMonth);
+  userData.monthly_questions_answered = (userData.monthly_questions_answered || 0) + total_questions;
+  userData.monthly_correct_answers = (userData.monthly_correct_answers || 0) + correct_answers;
+  userData.monthly_quizzes_completed = (userData.monthly_quizzes_completed || 0) + 1;
+  userData.monthly_accuracy = userData.monthly_questions_answered > 0
+    ? Math.round((userData.monthly_correct_answers / userData.monthly_questions_answered) * 100)
+    : 0;
   if (publicXpEarned > 0) {
     userData.monthly_xp = (userData.monthly_xp || 0) + publicXpEarned;
     if (!userData.monthly_subjects_xp) userData.monthly_subjects_xp = {};
@@ -1406,11 +1408,13 @@ async function handleSubmitWeeklyExam(request, env, ctx) {
   userData.last_active_date = today;
 
   const currentMonth = getCurrentMonthSAST();
-  if (userData.monthly_xp_month !== currentMonth) {
-    userData.monthly_xp_month = currentMonth;
-    userData.monthly_xp = 0;
-    userData.monthly_subjects_xp = {};
-  }
+  ensureMonthlyBucket(userData, currentMonth);
+  userData.monthly_questions_answered = (userData.monthly_questions_answered || 0) + total_questions;
+  userData.monthly_correct_answers = (userData.monthly_correct_answers || 0) + correct_answers;
+  userData.monthly_quizzes_completed = (userData.monthly_quizzes_completed || 0) + 1;
+  userData.monthly_accuracy = userData.monthly_questions_answered > 0
+    ? Math.round((userData.monthly_correct_answers / userData.monthly_questions_answered) * 100)
+    : 0;
   if (examXpEarned > 0) {
     userData.monthly_xp = (userData.monthly_xp || 0) + examXpEarned;
     if (!userData.monthly_subjects_xp) userData.monthly_subjects_xp = {};
@@ -2667,6 +2671,20 @@ function getPreviousMonthSAST() {
   return `${y}-${String(m).padStart(2, "0")}`;
 }
 
+function ensureMonthlyBucket(userData, currentMonth) {
+  if (userData.monthly_xp_month !== currentMonth) {
+    userData.monthly_xp_month = currentMonth;
+    userData.monthly_xp = 0;
+    userData.monthly_subjects_xp = {};
+    userData.monthly_questions_answered = 0;
+    userData.monthly_correct_answers = 0;
+    userData.monthly_quizzes_completed = 0;
+    userData.monthly_accuracy = 0;
+    userData.monthly_bullet_wins = 0;
+    userData.monthly_bullet_matches = 0;
+  }
+}
+
 async function updateMonthlyLeaderboard(env, user, monthKey, subject) {
   if (!user || !user.grade || !monthKey) return;
   const key = `leaderboard_monthly_${user.grade}_${monthKey}`;
@@ -2685,10 +2703,14 @@ async function updateMonthlyLeaderboard(env, user, monthKey, subject) {
     grade: user.grade,
     monthly_xp: user.monthly_xp || 0,
     accuracy: user.accuracy_percentage || 0,
+    monthly_accuracy: user.monthly_accuracy || 0,
     quizzes_completed: user.quizzes_completed || 0,
+    monthly_quizzes_completed: user.monthly_quizzes_completed || 0,
     monthly_subjects_xp: user.monthly_subjects_xp || {},
     bullet_elo: user.bullet_elo || 1000,
     bullet_wins: user.bullet_wins || 0,
+    monthly_bullet_wins: user.monthly_bullet_wins || 0,
+    monthly_bullet_matches: user.monthly_bullet_matches || 0,
     study_streak_days: user.study_streak_days || 0
   };
 
@@ -2817,6 +2839,12 @@ async function handleBulletSubmitMatch(request, env) {
 
   const currentWeek = getCurrentWeek();
   const currentMonth = getCurrentMonthSAST();
+  ensureMonthlyBucket(userData, currentMonth);
+  userData.monthly_bullet_matches = (userData.monthly_bullet_matches || 0) + 1;
+  if (outcome === "win") {
+    userData.monthly_bullet_wins = (userData.monthly_bullet_wins || 0) + 1;
+  }
+
   if (xpAwarded > 0) {
     userData.total_xp = (userData.total_xp || 0) + xpAwarded;
     userData.personal_total_xp = (userData.personal_total_xp || 0) + xpAwarded;
@@ -2849,8 +2877,8 @@ async function handleBulletSubmitMatch(request, env) {
   await updateBulletLeaderboard(env, userData);
   if (xpAwarded > 0) {
     await updateLeaderboards(env, userData, currentWeek, xpAwarded, subject);
-    await updateMonthlyLeaderboard(env, userData, currentMonth, subject);
   }
+  await updateMonthlyLeaderboard(env, userData, currentMonth, subject);
 
   return jsonResponse({
     success: true,
@@ -2896,9 +2924,18 @@ function _buildGradeHofFromBoards(monthKey, grade, monthlyBoard, bulletBoard) {
       cert_id: makeCertId("dux", dux.user_id)
     });
 
-    const accCandidates = monthlyBoard.filter(u => (u.quizzes_completed || 0) >= 3);
+    const monthlyAccCandidates = monthlyBoard.filter(u => (u.monthly_quizzes_completed || 0) >= 3);
+    const accCandidates = monthlyAccCandidates.length > 0
+      ? monthlyAccCandidates
+      : monthlyBoard.filter(u => (u.quizzes_completed || 0) >= 3);
     if (accCandidates.length > 0) {
-      const star = accCandidates.slice().sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0) || (b.monthly_xp || 0) - (a.monthly_xp || 0))[0];
+      const useMonthly = monthlyAccCandidates.length > 0;
+      const star = accCandidates.slice().sort((a, b) => {
+        const accB = useMonthly ? (b.monthly_accuracy || 0) : (b.accuracy || 0);
+        const accA = useMonthly ? (a.monthly_accuracy || 0) : (a.accuracy || 0);
+        return accB - accA || (b.monthly_xp || 0) - (a.monthly_xp || 0);
+      })[0];
+      const accVal = useMonthly ? (star.monthly_accuracy || 0) : (star.accuracy || 0);
       categories.push({
         key: "accuracy_star",
         badge: "🔥 Consistency & Accuracy Star",
@@ -2908,7 +2945,7 @@ function _buildGradeHofFromBoards(monthKey, grade, monthlyBoard, bulletBoard) {
         name: star.name || "",
         surname: star.surname || "",
         school: star.school || "",
-        metric: `${star.accuracy || 0}% Accuracy`,
+        metric: `${accVal}% Monthly Accuracy`,
         cert_id: makeCertId("acc", star.user_id)
       });
     }
@@ -2940,18 +2977,40 @@ function _buildGradeHofFromBoards(monthKey, grade, monthlyBoard, bulletBoard) {
     });
   }
 
+  if (Array.isArray(monthlyBoard) && monthlyBoard.length > 0) {
+    const monthlyBulletPlayers = monthlyBoard.filter(u => (u.monthly_bullet_matches || 0) >= 1);
+    if (monthlyBulletPlayers.length > 0) {
+      const mChamp = monthlyBulletPlayers.slice().sort((a, b) =>
+        (b.monthly_bullet_wins || 0) - (a.monthly_bullet_wins || 0) ||
+        (b.bullet_elo || 1000) - (a.bullet_elo || 1000)
+      )[0];
+      categories.push({
+        key: "bullet_champ",
+        badge: "⚡ Monthly Bullet Champion",
+        title: "Monthly Bullet Champion",
+        user_id: mChamp.user_id,
+        username: mChamp.username,
+        name: mChamp.name || "",
+        surname: mChamp.surname || "",
+        school: mChamp.school || "",
+        metric: `${mChamp.monthly_bullet_wins || 0} Monthly Wins · ${mChamp.bullet_elo || 1000} ELO`,
+        cert_id: makeCertId("bltm", mChamp.user_id)
+      });
+    }
+  }
+
   if (Array.isArray(bulletBoard) && bulletBoard.length > 0) {
     const champ = bulletBoard[0];
     categories.push({
-      key: "bullet_champ",
-      badge: "⚡ Bullet Arena Champion",
-      title: "Bullet Arena Champion",
+      key: "bullet_overall",
+      badge: "👑 Top Overall Bullet Player",
+      title: "Top Overall Bullet Player",
       user_id: champ.user_id,
       username: champ.username,
       name: champ.name || "",
       surname: champ.surname || "",
       school: champ.school || "",
-      metric: `${champ.bullet_elo || 1000} ELO (${champ.bullet_wins || 0} Wins)`,
+      metric: `${champ.bullet_elo || 1000} Total ELO (${champ.bullet_wins || 0} Wins)`,
       cert_id: makeCertId("blt", champ.user_id)
     });
   }
