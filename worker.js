@@ -396,6 +396,12 @@ export default {
       if (request.method === "GET" && path === "/api/bullet/lobby") {
         return await handleBulletGetLobby(request, env);
       }
+      if (request.method === "POST" && path === "/api/bullet/match-state") {
+        return await handleBulletMatchStatePost(request, env);
+      }
+      if (request.method === "GET" && path === "/api/bullet/match-state") {
+        return await handleBulletMatchStateGet(request, env);
+      }
       if (request.method === "POST" && path === "/api/bullet/notify") {
         return await handleBulletNotify(request, env);
       }
@@ -2469,6 +2475,42 @@ function _sanitizeTopicPart(raw) {
     .replace(/[^a-z0-9_]/g, "_")
     .replace(/_+/g, "_")
     .replace(/^_+|_+$/g, "");
+}
+
+async function handleBulletMatchStateGet(request, env) {
+  const url = new URL(request.url);
+  const matchId = url.searchParams.get("match_id") || "";
+  if (!matchId) return jsonResponse({ error: "match_id required" }, 400);
+  const token = await getFirebaseAuthToken(env);
+  const fbAuth = token
+    ? `?auth=${encodeURIComponent(token)}`
+    : (env.FIREBASE_SECRET ? `?auth=${env.FIREBASE_SECRET}` : "");
+  const res = await fetch(`${FIREBASE_DB_URL}/bullet_matches/${encodeURIComponent(matchId)}/players.json${fbAuth}`);
+  if (!res.ok) return jsonResponse({ error: "Lookup failed" }, 502);
+  const data = await res.json();
+  return jsonResponse({ players: data || {} });
+}
+
+async function handleBulletMatchStatePost(request, env) {
+  let body = {};
+  try { body = await request.json(); } catch (_) {}
+  const { match_id, user_id, state } = body || {};
+  if (!match_id || !user_id || !state) {
+    return jsonResponse({ error: "Missing match_id, user_id, or state" }, 400);
+  }
+  const token = await getFirebaseAuthToken(env);
+  const fbAuth = token
+    ? `?auth=${encodeURIComponent(token)}`
+    : (env.FIREBASE_SECRET ? `?auth=${env.FIREBASE_SECRET}` : "");
+  const res = await fetch(
+    `${FIREBASE_DB_URL}/bullet_matches/${encodeURIComponent(match_id)}/players/${encodeURIComponent(user_id)}.json${fbAuth}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state)
+    }
+  );
+  return res.ok ? jsonResponse({ success: true }) : jsonResponse({ error: "Match sync failed" }, 502);
 }
 
 async function handleBulletGetLobby(request, env) {

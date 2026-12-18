@@ -713,6 +713,8 @@ let lobbyDisconnect = null;
 let yieldingLobby = false;
 let matchWatchTimer = null;
 let matchHeartbeatTimer = null;
+let matchPollTimer = null;
+let lastRealtimeMatchSnap = 0;
 let oppEverSeen = false;
 let oppLastSeen = 0;
 let matchStartedAt = 0;
@@ -1320,48 +1322,77 @@ async function startMatch(lobby) {
 
 async function syncMyMatchState(finished) {
     if (!currentMatchId || !window.firebaseDatabase) return;
+    const stateObj = {
+        username: myUsername,
+        score: myScore,
+        answered: myAnswered,
+        total: matchQuestions.length,
+        finished: Boolean(finished),
+        updated_at: Date.now()
+    };
     const pRef = window.firebaseRef(window.firebaseDatabase, `bullet_matches/${currentMatchId}/players/${userId}`);
     try {
-        await window.firebaseSet(pRef, {
-            username: myUsername,
-            score: myScore,
-            answered: myAnswered,
-            total: matchQuestions.length,
-            finished: Boolean(finished),
-            updated_at: Date.now()
-        });
-    } catch (_) {}
+        await window.firebaseSet(pRef, stateObj);
+    } catch (_) {
+        try {
+            const hdrs = window.getAuthHeaders
+                ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+                : { "Content-Type": "application/json" };
+            await fetch(`${API_URL}/api/bullet/match-state`, {
+                method: "POST",
+                headers: hdrs,
+                body: JSON.stringify({ match_id: currentMatchId, user_id: userId, state: stateObj })
+            });
+        } catch (__) {}
+    }
+}
+
+function applyMatchPlayersSnapshot(players) {
+    const oppEntry = Object.entries(players || {}).find(([pid]) => pid !== userId);
+    if (!oppEntry) return;
+    const opp = oppEntry[1] || {};
+    lastOppState = opp;
+    lastOppScore = opp.score || 0;
+    oppEverSeen = true;
+    oppLastSeen = Date.now();
+    if (opp.quit && !resultRecorded) {
+        finalizeBulletMatch(lastOppScore, "win", "Your opponent quit the match.");
+        return;
+    }
+    const oppTotal = opp.total || matchQuestions.length || 1;
+    document.getElementById("p2Score").textContent = opp.score || 0;
+    document.getElementById("p2Bar").style.width = `${Math.min(100, Math.round(((opp.answered || 0) / oppTotal) * 100))}%`;
+
+    if (document.getElementById("resultView").style.display === "block") {
+        updateResultBoard(opp);
+    }
 }
 
 function subscribeMatchState() {
     if (matchUnsub) { matchUnsub(); matchUnsub = null; }
+    if (matchPollTimer) { clearInterval(matchPollTimer); matchPollTimer = null; }
+    lastRealtimeMatchSnap = 0;
     const playersRef = window.firebaseRef(window.firebaseDatabase, `bullet_matches/${currentMatchId}/players`);
     matchUnsub = window.firebaseOnValue(playersRef, (snap) => {
-        const players = snap.val() || {};
-        const oppEntry = Object.entries(players).find(([pid]) => pid !== userId);
-        if (!oppEntry) return;
-        const opp = oppEntry[1] || {};
-        lastOppState = opp;
-        lastOppScore = opp.score || 0;
-        oppEverSeen = true;
-        oppLastSeen = Date.now();
-        if (opp.quit && !resultRecorded) {
-            finalizeBulletMatch(lastOppScore, "win", "Your opponent quit the match.");
-            return;
-        }
-        const oppTotal = opp.total || matchQuestions.length || 1;
-        document.getElementById("p2Score").textContent = opp.score || 0;
-        document.getElementById("p2Bar").style.width = `${Math.min(100, Math.round(((opp.answered || 0) / oppTotal) * 100))}%`;
-
-        if (document.getElementById("resultView").style.display === "block") {
-            updateResultBoard(opp);
-        }
+        lastRealtimeMatchSnap = Date.now();
+        applyMatchPlayersSnapshot(snap.val() || {});
     });
+    matchPollTimer = setInterval(async () => {
+        if (!currentMatchId || resultRecorded) return;
+        if (Date.now() - lastRealtimeMatchSnap <= 4000) return;
+        try {
+            const res = await fetch(`${API_URL}/api/bullet/match-state?match_id=${encodeURIComponent(currentMatchId)}`);
+            if (!res.ok) return;
+            const d = await res.json();
+            if (d && d.players) applyMatchPlayersSnapshot(d.players);
+        } catch (_) {}
+    }, 2500);
 }
 
 function stopMatchWatchdog() {
     if (matchWatchTimer) { clearInterval(matchWatchTimer); matchWatchTimer = null; }
     if (matchHeartbeatTimer) { clearInterval(matchHeartbeatTimer); matchHeartbeatTimer = null; }
+    if (matchPollTimer) { clearInterval(matchPollTimer); matchPollTimer = null; }
 }
 
 function startMatchWatchdog() {
@@ -1373,7 +1404,7 @@ function startMatchWatchdog() {
         if (resultRecorded || !currentMatchId) return;
         const now = Date.now();
         if (!oppEverSeen) {
-            if (now - matchStartedAt > 15000) abortEmptyMatch();
+            if (now - matchStartedAt > 25000) abortEmptyMatch();
         } else if (lastOppState && !lastOppState.finished && now - oppLastSeen > 20000) {
             finalizeBulletMatch(lastOppScore, "win", "Your opponent left the match.");
         }
