@@ -215,6 +215,70 @@ select{
 }
 .mode-pill.active{
     border-color:var(--accent-amber);
+}
+.rank-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:0.75rem;
+    padding:0.62rem 0.85rem;
+    border-radius:10px;
+    background:rgba(15,23,42,0.75);
+    border:1px solid var(--border-color);
+    transition:transform 0.15s ease, border-color 0.15s ease;
+}
+.rank-row:hover{
+    transform:translateX(3px);
+}
+.rank-row.rank-1{
+    border:1.5px solid #f59e0b;
+    background:linear-gradient(135deg, rgba(245,158,11,0.18), rgba(15,23,42,0.92));
+    box-shadow:0 4px 16px rgba(245,158,11,0.16);
+}
+.rank-row.rank-2{
+    border:1.5px solid #cbd5e1;
+    background:linear-gradient(135deg, rgba(203,213,225,0.14), rgba(15,23,42,0.92));
+}
+.rank-row.rank-3{
+    border:1.5px solid #d97706;
+    background:linear-gradient(135deg, rgba(217,119,6,0.14), rgba(15,23,42,0.92));
+}
+.rank-row.is-me{
+    outline:1.5px solid #38bdf8;
+    outline-offset:1px;
+}
+.rank-left{
+    display:flex;
+    align-items:center;
+    gap:0.7rem;
+    min-width:0;
+}
+.rank-badge{
+    width:30px;
+    height:30px;
+    border-radius:8px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:800;
+    font-size:0.85rem;
+    background:rgba(255,255,255,0.06);
+    color:#cbd5e1;
+    flex-shrink:0;
+}
+.rank-1 .rank-badge{ background:rgba(245,158,11,0.25); color:#fbbf24; font-size:1rem; }
+.rank-2 .rank-badge{ background:rgba(203,213,225,0.22); color:#f1f5f9; font-size:1rem; }
+.rank-3 .rank-badge{ background:rgba(217,119,6,0.22); color:#fdba74; font-size:1rem; }
+.rank-name{
+    font-weight:700;
+    font-size:0.9rem;
+    color:#f8fafc;
+    text-decoration:none;
+}
+.rank-name:hover{
+    text-decoration:underline;
+    color:#38bdf8;
+}
     background:rgba(245,158,11,0.14);
     color:#fbbf24;
 }
@@ -529,9 +593,12 @@ footer a{ color:var(--accent-blue); text-decoration:none; font-weight:500; }
 
     <!-- GRADE BULLET RANKINGS -->
     <section class="card" id="bulletRankingsCard" style="margin-top: 1rem;">
-        <div style="margin-bottom:0.65rem;">
-            <h2 style="margin:0;">⚡ Grade Bullet Rankings</h2>
-            <p class="card-sub" style="margin:2px 0 0 0;">Top ELO competitors in your grade. Win matches to climb without risking your Study XP!</p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+            <div>
+                <h2 style="margin:0;">⚡ Grade Bullet Top 10</h2>
+                <p class="card-sub" style="margin:2px 0 0 0;">Top ELO competitors in your grade. Win matches to climb without risking your Study XP!</p>
+            </div>
+            <a href="bullet_leaderboard.html" class="settings-btn">Full Rankings →</a>
         </div>
         <div id="bulletRankingsList" class="feed-list" style="max-height:280px;">
             <div style="color:var(--text-muted); font-size:0.9rem;">Loading Bullet rankings...</div>
@@ -707,22 +774,39 @@ async function fetchBulletRankings() {
             return;
         }
         listEl.innerHTML = "";
-        board.slice(0, 15).forEach((row, idx) => {
+        board.slice(0, 10).forEach((row, idx) => {
+            const rank = idx + 1;
             const item = document.createElement("div");
-            item.className = "challenge-item";
+            item.className = "rank-row"
+                + (rank <= 3 ? ` rank-${rank}` : "")
+                + (row.user_id === userId ? " is-me" : "");
+
             const left = document.createElement("div");
-            left.className = "challenge-meta";
-            const nameEl = document.createElement("div");
-            nameEl.className = "challenge-user";
-            nameEl.textContent = `#${idx + 1} ${row.username || "Learner"}${row.user_id === userId ? " (You)" : ""}`;
+            left.className = "rank-left";
+
+            const badge = document.createElement("div");
+            badge.className = "rank-badge";
+            badge.textContent = rank === 1 ? "🥇" : (rank === 2 ? "🥈" : (rank === 3 ? "🥉" : `#${rank}`));
+
+            const info = document.createElement("div");
+            info.style.minWidth = "0";
+            const nameEl = document.createElement("a");
+            nameEl.className = "rank-name";
+            nameEl.href = `public_profile.html?user=${encodeURIComponent(row.username || "")}`;
+            nameEl.textContent = `${row.username || "Learner"}${row.user_id === userId ? " (You)" : ""}`;
+
             const subEl = document.createElement("div");
             subEl.className = "challenge-topic";
-            subEl.textContent = `${row.bullet_wins || 0} Wins · ${row.bullet_matches || 0} Matches · Best Streak ${row.bullet_best_streak || 0}`;
-            left.appendChild(nameEl);
-            left.appendChild(subEl);
+            subEl.textContent = `${row.bullet_wins || 0} Wins · ${row.bullet_matches || 0} Matches · Streak ${row.bullet_best_streak || 0}`;
+
+            info.appendChild(nameEl);
+            info.appendChild(subEl);
+            left.appendChild(badge);
+            left.appendChild(info);
 
             const eloBadge = document.createElement("span");
-            eloBadge.className = "pill pill-amber";
+            eloBadge.className = "pill " + (rank === 1 ? "pill-amber" : (rank === 2 ? "" : (rank === 3 ? "pill-amber" : "")));
+            eloBadge.style.flexShrink = "0";
             eloBadge.textContent = `⚡ ${row.bullet_elo || 1000} ELO`;
 
             item.appendChild(left);

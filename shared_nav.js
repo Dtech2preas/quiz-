@@ -221,6 +221,7 @@
                 label: "Rankings & Awards",
                 items: [
                     { href: "hall_of_fame.html", icon: "🏆", text: "Hall of Fame" },
+                    { href: "bullet_leaderboard.html", icon: "⚡", text: "Bullet Rankings" },
                     { href: "leaderboard.html", icon: "📊", text: "Grade Leaderboards" },
                     { href: "global_leaderboard.html", icon: "🌍", text: "Global Leaderboard" },
                     { href: "stats.html", icon: "📈", text: "Detailed Stats" }
