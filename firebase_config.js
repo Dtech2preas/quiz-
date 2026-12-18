@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
-import { getDatabase, ref, get, set, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
+import { getDatabase, ref, get, set, update, onValue, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-database.js";
 import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -79,6 +79,7 @@ window.firebaseSet = set;
 window.firebaseUpdate = update;
 window.firebaseOnValue = onValue;
 window.firebaseRunTransaction = runTransaction;
+window.firebaseOnDisconnect = onDisconnect;
 
 var API_URL = "https://billowing-hall-4748.nakiaklocko57.workers.dev";
 

@@ -393,6 +393,9 @@ export default {
       if (request.method === "POST" && path === "/api/bullet/lobby") {
         return await handleBulletCreateLobby(request, env);
       }
+      if (request.method === "GET" && path === "/api/bullet/lobby") {
+        return await handleBulletGetLobby(request, env);
+      }
       if (request.method === "POST" && path === "/api/bullet/notify") {
         return await handleBulletNotify(request, env);
       }
@@ -2468,10 +2471,34 @@ function _sanitizeTopicPart(raw) {
     .replace(/^_+|_+$/g, "");
 }
 
+async function handleBulletGetLobby(request, env) {
+  const url = new URL(request.url);
+  const grade = url.searchParams.get("grade") || "";
+  const lobbyId = url.searchParams.get("lobby_id") || "";
+  if (!grade || !lobbyId) return jsonResponse({ error: "grade and lobby_id required" }, 400);
+  const token = await getFirebaseAuthToken(env);
+  const fbAuth = token
+    ? `?auth=${encodeURIComponent(token)}`
+    : (env.FIREBASE_SECRET ? `?auth=${env.FIREBASE_SECRET}` : "");
+  const res = await fetch(`${FIREBASE_DB_URL}/bullet_lobbies/${encodeURIComponent(grade)}/${encodeURIComponent(lobbyId)}.json${fbAuth}`);
+  if (!res.ok) return jsonResponse({ error: "Lookup failed" }, 502);
+  return jsonResponse({ lobby: await res.json() });
+}
+
 async function handleBulletCreateLobby(request, env) {
   let body = {};
   try { body = await request.json(); } catch (_) {}
-  const { grade, lobby_id, lobby_data } = body || {};
+  const { grade, lobby_id, lobby_data, action } = body || {};
+  if (action === "heartbeat" || action === "delete") {
+    if (!grade || !lobby_id) return jsonResponse({ error: "Missing grade or lobby_id" }, 400);
+    const t = await getFirebaseAuthToken(env);
+    const q = t ? `?auth=${encodeURIComponent(t)}` : (env.FIREBASE_SECRET ? `?auth=${env.FIREBASE_SECRET}` : "");
+    const u = `${FIREBASE_DB_URL}/bullet_lobbies/${encodeURIComponent(grade)}/${encodeURIComponent(lobby_id)}.json${q}`;
+    const r = action === "delete"
+      ? await fetch(u, { method: "DELETE" })
+      : await fetch(u, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ heartbeat: Date.now() }) });
+    return r.ok ? jsonResponse({ success: true }) : jsonResponse({ error: "Lobby update failed" }, 502);
+  }
   if (!grade || !lobby_id || !lobby_data) {
     return jsonResponse({ error: "Missing grade, lobby_id, or lobby_data" }, 400);
   }
@@ -2521,7 +2548,7 @@ async function handleBulletNotify(request, env) {
       type: "BULLET_CHALLENGE",
       title: "⚡ 1v1 Bullet Challenge!",
       body: `${challenger} challenged ${cleanGrade.replace("grade", "Grade ")} in ${niceSubject}${topicLabel}. Tap to accept!`,
-      target_url: `https://quiz.dtech-services.co.za/bullet.html?accept_lobby=${encodeURIComponent(lobbyId)}`,
+      target_url: `https://quiz.dtech-services.co.za/bullet.html?accept_lobby=${encodeURIComponent(lobbyId)}&subject=${encodeURIComponent(cleanSubject)}`,
       sender_id: user_id,
       lobby_id: lobbyId,
       grade: cleanGrade,

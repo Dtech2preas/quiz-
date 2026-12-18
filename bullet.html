@@ -23,7 +23,9 @@ window.MathJax = {
 <script src="offline_engine.js"></script>
 <script src="register_sw.js"></script>
 
+<script>if(/[?&]accept_lobby=/.test(location.search))document.documentElement.classList.add('accepting');</script>
 <style>
+html.accepting #bulletLoadingOverlay{display:flex !important;}
 :root{
     --bg-dark:#0b1120;
     --bg-card:#1e293b;
@@ -705,6 +707,82 @@ let currentMatchOpponentName = "Opponent";
 let resultRecorded = false;
 let lastOppScore = 0;
 let lastOppState = null;
+let lobbyHeartbeatTimer = null;
+let lobbyPollTimer = null;
+let lobbyDisconnect = null;
+let yieldingLobby = false;
+let matchWatchTimer = null;
+let matchHeartbeatTimer = null;
+let oppEverSeen = false;
+let oppLastSeen = 0;
+let matchStartedAt = 0;
+let myFinished = false;
+
+function isLobbyFresh(l) {
+    return Boolean(l && l.status === "open" && l.player1 && (Date.now() - (l.heartbeat || l.created_at || 0)) < 25000);
+}
+
+async function lobbyRest(lobbyId, action) {
+    try {
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        await fetch(`${API_URL}/api/bullet/lobby`, {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify({ grade: userGrade, lobby_id: lobbyId, action })
+        });
+    } catch (_) {}
+}
+
+function stopLobbyKeepalive() {
+    if (lobbyHeartbeatTimer) { clearInterval(lobbyHeartbeatTimer); lobbyHeartbeatTimer = null; }
+    if (lobbyPollTimer) { clearInterval(lobbyPollTimer); lobbyPollTimer = null; }
+    if (lobbyDisconnect) { try { lobbyDisconnect.cancel(); } catch (_) {} lobbyDisconnect = null; }
+}
+
+function startLobbyKeepalive(lobbyId, lobbyRef) {
+    stopLobbyKeepalive();
+    try {
+        if (window.firebaseOnDisconnect) {
+            lobbyDisconnect = window.firebaseOnDisconnect(lobbyRef);
+            lobbyDisconnect.remove();
+        }
+    } catch (_) { lobbyDisconnect = null; }
+
+    lobbyHeartbeatTimer = setInterval(async () => {
+        if (activeLobbyId !== lobbyId) return;
+        try {
+            await window.firebaseUpdate(lobbyRef, { heartbeat: Date.now() });
+        } catch (_) {
+            lobbyRest(lobbyId, "heartbeat");
+        }
+    }, 6000);
+
+    // Fallback poll in case the realtime listener is blocked/slow in the WebView
+    lobbyPollTimer = setInterval(async () => {
+        if (activeLobbyId !== lobbyId) return;
+        try {
+            const r = await fetch(`${API_URL}/api/bullet/lobby?grade=${encodeURIComponent(userGrade)}&lobby_id=${encodeURIComponent(lobbyId)}`);
+            if (!r.ok) return;
+            const d = await r.json();
+            const val = d && d.lobby;
+            if (val && val.status === "active" && val.match_id && val.player2) onChallengerMatched(val);
+        } catch (_) {}
+    }, 3000);
+}
+
+function onChallengerMatched(val) {
+    if (!val || activeLobbyId !== val.id) return;
+    if (activeLobbyUnsub) { activeLobbyUnsub(); activeLobbyUnsub = null; }
+    stopLobbyKeepalive();
+    activeLobbyId = null;
+    document.getElementById("waitingCard").style.display = "none";
+    const b = document.getElementById("sendChallengeBtn");
+    if (b) { b.disabled = false; b.textContent = "⚡ Send Grade Challenge"; }
+    showBulletLoading("✅ Opponent accepted! Preparing match...");
+    startMatch(val);
+}
 let currentMatchMode = "bullet60";
 let finishFallbackTimer = null;
 
@@ -716,6 +794,7 @@ function showBulletLoading(msg) {
 }
 
 function hideBulletLoading() {
+    document.documentElement.classList.remove("accepting");
     const ov = document.getElementById("bulletLoadingOverlay");
     if (ov) ov.style.display = "none";
 }
@@ -1011,6 +1090,7 @@ async function sendChallenge(overrideSubject, overrideMode) {
             seed,
             status: "open",
             created_at: Date.now(),
+            heartbeat: Date.now(),
             player1: { id: userId, username: myUsername }
         };
 
@@ -1033,6 +1113,7 @@ async function sendChallenge(overrideSubject, overrideMode) {
             }
         }
         activeLobbyId = lobbyId;
+        startLobbyKeepalive(lobbyId, lobbyRef);
 
         // Trigger closed-app FCM topic push (non-blocking)
         (async () => {
@@ -1068,11 +1149,7 @@ async function sendChallenge(overrideSubject, overrideMode) {
             const val = snap.val();
             if (!val) return;
             if (val.status === "active" && val.match_id && val.player2) {
-                if (activeLobbyUnsub) { activeLobbyUnsub(); activeLobbyUnsub = null; }
-                activeLobbyId = null;
-                document.getElementById("waitingCard").style.display = "none";
-                if (btn) { btn.disabled = false; btn.textContent = "⚡ Send Grade Challenge"; }
-                startMatch(val);
+                onChallengerMatched(val);
             }
         });
     } catch (e) {
@@ -1085,11 +1162,15 @@ async function sendChallenge(overrideSubject, overrideMode) {
 
 async function cancelActiveLobby() {
     if (activeLobbyUnsub) { activeLobbyUnsub(); activeLobbyUnsub = null; }
+    stopLobbyKeepalive();
     if (activeLobbyId && window.firebaseDatabase && window.firebaseRef && window.firebaseSet) {
+        const doomed = activeLobbyId;
         try {
-            const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${activeLobbyId}`);
+            const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${doomed}`);
             await window.firebaseSet(lobbyRef, null);
-        } catch (_) {}
+        } catch (_) {
+            lobbyRest(doomed, "delete");
+        }
     }
     activeLobbyId = null;
     document.getElementById("waitingCard").style.display = "none";
@@ -1100,15 +1181,44 @@ async function cancelActiveLobby() {
     }
 }
 
-async function acceptChallenge(lobbyId) {
-    const target = latestLobbies[lobbyId];
-    if (!target) return;
-    showBulletLoading("⚡ Accepting challenge & preparing match...");
+async function rerouteAfterMiss(subject, mode, excludeId, attempt, reason) {
+    const subSel = document.getElementById("challengeSubject");
+    subject = subject || (subSel && subSel.value) || "";
+    mode = mode || selectedMode;
+    const backup = Object.values(latestLobbies).find(item =>
+        item && item.id !== excludeId && isLobbyFresh(item) &&
+        item.subject === subject && item.player1.id !== userId
+    );
+    if (backup && attempt < 4) {
+        showBulletLoading(`🔀 ${reason} — joining another opponent...`);
+        return acceptChallenge(backup.id, attempt + 1);
+    }
+    if (!subject) {
+        hideBulletLoading();
+        showChainBanner(`${reason}. Pick a subject and send your own challenge!`);
+        return;
+    }
+    showBulletLoading(`🔀 ${reason} — you're next! Sending a new challenge...`);
+    await sendChallenge(subject, mode);
+    hideBulletLoading();
+    showChainBanner(`${reason}. You're now the challenger — the next player to accept will join you!`);
+}
+
+async function acceptChallenge(lobbyId, attempt = 0) {
+    const target = latestLobbies[lobbyId] || null;
+    showBulletLoading("⚡ Connecting to challenger...");
+    if (!target || !isLobbyFresh(target)) {
+        return rerouteAfterMiss(target ? target.subject : null, target ? target.mode : null, lobbyId, attempt,
+            target ? "That challenger is no longer available" : "That challenge is no longer available");
+    }
     const lobbyRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}/${lobbyId}`);
 
     try {
         const txResult = await window.firebaseRunTransaction(lobbyRef, (curr) => {
             if (!curr || curr.status !== "open" || !curr.player1 || curr.player1.id === userId) {
+                return;
+            }
+            if ((Date.now() - (curr.heartbeat || curr.created_at || 0)) > 25000) {
                 return;
             }
             curr.status = "active";
@@ -1120,6 +1230,7 @@ async function acceptChallenge(lobbyId) {
 
         const finalVal = txResult && txResult.snapshot ? txResult.snapshot.val() : null;
         if (txResult && txResult.committed && finalVal && finalVal.player2 && finalVal.player2.id === userId) {
+            showBulletLoading("✅ Opponent found! Preparing match...");
             await cancelActiveLobby();
             startMatch(finalVal);
             return;
@@ -1128,23 +1239,16 @@ async function acceptChallenge(lobbyId) {
         console.warn("Accept transaction missed:", e);
     }
 
-    hideBulletLoading();
-    // Chain-Reaction Rerouting: someone else accepted first
-    const backup = Object.values(latestLobbies).find(item =>
-        item && item.id !== lobbyId && item.status === "open" &&
-        item.subject === target.subject && item.player1 && item.player1.id !== userId
-    );
-    if (backup) {
-        showChainBanner("That challenge was just claimed — connecting you to the next open match!");
-        acceptChallenge(backup.id);
-    } else {
-        showChainBanner("That challenge was just claimed — you're now live in the chain for the next challenger!");
-        sendChallenge(target.subject, target.mode || selectedMode);
-    }
+    // Chain-Reaction: someone else got there first -> 2nd acceptor becomes the new challenger, 3rd joins them, etc.
+    return rerouteAfterMiss(target.subject, target.mode, lobbyId, attempt, "That challenge was just claimed");
 }
 
 async function startMatch(lobby) {
-    hideBulletLoading();
+    showBulletLoading("✅ Opponent found! Preparing match...");
+    myFinished = false;
+    oppEverSeen = false;
+    oppLastSeen = 0;
+    stopMatchWatchdog();
     setBulletBusy(true);
     currentMatchId = lobby.match_id || lobby.id;
     currentMatchSubject = lobby.subject || "general";
@@ -1207,6 +1311,9 @@ async function startMatch(lobby) {
 
     await syncMyMatchState(false);
     subscribeMatchState();
+    matchStartedAt = Date.now();
+    startMatchWatchdog();
+    hideBulletLoading();
     renderCurrentQuestion();
     startMatchTimer(mCfg.seconds);
 }
@@ -1236,6 +1343,12 @@ function subscribeMatchState() {
         const opp = oppEntry[1] || {};
         lastOppState = opp;
         lastOppScore = opp.score || 0;
+        oppEverSeen = true;
+        oppLastSeen = Date.now();
+        if (opp.quit && !resultRecorded) {
+            finalizeBulletMatch(lastOppScore, "win", "Your opponent quit the match.");
+            return;
+        }
         const oppTotal = opp.total || matchQuestions.length || 1;
         document.getElementById("p2Score").textContent = opp.score || 0;
         document.getElementById("p2Bar").style.width = `${Math.min(100, Math.round(((opp.answered || 0) / oppTotal) * 100))}%`;
@@ -1244,6 +1357,97 @@ function subscribeMatchState() {
             updateResultBoard(opp);
         }
     });
+}
+
+function stopMatchWatchdog() {
+    if (matchWatchTimer) { clearInterval(matchWatchTimer); matchWatchTimer = null; }
+    if (matchHeartbeatTimer) { clearInterval(matchHeartbeatTimer); matchHeartbeatTimer = null; }
+}
+
+function startMatchWatchdog() {
+    stopMatchWatchdog();
+    matchHeartbeatTimer = setInterval(() => {
+        if (!resultRecorded && currentMatchId) syncMyMatchState(myFinished);
+    }, 3000);
+    matchWatchTimer = setInterval(() => {
+        if (resultRecorded || !currentMatchId) return;
+        const now = Date.now();
+        if (!oppEverSeen) {
+            if (now - matchStartedAt > 15000) abortEmptyMatch();
+        } else if (lastOppState && !lastOppState.finished && now - oppLastSeen > 20000) {
+            finalizeBulletMatch(lastOppScore, "win", "Your opponent left the match.");
+        }
+    }, 2000);
+}
+
+function abortEmptyMatch() {
+    // Opponent never showed up: no result, no ELO change — reroute to a real opponent instead of playing alone
+    const subject = currentMatchSubject;
+    const mode = currentMatchMode;
+    resultRecorded = true;
+    stopMatchWatchdog();
+    if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
+    if (matchUnsub) { matchUnsub(); matchUnsub = null; }
+    setBulletBusy(false);
+    currentMatchId = null;
+    document.getElementById("matchView").style.display = "none";
+    document.getElementById("resultView").style.display = "none";
+    document.getElementById("lobbyView").style.display = "grid";
+    const rankCard = document.getElementById("bulletRankingsCard");
+    if (rankCard) rankCard.style.display = "block";
+    rerouteAfterMiss(subject, mode, null, 0, "Your opponent didn't show up");
+}
+
+function matchInProgress() {
+    const mv = document.getElementById("matchView");
+    return Boolean(currentMatchId && !resultRecorded && mv && mv.style.display === "block");
+}
+
+async function sendForfeitToServer(matchId, subject) {
+    try {
+        localStorage.setItem("dtech_bullet_pending_forfeit", JSON.stringify({ match_id: matchId, subject }));
+        const hdrs = window.getAuthHeaders
+            ? await window.getAuthHeaders({ "Content-Type": "application/json" })
+            : { "Content-Type": "application/json" };
+        const res = await fetch(`${API_URL}/api/bullet/submit-match`, {
+            method: "POST",
+            headers: hdrs,
+            keepalive: true,
+            body: JSON.stringify({ user_id: userId, match_id: matchId, subject, outcome: "forfeit" })
+        });
+        if (res.ok) localStorage.removeItem("dtech_bullet_pending_forfeit");
+    } catch (_) {}
+}
+
+function forfeitMatch() {
+    if (resultRecorded || !currentMatchId) return;
+    resultRecorded = true;
+    stopMatchWatchdog();
+    if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
+    const stats = loadStats();
+    stats.matches += 1;
+    stats.streak = 0;
+    localStorage.setItem("dtech_bullet_stats", JSON.stringify(stats));
+    try {
+        const pRef = window.firebaseRef(window.firebaseDatabase, `bullet_matches/${currentMatchId}/players/${userId}`);
+        window.firebaseSet(pRef, {
+            username: myUsername, score: myScore, answered: myAnswered,
+            total: matchQuestions.length, finished: true, quit: true, updated_at: Date.now()
+        });
+    } catch (_) {}
+    sendForfeitToServer(currentMatchId, currentMatchSubject);
+}
+
+function showResultShell() {
+    if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
+    document.getElementById("matchView").style.display = "none";
+    document.getElementById("resultView").style.display = "block";
+    document.getElementById("resYourName").textContent = `${myUsername} (You)`;
+    document.getElementById("resYourScore").textContent = myScore;
+    document.getElementById("resYourDetail").textContent = `${myAnswered}/${matchQuestions.length} answered`;
+    document.getElementById("resOppName").textContent = currentMatchOpponentName;
+    document.getElementById("resOppScore").textContent = lastOppScore;
+    document.getElementById("resOppDetail").textContent = "Left the match";
 }
 
 function startMatchTimer(seconds) {
@@ -1294,6 +1498,7 @@ function renderCurrentQuestion() {
 }
 
 async function handleAnswer(clickedBtn, chosen, correct) {
+    if (resultRecorded) return;
     const buttons = document.querySelectorAll("#optionsGrid .opt-btn");
     buttons.forEach(b => { b.disabled = true; });
 
@@ -1317,6 +1522,8 @@ async function handleAnswer(clickedBtn, chosen, correct) {
 }
 
 async function finishMatch() {
+    if (resultRecorded) return;
+    myFinished = true;
     setBulletBusy(false);
     if (matchTimerInterval) { clearInterval(matchTimerInterval); matchTimerInterval = null; }
     await syncMyMatchState(true);
@@ -1372,19 +1579,21 @@ async function submitBulletOutcome(outcome) {
     } catch (_) {}
 }
 
-function finalizeBulletMatch(oppScore) {
+function finalizeBulletMatch(oppScore, forcedOutcome, forcedMsg) {
     if (resultRecorded) return;
     if (finishFallbackTimer) { clearTimeout(finishFallbackTimer); finishFallbackTimer = null; }
+    stopMatchWatchdog();
+    if (forcedOutcome) showResultShell();
     const titleEl = document.getElementById("resultTitle");
     const subEl = document.getElementById("resultSubtitle");
     const stats = loadStats();
     let outcome = "draw";
 
-    if (myScore > oppScore) {
+    if (forcedOutcome === "win" || (!forcedOutcome && myScore > oppScore)) {
         outcome = "win";
         titleEl.textContent = "🏆 VICTORY!";
         titleEl.style.color = "#34d399";
-        subEl.textContent = `You defeated ${currentMatchOpponentName}!`;
+        subEl.textContent = forcedMsg || `You defeated ${currentMatchOpponentName}!`;
         stats.wins += 1;
         stats.matches += 1;
         stats.streak += 1;
@@ -1420,11 +1629,6 @@ function updateResultBoard(opp) {
         : "Still playing...";
 
     if (!oppDone) {
-        if (!resultRecorded && !finishFallbackTimer) {
-            finishFallbackTimer = setTimeout(() => {
-                finalizeBulletMatch(lastOppScore);
-            }, 12000);
-        }
         return;
     }
 
@@ -1448,9 +1652,13 @@ function playAgainChallenge() {
 
 function resetToLobby() {
     setBulletBusy(false);
-    if (!resultRecorded && currentMatchId) {
+    hideBulletLoading();
+    if (matchInProgress()) {
+        forfeitMatch();
+    } else if (!resultRecorded && currentMatchId) {
         finalizeBulletMatch(lastOppScore);
     }
+    stopMatchWatchdog();
     if (finishFallbackTimer) { clearTimeout(finishFallbackTimer); finishFallbackTimer = null; }
     if (matchUnsub) { matchUnsub(); matchUnsub = null; }
     document.getElementById("resultView").style.display = "none";
@@ -1463,6 +1671,10 @@ function resetToLobby() {
     fetchBulletRankings();
 }
 
+window.addEventListener("pagehide", () => {
+    if (matchInProgress()) forfeitMatch();
+});
+
 window.addEventListener("beforeunload", () => {
     if (activeLobbyId && window.firebaseDatabase && window.firebaseRef && window.firebaseSet) {
         try {
@@ -1472,7 +1684,85 @@ window.addEventListener("beforeunload", () => {
     }
 });
 
+async function resolvePendingForfeit() {
+    try {
+        const raw = localStorage.getItem("dtech_bullet_pending_forfeit");
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p && p.match_id) await sendForfeitToServer(p.match_id, p.subject || "general");
+    } catch (_) {}
+}
+
+async function initLobbyListener() {
+    const urlParams = new URLSearchParams(window.location.search);
+    let pendingAcceptLobby = urlParams.get("accept_lobby") || "";
+    const pendingSubject = urlParams.get("subject") || "";
+    if (pendingAcceptLobby) {
+        showBulletLoading("⚡ Opening challenge...");
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, "bullet.html");
+        }
+    }
+
+    const fbReady = await waitForFirebase();
+    if (!fbReady) {
+        hideBulletLoading();
+        document.getElementById("incomingFeed").innerHTML = `<div style="color:#f87171; font-size:0.9rem;">Could not connect to live matchmaking. Check your internet connection.</div>`;
+        return;
+    }
+
+    const lobbiesRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}`);
+    let pendingAcceptTimer = null;
+    if (pendingAcceptLobby) {
+        showBulletLoading("⚡ Connecting to challenger...");
+        pendingAcceptTimer = setTimeout(() => {
+            if (pendingAcceptLobby) {
+                const gone = pendingAcceptLobby;
+                pendingAcceptLobby = "";
+                if (matchInProgress()) { hideBulletLoading(); return; }
+                rerouteAfterMiss(pendingSubject, null, gone, 0, "That challenge is no longer available");
+            }
+        }, 7000);
+    }
+
+    window.firebaseOnValue(lobbiesRef, (snap) => {
+        latestLobbies = snap.val() || {};
+        renderIncomingFeed();
+
+        // Two waiting challengers in the same subject: the newer one yields and joins the older one
+        if (activeLobbyId && !yieldingLobby && latestLobbies[activeLobbyId] && latestLobbies[activeLobbyId].status === "open") {
+            const mine = latestLobbies[activeLobbyId];
+            const older = Object.values(latestLobbies).find(l =>
+                l && l.id !== mine.id && isLobbyFresh(l) && l.subject === mine.subject && l.player1.id !== userId &&
+                ((l.created_at || 0) < (mine.created_at || 0) || ((l.created_at || 0) === (mine.created_at || 0) && l.id < mine.id))
+            );
+            if (older) {
+                yieldingLobby = true;
+                (async () => {
+                    showBulletLoading("🔀 Another challenger is already waiting — joining them...");
+                    await cancelActiveLobby();
+                    await acceptChallenge(older.id, 1);
+                    yieldingLobby = false;
+                })();
+            }
+        }
+
+        if (pendingAcceptLobby) {
+            const lobby = latestLobbies[pendingAcceptLobby];
+            if (lobby) {
+                const targetId = pendingAcceptLobby;
+                pendingAcceptLobby = "";
+                if (pendingAcceptTimer) { clearTimeout(pendingAcceptTimer); pendingAcceptTimer = null; }
+                if (matchInProgress()) { hideBulletLoading(); return; }
+                acceptChallenge(targetId);
+            }
+        }
+    });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+    initLobbyListener();
+    resolvePendingForfeit();
     document.getElementById("footer-year").textContent = `2020–${new Date().getFullYear()}`;
     applyHeroBadges();
     renderStats();
@@ -1534,47 +1824,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (_) {}
 
     const urlParams = new URLSearchParams(window.location.search);
-    let pendingAcceptLobby = urlParams.get("accept_lobby") || "";
-    if (pendingAcceptLobby && window.history && window.history.replaceState) {
-        window.history.replaceState({}, document.title, "bullet.html");
-    }
-
-    const fbReady = await waitForFirebase();
-    if (fbReady) {
-        const lobbiesRef = window.firebaseRef(window.firebaseDatabase, `bullet_lobbies/${userGrade}`);
-        let pendingAcceptTimer = null;
-        if (pendingAcceptLobby) {
-            showBulletLoading("⚡ Opening challenge...");
-            pendingAcceptTimer = setTimeout(() => {
-                if (pendingAcceptLobby) {
-                    pendingAcceptLobby = "";
-                    hideBulletLoading();
-                    showChainBanner("That challenge was already accepted or has expired. Send your own challenge below!");
-                }
-            }, 9000);
-        }
-        window.firebaseOnValue(lobbiesRef, (snap) => {
-            latestLobbies = snap.val() || {};
-            renderIncomingFeed();
-            if (pendingAcceptLobby) {
-                const lobby = latestLobbies[pendingAcceptLobby];
-                if (lobby && lobby.status === "open") {
-                    const targetId = pendingAcceptLobby;
-                    pendingAcceptLobby = "";
-                    if (pendingAcceptTimer) { clearTimeout(pendingAcceptTimer); pendingAcceptTimer = null; }
-                    if (currentMatchId && !resultRecorded) { hideBulletLoading(); return; }
-                    acceptChallenge(targetId);
-                } else if (lobby && lobby.status !== "open") {
-                    pendingAcceptLobby = "";
-                    if (pendingAcceptTimer) { clearTimeout(pendingAcceptTimer); pendingAcceptTimer = null; }
-                    hideBulletLoading();
-                    showChainBanner("That challenge was already accepted. Send your own challenge below!");
-                }
-            }
-        });
-    } else {
-        document.getElementById("incomingFeed").innerHTML = `<div style="color:#f87171; font-size:0.9rem;">Could not connect to live matchmaking. Check your internet connection.</div>`;
-    }
+    // (lobby listener + deep-link accept are initialised at the top of this handler)
 
     const hamburger = document.getElementById("hamburger-menu");
     const navMenu = document.getElementById("nav-menu");
