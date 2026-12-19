@@ -1,0 +1,1399 @@
+[
+  {
+    "id": "TM12_P1_FIN_0500",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R60,000. It depreciates at a rate of 16% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 5 years.",
+    "correct_answer": "R25,092.72",
+    "wrong_answers_pool": [
+      "R12,000.00",
+      "R126,020.50",
+      "R28,856.63",
+      "R21,328.81",
+      "R50,400.00",
+      "R34,907.28",
+      "R26,292.72"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 60000(1 - 0.16)^{5} = 60000(0.84)^{5} = \\text{R}25,092.72$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_1"
+  },
+  {
+    "id": "TM12_P1_FIN_0892",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 11.0% per annum compounded monthly to accumulate a total of R100,000 in 5 years' time?",
+    "correct_answer": "R57,839.72",
+    "wrong_answers_pool": [
+      "R172,891.57",
+      "R64,516.13",
+      "R63,623.69",
+      "R52,055.75",
+      "R61,839.72",
+      "R53,839.72",
+      "R50,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{100000}{\\left(1 + \\frac{0.11}{12}\\right)^{60}} = \\frac{100000}{1.728916} = \\text{R}57,839.72$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_2"
+  },
+  {
+    "id": "TM12_P1_FIN_0862",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "An industrial generator costing R400,000 has a book value of R140,000 after 5 years. Calculate the annual rate of depreciation on the reducing-balance method. (Round to 2 decimal places).",
+    "correct_answer": "18.94%",
+    "wrong_answers_pool": [
+      "20.44%",
+      "17.44%",
+      "13.0%",
+      "21.78%",
+      "16.1%",
+      "65.0%",
+      "21.94%"
+    ],
+    "explanation": "Use the reducing-balance formula: $A = P(1 - i)^n \\implies \\frac{140000}{400000} = (1 - i)^{5}$.\n$1 - i = \\left(\\frac{140000}{400000}\\right)^{1/5} = (0.35)^{1/5} = 0.8106$.\n$i = 1 - 0.8106 = 0.1894 \\implies 18.94\\%$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_3"
+  },
+  {
+    "id": "TM12_P1_ALG_0990",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Quadratic Equations & Nature of Roots",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given the quadratic equation $x^2 - 12x + 2k = 0$, determine the value(s) of $k$ for which the roots are equal.",
+    "correct_answer": "k = 18",
+    "wrong_answers_pool": [
+      "k = 36",
+      "k = 9",
+      "k = -18",
+      "k = 144",
+      "k = 72",
+      "k = 6",
+      "k = 12"
+    ],
+    "explanation": "For equal roots, $\\Delta = (-12)^2 - 4(1)(2k) = 0 \\implies 144 - 8k = 0 \\implies k = 18$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Quadratic Equations & Nature of Roots",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_4"
+  },
+  {
+    "id": "TM12_P1_CALC_0928",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Practical Applications of Calculus",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "The velocity of an electric locomotive is given by $v(t) = 2t + 10$ m/s. Calculate the total distance travelled from $t = 0$ to $t = 4$ seconds by evaluating the definite integral $\\int_0^{4} v(t) \\, dt$.",
+    "correct_answer": "56.0 m",
+    "wrong_answers_pool": [
+      "18 m",
+      "84.0 m",
+      "28.0 m",
+      "71.0 m",
+      "41.0 m",
+      "72 m",
+      "40 m"
+    ],
+    "explanation": "Distance is the integral of velocity: $s = \\int_0^{4} (2t + 10) \\, dt = \\left[ \\frac{2t^2}{2} + 10t \\right]_0^{4} = \\frac{2(4^2)}{2} + 10(4) = 56.0\\text{ m}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Practical Applications of Calculus",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_5"
+  },
+  {
+    "id": "TM12_P1_ALG_0394",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Express the complex number with modulus $r = 8$ and argument $\\theta = 90^\\circ$ in polar form.",
+    "correct_answer": "$8(\\cos 90^\\circ + i\\sin 90^\\circ)$",
+    "wrong_answers_pool": [
+      "$8(\\sin 90^\\circ + i\\cos 90^\\circ)$",
+      "$8(\\cos 90^\\circ - i\\sin 90^\\circ)$",
+      "$9(\\cos 90^\\circ + i\\sin 90^\\circ)$",
+      "$7(\\cos 90^\\circ + i\\sin 90^\\circ)$",
+      "$8(\\cos 270^\\circ + i\\sin 270^\\circ)$",
+      "$90(\\cos 8^\\circ + i\\sin 8^\\circ)$"
+    ],
+    "explanation": "Polar form: $z = r(\\cos \\theta + i\\sin \\theta) = 8(\\cos 90^\\circ + i\\sin 90^\\circ) = 8\\operatorname{cis}(90^\\circ)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_6"
+  },
+  {
+    "id": "TM12_P1_FUN_0981",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "For the parabola $f(x) = (x + 3)^2 + 3$, determine the values of $k$ such that the line $y = k$ does not intersect the curve at any point.",
+    "correct_answer": "$k < 3$",
+    "wrong_answers_pool": [
+      "$k > 3$",
+      "$k = 3$",
+      "$k \\le 3$",
+      "$k < -3$",
+      "$k > -3$",
+      "$k < 0$",
+      "$k = 0$"
+    ],
+    "explanation": "Since the minimum/maximum is at $y = 3$, the line $y = k$ will have no intersections when $k < 3$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_7"
+  },
+  {
+    "id": "TM12_P1_FIN_0973",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 10.0% per annum compounded quarterly to accumulate a total of R250,000 in 3 years' time?",
+    "correct_answer": "R185,888.97",
+    "wrong_answers_pool": [
+      "R336,222.21",
+      "R192,307.69",
+      "R204,477.87",
+      "R167,300.07",
+      "R189,888.97",
+      "R181,888.97",
+      "R125,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{250000}{\\left(1 + \\frac{0.1}{4}\\right)^{12}} = \\frac{250000}{1.344889} = \\text{R}185,888.97$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_8"
+  },
+  {
+    "id": "TM12_P1_FIN_0685",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R320,000. It depreciates at a rate of 12% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 5 years.",
+    "correct_answer": "R168,874.21",
+    "wrong_answers_pool": [
+      "R128,000.00",
+      "R563,949.34",
+      "R194,205.34",
+      "R143,543.08",
+      "R281,600.00",
+      "R151,125.79",
+      "R170,074.21"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 320000(1 - 0.12)^{5} = 320000(0.88)^{5} = \\text{R}168,874.21$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_9"
+  },
+  {
+    "id": "TM12_P1_FUN_0818",
+    "topic": "Functions & Graphs",
+    "subtopic": "Interpretation of Graphs",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given the parabola $f(x) = (x - (-2))(x - 4)$. For which values of $x$ is $f(x) > 0$?",
+    "correct_answer": "$x < -2$ or $x > 4$",
+    "wrong_answers_pool": [
+      "$-2 < x < 4$",
+      "$-2 \\le x \\le 4$",
+      "$x \\le -2$ or $x \\ge 4$",
+      "$x > 4$ only",
+      "$x < -2$ only",
+      "$x < -4$ or $x > 2$",
+      "$x \\in \\mathbb{R}$"
+    ],
+    "explanation": "The graph is strictly above the $x$-axis outside the roots: $x < -2$ or $x > 4$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Interpretation of Graphs",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_10"
+  },
+  {
+    "id": "TM12_P1_ALG_0911",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given that $x, y \\in \\mathbb{R}$, solve for $x$ and $y$ in the complex equation: $x(1 + 3i) + y(2 - 1i) = 18 + 33i$.",
+    "correct_answer": "$x = 12; y = 3$",
+    "wrong_answers_pool": [
+      "$x = -12; y = -3$",
+      "$x = 12; y = -3$",
+      "$x = -12; y = 3$",
+      "$x = 3; y = 12$",
+      "$x = 13; y = 2$",
+      "$x = 24; y = 6$",
+      "$x = 0; y = 9.0$"
+    ],
+    "explanation": "Equate Real parts: $1x + 2y = 18$. Equate Imaginary parts: $3x + -1y = 33$. Solving simultaneously yields $x = 12$ and $y = 3$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_11"
+  },
+  {
+    "id": "TM12_P1_FUN_0465",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the coordinates of the turning point of the parabola $f(x) = -2(x - 2)^2 - 2$.",
+    "correct_answer": "$(2; -2)$",
+    "wrong_answers_pool": [
+      "$(-2; -2)$",
+      "$(2; 2)$",
+      "$(-2; 2)$",
+      "$(0; -2)$",
+      "$(2; 0)$",
+      "$(0; 0)$"
+    ],
+    "explanation": "In vertex form $y = a(x - p)^2 + q$, the turning point is $(p; q) = (2; -2)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_12"
+  },
+  {
+    "id": "TM12_P1_FIN_0709",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R320,000. It depreciates at a rate of 20% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 4 years.",
+    "correct_answer": "R131,072.00",
+    "wrong_answers_pool": [
+      "R64,000.00",
+      "R663,552.00",
+      "R150,732.80",
+      "R111,411.20",
+      "R256,000.00",
+      "R188,928.00",
+      "R132,272.00"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 320000(1 - 0.2)^{4} = 320000(0.8)^{4} = \\text{R}131,072.00$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_13"
+  },
+  {
+    "id": "TM12_P1_FIN_0946",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 10.0% per annum compounded monthly to accumulate a total of R200,000 in 5 years' time?",
+    "correct_answer": "R121,557.72",
+    "wrong_answers_pool": [
+      "R329,061.79",
+      "R133,333.33",
+      "R133,713.49",
+      "R109,401.95",
+      "R125,557.72",
+      "R117,557.72",
+      "R100,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{200000}{\\left(1 + \\frac{0.1}{12}\\right)^{60}} = \\frac{200000}{1.645309} = \\text{R}121,557.72$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_14"
+  },
+  {
+    "id": "TM12_P1_FUN_0521",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the coordinates of the turning point of the parabola $f(x) = -2(x - 4)^2 + 3$.",
+    "correct_answer": "$(4; 3)$",
+    "wrong_answers_pool": [
+      "$(-4; 3)$",
+      "$(4; -3)$",
+      "$(-4; -3)$",
+      "$(3; 4)$",
+      "$(0; 3)$",
+      "$(4; 0)$",
+      "$(0; 0)$"
+    ],
+    "explanation": "In vertex form $y = a(x - p)^2 + q$, the turning point is $(p; q) = (4; 3)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_15"
+  },
+  {
+    "id": "TM12_P1_FIN_0821",
+    "topic": "Financial Mathematics",
+    "subtopic": "Multi-stage Timelines",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "A contractor opens a savings account with an initial deposit of R80,000 at an interest rate of 8.0% per annum compounded monthly. At the end of year 4, the contractor makes an additional deposit of R35,000. Calculate the total balance in the account at the end of 8 years.",
+    "correct_answer": "R199,544.89",
+    "wrong_answers_pool": [
+      "R151,396.58",
+      "R103,248.26",
+      "R219,499.38",
+      "R179,590.40",
+      "R217,632.58",
+      "R204,544.89",
+      "R194,544.89"
+    ],
+    "explanation": "Use the timeline method:\n1. Accumulate initial principal for 8 years: $\\text{FV}_1 = 80000\\left(1 + \\frac{0.08}{12}\\right)^{96} = \\text{R}151,396.58$.\n2. Accumulate the year 4 flow for remaining 4 years: $\\text{FV}_2 = 35000\\left(1 + \\frac{0.08}{12}\\right)^{48} = \\text{R}48,148.31$.\n3. Net balance = $\\text{FV}_1 + \\text{FV}_2 = \\text{R}199,544.89$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Multi-stage Timelines",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_16"
+  },
+  {
+    "id": "TM12_P1_CALC_0331",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "First Principles Differentiation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine $f'(x)$ from first principles for the function $f(x) = -2x^2 - 5x + 5$.",
+    "correct_answer": "$f'(x) = -4x - 5$",
+    "wrong_answers_pool": [
+      "$f'(x) = -2x - 5$",
+      "$f'(x) = -4x^2 - 5$",
+      "$f'(x) = -4x + 5$",
+      "$f'(x) = -3x - 5$",
+      "$f'(x) = 4x - 5$",
+      "$f'(x) = -4x$",
+      "$f'(x) = -4x + 2h$"
+    ],
+    "explanation": "Definition of first principles: $f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x)}{h}$.\n$f(x+h) = -2(x+h)^2 - 5(x+h) + 5 = -2(x^2 + 2xh + h^2) + -5(x+h) + 5$.\n$f(x+h) - f(x) = -4xh + -2h^2 + -5h = h(-4x + -2h + -5)$.\nDividing by $h$ and letting $h \\to 0$ yields $f'(x) = $f'(x) = -4x - 5$$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "First Principles Differentiation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_17"
+  },
+  {
+    "id": "TM12_P1_FIN_0655",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R250,000. It depreciates at a rate of 15% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 5 years.",
+    "correct_answer": "R110,926.33",
+    "wrong_answers_pool": [
+      "R62,500.00",
+      "R502,839.30",
+      "R127,565.28",
+      "R94,287.38",
+      "R212,500.00",
+      "R139,073.67",
+      "R112,126.33"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 250000(1 - 0.15)^{5} = 250000(0.85)^{5} = \\text{R}110,926.33$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_18"
+  },
+  {
+    "id": "TM12_P1_ALG_0998",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Quadratic Equations & Nature of Roots",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Determine the condition on the parameter $k$ such that $4x^2 - 12x + k = 0$ has equal roots.",
+    "correct_answer": "k = 9",
+    "wrong_answers_pool": [
+      "k = -9",
+      "k = 18",
+      "k = 3",
+      "k = 36",
+      "k = 12",
+      "k = 144",
+      "k = 0"
+    ],
+    "explanation": "For equal roots, $\\Delta = (-12)^2 - 4(4)(k) = 0 \\implies 144 - 16k = 0 \\implies k = 9$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Quadratic Equations & Nature of Roots",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_19"
+  },
+  {
+    "id": "TM12_P1_ALG_0844",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Simultaneous Equations (Linear & Quadratic)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Solve simultaneously for $x$ and $y$:\nEquation 1: $y = 3x + 4$\nEquation 2: $x^2 + y^2 = 160$",
+    "correct_answer": "$(x = 2.78; y = 12.34)$ or $(x = -5.18; y = -11.54)$",
+    "wrong_answers_pool": [
+      "$(x = 2.78; y = -12.34)$ or $(x = -5.18; y = 11.54)$",
+      "$(x = -2.78; y = 12.34)$ or $(x = 5.18; y = -11.54)$",
+      "$(x = 12.34; y = 2.78)$ or $(x = -11.54; y = -11.54)$",
+      "$(x = 3.78; y = 13.34)$ or $(x = -6.18; y = -12.54)$",
+      "$(x = 2.78; y = 2.78)$ or $(x = -5.18; y = -11.54)$",
+      "$(x = 0; y = 4)$ or $(x = 160; y = 0)$",
+      "$(x = 5.56; y = 24.68)$"
+    ],
+    "explanation": "Step 1: Substitute Eq 1 into Eq 2: $x^2 + (3x + 4)^2 = 160$. Step 2: Expand and simplify to standard quadratic form: $10x^2 + (24)x + (-144) = 0$. Step 3: Solve for $x$: $x = 2.78$ or $x = -5.18$. Step 4: Substitute back to find $y$: For $x = 2.78$, $y = 12.34$. For $x = -5.18$, $y = -11.54$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Simultaneous Equations (Linear & Quadratic)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_20"
+  },
+  {
+    "id": "TM12_P1_FUN_0854",
+    "topic": "Functions & Graphs",
+    "subtopic": "Transformation of Functions",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "The function $f(x) = 2(x - 3)^2 + 2$ is reflected across the $x$-axis to form $g(x)$. Determine the equation of $g(x)$.",
+    "correct_answer": "$g(x) = -2(x - 3)^2 - 2$",
+    "wrong_answers_pool": [
+      "$g(x) = -2(x + 3)^2 + 2$",
+      "$g(x) = 2(x + 3)^2 - 2$",
+      "$g(x) = 2(x - 3)^2 - 2$",
+      "$g(x) = -2(x - 3)^2 + 2$",
+      "$g(x) = 2(x + 3)^2 + 2$",
+      "$g(x) = \\frac{1}{2}(x - 3)^2 + 2$",
+      "$g(x) = -2x^2 - 2$"
+    ],
+    "explanation": "Reflection across the $x$-axis transforms $y = f(x)$ into $y = -f(x) = -[2(x - 3)^2 + 2] = -2(x - 3)^2 - 2$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Transformation of Functions",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_21"
+  },
+  {
+    "id": "TM12_P1_FIN_0528",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R85,000. It depreciates at a rate of 14% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 3 years.",
+    "correct_answer": "R54,064.76",
+    "wrong_answers_pool": [
+      "R49,300.00",
+      "R125,931.24",
+      "R62,174.47",
+      "R45,955.05",
+      "R73,100.00",
+      "R30,935.24",
+      "R55,264.76"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 85000(1 - 0.14)^{3} = 85000(0.86)^{3} = \\text{R}54,064.76$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_22"
+  },
+  {
+    "id": "TM12_P1_ALG_0948",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Quadratic Equations & Nature of Roots",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given the quadratic equation $x^2 - 6x + k = 0$, determine the value(s) of $k$ for which the roots are equal.",
+    "correct_answer": "k = 9",
+    "wrong_answers_pool": [
+      "k = -9",
+      "k = 36",
+      "k = 3",
+      "k = 12",
+      "k = -36",
+      "k = 6",
+      "k = 0"
+    ],
+    "explanation": "For equal roots, $\\Delta = b^2 - 4ac = 0 \\implies (-6)^2 - 4(1)(k) = 0 \\implies 36 - 4k = 0 \\implies k = 9$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Quadratic Equations & Nature of Roots",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_23"
+  },
+  {
+    "id": "TM12_P1_FIN_0602",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R180,000. It depreciates at a rate of 10% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 7 years.",
+    "correct_answer": "R86,093.44",
+    "wrong_answers_pool": [
+      "R54,000.00",
+      "R350,769.08",
+      "R99,007.46",
+      "R73,179.42",
+      "R162,000.00",
+      "R93,906.56",
+      "R87,293.44"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 180000(1 - 0.1)^{7} = 180000(0.9)^{7} = \\text{R}86,093.44$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_24"
+  },
+  {
+    "id": "TM12_P1_ALG_0343",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Express the complex number with modulus $r = 4$ and argument $\\theta = 300^\\circ$ in polar form.",
+    "correct_answer": "$4(\\cos 300^\\circ + i\\sin 300^\\circ)$",
+    "wrong_answers_pool": [
+      "$4(\\sin 300^\\circ + i\\cos 300^\\circ)$",
+      "$4(\\cos 300^\\circ - i\\sin 300^\\circ)$",
+      "$5(\\cos 300^\\circ + i\\sin 300^\\circ)$",
+      "$3(\\cos 300^\\circ + i\\sin 300^\\circ)$",
+      "$4(\\cos -120^\\circ + i\\sin -120^\\circ)$",
+      "$4(\\cos 60^\\circ + i\\sin 60^\\circ)$",
+      "$300(\\cos 4^\\circ + i\\sin 4^\\circ)$"
+    ],
+    "explanation": "Polar form: $z = r(\\cos \\theta + i\\sin \\theta) = 4(\\cos 300^\\circ + i\\sin 300^\\circ) = 4\\operatorname{cis}(300^\\circ)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_25"
+  },
+  {
+    "id": "TM12_P1_FIN_0343",
+    "topic": "Financial Mathematics",
+    "subtopic": "Nominal and Effective Interest Rates",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Convert an annual nominal interest rate of 12.5% per annum compounded semi-annually to the equivalent effective annual interest rate. (Round to 2 decimal places).",
+    "correct_answer": "12.89%",
+    "wrong_answers_pool": [
+      "12.5%",
+      "13.39%",
+      "12.39%",
+      "18.75%",
+      "14.18%",
+      "11.6%",
+      "13.12%"
+    ],
+    "explanation": "Use the formula: $1 + i_{\\text{eff}} = \\left(1 + \\frac{i_{\\text{nom}}}{m}\\right)^m$\n$1 + i_{\\text{eff}} = \\left(1 + \\frac{0.125}{2}\\right)^{2} = \\left(1.0625\\right)^{2} = 1.128906$\n$i_{\\text{eff}} = 0.1289 \\implies 12.89\\%$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Nominal and Effective Interest Rates",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_26"
+  },
+  {
+    "id": "TM12_P1_FIN_0839",
+    "topic": "Financial Mathematics",
+    "subtopic": "Multi-stage Timelines",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "A manufacturing company invests R45,000 for 7 years. For the first 2 years, the interest rate is 8.5% per annum compounded monthly. The interest rate then changes to 10.5% per annum compounded monthly for the remaining 5 years. Calculate the accumulated balance at the end of the 7-year investment period.",
+    "correct_answer": "R89,907.35",
+    "wrong_answers_pool": [
+      "R81,415.45",
+      "R93,547.14",
+      "R97,099.94",
+      "R82,714.76",
+      "R53,306.76",
+      "R97,907.35",
+      "R81,907.35"
+    ],
+    "explanation": "Use the multi-period compound formula:\n$A = P\\left(1 + \\frac{i_1}{m}\\right)^{n_1 \\times m} \\times \\left(1 + \\frac{i_2}{m}\\right)^{n_2 \\times m}$\n$A = 45000\\left(1 + \\frac{0.085}{12}\\right)^{24} \\times \\left(1 + \\frac{0.105}{12}\\right)^{60} = \\text{R}89,907.35$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Multi-stage Timelines",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_27"
+  },
+  {
+    "id": "TM12_P1_FUN_0971",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "For the parabola $f(x) = -(x - 4)^2 + 3$, determine the values of $k$ such that the line $y = k$ does not intersect the curve at any point.",
+    "correct_answer": "$k > 3$",
+    "wrong_answers_pool": [
+      "$k < 3$",
+      "$k = 3$",
+      "$k \\le 3$",
+      "$k < 4$",
+      "$k > 4$",
+      "$k < 0$",
+      "$k = 0$"
+    ],
+    "explanation": "Since the minimum/maximum is at $y = 3$, the line $y = k$ will have no intersections when $k > 3$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_28"
+  },
+  {
+    "id": "TM12_P1_CALC_0842",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Area under Curve & Definite Integrals",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Evaluate the total area under the curve $y = 3x^2$ bounded by the $x$-axis, $x = 0$, and $x = 6$. (Round to 2 decimal places).",
+    "correct_answer": "216.0 square units",
+    "wrong_answers_pool": [
+      "108 square units",
+      "432.0 square units",
+      "108.0 square units",
+      "219.2 square units",
+      "212.8 square units",
+      "18 square units",
+      "36 square units"
+    ],
+    "explanation": "Area $= \\int_0^{6} 3x^2 \\, dx = \\left[ \\frac{3x^3}{3} \\right]_0^{6} = \\frac{3(6^3)}{3} - 0 = 216.0\\text{ square units}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Area under Curve & Definite Integrals",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_29"
+  },
+  {
+    "id": "TM12_P1_ALG_0310",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Express the complex number with modulus $r = 2$ and argument $\\theta = 225^\\circ$ in polar form.",
+    "correct_answer": "$2(\\cos 225^\\circ + i\\sin 225^\\circ)$",
+    "wrong_answers_pool": [
+      "$2(\\sin 225^\\circ + i\\cos 225^\\circ)$",
+      "$2(\\cos 225^\\circ - i\\sin 225^\\circ)$",
+      "$3(\\cos 225^\\circ + i\\sin 225^\\circ)$",
+      "$1(\\cos 225^\\circ + i\\sin 225^\\circ)$",
+      "$2(\\cos -45^\\circ + i\\sin -45^\\circ)$",
+      "$2(\\cos 135^\\circ + i\\sin 135^\\circ)$",
+      "$225(\\cos 2^\\circ + i\\sin 2^\\circ)$"
+    ],
+    "explanation": "Polar form: $z = r(\\cos \\theta + i\\sin \\theta) = 2(\\cos 225^\\circ + i\\sin 225^\\circ) = 2\\operatorname{cis}(225^\\circ)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_30"
+  },
+  {
+    "id": "TM12_P1_FIN_0908",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 9.0% per annum compounded monthly to accumulate a total of R150,000 in 4 years' time?",
+    "correct_answer": "R104,792.12",
+    "wrong_answers_pool": [
+      "R214,710.80",
+      "R110,294.12",
+      "R115,271.33",
+      "R94,312.91",
+      "R108,792.12",
+      "R100,792.12",
+      "R75,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{150000}{\\left(1 + \\frac{0.09}{12}\\right)^{48}} = \\frac{150000}{1.431405} = \\text{R}104,792.12$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_31"
+  },
+  {
+    "id": "TM12_P1_ALG_0962",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Quadratic Equations & Nature of Roots",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Determine the condition on the parameter $k$ such that $2x^2 - 4x + k = 0$ has non-real roots.",
+    "correct_answer": "k > 2",
+    "wrong_answers_pool": [
+      "k < 2",
+      "k \\ge 2",
+      "k \\le 2",
+      "k > 4",
+      "k < -2",
+      "k = 2",
+      "k > 8"
+    ],
+    "explanation": "For non-real roots, $\\Delta < 0 \\implies (-4)^2 - 4(2)(k) < 0 \\implies 16 - 8k < 0 \\implies 8k > 16 \\implies k > 2$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Quadratic Equations & Nature of Roots",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_32"
+  },
+  {
+    "id": "TM12_P1_FIN_0928",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 12.0% per annum compounded monthly to accumulate a total of R150,000 in 5 years' time?",
+    "correct_answer": "R82,567.44",
+    "wrong_answers_pool": [
+      "R272,504.50",
+      "R93,750.00",
+      "R90,824.18",
+      "R74,310.70",
+      "R86,567.44",
+      "R78,567.44",
+      "R75,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{150000}{\\left(1 + \\frac{0.12}{12}\\right)^{60}} = \\frac{150000}{1.816697} = \\text{R}82,567.44$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_33"
+  },
+  {
+    "id": "TM12_P1_CALC_0960",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Practical Applications of Calculus",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "The velocity of an electric locomotive is given by $v(t) = 4t + 10$ m/s. Calculate the total distance travelled from $t = 0$ to $t = 4$ seconds by evaluating the definite integral $\\int_0^{4} v(t) \\, dt$.",
+    "correct_answer": "72.0 m",
+    "wrong_answers_pool": [
+      "26 m",
+      "108.0 m",
+      "36.0 m",
+      "87.0 m",
+      "57.0 m",
+      "104 m",
+      "40 m"
+    ],
+    "explanation": "Distance is the integral of velocity: $s = \\int_0^{4} (4t + 10) \\, dt = \\left[ \\frac{4t^2}{2} + 10t \\right]_0^{4} = \\frac{4(4^2)}{2} + 10(4) = 72.0\\text{ m}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Practical Applications of Calculus",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_34"
+  },
+  {
+    "id": "TM12_P1_FUN_0658",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the range of the parabolic function $f(x) = -(x + 1)^2 - 2$.",
+    "correct_answer": "$y \\le -2$",
+    "wrong_answers_pool": [
+      "$y \\ge -2$",
+      "$y \\le 2$",
+      "$x \\le -1$",
+      "$y \\in \\mathbb{R}$",
+      "$y \\le -1$",
+      "$y \\le 0$",
+      "$-2 \\le y \\le -1$"
+    ],
+    "explanation": "Since $a = -1$ (opens downward), the extreme value is $y = -2$, giving range $y \\le -2$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_35"
+  },
+  {
+    "id": "TM12_P1_ALG_0554",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Binary & Hexadecimal Number Systems",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Convert the decimal integer $28_{10}$ into hexadecimal base 16.",
+    "correct_answer": "1C_{16}",
+    "wrong_answers_pool": [
+      "1D_{16}",
+      "1B_{16}",
+      "1C0_{16}",
+      "11C_{16}",
+      "2C_{16}",
+      "C_{16}",
+      "28_{16}"
+    ],
+    "explanation": "Dividing 28 by 16 gives hexadecimal representation: $1C_{16}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Binary & Hexadecimal Number Systems",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_36"
+  },
+  {
+    "id": "TM12_P1_FUN_0644",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the range of the parabolic function $f(x) = -(x + 2)^2 + 4$.",
+    "correct_answer": "$y \\le 4$",
+    "wrong_answers_pool": [
+      "$y \\ge 4$",
+      "$y \\le -4$",
+      "$x \\le -2$",
+      "$y \\in \\mathbb{R}$",
+      "$y \\le -2$",
+      "$y \\le 0$",
+      "$-2 \\le y \\le 4$"
+    ],
+    "explanation": "Since $a = -1$ (opens downward), the extreme value is $y = 4$, giving range $y \\le 4$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_37"
+  },
+  {
+    "id": "TM12_P1_FUN_0938",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given the parabola $f(x) = -(x + 3)^2 + 1$, determine the values of $k$ for which the horizontal line $y = k$ intersects the curve at two distinct points.",
+    "correct_answer": "$k < 1$",
+    "wrong_answers_pool": [
+      "$k > 1$",
+      "$k \\ge 1$",
+      "$k = 1$",
+      "$k > -3$",
+      "$k < -3$",
+      "$k \\le 0$",
+      "$k > 0$"
+    ],
+    "explanation": "The turning point has $y$-coordinate $y = 1$. Since the parabola opens downwards ($a < 0$), $y = k$ intersects in two points when $k < 1$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_38"
+  },
+  {
+    "id": "TM12_P1_CALC_0679",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Practical Applications of Calculus",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "The displacement of a mechanical piston is given by $s(t) = -2t^2 + 50t$ (in metres). Calculate the instantaneous velocity of the piston at $t = 4$ seconds.",
+    "correct_answer": "34 m/s",
+    "wrong_answers_pool": [
+      "44 m/s",
+      "24 m/s",
+      "50 m/s",
+      "-4 m/s",
+      "168 m/s",
+      "51.0 m/s",
+      "17.0 m/s"
+    ],
+    "explanation": "Velocity is the first derivative of displacement: $v(t) = s'(t) = \\frac{ds}{dt} = -4t + 50$.\nAt $t = 4\\text{ s}$: $v(4) = -4(4) + 50 = 34\\text{ m/s}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Practical Applications of Calculus",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_39"
+  },
+  {
+    "id": "TM12_P1_FUN_0373",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the coordinates of the turning point of the parabola $f(x) = -2(x + 2)^2 - 6$.",
+    "correct_answer": "$(-2; -6)$",
+    "wrong_answers_pool": [
+      "$(2; -6)$",
+      "$(-2; 6)$",
+      "$(2; 6)$",
+      "$(-6; -2)$",
+      "$(0; -6)$",
+      "$(-2; 0)$",
+      "$(0; 0)$"
+    ],
+    "explanation": "In vertex form $y = a(x - p)^2 + q$, the turning point is $(p; q) = (-2; -6)$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_40"
+  },
+  {
+    "id": "TM12_P1_ALG_0920",
+    "topic": "Algebra, Equations & Inequalities",
+    "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "Given that $x, y \\in \\mathbb{R}$, solve for $x$ and $y$ in the complex equation: $x(4 + 1i) + y(2 - 3i) = 64 - 12i$.",
+    "correct_answer": "$x = 12; y = 8$",
+    "wrong_answers_pool": [
+      "$x = -12; y = -8$",
+      "$x = 12; y = -8$",
+      "$x = -12; y = 8$",
+      "$x = 8; y = 12$",
+      "$x = 13; y = 7$",
+      "$x = 24; y = 16$",
+      "$x = 0; y = 32.0$"
+    ],
+    "explanation": "Equate Real parts: $4x + 2y = 64$. Equate Imaginary parts: $1x + -3y = -12$. Solving simultaneously yields $x = 12$ and $y = 8$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Algebra, Equations & Inequalities",
+      "subtopic": "Complex Numbers (Rectangular & Polar Form)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_41"
+  },
+  {
+    "id": "TM12_P1_FUN_0638",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine the range of the parabolic function $f(x) = -(x + 2)^2 + 1$.",
+    "correct_answer": "$y \\le 1$",
+    "wrong_answers_pool": [
+      "$y \\ge 1$",
+      "$y \\le -1$",
+      "$x \\le -2$",
+      "$y \\in \\mathbb{R}$",
+      "$y \\le -2$",
+      "$y \\le 0$",
+      "$-2 \\le y \\le 1$"
+    ],
+    "explanation": "Since $a = -1$ (opens downward), the extreme value is $y = 1$, giving range $y \\le 1$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_42"
+  },
+  {
+    "id": "TM12_P1_FIN_0926",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "How much money must an engineering technician invest now into an account paying 12.0% per annum compounded monthly to accumulate a total of R150,000 in 4 years' time?",
+    "correct_answer": "R93,039.06",
+    "wrong_answers_pool": [
+      "R241,833.91",
+      "R101,351.35",
+      "R102,342.97",
+      "R83,735.15",
+      "R97,039.06",
+      "R89,039.06",
+      "R75,000.00"
+    ],
+    "explanation": "Rearrange compound formula for principal $P$: $P = \\frac{A}{\\left(1 + \\frac{i}{m}\\right)^{n \\times m}}$\n$P = \\frac{150000}{\\left(1 + \\frac{0.12}{12}\\right)^{48}} = \\frac{150000}{1.612226} = \\text{R}93,039.06$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_43"
+  },
+  {
+    "id": "TM12_P1_FUN_0967",
+    "topic": "Functions & Graphs",
+    "subtopic": "Quadratic Functions (Parabolas)",
+    "paper": "paper1",
+    "difficulty": "hard",
+    "question": "For the parabola $f(x) = -(x - 4)^2 - 2$, determine the values of $k$ such that the line $y = k$ does not intersect the curve at any point.",
+    "correct_answer": "$k > -2$",
+    "wrong_answers_pool": [
+      "$k < -2$",
+      "$k = -2$",
+      "$k \\le -2$",
+      "$k < 4$",
+      "$k > 4$",
+      "$k < 0$",
+      "$k = 0$"
+    ],
+    "explanation": "Since the minimum/maximum is at $y = -2$, the line $y = k$ will have no intersections when $k > -2$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Functions & Graphs",
+      "subtopic": "Quadratic Functions (Parabolas)",
+      "cognitive_level": "Complex Procedures",
+      "difficulty": "hard"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_44"
+  },
+  {
+    "id": "TM12_P1_CALC_0333",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "First Principles Differentiation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "Determine $f'(x)$ from first principles for the function $f(x) = -2x^2 - 3x - 4$.",
+    "correct_answer": "$f'(x) = -4x - 3$",
+    "wrong_answers_pool": [
+      "$f'(x) = -2x - 3$",
+      "$f'(x) = -4x^2 - 3$",
+      "$f'(x) = -4x - 4$",
+      "$f'(x) = -3x - 3$",
+      "$f'(x) = 4x - 3$",
+      "$f'(x) = -4x$",
+      "$f'(x) = -4x + 2h$"
+    ],
+    "explanation": "Definition of first principles: $f'(x) = \\lim_{h \\to 0} \\frac{f(x+h) - f(x)}{h}$.\n$f(x+h) = -2(x+h)^2 - 3(x+h) - 4 = -2(x^2 + 2xh + h^2) + -3(x+h) - 4$.\n$f(x+h) - f(x) = -4xh + -2h^2 + -3h = h(-4x + -2h + -3)$.\nDividing by $h$ and letting $h \\to 0$ yields $f'(x) = $f'(x) = -4x - 3$$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "First Principles Differentiation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_45"
+  },
+  {
+    "id": "TM12_P1_FIN_0600",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R180,000. It depreciates at a rate of 10% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 5 years.",
+    "correct_answer": "R106,288.20",
+    "wrong_answers_pool": [
+      "R90,000.00",
+      "R289,891.80",
+      "R122,231.43",
+      "R90,344.97",
+      "R162,000.00",
+      "R73,711.80",
+      "R107,488.20"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 180000(1 - 0.1)^{5} = 180000(0.9)^{5} = \\text{R}106,288.20$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_46"
+  },
+  {
+    "id": "TM12_P1_FIN_0648",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R250,000. It depreciates at a rate of 14% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 3 years.",
+    "correct_answer": "R159,014.00",
+    "wrong_answers_pool": [
+      "R145,000.00",
+      "R370,386.00",
+      "R182,866.10",
+      "R135,161.90",
+      "R215,000.00",
+      "R90,986.00",
+      "R160,214.00"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 250000(1 - 0.14)^{3} = 250000(0.86)^{3} = \\text{R}159,014.00$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_47"
+  },
+  {
+    "id": "TM12_P1_FIN_0535",
+    "topic": "Financial Mathematics",
+    "subtopic": "Compound Interest & Depreciation",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "A CNC milling machine is purchased for R85,000. It depreciates at a rate of 15% per annum on the reducing-balance method. Calculate its salvage (scrap) value after 5 years.",
+    "correct_answer": "R37,714.95",
+    "wrong_answers_pool": [
+      "R21,250.00",
+      "R170,965.36",
+      "R43,372.19",
+      "R32,057.71",
+      "R72,250.00",
+      "R47,285.05",
+      "R38,914.95"
+    ],
+    "explanation": "Use the reducing-balance depreciation formula: $A = P(1 - i)^n$\n$A = 85000(1 - 0.15)^{5} = 85000(0.85)^{5} = \\text{R}37,714.95$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Financial Mathematics",
+      "subtopic": "Compound Interest & Depreciation",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_48"
+  },
+  {
+    "id": "TM12_P1_CALC_0650",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Practical Applications of Calculus",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "The displacement of a mechanical piston is given by $s(t) = -4.9t^2 + 30t$ (in metres). Calculate the instantaneous velocity of the piston at $t = 3$ seconds.",
+    "correct_answer": "0.6 m/s",
+    "wrong_answers_pool": [
+      "10.6 m/s",
+      "-9.4 m/s",
+      "30 m/s",
+      "-9.8 m/s",
+      "45.9 m/s",
+      "0.9 m/s",
+      "0.3 m/s"
+    ],
+    "explanation": "Velocity is the first derivative of displacement: $v(t) = s'(t) = \\frac{ds}{dt} = -9.8t + 30$.\nAt $t = 3\\text{ s}$: $v(3) = -9.8(3) + 30 = 0.6\\text{ m/s}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Practical Applications of Calculus",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_49"
+  },
+  {
+    "id": "TM12_P1_CALC_0636",
+    "topic": "Differential Calculus & Integration",
+    "subtopic": "Practical Applications of Calculus",
+    "paper": "paper1",
+    "difficulty": "medium",
+    "question": "The displacement of a mechanical piston is given by $s(t) = -5t^2 + 50t$ (in metres). Calculate the instantaneous velocity of the piston at $t = 1$ seconds.",
+    "correct_answer": "40 m/s",
+    "wrong_answers_pool": [
+      "50 m/s",
+      "30 m/s",
+      "-10 m/s",
+      "45 m/s",
+      "60.0 m/s",
+      "20.0 m/s"
+    ],
+    "explanation": "Velocity is the first derivative of displacement: $v(t) = s'(t) = \\frac{ds}{dt} = -10t + 50$.\nAt $t = 1\\text{ s}$: $v(1) = -10(1) + 50 = 40\\text{ m/s}$.",
+    "tags": {
+      "grade": "12",
+      "subject": "Technical Mathematics",
+      "topic": "Differential Calculus & Integration",
+      "subtopic": "Practical Applications of Calculus",
+      "cognitive_level": "Routine Procedures",
+      "difficulty": "medium"
+    },
+    "exam_id": "EXAM_2026-W51_grade12_technical_mathematics_paper1_50"
+  }
+]
